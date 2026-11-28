@@ -1,0 +1,121 @@
+/**
+ * 상품 모듈 계약 — 메뉴 하나 = 폴더 하나
+ *
+ * 새 메뉴(예: 포스터·배너)를 추가할 때는
+ *   1) `src/products/<새 메뉴>/` 폴더에 meta · 설명 · 자동 견적 계산기 · 옵션 · 단가표 · 페이지를 만든다
+ *   2) `src/products/registry.ts` 의 PRODUCT_MODULES 에 한 줄 등록한다
+ * 이 두 단계만 하면 상단 탭 · 해시 주소 · 자동 견적 · 상품 설명이 함께 붙습니다.
+ * 다른 상품의 옵션·문구는 이 폴더 안으로 들어오지 않습니다(완전 독립).
+ */
+
+import type { ComponentType } from 'react';
+import type { ProductKind } from '../config/pricing';
+import type { OrderFormValues } from '../lib/order';
+import type { Quote } from '../lib/quote';
+import type { Customer, Order, Review, StoreMode } from '../lib/storage/types';
+
+/** 상단 탭·해시 주소·안내 띠 */
+export interface ProductMeta {
+  id: ProductKind;
+  /** 해시 라우트 — 새로고침·링크 공유해도 그 상품 페이지가 열립니다. */
+  route: string;
+  /** 데스크톱 탭 이름 */
+  navLabel: string;
+  /** 모바일 탭 이름 */
+  navShort: string;
+  /** 상단 안내 띠 문구 */
+  ticker: string;
+}
+
+/** 견적 요약·주문서에 그대로 찍히는 한 줄 */
+export interface QuoteLine {
+  label: string;
+  detail: string;
+  amount: number;
+  /** 할인 줄이면 민트색으로 보여 줍니다. */
+  tone?: 'discount';
+  testId?: string;
+}
+
+/** 수령 방법·배송비 표시 묶음 */
+export interface ShippingView {
+  /** '택배비 · 포장재비' / '배송비 (인쇄소 직배송)' */
+  deliveryLabel: string;
+  deliveryFee: number;
+  packagingLabel: string;
+  packagingFee: number;
+  total: number;
+  /** 수령 방법 버튼 아래 작은 글씨 */
+  chip: string;
+  /** 주소 입력 아래 안내 */
+  deliveryNote: string;
+  /** 요약 카드 택배 안내 */
+  summaryNote: string;
+  /** 방문 수령 안내 */
+  storeNote: string;
+}
+
+/**
+ * 화면이 그리는 견적 (상품과 무관한 공통 모양)
+ * — 각 상품 계산기가 자기 숫자로 이 모양을 만들어 냅니다.
+ */
+export interface QuoteView {
+  product: ProductKind;
+  /** 'A4 출력 · 제본' / '명함' */
+  productName: string;
+  orderTitle: string;
+  lines: QuoteLine[];
+  total: number;
+  /** 접수 내용 요약 — 고른 옵션 그대로 */
+  optionRows: { label: string; value: string }[];
+  /** 명함 문구·정보처럼 상품에만 있는 추가 내용 */
+  extras: { label: string; value: string }[];
+  shipping: ShippingView;
+  /** 출고 안내 */
+  lead: { headline: string; body: string };
+  /** 파일이 없을 때 요약 카드 문구 */
+  fileHint: string;
+  notesPlaceholder: string;
+  emailHint: string;
+  /** '이렇게 진행돼요' 3단계 */
+  steps: string[];
+  /** 모바일 하단 고정 바 제목 */
+  mobileBarTitle: string;
+}
+
+/** 다시 주문 — 이력에서 옵션을 불러올 때 */
+export interface ReorderSignal {
+  order: Order;
+  /** 같은 주문을 다시 눌러도 반영되도록 증가하는 값 */
+  token: number;
+}
+
+export interface ProductOrderDraft {
+  quote: Quote;
+  /** 저장소에 넘기는 파일 정보 (name·size·페이지 수) */
+  file: { name: string; size: number; pages: number | null } | null;
+}
+
+export interface ProductPageProps {
+  customer: Customer | null;
+  receipt: Order | null;
+  storeMode: StoreMode;
+  reviews: Review[];
+  reorder: ReorderSignal | null;
+  /** 공지 팝업의 '여유특가 바로 견적' 요청 (숫자가 바뀌면 반영) */
+  ecoSignal: number;
+  onLoginClick: () => void;
+  onKakao: () => void;
+  onSampleAction: (message: string) => void;
+  onNotice: (message: string) => void;
+  onClearReceipt: () => void;
+  onViewHistory: () => void;
+  /** '다시 주문' 옵션을 화면에 반영했을 때 호출 — 같은 신호가 다시 적용되지 않게 합니다. */
+  onReorderConsumed: () => void;
+  onSubmit: (values: OrderFormValues, draft: ProductOrderDraft) => Promise<void>;
+}
+
+export interface ProductModule {
+  meta: ProductMeta;
+  Page: ComponentType<ProductPageProps>;
+}

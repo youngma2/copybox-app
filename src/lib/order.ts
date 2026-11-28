@@ -1,5 +1,5 @@
 import { formatDateTime, todayCode } from './format';
-import type { Quote } from './pricing';
+import type { Quote } from './quote';
 import type { PaymentMethod } from '../config/status';
 
 export { PICKUP_LABEL } from '../config/delivery';

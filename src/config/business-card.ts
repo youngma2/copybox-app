@@ -1,7 +1,10 @@
 /**
  * 명함 제작 설정 (설정·규칙층)
  *
- * 성원애드피아 표준 규격(재단 90×50mm · 도련 포함 작업 92×52mm)을 기준으로 한 오픈 특가입니다.
+ * 성원애드피아 대표 규격 2종만 씁니다.
+ *   · 90 × 50 mm (표준)      — 작업 92 × 52 mm
+ *   · 86 × 52 mm (카드형/미니) — 작업 88 × 54 mm
+ * 두 규격 모두 도련 2mm를 더한 작업 사이즈로 인쇄소에 넘깁니다.
  *
  * · 지류는 제지사 정식 품명으로 적고, 평량(g/㎡)과 질감은 카피박스가 직접 쓴 설명만 씁니다.
  *   (다른 인쇄소의 문구·사진은 가져오지 않습니다.)
@@ -17,6 +20,9 @@ export type CardPaper = 'snow250' | 'snow300' | 'banu250' | 'arte310' | 'randevu
 
 /** 인쇄 면·도수 — 성원애드피아 명함 옵션 기준 */
 export type CardPrintMode = 'single1' | 'single4' | 'double1' | 'double4';
+
+/** 명함 재단 규격 — 성원애드피아 대표 2종만 제공합니다. */
+export type CardSize = 'standard' | 'mini';
 
 /** 시안 확인 상태 — 주문 상태(5단계)와 별도로 관리합니다. */
 export type CardProofStatus = 'not_requested' | 'requested' | 'revision_requested' | 'confirmed';
@@ -50,17 +56,74 @@ export const EMPTY_CARD_INFO: CardInfo = {
   address: '',
 };
 
-export const CARD_SPEC = {
-  widthMm: 90,
-  heightMm: 50,
-  bleedMm: 2,
-  workWidthMm: 92,
-  workHeightMm: 52,
-  label: '명함 90 × 50 mm',
-  note: '성원애드피아 표준 규격 기준 · 작업 92 × 52 mm / 재단 90 × 50 mm / CMYK',
+export interface CardSizeOption {
+  id: CardSize;
+  /** 재단 가로·세로 (mm) */
+  widthMm: number;
+  heightMm: number;
+  /** 도련 (mm) — 작업 사이즈는 재단 + 도련×2 */
+  bleedMm: number;
+  workWidthMm: number;
+  workHeightMm: number;
+  /** 옵션 버튼 큰 글씨 */
+  short: string;
+  /** 옵션 버튼 작은 글씨 */
+  caption: string;
+  /** 어떤 분께 맞는지 */
+  best: string;
+  label: string;
+  note: string;
   /** 인쇄소에 넘기는 규격 한 줄 */
-  printSpecLine: '92×52mm 작업 / 90×50mm 재단 / CMYK',
-};
+  printSpecLine: string;
+}
+
+/** 성원애드피아 대표 규격 2종 — 이 두 가지만 선택할 수 있습니다. */
+export const CARD_SIZE_OPTIONS: CardSizeOption[] = [
+  {
+    id: 'standard',
+    widthMm: 90,
+    heightMm: 50,
+    bleedMm: 2,
+    workWidthMm: 92,
+    workHeightMm: 52,
+    short: '90 × 50 mm',
+    caption: '표준',
+    best: '가장 넉넉한 표준 명함 크기',
+    label: '명함 90 × 50 mm (표준)',
+    note: '성원애드피아 표준 규격 · 작업 92 × 52 mm / 재단 90 × 50 mm / CMYK',
+    printSpecLine: '92×52mm 작업 / 90×50mm 재단 / CMYK',
+  },
+  {
+    id: 'mini',
+    widthMm: 86,
+    heightMm: 52,
+    bleedMm: 2,
+    workWidthMm: 88,
+    workHeightMm: 54,
+    short: '86 × 52 mm',
+    caption: '카드형 · 미니',
+    best: '조금 작고 아담한 카드형 명함',
+    label: '명함 86 × 52 mm (카드형/미니)',
+    note: '성원애드피아 카드형 규격 · 작업 88 × 54 mm / 재단 86 × 52 mm / CMYK',
+    printSpecLine: '88×54mm 작업 / 86×52mm 재단 / CMYK',
+  },
+];
+
+/** 기본(표준) 규격 — 예전 주문·미리보기에서 규격을 넘기지 않을 때 씁니다. */
+export const CARD_SPEC = CARD_SIZE_OPTIONS[0];
+
+export function cardSizeOption(id: CardSize | string | null | undefined): CardSizeOption {
+  return CARD_SIZE_OPTIONS.find((option) => option.id === id) ?? CARD_SIZE_OPTIONS[0];
+}
+
+export function isCardSize(value: unknown): value is CardSize {
+  return CARD_SIZE_OPTIONS.some((option) => option.id === value);
+}
+
+/** 지금 고른 규격의 인쇄소 전달용 한 줄 */
+export function cardSpecLine(id: CardSize | string | null | undefined): string {
+  return cardSizeOption(id).printSpecLine;
+}
 
 /** 1묶음 = 200매 */
 export const CARD_SHEETS_PER_UNIT = 200;
@@ -223,7 +286,9 @@ export const CARD_PROOF_STATUS_TONE: Record<CardProofStatus, string> = {
 
 export const CARD_OPEN_BADGE = '오픈 특가';
 export const CARD_NOTICE =
-  '지류·수량·인쇄 면을 고르면 금액이 바로 계산됩니다. 200매 기준 임시 단가이며, 지류·수량에 따라 추후 조정될 수 있습니다.';
+  '지류·규격·수량·인쇄 면을 고르면 금액이 바로 계산됩니다. 200매 기준 임시 단가이며, 지류·수량에 따라 추후 조정될 수 있습니다.';
+export const CARD_SIZE_NOTICE =
+  '규격은 성원애드피아 대표 2종(90×50 표준 · 86×52 카드형)만 제공합니다. 규격에 따른 추가 금액은 없습니다(임시 단가).';
 
 export function cardPaperOption(id: CardPaper | string | null | undefined): CardPaperOption {
   return CARD_PAPER_OPTIONS.find((option) => option.id === id) ?? CARD_PAPER_OPTIONS[0];

@@ -1,6 +1,6 @@
 import { PROVIDER_LABEL } from '../lib/auth';
 import type { Customer } from '../lib/storage';
-import { PRODUCT_PAGES } from '../config/products';
+import { PRODUCT_MODULES, productMeta } from '../products/registry';
 import { isProductView, type View } from '../lib/routing';
 import { IconPhone, IconUser } from './Icons';
 
@@ -14,16 +14,21 @@ interface HeaderProps {
   onLogout: () => void;
 }
 
+/** 상품 탭은 등록부(PRODUCT_MODULES) 순서를 그대로 따르고, 뒤에 이력·관리자가 붙습니다. */
 const TABS: { id: View; label: string; short: string; testId: string }[] = [
-  { id: 'print', label: PRODUCT_PAGES.print.navLabel, short: PRODUCT_PAGES.print.navShort, testId: 'print' },
-  { id: 'card', label: PRODUCT_PAGES.card.navLabel, short: PRODUCT_PAGES.card.navShort, testId: 'card' },
+  ...PRODUCT_MODULES.map((module) => ({
+    id: module.meta.id as View,
+    label: module.meta.navLabel,
+    short: module.meta.navShort,
+    testId: module.meta.id,
+  })),
   { id: 'history', label: '내 주문 이력', short: '주문 이력', testId: 'history' },
   { id: 'admin', label: '관리자', short: '관리자', testId: 'admin' },
 ];
 
 export default function Header({ view, onNavigate, user, onLoginClick, onLogout }: HeaderProps) {
-  const productTab: View = isProductView(view) ? view : 'print';
-  const ticker = PRODUCT_PAGES[isProductView(view) ? view : 'print'].ticker;
+  const productTab: View = isProductView(view) ? view : PRODUCT_MODULES[0].meta.id;
+  const ticker = isProductView(view) ? productMeta(view).ticker : PRODUCT_MODULES[0].meta.ticker;
 
   return (
     <>

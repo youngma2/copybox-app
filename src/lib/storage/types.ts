@@ -4,7 +4,7 @@
  */
 
 import type { AccountProvider } from '../auth';
-import type { Quote } from '../pricing';
+import type { Quote } from '../quote';
 import type { OrderStatus, PaymentMethod, PaymentStatus } from '../../config/status';
 import type { DeliverySpeed, PickupMethod } from '../../config/delivery';
 import type {
@@ -12,10 +12,11 @@ import type {
   CardPaper,
   CardPrintMode,
   CardProofStatus,
+  CardSize,
 } from '../../config/business-card';
 import type { BindingId, ColorMode, PaperSize, ProductKind, Sides } from '../../config/pricing';
 
-export type { CardInfo, CardPaper, CardPrintMode, CardProofStatus };
+export type { CardInfo, CardPaper, CardPrintMode, CardProofStatus, CardSize };
 
 export type StoreMode = 'demo' | 'supabase';
 
@@ -67,6 +68,8 @@ export interface Order {
   binding: BindingId;
   cardPaper: CardPaper | null;
   cardPrint: CardPrintMode | null;
+  /** 명함 재단 규격 — 90×50(표준) / 86×52(카드형) */
+  cardSize: CardSize | null;
   cardQty: number | null;
   cardText: string | null;
   /** 명함에 넣는 고객 정보 (성함·직함·회사·연락처·이메일·주소) */

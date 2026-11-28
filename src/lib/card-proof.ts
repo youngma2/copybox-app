@@ -9,9 +9,9 @@
 import {
   CARD_PROOF,
   CARD_PROOF_STATUS_LABEL,
-  CARD_SPEC,
   cardPrintOption,
   cardSheetLabel,
+  cardSizeOption,
   revisionCounterLabel,
 } from '../config/business-card';
 import type { CardProofLog } from './storage/types';
@@ -41,8 +41,9 @@ export function revisionLogs(logs: CardProofLog[]): CardProofLog[] {
   return logs.filter((log) => log.kind === 'revision');
 }
 
-function spaceSpec() {
-  return `${CARD_SPEC.workWidthMm}×${CARD_SPEC.workHeightMm}mm 작업 / ${CARD_SPEC.widthMm}×${CARD_SPEC.heightMm}mm 재단 / CMYK`;
+function spaceSpec(order: OrderLike) {
+  const size = cardSizeOption(order.cardSize);
+  return `${size.workWidthMm}×${size.workHeightMm}mm 작업 / ${size.widthMm}×${size.heightMm}mm 재단 / CMYK`;
 }
 
 /** 복사·문자·카톡으로 보낼 시안 확인 안내 문구 */
@@ -61,7 +62,7 @@ export function buildCardProofGuideText(order: OrderLike, logs: CardProofLog[]):
     '',
     `· 주문번호: ${order.orderNumber}`,
     `· 지류/인쇄: ${cardSheetLabel(order.cardPaper)} · ${cardPrintOption(order.cardPrint).label} · ${order.cardQty}매`,
-    `· 규격: ${spaceSpec()}`,
+    `· 규격: ${spaceSpec(order)}`,
     '',
     '카피박스',
   ].join('\n');
@@ -89,7 +90,7 @@ export function buildCardProofMail(order: OrderLike, logs: CardProofLog[]): { to
     '',
     `· 지류: ${cardSheetLabel(order.cardPaper)} · ${order.cardQty}매`,
     `· 인쇄: ${cardPrintOption(order.cardPrint).label}`,
-    `· 규격: ${spaceSpec()}`,
+    `· 규격: ${spaceSpec(order)}`,
     '',
     '감사합니다.',
     '카피박스',
@@ -131,8 +132,8 @@ export function buildCardProofRequestSpec(order: OrderLike, logs: CardProofLog[]
     `· 수령: ${order.pickup === 'delivery' ? '택배 (인쇄소 직배송)' : '매장 방문 수령'}`,
     '',
     '[인쇄 규격 · 성원애드피아]',
-    `· 작업 사이즈: ${CARD_SPEC.workWidthMm}×${CARD_SPEC.workHeightMm}mm`,
-    `· 재단 사이즈: ${CARD_SPEC.widthMm}×${CARD_SPEC.heightMm}mm`,
+    `· 작업 사이즈: ${cardSizeOption(order.cardSize).workWidthMm}×${cardSizeOption(order.cardSize).workHeightMm}mm`,
+    `· 재단 사이즈: ${cardSizeOption(order.cardSize).widthMm}×${cardSizeOption(order.cardSize).heightMm}mm`,
     '· 색상 모드: CMYK',
     '· 도련/재단선 포함 작업, 300dpi 이상',
     '',

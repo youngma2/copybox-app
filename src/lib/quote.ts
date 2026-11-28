@@ -1,0 +1,93 @@
+/**
+ * 주문 견적 스냅샷 (저장소 계약)
+ *
+ * 화면 계산기는 상품별 모듈(`src/products/<상품>/quote.ts`)이 각자 가집니다.
+ * 이 파일은 그 계산 결과를 주문(orders)에 그대로 박제할 때 쓰는 **기록 형식**만 정의합니다.
+ * 손님 화면에서는 상품별 옵션 타입만 쓰고, 다른 상품의 입력 필드는 보이지 않습니다.
+ */
+
+import { BINDING_OPTIONS, type BindingId, type BindingOption, type ColorMode, type PaperSize, type ProductKind, type Sides } from '../config/pricing';
+import type { CardInfo, CardPaper, CardPrintMode, CardSize } from '../config/business-card';
+import { EMPTY_CARD_INFO } from '../config/business-card';
+import type { DeliverySpeed, PickupMethod } from '../config/delivery';
+
+export interface Quote {
+  product: ProductKind;
+  size: PaperSize;
+  color: ColorMode;
+  sides: Sides;
+  pages: number;
+  copies: number;
+  binding: BindingOption;
+  cardPaper: CardPaper;
+  cardPrint: CardPrintMode;
+  /** 명함 재단 규격 — 90×50(표준) / 86×52(카드형) */
+  cardSize: CardSize;
+  cardInfo: CardInfo;
+  cardUnits: number;
+  cardQty: number;
+  cardText: string;
+  /** 적용 단가 (원/페이지, 명함은 원/200매) */
+  unitPrice: number;
+  /** 인쇄비 합계 (할인 전) */
+  printCost: number;
+  /** 제본비 합계 (부수 × 1부 제본비) */
+  bindingCost: number;
+  /** 여유 제작 특가 할인율 (A4만) */
+  discountRate: number;
+  /** 할인 금액 */
+  discount: number;
+  /** 택배비 (방문 수령 0원) */
+  shippingFee: number;
+  /** 포장비 (방문 수령 0원 · 명함은 없음) */
+  packagingFee: number;
+  shippingCost: number;
+  pickup: PickupMethod;
+  deliverySpeed: DeliverySpeed;
+  /** 예상 총액 (할인·배송비 반영) */
+  total: number;
+  /** 실제 사용하는 종이 장수 (1부 기준) */
+  sheetsPerCopy: number;
+  /** 오늘 접수 기준 출고 마감일 (YYYY-MM-DD) */
+  dueDate: string;
+  /** 화면에 보여줄 출고 안내 한 줄 */
+  leadLabel: string;
+}
+
+/** 상품 계산기가 공통 필드를 빠뜨리지 않도록 채워 주는 기본값 */
+export const QUOTE_FALLBACK: Quote = {
+  product: 'print',
+  size: 'A4',
+  color: 'mono',
+  sides: 'single',
+  pages: 1,
+  copies: 1,
+  binding: BINDING_OPTIONS[0],
+  cardPaper: 'snow250',
+  cardPrint: 'single4',
+  cardSize: 'standard',
+  cardInfo: EMPTY_CARD_INFO,
+  cardUnits: 1,
+  cardQty: 0,
+  cardText: '',
+  unitPrice: 0,
+  printCost: 0,
+  bindingCost: 0,
+  discountRate: 0,
+  discount: 0,
+  shippingFee: 0,
+  packagingFee: 0,
+  shippingCost: 0,
+  pickup: 'store',
+  deliverySpeed: 'normal',
+  total: 0,
+  sheetsPerCopy: 1,
+  dueDate: '',
+  leadLabel: '',
+};
+
+export function makeQuote(patch: Partial<Quote> & { product: ProductKind }): Quote {
+  return { ...QUOTE_FALLBACK, ...patch };
+}
+
+export type { BindingId, ColorMode, PaperSize, Sides };

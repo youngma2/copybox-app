@@ -1,4 +1,4 @@
-import { CARD_SPEC, cardPrintOption, cardSheetLabel } from '../config/business-card';
+import { cardPrintOption, cardSheetLabel, cardSizeOption } from '../config/business-card';
 import { DELIVERY_SPEED_OPTIONS } from '../config/delivery';
 import { BINDING_OPTIONS, COLOR_LABEL, SIDES_LABEL } from '../config/pricing';
 import type { Order } from './storage';
@@ -14,6 +14,7 @@ type OrderOptionFields = Pick<
   | 'binding'
   | 'cardPaper'
   | 'cardPrint'
+  | 'cardSize'
   | 'cardQty'
 >;
 
@@ -25,8 +26,8 @@ export function bindingLabel(id: OrderOptionFields['binding']): string {
 export function describeOrderOptions(order: OrderOptionFields): string {
   if (order.product === 'card') {
     return `명함 ${cardSheetLabel(order.cardPaper)} · ${cardPrintOption(order.cardPrint).label} · ${
-      CARD_SPEC.widthMm
-    }×${CARD_SPEC.heightMm}mm · ${order.cardQty ?? 200}매`;
+      cardSizeOption(order.cardSize).short
+    } · ${order.cardQty ?? 200}매`;
   }
   return [
     order.paperSize,

@@ -128,6 +128,7 @@ create table if not exists public.orders (
   total_price       integer not null check (total_price >= 0),
   product           text not null default 'print' check (product in ('print', 'card')),
   card_paper        text check (card_paper in ('coating', 'noncoating', 'imported')),
+  card_size         text check (card_size is null or card_size in ('standard', 'mini')),
   card_qty          integer check (card_qty is null or card_qty >= 200),
   card_text         text,
   delivery_speed    text not null default 'normal' check (delivery_speed in ('normal', 'eco')),
@@ -494,6 +495,7 @@ alter table public.orders
 
 alter table public.orders add column if not exists product text not null default 'print';
 alter table public.orders add column if not exists card_paper text;
+alter table public.orders add column if not exists card_size text;
 alter table public.orders add column if not exists card_qty integer;
 alter table public.orders add column if not exists card_text text;
 alter table public.orders add column if not exists print_cost integer not null default 0;
@@ -527,6 +529,9 @@ alter table public.orders drop constraint if exists orders_card_paper_check;
 alter table public.orders
   add constraint orders_card_paper_check
   check (card_paper is null or card_paper in ('coating', 'noncoating', 'imported'));
+alter table public.orders drop constraint if exists orders_card_size_check;
+alter table public.orders
+  add constraint orders_card_size_check check (card_size is null or card_size in ('standard', 'mini'));
 alter table public.orders drop constraint if exists orders_delivery_speed_check;
 alter table public.orders
   add constraint orders_delivery_speed_check check (delivery_speed in ('normal', 'eco'));

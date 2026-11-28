@@ -13,10 +13,12 @@ import { asOrderStatus, asPaymentStatus, type OrderStatus, type PaymentMethod } 
 import {
   isCardPrintMode,
   isCardPaper,
+  isCardSize,
   type CardInfo,
   type CardPaper,
   type CardPrintMode,
   type CardProofStatus,
+  type CardSize,
 } from '../../config/business-card';
 import type { BindingId, ColorMode, Sides } from '../../config/pricing';
 import {
@@ -96,6 +98,7 @@ interface OrderRow {
   binding: string;
   card_paper: string | null;
   card_print: string | null;
+  card_size: string | null;
   card_qty: number | null;
   card_text: string | null;
   card_info: CardInfo | null;
@@ -227,6 +230,11 @@ function mapOrder(row: OrderRow): Order {
     binding,
     cardPaper: isCardPaper(row.card_paper) ? (row.card_paper as CardPaper) : null,
     cardPrint: isCardPrintMode(row.card_print) ? (row.card_print as CardPrintMode) : null,
+    cardSize: isCardSize(row.card_size)
+      ? (row.card_size as CardSize)
+      : row.product === 'card'
+        ? 'standard'
+        : null,
     cardQty: row.card_qty ?? null,
     cardText: row.card_text ?? null,
     cardInfo: (row.card_info as CardInfo | null) ?? null,
@@ -435,6 +443,7 @@ const supabaseStore: CopyboxStore = {
         binding: quote.binding.id,
         card_paper: quote.product === 'card' ? quote.cardPaper : null,
         card_print: quote.product === 'card' ? quote.cardPrint : null,
+        card_size: quote.product === 'card' ? quote.cardSize : null,
         card_qty: quote.product === 'card' ? quote.cardQty : null,
         card_text: quote.product === 'card' ? quote.cardText.trim() || null : null,
         card_info: quote.product === 'card' ? quote.cardInfo : null,

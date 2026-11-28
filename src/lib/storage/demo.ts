@@ -11,20 +11,23 @@
 
 import { DEMO_USER_NAME, DEMO_USER_PHONE, type AccountProvider } from '../auth';
 import { createOrderNumber, phoneDigits } from '../order';
-import { calculateQuote } from '../pricing';
 import { cardDueShipDate, dueShipDate, pdfPurgeDate } from '../../config/delivery';
 import type { OrderStatus, PaymentMethod } from '../../config/status';
 import {
   CARD_PROOF,
   EMPTY_CARD_INFO,
-  isCardPrintMode,
   isCardPaper,
+  isCardPrintMode,
+  isCardSize,
   type CardInfo,
   type CardPaper,
   type CardPrintMode,
   type CardProofStatus,
 } from '../../config/business-card';
 import { BINDING_OPTIONS } from '../../config/pricing';
+import type { Quote } from '../quote';
+import { calculatePrintQuote } from '../../products/print/quote';
+import { calculateCardQuote } from '../../products/card/quote';
 import {
   StoreError,
   type CardProofLog,
@@ -152,6 +155,7 @@ function migrateOrder(raw: Partial<Order> & Record<string, unknown>): Order {
     binding,
     cardPaper: product === 'card' ? paper ?? 'snow250' : paper,
     cardPrint: product === 'card' ? cardPrint ?? 'single4' : cardPrint,
+    cardSize: product === 'card' ? (isCardSize(raw.cardSize) ? raw.cardSize : 'standard') : null,
     cardQty: (raw.cardQty as number | null) ?? null,
     cardText: (raw.cardText as string | null) ?? null,
     cardInfo: (raw.cardInfo as CardInfo | null) ?? null,
@@ -276,6 +280,7 @@ function buildOrder(
     binding: quote.binding.id,
     cardPaper: quote.product === 'card' ? quote.cardPaper : null,
     cardPrint: quote.product === 'card' ? quote.cardPrint : null,
+    cardSize: quote.product === 'card' ? quote.cardSize : null,
     cardQty: quote.product === 'card' ? quote.cardQty : null,
     cardText: quote.product === 'card' ? quote.cardText.trim() || null : null,
     cardInfo: quote.product === 'card' ? normalizeCardInfo(quote.cardInfo) : null,
@@ -439,6 +444,58 @@ function updateDemoStatus(db: DemoDb, orderId: string, status: OrderStatus): voi
     note: '사장님 상태 변경',
     createdAt,
   });
+}
+
+
+/* ------------------------------------------------------------------ */
+/* 시안 예시 주문 — 데모 데이터용 입력을 상품별 계산기로 넘깁니다.      */
+/* ------------------------------------------------------------------ */
+
+interface SeedQuoteInput {
+  product: 'print' | 'card';
+  size: Order['paperSize'];
+  color: Order['colorMode'];
+  sides: Order['sides'];
+  pages: number;
+  copies: number;
+  binding: Order['binding'];
+  cardPaper: CardPaper;
+  cardPrint: CardPrintMode;
+  cardUnits: number;
+  cardInfo: CardInfo;
+  cardText: string;
+  pickup: Order['pickup'];
+  deliverySpeed: Order['deliverySpeed'];
+}
+
+function seedQuote(input: SeedQuoteInput, at: Date): Quote {
+  if (input.product === 'card') {
+    return calculateCardQuote(
+      {
+        paper: input.cardPaper,
+        size: 'standard',
+        print: input.cardPrint,
+        units: input.cardUnits,
+        text: input.cardText,
+        info: input.cardInfo,
+        pickup: input.pickup,
+      },
+      at,
+    ).record;
+  }
+  return calculatePrintQuote(
+    {
+      size: input.size,
+      color: input.color,
+      sides: input.sides,
+      pages: input.pages,
+      copies: input.copies,
+      binding: input.binding,
+      pickup: input.pickup,
+      speed: input.deliverySpeed,
+    },
+    at,
+  ).record;
 }
 
 /* ------------------------------------------------------------------ */
@@ -878,7 +935,7 @@ const demoStore: CopyboxStore = {
       createdAt: Date;
       status: OrderStatus;
       payment: 'awaiting' | 'confirmed';
-      quoteInput: Parameters<typeof calculateQuote>[0];
+      quoteInput: SeedQuoteInput;
       file: { name: string; size: number; pages: number | null } | null;
       address?: string;
     }[] = [
@@ -1034,7 +1091,7 @@ const demoStore: CopyboxStore = {
         db,
         customer,
         {
-          quote: calculateQuote(seed.quoteInput, seed.createdAt),
+          quote: seedQuote(seed.quoteInput, seed.createdAt),
           customerRequest: seed.request,
           pickup: seed.quoteInput.pickup,
           address: seed.address ?? '',

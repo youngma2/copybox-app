@@ -7,6 +7,14 @@ PDF를 끌어다 놓으면 브라우저 안에서 페이지 수를 세고, 옵�
 주문은 손님 ID(`customer_id`)에 묶여 저장되어 **내 주문 이력**에서 접수번호·옵션·요청사항·첨부파일·보관 사진·메시지·리뷰까지 다시 볼 수 있고,
 사장님은 **관리자** 화면에서 주문·입금·고객 DB·매출 대시보드를 관리합니다.
 
+## 2026-11-28 2차 일괄 수정 (1~3번)
+
+| 항목 | 내용 |
+| --- | --- |
+| ① 메뉴별 완전 독립 | 상품마다 폴더 하나(`src/products/print/`, `src/products/card/`)가 **탭 문구 · 상품 설명 · 자동 견적 계산기 · 옵션 화면 · 단가표 · 페이지**를 각자 가집니다. 새 메뉴는 폴더 + `registry.ts` 한 줄로 붙습니다. 다른 상품 옵션·문구는 섞이지 않습니다 |
+| ② 긴 스크롤 혼합 제거 | 한 번에 한 상품 페이지만 마운트됩니다. A4를 고르면 A4 소개·견적·단가표·주문만, 명함을 고르면 명함 것만 보입니다 (A4 화면에 있던 명함 단가 요약 제거, 옵션 카드의 상품 전환 버튼 제거) |
+| ③ 명함 규격 2종 | 성원애드피아 대표 규격 **90×50mm(표준 · 작업 92×52mm)** · **86×52mm(카드형/미니 · 작업 88×54mm)** 두 가지만 제공. 규격에 따른 추가 금액 없음(임시 단가), 주문·접수증·시안 요청서에 고른 규격이 기록됩니다 |
+
 ## 2026-11-27 일괄 반영 내용
 
 | 항목 | 내용 |
@@ -44,39 +52,45 @@ npm run preview    # 빌드 미리보기 (127.0.0.1:4175/copybox-app/)
 
 ```bash
 export LD_LIBRARY_PATH=/workspace/.tools/chrome/lib
-python3 scripts/verify_product_tabs.py            # 상품 탭·페이지 분리 94개 (dist 를 직접 서빙)
+npm run build
+python3 scripts/verify_copybox_batch2.py          # 2차 1~3번(메뉴 독립·단독 표시·명함 규격 2종) 114개
+python3 scripts/verify_copybox_v4.py              # 명함 시안 확인·단가 회귀 95개
 ```
 
-`scripts/verify_copybox_v3.py` · `verify_copybox_v2.py` 는 탭 구조 이전(단일 견적 화면) 기준의 기록용 검증입니다.
+`scripts/verify_product_tabs.py` · `verify_copybox_v3.py` · `verify_copybox_v2.py` 는 구조 개편 이전 기준의 기록용 검증입니다.
 
 ## 구조 (3단 분리)
 
 ```
 copybox-app/
   src/
-    config/                  # ── 설정·규칙층 (가격/메뉴는 여기만 고치면 됩니다)
-      products.ts            #   상품 페이지 문구·탭 이름·해시 라우트 (새 상품 추가 지점)
+    products/                # ── 상품 모듈 (메뉴 하나 = 폴더 하나)
+      registry.ts            #   상품 등록부 — 새 메뉴는 여기에 한 줄 (탭·주소·푸터가 따라옴)
+      types.ts               #   ProductMeta · QuoteView · ProductPageProps 계약
+      draft-store.ts         #   탭을 오가도 상품별 옵션이 남는 보관소
+      shared/                #   상품과 무관한 공통 부품(견적 요약·주문 폼·접수증·모바일 바)
+      print/                 #   A4 출력·제본: config(설명) · quote(계산기) · OptionsPanel · PriceSection · Page
+      card/                  #   명함: config · quote · OptionsPanel(규격 2종) · PriceSection · Page
+    config/                  # ── 설정·규칙층 (가격은 여기만 고치면 됩니다)
       pricing.ts             #   A4 50/40 · 컬러 300/250 · 제본 3종 · 한도
-      delivery.ts            #   택배 4,000 + 포장 1,000 · 여유특가 10% · 영업일 계산 · 14일 파기
+      delivery.ts            #   택배 4,000 + 포장 1,000 · 명함 배송 3,000 · 여유특가 10% · 영업일 계산 · 14일 파기
       status.ts              #   주문 상태 5단계 · 입금 상태 · 결제 수단
-      business-card.ts       #   명함 90×50mm · 지류 3종 200매 15,000원
+      business-card.ts       #   명함 규격 2종(90×50·86×52) · 지류 5종 · 면·도수 4종 · 200매 단가
       store.ts               #   매장 정보(샘플) · 공지/배너 문구 · FAQ
       index.ts
     lib/
-      pricing.ts             #   설정값으로 견적 계산 (Quote)
+      quote.ts               #   주문에 박제하는 견적 기록 형식 (Quote)
       storage/               # ── 저장소 어댑터 (환경설정만으로 전환)
         types.ts             #   Customer/Order/PickupPhoto/OrderMessage/Review + CopyboxStore
         demo.ts              #   localStorage 시안 모드 (v2 → v3 자동 마이그레이션)
         supabase.ts          #   Supabase REST (R2 경로만 저장)
         index.ts             #   VITE_SUPABASE_* 유무로 demo ↔ supabase 선택
       order.ts / describe.ts / image.ts / auth.ts / format.ts / routing.ts
-    components/              # ── 화면층
-      ProductPage            #   상품 전용 페이지 조립(소개→견적→단가표→안내→주문)
-      ProductHero            #   상품별 히어로(소개 문구·가격 요약·3단계 안내·예시 목업)
-      Header / Uploader / OptionsCard / SummaryCard / PriceTable
-      EcoPromo               #   여유특가 배너 + 전용 안내 탭
+    components/              # ── 화면층 (상품과 무관한 화면)
+      Header                 #   상단 탭 — 상품 등록부 순서를 그대로 따름
+      Uploader               #   파일 올리기 (print/card 문구만 다름)
+      EcoPromo               #   여유특가 배너 + 전용 안내 탭 (A4 전용)
       NoticePopup            #   공지 팝업(오늘 하루 보지 않기)
-      OrderSection           #   주문 폼 → 결제 확인 → 접수증
       HistorySection         #   내 주문 이력(보관 사진·메시지·리뷰·탈퇴)
       Reviews                #   별점·후기·관리자 답글/숨김
       FaqSection / StoreInfo
@@ -87,17 +101,24 @@ copybox-app/
       PickupPhotos / OrderMessages / StatusBadge
     App.tsx                  # 해시 라우팅·상품 전환·손님 세션·관리자 데이터
   supabase/schema.sql        # 카피박스 전용 스키마 v3 (공부 체크 앱과 완전 분리)
-  scripts/verify_product_tabs.py # 상품 탭·페이지 검증 94개
+  scripts/verify_copybox_batch2.py # 2차 1~3번 검증 114개
+  scripts/verify_copybox_v4.py     # 명함 시안 확인·단가 회귀 95개
   scripts/preview_server.py      # dist 를 /copybox-app/ 으로 서빙하는 테스트 서버
 ```
 
-## 상품 페이지 추가하는 법
+## 새 메뉴(상품) 추가하는 법
 
 1. `src/config/pricing.ts` 의 `ProductKind` 에 새 상품 id 추가
-2. `src/config/products.ts` 의 `PRODUCT_PAGES` 에 탭 이름·소개 문구·3단계 안내·`route`(`#/poster` 등) 추가
-3. `src/components/ProductPage.tsx` 에서 그 상품의 옵션·단가표를 연결
+2. `src/products/<새 메뉴>/` 폴더에 이 다섯 파일을 만든다
+   - `config.ts` — 탭 이름·해시 주소·상품 설명(히어로 문구·특징·3단계)
+   - `quote.ts` — 그 메뉴만의 옵션 타입 · 기본값 · 자동 견적 계산기 (`Quote` + `QuoteView`)
+   - `OptionsPanel.tsx` — 옵션 화면
+   - `PriceSection.tsx` — 단가표
+   - `Page.tsx` — 위를 조립한 페이지 (공통 부품은 `products/shared/` 재사용)
+3. `src/products/registry.ts` 의 `PRODUCT_MODULES` 에 `{ meta, Page }` 한 줄 추가
 
-탭·해시 라우트·헤더·푸터가 `PRODUCT_ORDER` 를 따라 자동으로 늘어납니다.
+탭·해시 라우트·헤더·푸터·상품별 해시 주소가 등록부를 따라 자동으로 늘어나고,
+각 메뉴의 견적·설명은 그 폴더 안에서만 관리되어 다른 상품과 섞이지 않습니다.
 
 ## 저장소 전환 (시안 ↔ 운영)
 

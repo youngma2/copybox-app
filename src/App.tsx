@@ -1,19 +1,16 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import Header from './components/Header';
 import LoginModal from './components/LoginModal';
-import ProductPage from './components/ProductPage';
 import HistorySection from './components/HistorySection';
 import AdminSection from './components/AdminSection';
 import NoticePopup from './components/NoticePopup';
 import { PROVIDER_LABEL, type LoginProvider } from './lib/auth';
-import { won } from './lib/format';
 import { isValidPhone, type OrderFormValues } from './lib/order';
-import { DEFAULT_QUOTE_INPUT, calculateQuote, type QuoteInput } from './lib/pricing';
 import type { ProductKind } from './config/pricing';
-import { PRODUCT_PAGES } from './config/products';
 import { STORE } from './config/store';
-import type { PickupMethod } from './config/delivery';
 import { hashForView, isProductView, viewFromHash, type View } from './lib/routing';
+import { PRODUCT_MODULES, productMeta } from './products/registry';
+import type { ProductOrderDraft, ReorderSignal } from './products/types';
 import {
   STORE_MODE_LABEL,
   store,
@@ -25,9 +22,7 @@ import {
   type Review,
   type StatusHistory,
 } from './lib/storage';
-import type { UploadedFileMeta } from './components/Uploader';
 import type { CardProofLog, CardProofUploadInput } from './lib/storage/types';
-import { IconArrowRight } from './components/Icons';
 
 function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : '잠시 후 다시 시도해 주세요.';
@@ -35,11 +30,11 @@ function errorMessage(error: unknown): string {
 
 export default function App() {
   const [view, setView] = useState<View>(() => viewFromHash(window.location.hash));
-  const [options, setOptions] = useState<QuoteInput>(DEFAULT_QUOTE_INPUT);
-  const [files, setFiles] = useState<Record<ProductKind, UploadedFileMeta | null>>({ print: null, card: null });
+  const [receipts, setReceipts] = useState<Partial<Record<ProductKind, Order>>>({});
+  const [reorder, setReorder] = useState<ReorderSignal | null>(null);
+  const [ecoSignal, setEcoSignal] = useState(0);
   const [customer, setCustomer] = useState<Customer | null>(null);
   const [loginOpen, setLoginOpen] = useState(false);
-  const [receipt, setReceipt] = useState<Order | null>(null);
   const [toast, setToast] = useState<{ id: number; message: string } | null>(null);
   const [orders, setOrders] = useState<Order[]>([]);
   const [myReviews, setMyReviews] = useState<Review[]>([]);
@@ -52,14 +47,6 @@ export default function App() {
   const [busyProofOrderId, setBusyProofOrderId] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [busyOrderId, setBusyOrderId] = useState<string | null>(null);
-  const [reorderSource, setReorderSource] = useState<string | null>(null);
-
-  /** 지금 보고 있는 상품 (이력·관리자 화면에서는 마지막으로 보던 상품) */
-  const activeProduct: ProductKind = view === 'card' ? 'card' : view === 'print' ? 'print' : options.product;
-  const activeOptions = useMemo<QuoteInput>(() => ({ ...options, product: activeProduct }), [options, activeProduct]);
-  const quote = useMemo(() => calculateQuote(activeOptions), [activeOptions]);
-  const file = files[activeProduct];
-  const visibleReceipt = receipt && receipt.product === activeProduct ? receipt : null;
 
   const showToast = useCallback((message: string) => {
     setToast({ id: Date.now(), message });
@@ -159,16 +146,6 @@ export default function App() {
     };
   }, [showToast, refreshPublicReviews]);
 
-  function patchOptions(patch: Partial<QuoteInput>) {
-    setOptions((current) => ({ ...current, ...patch }));
-  }
-
-  function scrollTo(sectionId: string, delay = 80) {
-    window.setTimeout(() => {
-      document.getElementById(sectionId)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    }, delay);
-  }
-
   function handleNavigate(next: View) {
     setView(next);
     const hash = hashForView(next);
@@ -182,25 +159,10 @@ export default function App() {
     else if (view === 'history' && customer) void refreshHistory(customer.id);
   }, [view, customer, refreshAdmin, refreshHistory]);
 
-  function handleProductChange(product: ProductKind) {
-    if (view === product) {
-      scrollTo('quote', 0);
-      return;
-    }
-    setReceipt(null);
-    setReorderSource(null);
-    handleNavigate(product);
-    showToast(`${PRODUCT_PAGES[product].navLabel} 페이지로 이동했어요.`);
-  }
-
   function handleEcoQuote() {
-    // 여유 제작 특가는 A4 출력 전용입니다. 명함에서는 A4 페이지로 안내합니다.
-    const target: ProductKind = 'print';
-    if (view !== target) handleNavigate(target);
-    patchOptions({ deliverySpeed: 'eco' });
-    setReceipt(null);
-    showToast('🌿 여유 제작 특가를 선택했어요. 인쇄비 10%가 자동 할인됩니다.');
-    scrollTo('quote');
+    // 여유 제작 특가는 A4 출력 전용입니다. 명함 화면에서는 A4 페이지로 안내합니다.
+    if (view !== 'print') handleNavigate('print');
+    setEcoSignal((current) => current + 1);
   }
 
   function handleKakao() {
@@ -240,7 +202,7 @@ export default function App() {
     showToast('로그아웃되었습니다. 비회원으로도 견적을 낼 수 있어요.');
   }
 
-  async function handleOrder(values: OrderFormValues) {
+  async function handleOrder(values: OrderFormValues, draft: ProductOrderDraft) {
     let owner = customer;
     if (!owner) {
       owner = await store.ensureCustomer({
@@ -263,55 +225,28 @@ export default function App() {
     }
     const order = await store.createOrder({
       customerId: owner.id,
-      quote,
+      quote: draft.quote,
       customerRequest: values.notes,
-      pickup: activeOptions.pickup,
+      pickup: draft.quote.pickup,
       address: values.address,
-      file: file ? { name: file.name, size: file.size, pages: file.pages } : null,
+      file: draft.file ? { name: draft.file.name, size: draft.file.size, pages: draft.file.pages } : null,
       paymentMethod: values.paymentMethod,
     });
-    setReceipt(order);
-    setReorderSource(null);
+    setReceipts((current) => ({ ...current, [order.product]: order }));
     await refreshHistory(owner.id);
     await refreshPublicReviews();
     showToast(`주문이 접수됐어요 (${order.orderNumber}). 입금 확인 후 인쇄를 시작합니다.`);
   }
 
-  function handleReset() {
-    setReceipt(null);
-    setFileForProduct(activeProduct, null);
-    setOptions(DEFAULT_QUOTE_INPUT);
-    setReorderSource(null);
-    scrollTo('quote', 40);
+  function handleClearReceipt(product: ProductKind) {
+    setReceipts((current) => ({ ...current, [product]: undefined }));
   }
 
   function handleReorder(order: Order) {
-    setOptions({
-      product: order.product,
-      size: order.paperSize,
-      color: order.colorMode,
-      sides: order.sides,
-      pages: order.pages,
-      copies: order.copies,
-      binding: order.binding,
-      cardPaper: order.cardPaper ?? 'snow250',
-      cardPrint: order.cardPrint ?? 'single4',
-      cardInfo: order.cardInfo ?? DEFAULT_QUOTE_INPUT.cardInfo,
-      cardUnits: order.cardQty ? Math.max(1, Math.round(order.cardQty / 200)) : 1,
-      cardText: order.cardText ?? '',
-      pickup: order.pickup,
-      deliverySpeed: order.deliverySpeed,
-    });
-    setFileForProduct(order.product, null);
-    setReceipt(null);
-    setReorderSource(order.orderNumber);
+    setReceipts((current) => ({ ...current, [order.product]: undefined }));
+    setReorder({ order, token: Date.now() });
     handleNavigate(order.product);
     showToast(`${order.orderNumber} 옵션을 그대로 불러왔어요. 파일만 다시 올려 주세요.`);
-    scrollTo('quote', 140);
-  }
-
-  function setFileForProduct(product: ProductKind, next: UploadedFileMeta | null) {
-    setFiles((current) => ({ ...current, [product]: next }));
   }
 
   async function handleStatusChange(orderId: string, status: OrderStatus) {
@@ -467,18 +402,7 @@ export default function App() {
     }
   }
 
-  function handlePickupChange(pickup: PickupMethod) {
-    patchOptions({ pickup });
-  }
-
-  const showQuoteBar =
-    isProductView(view) &&
-    !visibleReceipt &&
-    (file !== null ||
-      options.pages > 1 ||
-      options.copies > 1 ||
-      options.binding !== 'none' ||
-      activeProduct === 'card');
+  const activeMeta = productMeta(isProductView(view) ? view : PRODUCT_MODULES[0].meta.id);
 
   return (
     <div className="flex min-h-screen w-full max-w-full flex-col overflow-x-hidden bg-paper">
@@ -491,34 +415,30 @@ export default function App() {
       />
 
       <main className="min-w-0 flex-1">
-        {isProductView(view) && (
-          <ProductPage
-            key={view}
-            product={view}
-            options={activeOptions}
-            quote={quote}
-            file={file}
-            pagesAuto={Boolean(file?.autoDetected)}
-            customer={customer}
-            receipt={visibleReceipt}
-            storeMode={storeMode}
-            reorderSource={reorderSource}
-            reviews={publicReviews}
-            onFileChange={(next) => setFileForProduct(view, next)}
-            onPagesChange={(pages) => patchOptions({ pages })}
-            onOptionsChange={patchOptions}
-            onProductChange={handleProductChange}
-            onPickupChange={handlePickupChange}
-            onLoginClick={() => setLoginOpen(true)}
-            onSubmit={handleOrder}
-            onReset={handleReset}
-            onViewHistory={() => handleNavigate('history')}
-            onEcoQuote={handleEcoQuote}
-            onKakao={handleKakao}
-            onSampleAction={showToast}
-            onDismissReorder={() => setReorderSource(null)}
-          />
-        )}
+        {isProductView(view) &&
+          (() => {
+            const module = PRODUCT_MODULES.find((row) => row.meta.id === view) ?? PRODUCT_MODULES[0];
+            const Page = module.Page;
+            return (
+              <Page
+                key={module.meta.id}
+                customer={customer}
+                receipt={receipts[module.meta.id] ?? null}
+                storeMode={storeMode}
+                reviews={publicReviews}
+                reorder={reorder}
+                ecoSignal={ecoSignal}
+                onLoginClick={() => setLoginOpen(true)}
+                onKakao={handleKakao}
+                onSampleAction={showToast}
+                onNotice={showToast}
+                onClearReceipt={() => handleClearReceipt(module.meta.id)}
+                onViewHistory={() => handleNavigate('history')}
+                onReorderConsumed={() => setReorder(null)}
+                onSubmit={handleOrder}
+              />
+            );
+          })()}
 
         {view === 'history' && (
           <HistorySection
@@ -530,7 +450,7 @@ export default function App() {
             onLoginClick={() => setLoginOpen(true)}
             onLogout={() => void handleLogout()}
             onReorder={handleReorder}
-            onNewOrder={() => handleNavigate('print')}
+            onNewOrder={() => handleNavigate(PRODUCT_MODULES[0].meta.id)}
             onDeleteAccount={handleDeleteAccount}
             onSaveReview={handleSaveReview}
             proofLogs={proofLogs}
@@ -590,16 +510,17 @@ export default function App() {
               <div>
                 <p className="font-bold text-white/80">상품</p>
                 <ul className="mt-2.5 space-y-1.5 text-white/50">
-                  <li>
-                    <button type="button" onClick={() => handleNavigate('print')} className="transition hover:text-white">
-                      {PRODUCT_PAGES.print.navLabel}
-                    </button>
-                  </li>
-                  <li>
-                    <button type="button" onClick={() => handleNavigate('card')} className="transition hover:text-white">
-                      {PRODUCT_PAGES.card.navLabel}
-                    </button>
-                  </li>
+                  {PRODUCT_MODULES.map((module) => (
+                    <li key={module.meta.id}>
+                      <button
+                        type="button"
+                        onClick={() => handleNavigate(module.meta.id)}
+                        className="transition hover:text-white"
+                      >
+                        {module.meta.navLabel}
+                      </button>
+                    </li>
+                  ))}
                   <li>
                     <button type="button" onClick={() => handleNavigate('history')} className="transition hover:text-white">
                       내 주문 이력
@@ -629,32 +550,13 @@ export default function App() {
                 ? '시안용 페이지입니다. 상호·주소·연락처·계좌는 샘플이며 실제 매장 정보로 교체해 주세요.'
                 : '카피박스 · 사업자 정보는 실제 매장 정보로 표시됩니다.'}
               <br />
-              {STORE_MODE_LABEL[storeMode]} · 인쇄 PDF는 출고·배송 완료 14일 뒤 파기 · 주민번호·카드번호 미수집
+              {STORE_MODE_LABEL[storeMode]} · 인쇄 PDF는 출고·배송 완료 14일 뒤 파기 · 주민번호·카드번호 미수집 ·{' '}
+              {activeMeta.navShort} 상품 탭 운영
             </p>
             <p className="shrink-0">© 2026 COPYBOX. All rights reserved.</p>
           </div>
         </div>
       </footer>
-
-      {/* 모바일 하단 고정 견적 바 */}
-      {showQuoteBar && (
-        <div className="fixed inset-x-0 bottom-0 z-30 border-t border-ink-100 bg-white/95 px-3 pb-[calc(0.7rem+env(safe-area-inset-bottom))] pt-2.5 backdrop-blur-md lg:hidden">
-          <div className="mx-auto flex max-w-6xl items-center justify-between gap-3">
-            <div className="min-w-0">
-              <p className="truncate text-[10px] font-medium text-ink-400">
-                {activeProduct === 'card'
-                  ? `총 예상 금액 · 명함 ${quote.cardQty}매`
-                  : `총 예상 금액 · ${quote.pages}페이지 × ${quote.copies}부`}
-              </p>
-              <p className="num text-[19px] font-extrabold leading-tight text-ink-900">{won(quote.total)}</p>
-            </div>
-            <button type="button" onClick={() => scrollTo('order', 0)} className="btn-primary shrink-0 !px-4 !py-3 !text-[13px]">
-              주문 접수
-              <IconArrowRight className="h-4 w-4" />
-            </button>
-          </div>
-        </div>
-      )}
 
       <NoticePopup onEcoQuote={handleEcoQuote} ecoAvailable={view !== 'card'} />
 
