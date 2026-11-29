@@ -10,6 +10,7 @@
 
 import type { ComponentType } from 'react';
 import type { ProductKind } from '../config/pricing';
+import type { PickupMethod } from '../config/delivery';
 import type { OrderFormValues } from '../lib/order';
 import type { Quote } from '../lib/quote';
 import type { Customer, Order, Review, StoreMode } from '../lib/storage/types';
@@ -71,6 +72,8 @@ export interface QuoteView {
   /** 명함 문구·정보처럼 상품에만 있는 추가 내용 */
   extras: { label: string; value: string }[];
   shipping: ShippingView;
+  /** 이 상품에서 고를 수 있는 수령 방법 — 명함은 ['delivery'] 하나뿐입니다. */
+  pickupOptions: PickupMethod[];
   /** 출고 안내 */
   lead: { headline: string; body: string };
   /** 파일이 없을 때 요약 카드 문구 */
@@ -102,8 +105,6 @@ export interface ProductPageProps {
   storeMode: StoreMode;
   reviews: Review[];
   reorder: ReorderSignal | null;
-  /** 공지 팝업의 '여유특가 바로 견적' 요청 (숫자가 바뀌면 반영) */
-  ecoSignal: number;
   onLoginClick: () => void;
   onKakao: () => void;
   onSampleAction: (message: string) => void;

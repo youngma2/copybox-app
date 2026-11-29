@@ -10,7 +10,17 @@ import type { Customer, Order, StoreMode } from '../../lib/storage/types';
 import { IconCheck } from '../../components/Icons';
 
 function hasCardInfo(info: CardInfo): boolean {
-  return Boolean(info.name || info.title || info.company || info.phone || info.email || info.address);
+  return Boolean(
+    info.name ||
+      info.title ||
+      info.company ||
+      info.industry ||
+      info.brandDescription ||
+      info.mood ||
+      info.phone ||
+      info.email ||
+      info.address,
+  );
 }
 
 /** 접수증 — 저장된 주문(Order) 기록만 그립니다. */
@@ -29,8 +39,15 @@ export default function ReceiptView({
 }) {
   const binding = BINDING_OPTIONS.find((option) => option.id === record.binding) ?? BINDING_OPTIONS[0];
   const isCard = record.product === 'card';
+  const isInk = record.product === 'ink';
+  const isEco = record.product === 'eco';
   const speed = deliverySpeedOption(record.deliverySpeed);
   const size = cardSizeOption(record.cardSize);
+  const productLine = isCard
+    ? `명함 ${cardSheetLabel(record.cardPaper)} · ${size.short} · ${cardPrintOption(record.cardPrint).label} · ${record.cardQty}매`
+    : isInk
+      ? `무한잉크 출력 A4 ${COLOR_LABEL[record.colorMode]} ${SIDES_LABEL[record.sides]} · ${record.pages}페이지 × ${record.copies}부`
+      : `${isEco ? '여유 제작 특가 · ' : ''}A4 흑백 ${SIDES_LABEL[record.sides]} · ${record.pages}페이지 × ${record.copies}부 · ${binding.label}`;
 
   return (
     <div data-testid="receipt" className="mx-auto max-w-[560px] animate-pop">
@@ -112,6 +129,9 @@ export default function ReceiptView({
                     <dd className="min-w-0 whitespace-pre-line break-words text-right font-medium text-ink-800">
                       {[
                         [record.cardInfo.name, record.cardInfo.title, record.cardInfo.company].filter(Boolean).join(' · '),
+                        record.cardInfo.industry ? `업종 ${record.cardInfo.industry}` : '',
+                        record.cardInfo.brandDescription ? `브랜드 설명 ${record.cardInfo.brandDescription}` : '',
+                        record.cardInfo.mood ? `원하는 분위기 ${record.cardInfo.mood}` : '',
                         record.cardInfo.phone,
                         record.cardInfo.email,
                         record.cardInfo.address,
@@ -152,17 +172,15 @@ export default function ReceiptView({
           </dl>
 
           <div className="mt-4 rounded-xl bg-ink-50/80 px-4 py-3.5">
-            <p className="break-words text-[11px] font-bold text-ink-600">
-              {isCard
-                ? `명함 ${cardSheetLabel(record.cardPaper)} · ${size.short} · ${cardPrintOption(record.cardPrint).label} · ${record.cardQty}매`
-                : `A4 ${COLOR_LABEL[record.colorMode]} ${SIDES_LABEL[record.sides]} · ${record.pages}페이지 × ${record.copies}부 · ${binding.label}`}
-            </p>
+            <p className="break-words text-[11px] font-bold text-ink-600">{productLine}</p>
             <div className="mt-2 space-y-1.5 text-[11px] text-ink-600">
               <div className="flex justify-between gap-3">
-                <span>{isCard ? '명함 인쇄' : `인쇄비 (${won(record.pageUnitPrice)}/페이지)`}</span>
+                <span>
+                  {isCard ? '명함 인쇄' : isInk ? `인쇄비 (${won(record.pageUnitPrice)}/페이지)` : `인쇄비 (${won(record.pageUnitPrice)}/페이지)`}
+                </span>
                 <span className="num font-semibold text-ink-800">{won(record.printCost)}</span>
               </div>
-              {!isCard && (
+              {!isCard && !isInk && (
                 <div className="flex justify-between gap-3">
                   <span>
                     {binding.label} 제본{binding.startingAt ? ' (1,500원~)' : ''} × {record.copies}부
@@ -176,9 +194,15 @@ export default function ReceiptView({
                   <span className="num font-semibold">-{won(record.discount)}</span>
                 </div>
               )}
-              {record.pickup === 'delivery' && (
+              {(record.pickup === 'delivery' || record.packagingFee > 0) && (
                 <div className="flex justify-between gap-3">
-                  <span>{isCard ? '배송비 (인쇄소 직배송)' : '택배비 · 포장재비'}</span>
+                  <span>
+                    {isCard
+                      ? '배송비 (인쇄소 직배송)'
+                      : record.pickup === 'delivery'
+                        ? '택배비 · 포장재비'
+                        : '포장재비 (방문 수령 박스)'}
+                  </span>
                   <span className="num font-semibold text-ink-800">
                     {won(record.shippingFee + record.packagingFee)}
                   </span>

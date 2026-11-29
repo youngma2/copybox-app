@@ -126,7 +126,7 @@ create table if not exists public.orders (
   shipping_fee      integer not null default 0 check (shipping_fee >= 0),
   packaging_fee     integer not null default 0 check (packaging_fee >= 0),
   total_price       integer not null check (total_price >= 0),
-  product           text not null default 'print' check (product in ('print', 'card')),
+  product           text not null default 'print' check (product in ('print', 'card', 'ink', 'eco')),
   card_paper        text check (card_paper in ('coating', 'noncoating', 'imported')),
   card_size         text check (card_size is null or card_size in ('standard', 'mini')),
   card_qty          integer check (card_qty is null or card_qty >= 200),
@@ -524,7 +524,7 @@ alter table public.orders
 
 alter table public.orders drop constraint if exists orders_product_check;
 alter table public.orders
-  add constraint orders_product_check check (product in ('print', 'card'));
+  add constraint orders_product_check check (product in ('print', 'card', 'ink', 'eco'));
 alter table public.orders drop constraint if exists orders_card_paper_check;
 alter table public.orders
   add constraint orders_card_paper_check

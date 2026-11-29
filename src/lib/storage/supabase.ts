@@ -20,7 +20,8 @@ import {
   type CardProofStatus,
   type CardSize,
 } from '../../config/business-card';
-import type { BindingId, ColorMode, Sides } from '../../config/pricing';
+import type { BindingId, ColorMode, ProductKind, Sides } from '../../config/pricing';
+import { isProductKind } from '../../config/pricing';
 import {
   StoreError,
   type CardProofLog,
@@ -221,7 +222,7 @@ function mapOrder(row: OrderRow): Order {
     orderNumber: row.order_number,
     customerId: row.customer_id,
     status: asOrderStatus(row.status),
-    product: row.product === 'card' ? 'card' : 'print',
+    product: (isProductKind(row.product) ? row.product : 'print') as ProductKind,
     paperSize: 'A4',
     colorMode: (row.color_mode === 'color' ? 'color' : 'mono') as ColorMode,
     sides: (row.sides === 'double' ? 'double' : 'single') as Sides,
@@ -460,8 +461,8 @@ const supabaseStore: CopyboxStore = {
         payment_status: 'awaiting_deposit',
         payment_method: input.paymentMethod,
         customer_request: input.customerRequest.trim() || null,
-        pickup: input.pickup,
-        address: input.pickup === 'delivery' ? input.address.trim() || null : null,
+        pickup: quote.pickup,
+        address: quote.pickup === 'delivery' ? input.address.trim() || null : null,
       }),
     });
     const row = orderRows[0];

@@ -9,7 +9,7 @@
 import { BINDING_OPTIONS, type BindingId, type BindingOption, type ColorMode, type PaperSize, type ProductKind, type Sides } from '../config/pricing';
 import type { CardInfo, CardPaper, CardPrintMode, CardSize } from '../config/business-card';
 import { EMPTY_CARD_INFO } from '../config/business-card';
-import type { DeliverySpeed, PickupMethod } from '../config/delivery';
+import type { DeliverySpeed, PickupMethod, PickupPackaging } from '../config/delivery';
 
 export interface Quote {
   product: ProductKind;
@@ -39,10 +39,12 @@ export interface Quote {
   discount: number;
   /** 택배비 (방문 수령 0원) */
   shippingFee: number;
-  /** 포장비 (방문 수령 0원 · 명함은 없음) */
+  /** 포장비 (방문 수령은 고른 박스값 · 명함은 없음) */
   packagingFee: number;
   shippingCost: number;
   pickup: PickupMethod;
+  /** 방문 수령 포장재 — box(박스 있음 +1,000원) / none(0원) */
+  pickupPackaging: PickupPackaging;
   deliverySpeed: DeliverySpeed;
   /** 예상 총액 (할인·배송비 반영) */
   total: number;
@@ -79,6 +81,7 @@ export const QUOTE_FALLBACK: Quote = {
   packagingFee: 0,
   shippingCost: 0,
   pickup: 'store',
+  pickupPackaging: 'none',
   deliverySpeed: 'normal',
   total: 0,
   sheetsPerCopy: 1,

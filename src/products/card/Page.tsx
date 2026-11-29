@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { won } from '../../lib/format';
 import { CARD_DUMMY, CARD_PAPER_OPTIONS, CARD_PROOF, cardPrintOption, cardSizeOption, cardUnitPrice } from '../../config/business-card';
-import type { PickupMethod } from '../../config/delivery';
 import type { OrderFormValues } from '../../lib/order';
 import Uploader, { type UploadedFileMeta } from '../../components/Uploader';
 import StoreInfo from '../../components/StoreInfo';
@@ -113,7 +112,6 @@ export default function CardProductPage({
       units: Math.max(1, Math.round((order.cardQty ?? 200) / 200)),
       text: order.cardText ?? '',
       info: order.cardInfo ?? DEFAULT_CARD_OPTIONS.info,
-      pickup: order.pickup,
     });
     setFile(null);
     setReorderSource(order.orderNumber);
@@ -125,7 +123,8 @@ export default function CardProductPage({
     setOptions((current) => ({ ...current, ...next }));
   }, []);
 
-  const changePickup = useCallback((pickup: PickupMethod) => patch({ pickup }), [patch]);
+  // 명함은 인쇄소 직배송만 가능합니다 (방문 수령 없음).
+  const noopPickup = useCallback(() => undefined, []);
 
   async function handleSubmit(values: OrderFormValues) {
     await onSubmit(values, {
@@ -159,7 +158,7 @@ export default function CardProductPage({
                 명함은 시안 확정 후 영업일 2~3일 출고입니다 (시안 확인 필수)
               </p>
               <p className="mt-0.5 break-words text-[11px] leading-relaxed text-ink-600">
-                주문 접수 → 시안 확인 요청 → 고객 [시안 확정(OK)] 후 인쇄·재단. A4 출력의 1~2일 출고와 다릅니다.
+                시안 확인 요청 → 고객 [시안 확정(OK)] 후 인쇄·재단. 시안 확인 전에는 인쇄가 시작되지 않습니다.
               </p>
               <p className="mt-1 break-words text-[11px] font-semibold text-amber-800">
                 ※ 시안 수정은 최대 2회까지 가능합니다 (2회 초과 수정 불가)
@@ -190,7 +189,7 @@ export default function CardProductPage({
             <CardOptionsPanel value={options} onChange={patch} />
           </div>
           <div className="min-w-0">
-            <SummaryPanel view={view} pickup={options.pickup} file={file} onOrder={() => scrollTo('order')} onChangePickup={changePickup} />
+            <SummaryPanel view={view} pickup="delivery" file={file} onOrder={() => scrollTo('order')} onChangePickup={noopPickup} />
           </div>
         </div>
       </section>
@@ -202,12 +201,12 @@ export default function CardProductPage({
 
       <OrderPanel
         view={view}
-        pickup={options.pickup}
+        pickup="delivery"
         file={file}
         customer={customer}
         receipt={receipt}
         storeMode={storeMode}
-        onPickupChange={changePickup}
+        onPickupChange={noopPickup}
         onLoginClick={onLoginClick}
         onSubmit={handleSubmit}
         onReset={handleReset}

@@ -1,8 +1,11 @@
+import { useState } from 'react';
 import { won } from '../../lib/format';
 import {
   CARD_DUMMY,
   CARD_MAX_UNITS,
   CARD_MIN_UNITS,
+  CARD_MOOD_CUSTOM,
+  CARD_MOOD_OPTIONS,
   CARD_NOTICE,
   CARD_OPEN_BADGE,
   CARD_PAPER_OPTIONS,
@@ -50,6 +53,7 @@ const CARD_INFO_FIELDS: { key: keyof CardInfo; label: string; placeholder: strin
   { key: 'name', label: '성함', placeholder: CARD_DUMMY.name, testId: 'card-info-name' },
   { key: 'title', label: '직함', placeholder: CARD_DUMMY.title, testId: 'card-info-title' },
   { key: 'company', label: '회사 · 상호', placeholder: CARD_DUMMY.company, testId: 'card-info-company' },
+  { key: 'industry', label: '업종', placeholder: CARD_DUMMY.industry, testId: 'card-info-industry' },
   { key: 'phone', label: '연락처', placeholder: CARD_DUMMY.phone, testId: 'card-info-phone' },
   { key: 'email', label: '이메일', placeholder: CARD_DUMMY.email, testId: 'card-info-email' },
   { key: 'address', label: '주소 (선택)', placeholder: CARD_DUMMY.address, testId: 'card-info-address' },
@@ -68,6 +72,10 @@ export default function CardOptionsPanel({
     label: option.label,
     sub: `200매 ${won(cardUnitPrice(value.paper, option.id))}`,
   }));
+
+  const presetMood = CARD_MOOD_OPTIONS.some((option) => option.label === value.info.mood) ? value.info.mood : '';
+  const [customMood, setCustomMood] = useState(() => Boolean(value.info.mood.trim()) && !presetMood);
+  const moodChoice = presetMood ? presetMood : customMood ? CARD_MOOD_CUSTOM : '';
 
   function patchCardInfo(patch: Partial<CardInfo>) {
     onChange({ info: { ...value.info, ...patch } });
@@ -93,7 +101,7 @@ export default function CardOptionsPanel({
       </div>
 
       <div className="space-y-5 px-4 py-5 sm:px-5 md:px-6 md:py-6">
-        {/* ③ 규격 — 성원애드피아 대표 2종 */}
+        {/* 규격 — 성원애드피아 대표 2종 */}
         <div>
           <div className="mb-2 flex flex-wrap items-center justify-between gap-1">
             <span className="text-[13px] font-bold text-ink-800">명함 규격</span>
@@ -180,7 +188,7 @@ export default function CardOptionsPanel({
         <div>
           <div className="mb-2 flex items-center justify-between">
             <span className="text-[13px] font-bold text-ink-800">인쇄 면 · 도수</span>
-            <span className="text-[10px] font-medium text-ink-400">{cardPrintOption(value.print).short}</span>
+            <span className="text-[10px] font-medium text-ink-400">단면 컬러 / 양면 컬러</span>
           </div>
           <Segmented
             label="인쇄 면·도수"
@@ -221,7 +229,7 @@ export default function CardOptionsPanel({
           </div>
           <div className="mt-2.5 grid gap-2.5 sm:grid-cols-2">
             {CARD_INFO_FIELDS.map((field) => (
-              <div key={field.key}>
+              <div key={field.key} className={field.key === 'address' ? 'sm:col-span-2' : undefined}>
                 <label htmlFor={`card-info-${field.key}`} className="mb-1 block text-[11px] font-semibold text-ink-700">
                   {field.label}
                 </label>
@@ -236,6 +244,67 @@ export default function CardOptionsPanel({
                 />
               </div>
             ))}
+          </div>
+
+          <div className="mt-2.5">
+            <label htmlFor="card-info-brand" className="mb-1 block text-[11px] font-semibold text-ink-700">
+              회사 · 브랜드 대략적인 설명
+            </label>
+            <textarea
+              id="card-info-brand"
+              data-testid="card-info-brand-description"
+              rows={2}
+              value={value.info.brandDescription}
+              onChange={(event) => patchCardInfo({ brandDescription: event.target.value })}
+              placeholder={`예) ${CARD_DUMMY.brandDescription}`}
+              className="field resize-none !py-2 !text-[12px]"
+            />
+          </div>
+
+          <div className="mt-2.5">
+            <label htmlFor="card-info-mood-select" className="mb-1 block text-[11px] font-semibold text-ink-700">
+              원하는 명함 분위기
+            </label>
+            <select
+              id="card-info-mood-select"
+              data-testid="card-info-mood"
+              value={moodChoice}
+              onChange={(event) => {
+                const choice = event.target.value;
+                if (choice === CARD_MOOD_CUSTOM) {
+                  setCustomMood(true);
+                  patchCardInfo({ mood: '' });
+                  return;
+                }
+                setCustomMood(false);
+                patchCardInfo({ mood: choice });
+              }}
+              className="field !py-2 !text-[12px]"
+            >
+              <option value="">분위기를 골라 주세요</option>
+              {CARD_MOOD_OPTIONS.map((option) => (
+                <option key={option.id} value={option.label}>
+                  {option.label}
+                </option>
+              ))}
+              <option value={CARD_MOOD_CUSTOM}>{CARD_MOOD_CUSTOM}</option>
+            </select>
+            {moodChoice && moodChoice !== CARD_MOOD_CUSTOM && (
+              <p className="mt-1 text-[10px] text-ink-400">
+                {CARD_MOOD_OPTIONS.find((option) => option.label === moodChoice)?.hint}
+              </p>
+            )}
+            {moodChoice === CARD_MOOD_CUSTOM && (
+              <input
+                id="card-info-mood-custom"
+                data-testid="card-info-mood-custom"
+                type="text"
+                value={value.info.mood}
+                onChange={(event) => patchCardInfo({ mood: event.target.value })}
+                placeholder="원하는 분위기를 직접 적어 주세요 (예: 한지 느낌의 은은한 베이지)"
+                className="field mt-1.5 !py-2 !text-[12px]"
+              />
+            )}
           </div>
           <p className="mt-2 text-[10px] leading-relaxed text-ink-400">
             비워 두셔도 됩니다. 예시 문구(홍길동 · 010-0000-0000 · hong@example.com)는 입력 예시일 뿐 저장되지 않습니다.
@@ -259,7 +328,7 @@ export default function CardOptionsPanel({
         </div>
 
         <div className="space-y-2 rounded-xl border border-sun/60 bg-sun/10 px-3 py-3 text-[11px] leading-relaxed text-ink-700">
-          <p className="font-bold text-ink-900">🕒 명함은 {CARD_PROOF.leadLabel}입니다. (A4 출력과 다릅니다)</p>
+          <p className="font-bold text-ink-900">🕒 명함은 {CARD_PROOF.leadLabel}입니다.</p>
           <p>
             주문 접수 → <strong className="font-semibold">시안 확인 요청</strong> → 고객{' '}
             <strong className="font-semibold">[시안 확정(OK)]</strong> 후 인쇄·재단이 시작됩니다. 시안 확인 전에는 인쇄가 진행되지 않습니다.
@@ -269,7 +338,8 @@ export default function CardOptionsPanel({
 
         <div className="grid gap-2 text-[11px] leading-relaxed text-ink-600 sm:grid-cols-2">
           <p className="rounded-lg bg-ink-50/80 px-3 py-2">
-            <strong className="font-semibold text-ink-800">방문 수령 0원</strong> · 택배는 배송비 {won(CARD_SHIPPING_FEE)} (인쇄소 직배송 · 포장재비 없음)
+            <strong className="font-semibold text-ink-800">인쇄소 직배송 {won(CARD_SHIPPING_FEE)}</strong> · 방문 수령 없이
+            배송비만 받습니다 (포장재비 없음)
           </p>
           <p className="rounded-lg bg-mint/5 px-3 py-2">
             <strong className="font-semibold text-mint">시안 확인</strong> · {CARD_PROOF.leadLabel} · 수정 최대{' '}

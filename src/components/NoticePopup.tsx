@@ -6,7 +6,7 @@ const DISMISS_KEY = 'copybox.notice.dismissUntil';
 
 interface NoticePopupProps {
   onEcoQuote: () => void;
-  /** 여유 제작 특가는 A4 출력 전용 — 명함 페이지에서는 안내하지 않습니다. */
+  /** 여유 제작 특가 탭에서는 안내 CTA를 숨깁니다. */
   ecoAvailable?: boolean;
 }
 
@@ -99,7 +99,7 @@ export default function NoticePopup({ onEcoQuote, ecoAvailable = true }: NoticeP
                 <p className="text-[13px] font-extrabold text-mint">{ANNOUNCEMENT.ecoTitle}</p>
                 <p className="mt-1 break-words text-[11.5px] leading-relaxed text-ink-600">{ANNOUNCEMENT.ecoBody}</p>
                 <p className="mt-1.5 text-[10px] leading-relaxed text-ink-400">
-                  배송 도착일이 아닌 출고(택배 접수 완료 · 방문수령 준비 완료) 기준입니다. A4 출력 전용 특가입니다.
+                  배송 도착일이 아닌 출고(택배 접수 완료 · 방문수령 준비 완료) 기준입니다.
                 </p>
               </div>
 
@@ -122,10 +122,11 @@ export default function NoticePopup({ onEcoQuote, ecoAvailable = true }: NoticeP
             </>
           ) : (
             <>
-              <div className="rounded-2xl border border-amber-200 bg-amber-50/70 px-4 py-3.5">
-                <p className="text-[13px] font-extrabold text-ink-900">명함은 시안 확정 후 인쇄합니다</p>
-                <p className="mt-1 break-words text-[11.5px] leading-relaxed text-ink-600">
-                  시안 확인 요청 → 고객 [시안 확정(OK)] → 인쇄·재단 후 영업일 2~3일 내 출고. 시안 수정은 최대 2회까지 가능합니다.
+              <div className="rounded-2xl border border-mint/30 bg-mint/5 px-4 py-3.5">
+                <p className="text-[13px] font-extrabold text-mint">{ANNOUNCEMENT.ecoTitle}</p>
+                <p className="mt-1 break-words text-[11.5px] leading-relaxed text-ink-600">{ANNOUNCEMENT.ecoBody}</p>
+                <p className="mt-1.5 text-[10px] leading-relaxed text-ink-400">
+                  지금 여유 제작 특가 페이지에 계십니다. 아래 견적에서 할인이 자동으로 적용됩니다.
                 </p>
               </div>
 

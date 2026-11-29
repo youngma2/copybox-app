@@ -2,33 +2,28 @@
  * 단가·제본·판형 설정 (설정·규칙층)
  *
  * 가격이나 메뉴를 바꿀 때는 이 파일만 고치면 됩니다.
- * 화면(components)과 저장소(lib/storage)는 이 값을 그대로 가져다 씁니다.
+ * 화면(products)과 저장소(lib/storage)는 이 값을 그대로 가져다 씁니다.
  *
  * - 판형: A4 한 가지
- * - A4 흑백: 단면 50원/페이지, 양면 40원/페이지 (할인 공식 없이 페이지당 정확한 단가)
- * - A4 컬러: 단면 300원/페이지, 양면 250원/페이지 (흑백이 기본 선택)
+ * - A4 출력: **흑백 전용** — 단면 50원/페이지, 양면 40원/페이지 (컬러 선택·컬러 단가 없음)
+ *   컬러 출력은 별도 상품인 `무한잉크 출력`(config/inkjet.ts)이 맡습니다.
  * - 제본: 없음(0원) / 스프링(1,500원~) / 와이어(1,500원~)
  *   스프링·와이어의 사이즈별 금액은 추후 확정하며, 견적에는 최소 금액(1,500원)을 적용합니다.
  */
 
 export type PaperSize = 'A4';
+/** 레거시 주문 기록 호환용 — A4 출력은 항상 'mono' 입니다. */
 export type ColorMode = 'mono' | 'color';
 export type Sides = 'single' | 'double';
 export type BindingId = 'none' | 'coil' | 'wire';
-/** 상품 종류 — A4 출력·제본 / 명함 */
-export type ProductKind = 'print' | 'card';
+/** 상품 종류 — A4 흑백 출력 / 명함 / 무한잉크 출력 / 여유 제작 특가 */
+export type ProductKind = 'print' | 'card' | 'ink' | 'eco';
 
 export const PAPER_SIZES: PaperSize[] = ['A4'];
 export const DEFAULT_SIZE: PaperSize = 'A4';
 
-/** 1페이지(1면)당 인쇄 단가 (원) */
-export const PAGE_UNIT_PRICE: Record<ColorMode, Record<Sides, number>> = {
-  mono: { single: 50, double: 40 },
-  color: { single: 300, double: 250 },
-};
-
-/** 단가표에서 강조하는 대표 단가 */
-export const A4_MONO_PRICE = PAGE_UNIT_PRICE.mono;
+/** A4 흑백 1페이지(1면)당 인쇄 단가 (원) — 흑백 전용 */
+export const A4_MONO_PRICE: Record<Sides, number> = { single: 50, double: 40 };
 
 export const MIN_PAGES = 1;
 export const MAX_PAGES = 2000;
@@ -62,16 +57,14 @@ export const COLOR_LABEL: Record<ColorMode, string> = { mono: '흑백', color: '
 export const SIDES_LABEL: Record<Sides, string> = { single: '단면', double: '양면' };
 
 export const PRODUCT_LABEL: Record<ProductKind, string> = {
-  print: 'A4 출력 · 제본',
+  print: 'A4 흑백 출력',
   card: '명함',
+  ink: '무한잉크 출력',
+  eco: '여유 제작 특가',
 };
 
 export function isBindingId(value: unknown): value is BindingId {
   return value === 'none' || value === 'coil' || value === 'wire';
-}
-
-export function isColorMode(value: unknown): value is ColorMode {
-  return value === 'mono' || value === 'color';
 }
 
 export function isSides(value: unknown): value is Sides {
@@ -79,7 +72,7 @@ export function isSides(value: unknown): value is Sides {
 }
 
 export function isProductKind(value: unknown): value is ProductKind {
-  return value === 'print' || value === 'card';
+  return value === 'print' || value === 'card' || value === 'ink' || value === 'eco';
 }
 
 export function bindingById(id: BindingId): BindingOption {
@@ -91,8 +84,7 @@ export function clamp(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, Math.floor(value)));
 }
 
-/** 현재 규격·색상·인쇄면 기준 1페이지(1면) 단가 */
-export function unitPagePrice(size: PaperSize, color: ColorMode, sides: Sides): number {
-  void size;
-  return PAGE_UNIT_PRICE[color][sides];
+/** A4 흑백 1페이지(1면) 단가 */
+export function a4MonoUnitPrice(sides: Sides): number {
+  return A4_MONO_PRICE[sides];
 }

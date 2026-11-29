@@ -2,8 +2,9 @@
  * 명함 자동 견적 계산기 (이 메뉴 전용)
  *
  * 판매가 = 지류 기준가(단면 4도) + 면·도수 차액 (200매 1묶음)
+ * 인쇄 = 단면 컬러 / 양면 컬러 두 가지만
  * 규격 = 90×50mm(표준) / 86×52mm(카드형) — 규격에 따른 추가 금액 없음(임시 단가)
- * 배송 = 인쇄소 직배송 3,000원 (포장재비 없음) / 방문 수령 0원
+ * 배송 = 인쇄소 직배송 3,000원 (포장재비 없음 · 방문 수령 없음)
  * 출고 = 시안 확정 후 영업일 2~3일 (여유특가 할인 없음)
  */
 
@@ -24,7 +25,7 @@ import {
   type CardPrintMode,
   type CardSize,
 } from '../../config/business-card';
-import { CARD_SHIPPING_FEE, cardDueShipDate, shippingFeesFor, type PickupMethod } from '../../config/delivery';
+import { CARD_SHIPPING_FEE, cardDueShipDate, shippingFeesFor } from '../../config/delivery';
 import { makeQuote, type Quote } from '../../lib/quote';
 import type { QuoteView } from '../types';
 import { CARD_NAME, CARD_ORDER_TITLE } from './config';
@@ -37,7 +38,6 @@ export interface CardOptions {
   units: number;
   text: string;
   info: CardInfo;
-  pickup: PickupMethod;
 }
 
 export const DEFAULT_CARD_OPTIONS: CardOptions = {
@@ -47,7 +47,6 @@ export const DEFAULT_CARD_OPTIONS: CardOptions = {
   units: 1,
   text: '',
   info: EMPTY_CARD_INFO,
-  pickup: 'store',
 };
 
 export interface CardQuote {
@@ -71,7 +70,7 @@ export function calculateCardQuote(options: CardOptions, now: Date = new Date())
   const unitPrice = cardUnitPrice(options.paper, options.print);
   const printCost = unitPrice * units;
   const qty = units * CARD_SHEETS_PER_UNIT;
-  const fees = shippingFeesFor('card', options.pickup);
+  const fees = shippingFeesFor('card', 'delivery');
   const due = cardDueShipDate(now, CARD_PROOF.leadBusinessDays);
   const total = printCost + fees.total;
   const paperName = cardSheetLabel(options.paper);
@@ -97,7 +96,8 @@ export function calculateCardQuote(options: CardOptions, now: Date = new Date())
     shippingFee: fees.shippingFee,
     packagingFee: fees.packagingFee,
     shippingCost: fees.total,
-    pickup: options.pickup,
+    pickup: 'delivery',
+    pickupPackaging: 'none',
     deliverySpeed: 'normal',
     total,
     sheetsPerCopy: CARD_SHEETS_PER_UNIT,
@@ -106,6 +106,7 @@ export function calculateCardQuote(options: CardOptions, now: Date = new Date())
   });
 
   const infoLine = cardInfoLine(options.info);
+  const mood = options.info.mood.trim();
   const view: QuoteView = {
     product: 'card',
     productName: CARD_NAME,
@@ -128,6 +129,11 @@ export function calculateCardQuote(options: CardOptions, now: Date = new Date())
     extras: [
       ...(options.text.trim() ? [{ label: '명함 문구', value: options.text.trim() }] : []),
       ...(infoLine ? [{ label: '명함 정보', value: infoLine }] : []),
+      ...(options.info.industry.trim() ? [{ label: '업종', value: options.info.industry.trim() }] : []),
+      ...(options.info.brandDescription.trim()
+        ? [{ label: '회사/브랜드 설명', value: options.info.brandDescription.trim() }]
+        : []),
+      ...(mood ? [{ label: '원하는 명함 분위기', value: mood }] : []),
     ],
     shipping: {
       deliveryLabel: '배송비 (인쇄소 직배송)',
@@ -138,14 +144,15 @@ export function calculateCardQuote(options: CardOptions, now: Date = new Date())
       chip: `배송비 ${won(CARD_SHIPPING_FEE)}`,
       deliveryNote: '명함은 인쇄소 직배송이라 배송비 3,000원만 받습니다 (포장재비 없음) · 제주·도서산간은 별도 · 퀵은 착불',
       summaryNote: '명함은 포장재비 없이 배송비만 받습니다 · 제주·도서산간은 별도 · 퀵은 착불',
-      storeNote: '방문 수령은 배송비 0원 · 택배 선택 시 3,000원 추가',
+      storeNote: '명함은 인쇄소 직배송만 가능합니다 (방문 수령 없음)',
     },
+    pickupOptions: ['delivery'],
     lead: {
       headline: `${CARD_PROOF.leadShort} · 시안 확인 필수`,
       body: `시안 확인 요청 → 시안 확정(OK) 후 인쇄·재단을 시작합니다. (수정 최대 ${CARD_PROOF.maxRevisions}회)`,
     },
     fileHint: `명함은 문구만 남겨 주셔도 시안을 만들어 드려요. 지금은 ${qty}매 기준입니다.`,
-    notesPlaceholder: '예: 문구는 위에 적었어요. 로고 파일이 있는데 카톡으로 보내도 될까요?',
+    notesPlaceholder: '예: 로고 파일이 있는데 카톡으로 보내도 될까요? / 업종에 맞는 색을 추천해 주세요.',
     emailHint: '명함 시안 확인 요청을 메일로도 보내 드립니다. 비워 두시면 주문 이력·연락처로 안내합니다.',
     steps: [
       '결제 완료 → 사장님 주문 목록에 표시',

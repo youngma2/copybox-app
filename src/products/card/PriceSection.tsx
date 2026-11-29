@@ -14,7 +14,7 @@ import {
   cardUnitPrice,
   type CardPrintMode,
 } from '../../config/business-card';
-import { CARD_SHIPPING_FEE, SHIPPING_EXTRA_NOTE } from '../../config/delivery';
+import { CARD_SHIPPING_FEE, CARD_SHIPPING_NOTE, SHIPPING_EXTRA_NOTE } from '../../config/delivery';
 
 /** 명함 지류 샘플 사진 슬롯 */
 function PaperThumb({ photo }: { photo: string | null }) {
@@ -190,13 +190,13 @@ export default function CardPriceSection() {
         <div className="card min-w-0 p-4 sm:p-5" data-testid="shipping-table">
           <div className="flex items-center justify-between gap-2">
             <h3 className="text-[14px] font-bold text-ink-900">배송비</h3>
-            <span className="rounded-full bg-ink-50 px-2 py-0.5 text-[10px] font-bold text-ink-500">방문 수령 0원</span>
+            <span className="rounded-full bg-ink-50 px-2 py-0.5 text-[10px] font-bold text-ink-500">인쇄소 직배송</span>
           </div>
           <ul className="mt-3 space-y-2 text-[12px]">
             <li className="flex items-center justify-between gap-2">
               <span className="min-w-0 text-ink-600">
                 배송비
-                <span className="block text-[10px] text-ink-400">인쇄소 직배송 · 포장재비 없음</span>
+                <span className="block text-[10px] text-ink-400">인쇄소 직배송 · 포장재비 없음 · 방문 수령 없음</span>
               </span>
               <span className="num shrink-0 font-semibold text-ink-900">{won(CARD_SHIPPING_FEE)}</span>
             </li>
@@ -208,6 +208,7 @@ export default function CardPriceSection() {
             </li>
           </ul>
           <p className="mt-2.5 break-words text-[10px] leading-relaxed text-ink-400">{SHIPPING_EXTRA_NOTE} 퀵은 착불입니다.</p>
+          <p className="mt-1 break-words text-[10px] leading-relaxed text-ink-400">{CARD_SHIPPING_NOTE}</p>
         </div>
 
         <div className="card min-w-0 p-4 sm:p-5">

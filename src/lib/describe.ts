@@ -22,17 +22,30 @@ export function bindingLabel(id: OrderOptionFields['binding']): string {
   return BINDING_OPTIONS.find((option) => option.id === id)?.label ?? '제본 없음';
 }
 
-/** "A4 · 흑백 · 단면 · 3페이지 × 1부 · 스프링" / "명함 스노우지 250g · 단면 4도(컬러) · 90×50mm · 200매" */
+/** "A4 흑백 · 단면 · 3페이지 × 1부 · 스프링" / "무한잉크 A4 컬러 단면 · …" / "명함 …" */
 export function describeOrderOptions(order: OrderOptionFields): string {
   if (order.product === 'card') {
     return `명함 ${cardSheetLabel(order.cardPaper)} · ${cardPrintOption(order.cardPrint).label} · ${
       cardSizeOption(order.cardSize).short
     } · ${order.cardQty ?? 200}매`;
   }
+  if (order.product === 'ink') {
+    return [
+      `무한잉크 A4 ${COLOR_LABEL[order.colorMode]} ${SIDES_LABEL[order.sides]}`,
+      `${order.pages}페이지 × ${order.copies}부`,
+    ].join(' · ');
+  }
+  if (order.product === 'eco') {
+    return [
+      '여유 제작 특가',
+      `A4 흑백 ${SIDES_LABEL[order.sides]}`,
+      `${order.pages}페이지 × ${order.copies}부`,
+      bindingLabel(order.binding),
+    ].join(' · ');
+  }
   return [
-    order.paperSize,
-    COLOR_LABEL[order.colorMode],
-    SIDES_LABEL[order.sides],
+    'A4 흑백',
+    `${SIDES_LABEL[order.sides]}`,
     `${order.pages}페이지 × ${order.copies}부`,
     bindingLabel(order.binding),
   ].join(' · ');

@@ -18,8 +18,8 @@ import { clamp } from './pricing';
 /** 지류 id — 제지사 품명 기준 */
 export type CardPaper = 'snow250' | 'snow300' | 'banu250' | 'arte310' | 'randevu240';
 
-/** 인쇄 면·도수 — 성원애드피아 명함 옵션 기준 */
-export type CardPrintMode = 'single1' | 'single4' | 'double1' | 'double4';
+/** 인쇄 면·도수 — 컬러 2종만 (단면 컬러 / 양면 컬러) */
+export type CardPrintMode = 'single4' | 'double4';
 
 /** 명함 재단 규격 — 성원애드피아 대표 2종만 제공합니다. */
 export type CardSize = 'standard' | 'mini';
@@ -32,6 +32,12 @@ export interface CardInfo {
   name: string;
   title: string;
   company: string;
+  /** 업종 — 시안 방향을 잡을 때 씁니다 */
+  industry: string;
+  /** 회사·브랜드에 대한 대략적인 설명 */
+  brandDescription: string;
+  /** 원하는 명함 분위기 (드롭박스 5종 또는 직접 입력) */
+  mood: string;
   phone: string;
   email: string;
   address: string;
@@ -42,6 +48,9 @@ export const CARD_DUMMY: CardInfo = {
   name: '홍길동',
   title: '대표',
   company: '카피박스',
+  industry: '인쇄·복사',
+  brandDescription: '일산에서 복사·출력·제본을 하는 동네 인쇄소',
+  mood: '깔끔·정돈된 분위기',
   phone: '010-0000-0000',
   email: 'hong@example.com',
   address: '경기도 고양시 일산동구 중앙로 1234',
@@ -51,10 +60,26 @@ export const EMPTY_CARD_INFO: CardInfo = {
   name: '',
   title: '',
   company: '',
+  industry: '',
+  brandDescription: '',
+  mood: '',
   phone: '',
   email: '',
   address: '',
 };
+
+/** 원하는 명함 분위기 — 드롭박스 5종 + 직접 입력 */
+export const CARD_MOOD_OPTIONS: { id: string; label: string; hint: string }[] = [
+  { id: 'clean', label: '깔끔·정돈된 분위기', hint: '정보가 가지런하고 여백이 넉넉한 명함' },
+  { id: 'calm', label: '차분·신뢰감 있는 분위기', hint: '짙은 색과 단정한 글씨로 믿음을 주는 명함' },
+  { id: 'warm', label: '따뜻·친근한 분위기', hint: '부드러운 색과 둥근 느낌으로 편안한 명함' },
+  { id: 'premium', label: '고급·모던한 분위기', hint: '여백과 굵은 제목으로 고급스러운 명함' },
+  { id: 'bold', label: '화려·개성 있는 분위기', hint: '강한 색·큰 로고로 눈에 띄는 명함' },
+];
+export const CARD_MOOD_CUSTOM = '직접 입력';
+export function moodLabel(id: string): string {
+  return CARD_MOOD_OPTIONS.find((option) => option.id === id)?.label ?? id;
+}
 
 export interface CardSizeOption {
   id: CardSize;
@@ -214,42 +239,25 @@ export interface CardPrintOption {
   note: string;
 }
 
+/** 인쇄 옵션은 컬러 2종만 — 단면 컬러 / 양면 컬러 */
 export const CARD_PRINT_OPTIONS: CardPrintOption[] = [
   {
-    id: 'single1',
-    label: '단면 1도(흑백)',
-    short: '단면 흑백',
-    sides: 'single',
-    colors: 1,
-    priceDelta: -4000,
-    note: '한 면을 검정 한 가지 색으로 인쇄합니다.',
-  },
-  {
     id: 'single4',
-    label: '단면 4도(컬러)',
+    label: '단면 컬러',
     short: '단면 컬러',
     sides: 'single',
     colors: 4,
     priceDelta: 0,
-    note: '한 면을 CMYK 4도 컬러로 인쇄합니다.',
-  },
-  {
-    id: 'double1',
-    label: '양면 1도(흑백)',
-    short: '양면 흑백',
-    sides: 'double',
-    colors: 1,
-    priceDelta: 2000,
-    note: '앞뒤 모두 검정 한 가지 색으로 인쇄합니다.',
+    note: '한 면만 CMYK 4도 컬러로 인쇄합니다. 가장 많이 고르는 기본형입니다.',
   },
   {
     id: 'double4',
-    label: '양면 4도(컬러)',
+    label: '양면 컬러',
     short: '양면 컬러',
     sides: 'double',
     colors: 4,
     priceDelta: 6000,
-    note: '앞뒤 모두 CMYK 4도 컬러로 인쇄합니다.',
+    note: '앞뒤 모두 CMYK 4도 컬러로 인쇄합니다. 뒷면에 안내·계좌를 넣을 때 좋습니다.',
   },
 ];
 
@@ -286,7 +294,7 @@ export const CARD_PROOF_STATUS_TONE: Record<CardProofStatus, string> = {
 
 export const CARD_OPEN_BADGE = '오픈 특가';
 export const CARD_NOTICE =
-  '지류·규격·수량·인쇄 면을 고르면 금액이 바로 계산됩니다. 200매 기준 임시 단가이며, 지류·수량에 따라 추후 조정될 수 있습니다.';
+  '지류·규격·수량·인쇄 면을 고르면 금액이 바로 계산됩니다. 인쇄는 단면 컬러·양면 컬러 두 가지입니다. 200매 기준 임시 단가이며, 지류·수량에 따라 추후 조정될 수 있습니다.';
 export const CARD_SIZE_NOTICE =
   '규격은 성원애드피아 대표 2종(90×50 표준 · 86×52 카드형)만 제공합니다. 규격에 따른 추가 금액은 없습니다(임시 단가).';
 
@@ -299,7 +307,7 @@ export function isCardPaper(value: unknown): value is CardPaper {
 }
 
 export function cardPrintOption(id: CardPrintMode | string | null | undefined): CardPrintOption {
-  return CARD_PRINT_OPTIONS.find((option) => option.id === id) ?? CARD_PRINT_OPTIONS[1];
+  return CARD_PRINT_OPTIONS.find((option) => option.id === id) ?? CARD_PRINT_OPTIONS[0];
 }
 
 export function isCardPrintMode(value: unknown): value is CardPrintMode {

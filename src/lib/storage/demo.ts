@@ -24,9 +24,10 @@ import {
   type CardPrintMode,
   type CardProofStatus,
 } from '../../config/business-card';
-import { BINDING_OPTIONS } from '../../config/pricing';
+import { BINDING_OPTIONS, isProductKind } from '../../config/pricing';
 import type { Quote } from '../quote';
 import { calculatePrintQuote } from '../../products/print/quote';
+import { calculateEcoQuote } from '../../products/eco/quote';
 import { calculateCardQuote } from '../../products/card/quote';
 import {
   StoreError,
@@ -138,7 +139,7 @@ function migrateOrder(raw: Partial<Order> & Record<string, unknown>): Order {
   const bindingCost = bindingOption.price * Number(raw.copies ?? 1);
   const status = (raw.status as OrderStatus) ?? 'received';
   const shippedAt = ['shipped', 'delivered'].includes(status) ? new Date(createdAt) : null;
-  const product = (raw.product as Order['product']) ?? 'print';
+  const product = isProductKind(raw.product) ? raw.product : 'print';
   const paper = isCardPaper(raw.cardPaper) ? (raw.cardPaper as CardPaper) : null;
   const cardPrint = isCardPrintMode(raw.cardPrint) ? (raw.cardPrint as CardPrintMode) : null;
   const order: Order = {
@@ -302,8 +303,8 @@ function buildOrder(
     paymentMethod: input.paymentMethod,
     paymentConfirmedAt: null,
     customerRequest: input.customerRequest.trim() ? input.customerRequest.trim() : null,
-    pickup: input.pickup,
-    address: input.pickup === 'delivery' ? input.address.trim() || null : null,
+    pickup: quote.pickup,
+    address: quote.pickup === 'delivery' ? input.address.trim() || null : null,
     pdfPurgeAt: null,
     createdAt,
     updatedAt: createdAt,
@@ -366,6 +367,9 @@ function normalizeCardInfo(info: CardInfo | null | undefined): CardInfo | null {
     name: info.name?.trim() ?? '',
     title: info.title?.trim() ?? '',
     company: info.company?.trim() ?? '',
+    industry: info.industry?.trim() ?? '',
+    brandDescription: info.brandDescription?.trim() ?? '',
+    mood: info.mood?.trim() ?? '',
     phone: info.phone?.trim() ?? '',
     email: info.email?.trim() ?? '',
     address: info.address?.trim() ?? '',
@@ -373,12 +377,15 @@ function normalizeCardInfo(info: CardInfo | null | undefined): CardInfo | null {
   return Object.values(trimmed).some(Boolean) ? trimmed : null;
 }
 
-/** "성함 홍길동 · 직함 대표 · 회사 카피박스 · 연락처 010-0000-0000 …" */
+/** "성함 홍길동 · 직함 대표 · 회사 카피박스 · 업종 인쇄 …" */
 function formatCardInfo(info: CardInfo): string {
   return [
     info.name ? `성함 ${info.name}` : null,
     info.title ? `직함 ${info.title}` : null,
     info.company ? `회사 ${info.company}` : null,
+    info.industry ? `업종 ${info.industry}` : null,
+    info.brandDescription ? `브랜드 설명 ${info.brandDescription}` : null,
+    info.mood ? `원하는 분위기 ${info.mood}` : null,
     info.phone ? `연락처 ${info.phone}` : null,
     info.email ? `이메일 ${info.email}` : null,
     info.address ? `주소 ${info.address}` : null,
@@ -452,13 +459,14 @@ function updateDemoStatus(db: DemoDb, orderId: string, status: OrderStatus): voi
 /* ------------------------------------------------------------------ */
 
 interface SeedQuoteInput {
-  product: 'print' | 'card';
+  product: 'print' | 'eco' | 'card';
   size: Order['paperSize'];
   color: Order['colorMode'];
   sides: Order['sides'];
   pages: number;
   copies: number;
   binding: Order['binding'];
+  packaging: 'box' | 'none';
   cardPaper: CardPaper;
   cardPrint: CardPrintMode;
   cardUnits: number;
@@ -478,7 +486,20 @@ function seedQuote(input: SeedQuoteInput, at: Date): Quote {
         units: input.cardUnits,
         text: input.cardText,
         info: input.cardInfo,
+      },
+      at,
+    ).record;
+  }
+  if (input.product === 'eco') {
+    return calculateEcoQuote(
+      {
+        size: input.size,
+        sides: input.sides,
+        pages: input.pages,
+        copies: input.copies,
+        binding: input.binding,
         pickup: input.pickup,
+        packaging: input.packaging,
       },
       at,
     ).record;
@@ -486,13 +507,12 @@ function seedQuote(input: SeedQuoteInput, at: Date): Quote {
   return calculatePrintQuote(
     {
       size: input.size,
-      color: input.color,
       sides: input.sides,
       pages: input.pages,
       copies: input.copies,
       binding: input.binding,
       pickup: input.pickup,
-      speed: input.deliverySpeed,
+      packaging: input.packaging,
     },
     at,
   ).record;
@@ -955,6 +975,7 @@ const demoStore: CopyboxStore = {
           pages: 24,
           copies: 2,
           binding: 'coil',
+          packaging: 'box',
           cardPaper: 'snow250',
           cardPrint: 'single4',
           cardUnits: 1,
@@ -981,6 +1002,7 @@ const demoStore: CopyboxStore = {
           pages: 18,
           copies: 1,
           binding: 'none',
+          packaging: 'none',
           cardPaper: 'snow250',
           cardPrint: 'single4',
           cardUnits: 1,
@@ -1001,13 +1023,14 @@ const demoStore: CopyboxStore = {
         status: 'shipped',
         payment: 'confirmed',
         quoteInput: {
-          product: 'print',
+          product: 'eco',
           size: 'A4',
           color: 'mono',
           sides: 'double',
           pages: 62,
           copies: 3,
           binding: 'wire',
+          packaging: 'none',
           cardPaper: 'snow250',
           cardPrint: 'single4',
           cardUnits: 1,
@@ -1035,6 +1058,7 @@ const demoStore: CopyboxStore = {
           pages: 1,
           copies: 1,
           binding: 'none',
+          packaging: 'none',
           cardPaper: 'banu250',
           cardPrint: 'double4',
           cardUnits: 1,
@@ -1042,12 +1066,15 @@ const demoStore: CopyboxStore = {
             name: '박지훈',
             title: '실장',
             company: '한결설계',
+            industry: '건축 설계',
+            brandDescription: '주거·상가 설계를 하는 5인 규모 설계사무소',
+            mood: '차분·신뢰감 있는 분위기',
             phone: '010-4567-8901',
             email: 'jihoon@example.com',
             address: '경기도 고양시 일산동구 중앙로 100',
           },
           cardText: '앞면은 회사 로고와 이름, 뒷면은 계좌와 연락처를 넣고 싶어요.',
-          pickup: 'store',
+          pickup: 'delivery',
           deliverySpeed: 'normal',
         },
         file: null,
@@ -1061,13 +1088,14 @@ const demoStore: CopyboxStore = {
         status: 'done',
         payment: 'confirmed',
         quoteInput: {
-          product: 'print',
+          product: 'eco',
           size: 'A4',
           color: 'mono',
           sides: 'double',
           pages: 60,
           copies: 1,
           binding: 'coil',
+          packaging: 'box',
           cardPaper: 'snow250',
           cardPrint: 'single4',
           cardUnits: 1,

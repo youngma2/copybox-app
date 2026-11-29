@@ -32,7 +32,6 @@ export default function App() {
   const [view, setView] = useState<View>(() => viewFromHash(window.location.hash));
   const [receipts, setReceipts] = useState<Partial<Record<ProductKind, Order>>>({});
   const [reorder, setReorder] = useState<ReorderSignal | null>(null);
-  const [ecoSignal, setEcoSignal] = useState(0);
   const [customer, setCustomer] = useState<Customer | null>(null);
   const [loginOpen, setLoginOpen] = useState(false);
   const [toast, setToast] = useState<{ id: number; message: string } | null>(null);
@@ -160,9 +159,8 @@ export default function App() {
   }, [view, customer, refreshAdmin, refreshHistory]);
 
   function handleEcoQuote() {
-    // 여유 제작 특가는 A4 출력 전용입니다. 명함 화면에서는 A4 페이지로 안내합니다.
-    if (view !== 'print') handleNavigate('print');
-    setEcoSignal((current) => current + 1);
+    // 여유 제작 특가는 별도 상품 탭입니다. 버튼을 누르면 그 상품 견적으로 이동합니다.
+    if (view !== 'eco') handleNavigate('eco');
   }
 
   function handleKakao() {
@@ -427,7 +425,6 @@ export default function App() {
                 storeMode={storeMode}
                 reviews={publicReviews}
                 reorder={reorder}
-                ecoSignal={ecoSignal}
                 onLoginClick={() => setLoginOpen(true)}
                 onKakao={handleKakao}
                 onSampleAction={showToast}
@@ -558,7 +555,7 @@ export default function App() {
         </div>
       </footer>
 
-      <NoticePopup onEcoQuote={handleEcoQuote} ecoAvailable={view !== 'card'} />
+      <NoticePopup onEcoQuote={handleEcoQuote} ecoAvailable={view !== 'eco'} />
 
       <LoginModal
         open={loginOpen}

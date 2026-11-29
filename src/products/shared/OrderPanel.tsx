@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { PROVIDER_LABEL } from '../../lib/auth';
 import { won } from '../../lib/format';
 import { PICKUP_LABEL, type PickupMethod } from '../../config/delivery';
@@ -18,6 +18,8 @@ interface OrderPanelProps {
   receipt: Order | null;
   storeMode: StoreMode;
   onPickupChange: (pickup: PickupMethod) => void;
+  /** 방문 수령일 때 수령 방법 아래에 그릴 상품 전용 입력(포장재 드롭박스) */
+  pickupExtra?: ReactNode;
   onLoginClick: () => void;
   onSubmit: (values: OrderFormValues) => Promise<void>;
   onReset: () => void;
@@ -35,6 +37,7 @@ export default function OrderPanel({
   receipt,
   storeMode,
   onPickupChange,
+  pickupExtra,
   onLoginClick,
   onSubmit,
   onReset,
@@ -227,8 +230,8 @@ export default function OrderPanel({
                   <legend className="mb-1.5 text-[13px] font-bold text-ink-800">
                     수령 방법 <span className="text-brand-600">*</span>
                   </legend>
-                  <div className="grid grid-cols-2 gap-2">
-                    {(['store', 'delivery'] as PickupMethod[]).map((method) => {
+                  <div className={`grid gap-2 ${view.pickupOptions.length > 1 ? 'grid-cols-2' : 'grid-cols-1'}`}>
+                    {view.pickupOptions.map((method) => {
                       const selected = pickup === method;
                       return (
                         <button
@@ -252,16 +255,18 @@ export default function OrderPanel({
                           </span>
                           <span className="min-w-0">
                             <span className={`block truncate text-[13px] font-bold ${selected ? 'text-brand-700' : 'text-ink-900'}`}>
-                              {method === 'store' ? '매장 방문 (0원)' : '택배 · 퀵'}
+                              {method === 'store' ? '매장 방문 (배송비 0원)' : '택배 · 퀵'}
                             </span>
                             <span className="block truncate text-[10px] text-ink-400">
-                              {method === 'store' ? '준비 완료 후 방문' : view.shipping.chip}
+                              {method === 'store' ? '박스 선택 시 포장재비 +1,000원' : view.shipping.chip}
                             </span>
                           </span>
                         </button>
                       );
                     })}
                   </div>
+                  {/* 명함처럼 직배송만 있는 상품은 방문 수령 없이 배송지만 받습니다. */}
+                  {pickup === 'store' && pickupExtra}
                   {pickup === 'delivery' && (
                     <div className="mt-3">
                       <label htmlFor="order-address" className="mb-1.5 block text-[12px] font-semibold text-ink-800">
@@ -358,7 +363,11 @@ export default function OrderPanel({
                       <dt className="text-ink-400">수령</dt>
                       <dd className="text-right font-semibold text-ink-800">
                         {PICKUP_LABEL[pickup]}
-                        {pickup === 'delivery' ? ` (+${won(view.shipping.total)})` : ' (0원)'}
+                        {pickup === 'delivery'
+                          ? ` (+${won(view.shipping.total)})`
+                          : view.shipping.packagingFee > 0
+                            ? ` (+${won(view.shipping.packagingFee)})`
+                            : ' (0원)'}
                       </dd>
                     </div>
                     {discountLines.map((line) => (

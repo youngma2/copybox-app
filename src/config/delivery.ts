@@ -4,11 +4,18 @@
  * 택배비 기준 (2026-11 확정):
  *   기본 택배비 4,000원 + 박스·포장재비 1,000원 = 총 5,000원
  *   제주(+3,000~4,000원) · 도서산간(+4,000원) · 추가 박스는 별도 안내
- *   방문 수령 0원 / 퀵은 착불
+ *   방문 수령은 배송비 0원이고, 포장재를 고르면 박스값 1,000원이 붙습니다.
+ *   퀵은 착불
+ *
+ * 명함은 인쇄소 직배송 3,000원 전용입니다(방문 수령 없음).
  */
+
+import type { ProductKind } from './pricing';
 
 export type PickupMethod = 'store' | 'delivery';
 export type DeliverySpeed = 'normal' | 'eco';
+/** 방문 수령 포장재 — 박스 있음(+1,000원) / 박스 없음(0원) */
+export type PickupPackaging = 'box' | 'none';
 
 export const PICKUP_LABEL: Record<PickupMethod, string> = {
   store: '매장 방문 수령',
@@ -22,26 +29,46 @@ export const PACKAGING_FEE = 1000;
 /** 기본 택배비 + 포장비 */
 export const SHIPPING_TOTAL = SHIPPING_FEE + PACKAGING_FEE;
 
+/** 방문 수령 포장재(박스) 금액 (원) */
+export const PICKUP_PACKAGING_FEE = 1000;
+
+export const PICKUP_PACKAGING_OPTIONS: { id: PickupPackaging; label: string; fee: number }[] = [
+  { id: 'box', label: `박스 있음 (+${PICKUP_PACKAGING_FEE.toLocaleString('ko-KR')}원)`, fee: PICKUP_PACKAGING_FEE },
+  { id: 'none', label: '박스 없음 (0원)', fee: 0 },
+];
+
+export function pickupPackagingOption(id: PickupPackaging | string | null | undefined) {
+  return PICKUP_PACKAGING_OPTIONS.find((option) => option.id === id) ?? PICKUP_PACKAGING_OPTIONS[0];
+}
+
+export function pickupPackagingFee(id: PickupPackaging | string | null | undefined): number {
+  return pickupPackagingOption(id).fee;
+}
+
 /** 명함 배송비 (원) — 인쇄소 직배송이라 포장재비 없이 배송비만 받습니다. */
 export const CARD_SHIPPING_FEE = 3000;
 export const CARD_PACKAGING_FEE = 0;
 
 export const CARD_SHIPPING_NOTE =
-  '명함은 인쇄소에서 바로 보내 드려 포장재비 없이 배송비 3,000원만 받습니다. · 제주·도서산간은 별도 안내 · 방문 수령 0원';
+  '명함은 인쇄소에서 바로 보내 드려 배송비 3,000원만 받습니다 (포장재비 없음, 방문 수령 없음) · 제주·도서산간은 별도 안내';
 
-/** 상품별 수령 비용 — 명함은 배송비 3,000원, A4는 택배 4,000원 + 포장 1,000원 */
+/** 상품별 수령 비용 — 명함은 배송비 3,000원, A4·무한잉크·여유특가는 택배 4,000원 + 포장 1,000원 / 방문 수령은 고른 박스값만 */
 export function shippingFeesFor(
-  product: 'print' | 'card',
+  product: ProductKind,
   pickup: PickupMethod,
+  packaging: PickupPackaging = 'none',
 ): { shippingFee: number; packagingFee: number; total: number } {
-  if (pickup !== 'delivery') return { shippingFee: 0, packagingFee: 0, total: 0 };
+  if (pickup !== 'delivery') {
+    const boxFee = product === 'card' ? 0 : pickupPackagingFee(packaging);
+    return { shippingFee: 0, packagingFee: boxFee, total: boxFee };
+  }
   const shippingFee = product === 'card' ? CARD_SHIPPING_FEE : SHIPPING_FEE;
   const packagingFee = product === 'card' ? CARD_PACKAGING_FEE : PACKAGING_FEE;
   return { shippingFee, packagingFee, total: shippingFee + packagingFee };
 }
 
 export const SHIPPING_NOTE =
-  '기본 택배비 4,000원 + 박스·포장재비 1,000원 = 5,000원 · 제주·도서산간 및 추가 박스는 별도 안내 · 방문 수령 0원 · 퀵은 착불';
+  '기본 택배비 4,000원 + 박스·포장재비 1,000원 = 5,000원 · 제주·도서산간 및 추가 박스는 별도 안내 · 방문 수령은 배송비 0원 + 박스 선택 시 1,000원 · 퀵은 착불';
 
 export const SHIPPING_DETAIL = [
   { label: '기본 택배비', value: SHIPPING_FEE, note: '2kg 이하 기준' },

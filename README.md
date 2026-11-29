@@ -7,6 +7,28 @@ PDF를 끌어다 놓으면 브라우저 안에서 페이지 수를 세고, 옵�
 주문은 손님 ID(`customer_id`)에 묶여 저장되어 **내 주문 이력**에서 접수번호·옵션·요청사항·첨부파일·보관 사진·메시지·리뷰까지 다시 볼 수 있고,
 사장님은 **관리자** 화면에서 주문·입금·고객 DB·매출 대시보드를 관리합니다.
 
+## 2026-11-29 3차 일괄 수정 (1~8번)
+
+| 항목 | 내용 |
+| --- | --- |
+| ① A4 흑백 전용 | A4 출력 옵션에서 컬러 선택을 없애고 단가표에서도 컬러 단가·행·문구를 모두 삭제. **단면 50원 · 양면 40원**만 남았습니다 |
+| ② 계산기 안 상품 전환 제거 | 4개 상품 계산기·페이지 어디에도 다른 상품으로 넘어가는 전환 탭/버튼이 없습니다. 한 상품 페이지는 자기 옵션·단가표·설명만 그립니다 |
+| ③ 여유 제작 특가 분리 | A4 화면 중간의 여유특가 배너·출고 속도 선택을 걷어내고 **`여유 제작 특가` 독립 탭**(`#/eco`)으로 분리. A4 흑백 인쇄비 10% 할인 · 영업일 4일 이내 출고 기준 유지 |
+| ④ 방문 수령 포장재 | 방문 수령을 고르면 **`박스 있음 (+1,000원)` / `박스 없음 (0원)`** 드롭박스가 견적 요약과 주문서에 나오고, 고른 값이 합계에 들어갑니다 (기본: 박스 있음) |
+| ⑤ 명함 인쇄 2종 | 명함 인쇄 옵션을 **단면 컬러 / 양면 컬러** 두 가지만 남겼습니다. 1도(흑백) 옵션·차액 삭제 |
+| ⑥ 명함 정보 확장 | **업종 · 회사/브랜드 대략적인 설명 · 원하는 명함 분위기**(5종 드롭박스 + 직접 입력)를 추가하고, 견적 요약·접수증·관리자 **[쪼꼬 시안 요청서]** 에 함께 기록합니다 |
+| ⑦ 명함 직배송 전용 | 명함에서 방문 수령을 없애고 **인쇄소 직배송 3,000원**만 표시합니다 (포장재비 없음) |
+| ⑧ 무한잉크 출력 신설 | **`무한잉크 출력` 독립 탭**(`#/ink`) — 안료(피그먼트) 잉크 특징(번짐 적음·선명한 발색·내수성/보존성) 설명 + 컬러/흑백 × 단면/양면 계산기·단가표. 단가는 `src/config/inkjet.ts` 에 분리 |
+
+### 무한잉크 출력 단가 (임시)
+
+| 구분 | 단면 | 양면 | 기준 |
+| --- | --- | --- | --- |
+| 컬러 | 100원 | 90원 | 2026-11-26 조사: 문서 위주 시세 60~100원, 4색 안료 실원가 25~35원 → 권장 90~100원/80~90원 구간 |
+| 흑백 | 40원 | 35원 | 잉크젯 흑백 잉크 원가가 낮아 A4 흑백(50/40)보다 조금 낮게 임시 적용 |
+
+기종(엡손 L6460·L6490, 캐논 GX2090·GX6090)을 정한 뒤 `src/config/inkjet.ts` 한 곳에서 조정합니다.
+
 ## 2026-11-28 2차 일괄 수정 (1~3번)
 
 | 항목 | 내용 |
@@ -53,11 +75,11 @@ npm run preview    # 빌드 미리보기 (127.0.0.1:4175/copybox-app/)
 ```bash
 export LD_LIBRARY_PATH=/workspace/.tools/chrome/lib
 npm run build
-python3 scripts/verify_copybox_batch2.py          # 2차 1~3번(메뉴 독립·단독 표시·명함 규격 2종) 114개
-python3 scripts/verify_copybox_v4.py              # 명함 시안 확인·단가 회귀 95개
+python3 scripts/verify_copybox_batch3.py          # 3차 1~8번(흑백 전용·여유특가 탭·포장재·명함 2종·무한잉크) 180개
 ```
 
-`scripts/verify_product_tabs.py` · `verify_copybox_v3.py` · `verify_copybox_v2.py` 는 구조 개편 이전 기준의 기록용 검증입니다.
+`scripts/verify_copybox_batch2.py` · `verify_copybox_v4.py` · `verify_copybox_v3.py` · `verify_copybox_v2.py` · `verify_product_tabs.py` 는
+3차에서 상품 규칙(흑백 전용·여유특가 탭·명함 인쇄 2종)이 바뀌기 전 기준의 기록용 검증입니다. 현재 기준 검증은 `verify_copybox_batch3.py` 하나입니다.
 
 ## 구조 (3단 분리)
 
@@ -69,11 +91,14 @@ copybox-app/
       types.ts               #   ProductMeta · QuoteView · ProductPageProps 계약
       draft-store.ts         #   탭을 오가도 상품별 옵션이 남는 보관소
       shared/                #   상품과 무관한 공통 부품(견적 요약·주문 폼·접수증·모바일 바)
-      print/                 #   A4 출력·제본: config(설명) · quote(계산기) · OptionsPanel · PriceSection · Page
-      card/                  #   명함: config · quote · OptionsPanel(규격 2종) · PriceSection · Page
+      print/                 #   A4 흑백 출력·제본: config(설명) · quote(계산기) · OptionsPanel · PriceSection · Page
+      card/                  #   명함: config · quote · OptionsPanel(규격 2종·정보 확장) · PriceSection · Page
+      ink/                   #   무한잉크 출력: config · quote · OptionsPanel · PriceSection · Page
+      eco/                   #   여유 제작 특가: config · quote(10% 할인) · OptionsPanel · PriceSection · Page
     config/                  # ── 설정·규칙층 (가격은 여기만 고치면 됩니다)
-      pricing.ts             #   A4 50/40 · 컬러 300/250 · 제본 3종 · 한도
-      delivery.ts            #   택배 4,000 + 포장 1,000 · 명함 배송 3,000 · 여유특가 10% · 영업일 계산 · 14일 파기
+      pricing.ts             #   A4 흑백 50/40(흑백 전용) · 제본 3종 · 한도
+      inkjet.ts              #   무한잉크 컬러 100/90 · 흑백 40/35 · 안료 잉크 특징·단가 근거
+      delivery.ts            #   택배 4,000 + 포장 1,000 · 방문 수령 박스 1,000 · 명함 배송 3,000 · 여유특가 10% · 영업일 계산 · 14일 파기
       status.ts              #   주문 상태 5단계 · 입금 상태 · 결제 수단
       business-card.ts       #   명함 규격 2종(90×50·86×52) · 지류 5종 · 면·도수 4종 · 200매 단가
       store.ts               #   매장 정보(샘플) · 공지/배너 문구 · FAQ
@@ -89,7 +114,6 @@ copybox-app/
     components/              # ── 화면층 (상품과 무관한 화면)
       Header                 #   상단 탭 — 상품 등록부 순서를 그대로 따름
       Uploader               #   파일 올리기 (print/card 문구만 다름)
-      EcoPromo               #   여유특가 배너 + 전용 안내 탭 (A4 전용)
       NoticePopup            #   공지 팝업(오늘 하루 보지 않기)
       HistorySection         #   내 주문 이력(보관 사진·메시지·리뷰·탈퇴)
       Reviews                #   별점·후기·관리자 답글/숨김
@@ -101,14 +125,13 @@ copybox-app/
       PickupPhotos / OrderMessages / StatusBadge
     App.tsx                  # 해시 라우팅·상품 전환·손님 세션·관리자 데이터
   supabase/schema.sql        # 카피박스 전용 스키마 v3 (공부 체크 앱과 완전 분리)
-  scripts/verify_copybox_batch2.py # 2차 1~3번 검증 114개
-  scripts/verify_copybox_v4.py     # 명함 시안 확인·단가 회귀 95개
+  scripts/verify_copybox_batch3.py # 3차 1~8번 검증 180개
   scripts/preview_server.py      # dist 를 /copybox-app/ 으로 서빙하는 테스트 서버
 ```
 
 ## 새 메뉴(상품) 추가하는 법
 
-1. `src/config/pricing.ts` 의 `ProductKind` 에 새 상품 id 추가
+1. `src/config/pricing.ts` 의 `ProductKind` 와 `PRODUCT_LABEL` 에 새 상품 id 추가
 2. `src/products/<새 메뉴>/` 폴더에 이 다섯 파일을 만든다
    - `config.ts` — 탭 이름·해시 주소·상품 설명(히어로 문구·특징·3단계)
    - `quote.ts` — 그 메뉴만의 옵션 타입 · 기본값 · 자동 견적 계산기 (`Quote` + `QuoteView`)

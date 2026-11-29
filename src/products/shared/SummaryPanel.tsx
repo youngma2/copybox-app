@@ -1,5 +1,6 @@
 import { won } from '../../lib/format';
 import type { PickupMethod } from '../../config/delivery';
+import type { ReactNode } from 'react';
 import type { UploadedFileMeta } from '../../components/Uploader';
 import type { QuoteView } from '../types';
 import { IconArrowRight, IconClock, IconFile, IconPrinter, IconShield } from '../../components/Icons';
@@ -11,14 +12,18 @@ export default function SummaryPanel({
   file,
   onOrder,
   onChangePickup,
+  pickupExtra,
 }: {
   view: QuoteView;
   pickup: PickupMethod;
   file: UploadedFileMeta | null;
   onOrder: () => void;
   onChangePickup: (pickup: PickupMethod) => void;
+  /** 방문 수령일 때 수령 방법 아래에 그릴 상품 전용 입력(포장재 드롭박스) */
+  pickupExtra?: ReactNode;
 }) {
   const isDelivery = pickup === 'delivery';
+  const pickupOptions: PickupMethod[] = view.pickupOptions.length > 0 ? view.pickupOptions : ['store', 'delivery'];
 
   return (
     <aside className="lg:sticky lg:top-24" aria-label="예상 견적 요약">
@@ -77,7 +82,7 @@ export default function SummaryPanel({
               <div className="flex items-center justify-between gap-2">
                 <span className="text-[12px] font-semibold text-ink-800">수령 방법</span>
                 <div className="flex gap-1" role="group" aria-label="수령 방법">
-                  {(['store', 'delivery'] as PickupMethod[]).map((method) => {
+                  {pickupOptions.map((method) => {
                     const selected = pickup === method;
                     return (
                       <button
@@ -111,7 +116,20 @@ export default function SummaryPanel({
                   <p className="pt-0.5 text-[10px] leading-relaxed text-ink-400">{view.shipping.summaryNote}</p>
                 </div>
               ) : (
-                <p className="mt-1.5 text-[10px] text-ink-400">{view.shipping.storeNote}</p>
+                <div className="mt-2 space-y-1 text-[11px]">
+                  <div className="flex justify-between gap-2 text-ink-600">
+                    <span>배송비 (방문 수령)</span>
+                    <span className="num font-semibold text-ink-800">{won(view.shipping.deliveryFee)}</span>
+                  </div>
+                  {view.shipping.packagingFee > 0 && (
+                    <div className="flex justify-between gap-2 text-ink-600">
+                      <span>{view.shipping.packagingLabel}</span>
+                      <span className="num font-semibold text-ink-800">{won(view.shipping.packagingFee)}</span>
+                    </div>
+                  )}
+                  <p className="pt-0.5 text-[10px] leading-relaxed text-ink-400">{view.shipping.storeNote}</p>
+                  {pickupExtra}
+                </div>
               )}
             </div>
           </dl>
