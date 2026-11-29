@@ -6,6 +6,9 @@ import type { Order } from './storage';
 type OrderOptionFields = Pick<
   Order,
   | 'product'
+  | 'deliverySpeed'
+  | 'colorPages'
+  | 'monoPages'
   | 'paperSize'
   | 'colorMode'
   | 'sides'
@@ -22,7 +25,7 @@ export function bindingLabel(id: OrderOptionFields['binding']): string {
   return BINDING_OPTIONS.find((option) => option.id === id)?.label ?? '제본 없음';
 }
 
-/** "A4 흑백 · 단면 · 3페이지 × 1부 · 스프링" / "무한잉크 A4 컬러 단면 · …" / "명함 …" */
+/** "A4 흑백 · 단면 · 3페이지 × 1부 · 스프링" / "잉크 방식 A4 컬러 단면 · …" / "명함 …" */
 export function describeOrderOptions(order: OrderOptionFields): string {
   if (order.product === 'card') {
     return `명함 ${cardSheetLabel(order.cardPaper)} · ${cardPrintOption(order.cardPrint).label} · ${
@@ -30,9 +33,14 @@ export function describeOrderOptions(order: OrderOptionFields): string {
     } · ${order.cardQty ?? 200}매`;
   }
   if (order.product === 'ink') {
+    const mode =
+      order.colorMode === 'mixed'
+        ? `혼합(컬러 ${order.colorPages ?? 0}쪽 · 흑백 ${order.monoPages ?? 0}쪽)`
+        : COLOR_LABEL[order.colorMode];
     return [
-      `무한잉크 A4 ${COLOR_LABEL[order.colorMode]} ${SIDES_LABEL[order.sides]}`,
+      `잉크 방식 A4 ${mode} ${SIDES_LABEL[order.sides]}`,
       `${order.pages}페이지 × ${order.copies}부`,
+      ...(order.binding === 'none' ? [] : [bindingLabel(order.binding)]),
     ].join(' · ');
   }
   if (order.product === 'eco') {
@@ -44,7 +52,7 @@ export function describeOrderOptions(order: OrderOptionFields): string {
     ].join(' · ');
   }
   return [
-    'A4 흑백',
+    order.deliverySpeed === 'eco' ? 'A4 흑백 · 여유 제작 특가' : 'A4 흑백',
     `${SIDES_LABEL[order.sides]}`,
     `${order.pages}페이지 × ${order.copies}부`,
     bindingLabel(order.binding),

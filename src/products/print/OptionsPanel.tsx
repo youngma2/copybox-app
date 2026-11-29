@@ -12,7 +12,7 @@ import {
   type BindingId,
   type Sides,
 } from '../../config/pricing';
-import { SHIPPING_TOTAL } from '../../config/delivery';
+import { SHIPPING_TOTAL, DELIVERY_SPEED_OPTIONS, type DeliverySpeed } from '../../config/delivery';
 import { Segmented, Stepper, type SegmentedOption } from '../shared/Fields';
 import type { PrintOptions } from './quote';
 
@@ -33,6 +33,15 @@ export default function PrintOptionsPanel({
     label: SIDES_LABEL[sides],
     sub: `${won(a4MonoUnitPrice(sides))}/페이지`,
   }));
+
+  const speedOptions: SegmentedOption<DeliverySpeed>[] = DELIVERY_SPEED_OPTIONS.map((option) => ({
+    value: option.id,
+    label: option.id === 'eco' ? '여유 제작 특가' : '일반 출고',
+    sub: option.id === 'eco' ? '영업일 4일 · 출력+제본 10% 할인' : '영업일 1~2일 · 할인 없음',
+  }));
+
+  // PDF 자동 인식값이 있으면 '직접 입력'을 체크해야 페이지 수를 고칠 수 있습니다.
+  const pagesLocked = pagesAuto && !value.pagesManual;
 
   return (
     <section className="card" aria-labelledby="print-options-title">
@@ -105,7 +114,7 @@ export default function PrintOptionsPanel({
           <div>
             <div className="mb-2 flex items-center justify-between gap-2">
               <span className="text-[13px] font-bold text-ink-800">페이지 수</span>
-              {pagesAuto ? (
+              {pagesLocked ? (
                 <span className="rounded-full bg-mint/10 px-2 py-0.5 text-[10px] font-bold text-mint">자동 인식</span>
               ) : (
                 <span className="rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-bold text-amber-600">직접 입력</span>
@@ -115,14 +124,58 @@ export default function PrintOptionsPanel({
               value={value.pages}
               min={MIN_PAGES}
               max={MAX_PAGES}
+              disabled={pagesLocked}
               onChange={(pages) => onChange({ pages })}
               label="페이지 수"
               testId="pages-input"
             />
+            <label
+              htmlFor="print-pages-manual"
+              className="mt-2 inline-flex cursor-pointer items-center gap-1.5 text-[11px] font-semibold text-ink-700"
+            >
+              <input
+                id="print-pages-manual"
+                data-testid="pages-manual"
+                type="checkbox"
+                checked={value.pagesManual}
+                onChange={(event) => onChange({ pagesManual: event.target.checked })}
+                className="h-3.5 w-3.5 shrink-0 rounded border-ink-200 text-brand-600 focus:ring-brand-500"
+              />
+              직접 입력
+            </label>
             <p className="mt-1.5 truncate text-[10px] text-ink-400">
               {fileName ? `${fileName} · 1페이지 = 1면` : '파일을 올리면 자동으로 채워져요'}
+              {pagesLocked ? ' · 고치려면 직접 입력을 체크하세요' : ''}
             </p>
           </div>
+        </div>
+
+        <div className="h-px bg-ink-100" />
+
+        <div data-testid="print-speed-options">
+          <div className="mb-2 flex flex-wrap items-center justify-between gap-1">
+            <span className="text-[13px] font-bold text-ink-800">출고 · 여유 제작 특가</span>
+            <span className="text-[10px] font-medium text-ink-400">영업일 4일 · 출력+제본 10% 할인</span>
+          </div>
+          <Segmented
+            label="출고 속도"
+            testIdPrefix="speed"
+            columns="grid-cols-2"
+            value={value.speed}
+            options={speedOptions}
+            onChange={(speed) => onChange({ speed })}
+          />
+          <p className="mt-1.5 rounded-lg bg-mint/5 px-2.5 py-2 text-[10px] leading-relaxed text-ink-600">
+            {value.speed === 'eco' ? (
+              <>
+                🌿 <strong className="font-semibold text-mint">여유 제작 특가</strong> — 총액에서{' '}
+                <strong className="font-semibold text-ink-800">배송비(포장·배송비)를 뺀 출력·제본 금액의 10%</strong>를
+                깎아 드립니다. 배송비는 할인되지 않고, 영업일 4일 이내 출고(택배 접수 완료·방문 수령 준비 완료 기준)입니다.
+              </>
+            ) : (
+              <>일반 출고는 영업일 1~2일 내 출고이며, 여유 제작 특가 할인은 적용되지 않습니다.</>
+            )}
+          </p>
         </div>
 
         <div className="h-px bg-ink-100" />

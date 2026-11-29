@@ -2,7 +2,7 @@ import { PICKUP_PACKAGING_OPTIONS, type PickupPackaging } from '../../config/del
 
 /**
  * 방문 수령 포장재 드롭박스 — 박스 있음(+1,000원) / 박스 없음(0원).
- * 방문 수령을 고른 상품(A4 흑백 출력 · 무한잉크 · 여유 제작 특가)에서만 보입니다.
+ * 방문 수령을 고른 상품(A4 흑백 출력 · 잉크 방식)에서만 보입니다.
  * 견적 요약과 주문서 두 곳에 놓이므로 scope 로 id 를 나눕니다.
  */
 export default function PickupPackagingField({

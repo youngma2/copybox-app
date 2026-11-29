@@ -4,7 +4,7 @@
  * 판매가 = 지류 기준가(단면 4도) + 면·도수 차액 (200매 1묶음)
  * 인쇄 = 단면 컬러 / 양면 컬러 두 가지만
  * 규격 = 90×50mm(표준) / 86×52mm(카드형) — 규격에 따른 추가 금액 없음(임시 단가)
- * 배송 = 인쇄소 직배송 3,000원 (포장재비 없음 · 방문 수령 없음)
+ * 배송 = 택배 배송 3,000원 (포장재비 없음 · 방문 수령 없음)
  * 출고 = 시안 확정 후 영업일 2~3일 (여유특가 할인 없음)
  */
 
@@ -38,6 +38,8 @@ export interface CardOptions {
   units: number;
   text: string;
   info: CardInfo;
+  /** '영문명 입력' 체크 — 켜면 영문명·영문 직함을 함께 받습니다. */
+  english: boolean;
 }
 
 export const DEFAULT_CARD_OPTIONS: CardOptions = {
@@ -47,6 +49,7 @@ export const DEFAULT_CARD_OPTIONS: CardOptions = {
   units: 1,
   text: '',
   info: EMPTY_CARD_INFO,
+  english: false,
 };
 
 export interface CardQuote {
@@ -59,10 +62,11 @@ function isoDate(date: Date): string {
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
 }
 
-function cardInfoLine(info: CardInfo): string {
+function cardInfoLine(info: CardInfo, english: boolean): string {
   const head = [info.name, info.title, info.company].filter(Boolean).join(' · ');
+  const englishLine = english && info.englishName.trim() ? `영문 ${info.englishName.trim()}` : '';
   const tail = [info.phone, info.email, info.address].filter(Boolean).join(' · ');
-  return [head, tail].filter(Boolean).join(' · ');
+  return [head, englishLine, tail].filter(Boolean).join(' · ');
 }
 
 export function calculateCardQuote(options: CardOptions, now: Date = new Date()): CardQuote {
@@ -73,6 +77,7 @@ export function calculateCardQuote(options: CardOptions, now: Date = new Date())
   const fees = shippingFeesFor('card', 'delivery');
   const due = cardDueShipDate(now, CARD_PROOF.leadBusinessDays);
   const total = printCost + fees.total;
+  const info: CardInfo = options.english ? options.info : { ...options.info, englishName: '' };
   const paperName = cardSheetLabel(options.paper);
   const printLabel = cardPrintOption(options.print).label;
   const size = cardSizeOption(options.size);
@@ -84,7 +89,7 @@ export function calculateCardQuote(options: CardOptions, now: Date = new Date())
     cardPaper: options.paper,
     cardPrint: options.print,
     cardSize: options.size,
-    cardInfo: options.info,
+    cardInfo: info,
     cardUnits: units,
     cardQty: qty,
     cardText: options.text,
@@ -105,7 +110,7 @@ export function calculateCardQuote(options: CardOptions, now: Date = new Date())
     leadLabel: CARD_PROOF.leadLabel,
   });
 
-  const infoLine = cardInfoLine(options.info);
+  const infoLine = cardInfoLine(info, options.english);
   const mood = options.info.mood.trim();
   const view: QuoteView = {
     product: 'card',
@@ -129,6 +134,7 @@ export function calculateCardQuote(options: CardOptions, now: Date = new Date())
     extras: [
       ...(options.text.trim() ? [{ label: '명함 문구', value: options.text.trim() }] : []),
       ...(infoLine ? [{ label: '명함 정보', value: infoLine }] : []),
+      ...(options.english && info.englishName.trim() ? [{ label: '영문명', value: info.englishName.trim() }] : []),
       ...(options.info.industry.trim() ? [{ label: '업종', value: options.info.industry.trim() }] : []),
       ...(options.info.brandDescription.trim()
         ? [{ label: '회사/브랜드 설명', value: options.info.brandDescription.trim() }]
@@ -136,15 +142,15 @@ export function calculateCardQuote(options: CardOptions, now: Date = new Date())
       ...(mood ? [{ label: '원하는 명함 분위기', value: mood }] : []),
     ],
     shipping: {
-      deliveryLabel: '배송비 (인쇄소 직배송)',
+      deliveryLabel: '배송비 (택배 배송)',
       deliveryFee: fees.shippingFee,
       packagingLabel: '포장재비',
       packagingFee: fees.packagingFee,
       total: fees.total,
-      chip: `배송비 ${won(CARD_SHIPPING_FEE)}`,
-      deliveryNote: '명함은 인쇄소 직배송이라 배송비 3,000원만 받습니다 (포장재비 없음) · 제주·도서산간은 별도 · 퀵은 착불',
+      chip: `택배 배송비 ${won(CARD_SHIPPING_FEE)}`,
+      deliveryNote: '명함은 택배 배송이라 배송비 3,000원만 받습니다 (포장재비 없음) · 제주·도서산간은 별도 · 퀵은 착불',
       summaryNote: '명함은 포장재비 없이 배송비만 받습니다 · 제주·도서산간은 별도 · 퀵은 착불',
-      storeNote: '명함은 인쇄소 직배송만 가능합니다 (방문 수령 없음)',
+      storeNote: '명함은 택배 배송만 가능합니다 (방문 수령 없음)',
     },
     pickupOptions: ['delivery'],
     lead: {

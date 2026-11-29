@@ -17,6 +17,8 @@ interface UploaderProps {
   pages: number;
   onFileChange: (file: UploadedFileMeta | null) => void;
   onPagesChange: (pages: number) => void;
+  /** 실제 File 객체가 필요할 때(예: PDF 색상 분석) — 선택·해제 시 함께 알려 줍니다. */
+  onRawFile?: (file: File | null) => void;
   /** print: 페이지 수 자동 인식 / card: 디자인 파일(페이지 개념 없음) */
   variant?: 'print' | 'card';
 }
@@ -39,7 +41,7 @@ const KIND_STYLE: Record<FileKind, { badge: string; label: string }> = {
   image: { badge: 'bg-amber-50 text-amber-600', label: '이미지' },
 };
 
-export default function Uploader({ file, pages, onFileChange, onPagesChange, variant = 'print' }: UploaderProps) {
+export default function Uploader({ file, pages, onFileChange, onPagesChange, onRawFile, variant = 'print' }: UploaderProps) {
   const isCard = variant === 'card';
   const inputRef = useRef<HTMLInputElement>(null);
   const dragDepth = useRef(0);
@@ -65,6 +67,7 @@ export default function Uploader({ file, pages, onFileChange, onPagesChange, var
     }
 
     const kind = detectKind(candidate.name);
+    onRawFile?.(candidate);
 
     if (isCard) {
       onFileChange({ name: candidate.name, size: candidate.size, kind, pages: null, autoDetected: false });
@@ -99,6 +102,7 @@ export default function Uploader({ file, pages, onFileChange, onPagesChange, var
 
   function clearFile() {
     onFileChange(null);
+    onRawFile?.(null);
     if (!isCard) onPagesChange(1);
     setError(null);
     setNotice(null);
@@ -274,8 +278,8 @@ export default function Uploader({ file, pages, onFileChange, onPagesChange, var
 
         {file?.autoDetected && file.pages ? (
           <p className="mt-3 text-[11px] leading-relaxed text-ink-400">
-            총 <strong className="font-bold text-ink-800">{file.pages}페이지</strong>로 계산했어요. 페이지 수는 아래
-            옵션에서 직접 고칠 수 있습니다. (현재 견적 기준 {pages}면)
+            총 <strong className="font-bold text-ink-800">{file.pages}페이지</strong>로 계산했어요. 페이지 수가 다르면 아래 옵션에서{' '}
+            <strong className="font-bold text-ink-800">직접 입력</strong>을 체크해 고칠 수 있습니다. (현재 견적 기준 {pages}면)
           </p>
         ) : null}
         {isCard && file ? (

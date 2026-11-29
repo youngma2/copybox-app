@@ -24,6 +24,8 @@ interface AdminOrdersProps {
   onRemovePhoto: (orderId: string, photoId: string) => Promise<void>;
   proofLogs: CardProofLog[];
   onUploadProof: (orderId: string, input: CardProofUploadInput) => Promise<void>;
+  onRequestDesign: (orderId: string, message: string) => Promise<void>;
+  onApproveProof: (orderId: string, guideText: string) => Promise<void>;
   onRefresh: () => void;
   onSeed: () => void;
   onNotice: (message: string) => void;
@@ -43,6 +45,8 @@ export default function AdminOrders({
   onRemovePhoto,
   proofLogs,
   onUploadProof,
+  onRequestDesign,
+  onApproveProof,
   onRefresh,
   onSeed,
   onNotice,
@@ -235,6 +239,8 @@ export default function AdminOrders({
               onRemovePhoto={onRemovePhoto}
               proofLogs={proofLogs.filter((log) => log.orderId === order.id)}
               onUploadProof={onUploadProof}
+              onRequestDesign={onRequestDesign}
+              onApproveProof={onApproveProof}
               onNotice={onNotice}
             />
           ))}
@@ -254,6 +260,8 @@ function AdminOrderCard({
   onRemovePhoto,
   proofLogs,
   onUploadProof,
+  onRequestDesign,
+  onApproveProof,
   onNotice,
 }: {
   order: OrderWithCustomer;
@@ -265,6 +273,8 @@ function AdminOrderCard({
   onRemovePhoto: (orderId: string, photoId: string) => Promise<void>;
   proofLogs: CardProofLog[];
   onUploadProof: (orderId: string, input: CardProofUploadInput) => Promise<void>;
+  onRequestDesign: (orderId: string, message: string) => Promise<void>;
+  onApproveProof: (orderId: string, guideText: string) => Promise<void>;
   onNotice: (message: string) => void;
 }) {
   const isEco = order.deliverySpeed === 'eco';
@@ -428,6 +438,8 @@ function AdminOrderCard({
             order={order}
             logs={proofLogs}
             onUpload={onUploadProof}
+            onRequestDesign={onRequestDesign}
+            onApprove={onApproveProof}
             onNotice={onNotice}
           />
         )}

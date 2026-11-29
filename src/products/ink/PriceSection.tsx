@@ -1,5 +1,17 @@
 import { won } from '../../lib/format';
-import { INK_COLOR_LABEL, INK_FEATURES, INK_NOTICE, INK_PAGE_PRICE, INK_PRICE_BASIS, inkUnitPrice } from '../../config/inkjet';
+import {
+  INK_BINDING_NOTE,
+  INK_COLOR_LABEL,
+  INK_FEATURES,
+  INK_MIXED_AGREEMENT,
+  INK_MIXED_NOTICE,
+  INK_MODE_GUIDE,
+  INK_NOTICE,
+  INK_PAGE_PRICE,
+  INK_PRICE_BASIS,
+  inkUnitPrice,
+} from '../../config/inkjet';
+import { BINDING_OPTIONS } from '../../config/pricing';
 import {
   PACKAGING_FEE,
   PICKUP_PACKAGING_FEE,
@@ -17,16 +29,16 @@ const PRICE_CELLS: { color: 'color' | 'mono'; sides: Sides; testId: string }[] =
   { color: 'mono', sides: 'double', testId: 'ink-price-mono-double' },
 ];
 
-/** 무한잉크 출력 단가표 + 안료 잉크 설명 — 이 화면 전용 */
+/** 잉크 방식 단가표 + 색상 메뉴 3종 + 제본 — 이 화면 전용 */
 export default function InkPriceSection() {
   return (
     <section id="price" className="container-page py-14 sm:py-20">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div className="min-w-0">
           <p className="text-xs font-bold tracking-[0.18em] text-brand-600">PRICE</p>
-          <h2 className="mt-2 text-[26px] font-extrabold tracking-tight text-ink-900 sm:text-[32px]">무한잉크 출력 단가표</h2>
+          <h2 className="mt-2 text-[26px] font-extrabold tracking-tight text-ink-900 sm:text-[32px]">잉크 방식 단가표</h2>
           <p className="mt-2 text-sm leading-relaxed text-ink-600">
-            A4 한 가지 규격 · 1페이지(1면) 기준입니다. 컬러와 흑백 모두 안료 잉크로 인쇄합니다.
+            A4 한 가지 규격 · 1페이지(1면) 기준입니다. 컬러·흑백 모두 안료 잉크로 인쇄하고, 양면 단가도 함께 안내합니다.
           </p>
         </div>
         <span className="rounded-full border border-ink-200 bg-white px-3 py-1 text-[11px] font-semibold text-ink-400">
@@ -36,8 +48,8 @@ export default function InkPriceSection() {
 
       <div className="mt-6 card overflow-hidden" data-testid="ink-price-table">
         <div className="border-b border-ink-100 px-4 py-3.5 sm:px-5">
-          <p className="text-[13px] font-bold text-ink-900">A4 무한잉크 인쇄 단가</p>
-          <p className="mt-0.5 text-[11px] text-ink-400">1페이지 = 1면 · 컬러/흑백 모두 안료(피그먼트) 잉크</p>
+          <p className="text-[13px] font-bold text-ink-900">A4 잉크 방식 인쇄 단가</p>
+          <p className="mt-0.5 text-[11px] text-ink-400">1페이지 = 1면 · 컬러/흑백 모두 안료(피그먼트) 잉크 · 단면·양면</p>
         </div>
         <div className="grid grid-cols-2 gap-2 p-4 sm:grid-cols-4 sm:gap-3 sm:p-5">
           {PRICE_CELLS.map((cell) => (
@@ -60,9 +72,25 @@ export default function InkPriceSection() {
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-ink-100 bg-white px-4 py-3 text-[11px] text-ink-400 sm:px-5">
           <span>· A4 한 가지 규격</span>
           <span>· 안료 잉크</span>
-          <span>· 1페이지 = 1면</span>
-          <span>· 낱장 출력 (제본 없음)</span>
+          <span>· 흑백 양면 35원</span>
+          <span>· 제본 스프링·와이어</span>
         </div>
+      </div>
+
+      <div className="mt-4 grid gap-4 lg:grid-cols-3">
+        {INK_MODE_GUIDE.map((mode) => (
+          <div key={mode.id} className="card min-w-0 p-4 sm:p-5" data-testid={`ink-mode-${mode.id}`}>
+            <p className="text-[13px] font-extrabold text-ink-900">색상 메뉴 · {mode.label}</p>
+            <p className="mt-1 break-words text-[11px] leading-relaxed text-ink-600">{mode.body}</p>
+          </div>
+        ))}
+      </div>
+
+      <div className="mt-4 rounded-2xl border border-amber-200 bg-amber-50/70 p-4 text-[11px] leading-relaxed text-amber-900 sm:p-5">
+        <p data-testid="ink-mixed-notice" className="break-words">
+          <strong className="font-bold">혼합 자동 판별 안내</strong> — {INK_MIXED_NOTICE}
+        </p>
+        <p className="mt-1.5 break-words font-semibold">주문 전 “{INK_MIXED_AGREEMENT}”에 체크해야 접수됩니다.</p>
       </div>
 
       <div className="mt-4 grid items-start gap-4 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
@@ -80,6 +108,23 @@ export default function InkPriceSection() {
         </div>
 
         <div className="space-y-4">
+          <div className="card min-w-0 p-4 sm:p-5">
+            <h3 className="text-[14px] font-bold text-ink-900">제본 (A4 흑백과 같은 금액)</h3>
+            <ul className="mt-2 divide-y divide-ink-100">
+              {BINDING_OPTIONS.map((option) => (
+                <li key={option.id} className="flex items-center justify-between gap-3 py-2">
+                  <span className="min-w-0 text-[12px] font-semibold text-ink-800">{option.label}</span>
+                  <span className="num shrink-0 text-[12px] font-bold text-ink-900">
+                    {option.price === 0 ? '0원' : `${won(option.price)}~`}
+                  </span>
+                </li>
+              ))}
+            </ul>
+            <p className="mt-2 break-words rounded-lg bg-ink-50 px-3 py-2 text-[10px] leading-relaxed text-ink-600">
+              {INK_BINDING_NOTE}
+            </p>
+          </div>
+
           <div className="card min-w-0 p-4 sm:p-5" data-testid="ink-price-basis">
             <h3 className="text-[14px] font-bold text-ink-900">단가를 정한 기준</h3>
             <ul className="mt-2 space-y-1.5 text-[11px] leading-relaxed text-ink-600">

@@ -56,6 +56,13 @@ export interface ShippingView {
   storeNote: string;
 }
 
+/** 주문 전 반드시 체크해야 하는 동의 (상품이 다르면 다른 동의를 붙입니다) */
+export interface QuoteAgreement {
+  id: string;
+  label: string;
+  testId: string;
+}
+
 /**
  * 화면이 그리는 견적 (상품과 무관한 공통 모양)
  * — 각 상품 계산기가 자기 숫자로 이 모양을 만들어 냅니다.
@@ -84,6 +91,8 @@ export interface QuoteView {
   steps: string[];
   /** 모바일 하단 고정 바 제목 */
   mobileBarTitle: string;
+  /** 주문 접수 전 필수 동의 (예: 혼합 자동 판별 기준 인쇄·정산 동의) */
+  agreements?: QuoteAgreement[];
 }
 
 /** 다시 주문 — 이력에서 옵션을 불러올 때 */

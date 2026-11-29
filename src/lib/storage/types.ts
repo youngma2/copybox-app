@@ -64,6 +64,10 @@ export interface Order {
   colorMode: ColorMode;
   sides: Sides;
   pages: number;
+  /** 잉크 방식 혼합 주문의 컬러 쪽수 (1부 기준) */
+  colorPages: number | null;
+  /** 잉크 방식 혼합 주문의 흑백 쪽수 (1부 기준) */
+  monoPages: number | null;
   copies: number;
   binding: BindingId;
   cardPaper: CardPaper | null;
@@ -124,11 +128,13 @@ export interface OrderMessage {
  *
  * kind
  *   note     : 주문 접수 시 고객이 남긴 주문 메모·명함 문구 (첫 기록)
- *   proof    : 사장님이 올린 시안 (version = v1, v2, v3 …)
+ *   request  : 사장님이 피클에 시안 제작을 요청한 기록 (요청서 원문)
+ *   proof    : 사장님이 받은 시안을 등록 (version = v1, v2, v3 …) — 고객에게는 아직 비공개
+ *   approve  : 사장님이 시안을 확인하고 고객 시안 확인 링크를 열어 준 기록
  *   revision : 고객의 수정 요청 원문 (몇 번째 요청인지는 body와 version으로 남깁니다)
  *   confirm  : 고객이 [시안 확정(OK)]를 누른 시각과 확정한 시안 버전
  */
-export type CardProofLogKind = 'note' | 'proof' | 'revision' | 'confirm';
+export type CardProofLogKind = 'note' | 'request' | 'proof' | 'approve' | 'revision' | 'confirm';
 
 export interface CardProofLog {
   id: string;
@@ -249,8 +255,13 @@ export interface CopyboxStore {
   listStatusHistory(): Promise<StatusHistory[]>;
   /** 명함 시안 타임라인 — 주문·손님 기준으로 읽습니다. 조건이 없으면 전체(사장님 화면). */
   listCardProofLogs(filter?: { orderId?: string; customerId?: string }): Promise<CardProofLog[]>;
-  /** 사장님이 시안 파일을 올립니다 — 새 버전(v1, v2 …)으로만 쌓이고 이전 시안은 그대로 남습니다. */
+  /** 사장님이 받은 시안 파일을 등록합니다 — 새 버전(v1, v2 …)으로만 쌓이고 이전 시안은 그대로 남습니다.
+   *  등록 직후에는 고객에게 공개되지 않고(사장님 확인 대기), [확인]을 눌러야 고객 링크가 열립니다. */
   uploadCardProof(orderId: string, input: CardProofUploadInput): Promise<CardProofLog>;
+  /** 사장님이 피클에 시안 제작을 요청했음을 기록합니다 (요청서 원문 보관). */
+  requestCardDesign(orderId: string, message: string): Promise<CardProofLog>;
+  /** 사장님 [확인] — 시안을 확인했음을 기록하고 고객 시안 확인 링크를 활성화합니다. */
+  approveCardProof(orderId: string): Promise<CardProofLog>;
   /** 고객 시안 수정 요청 — 최대 2회. 원문과 요청 시각을 그대로 보관합니다. */
   requestCardRevision(orderId: string, body: string): Promise<CardProofLog>;
   /** 고객 [시안 확정(OK)] — 확정 시각·확정 시안 버전을 남기고, 이때부터 인쇄를 시작할 수 있습니다. */

@@ -18,7 +18,7 @@ export default function PrintPriceSection() {
           <p className="text-xs font-bold tracking-[0.18em] text-brand-600">PRICE</p>
           <h2 className="mt-2 text-[26px] font-extrabold tracking-tight text-ink-900 sm:text-[32px]">A4 인쇄 단가표</h2>
           <p className="mt-2 text-sm leading-relaxed text-ink-600">
-            A4 한 가지 규격 · 1페이지(1면) 기준 단가입니다. A4 출력은 흑백 전용이에요.
+            A4 한 가지 규격 · 1페이지(1면) 기준 단가입니다. A4 출력은 흑백 전용이며 <strong className="font-semibold text-ink-800">고품질 레이저 방식</strong>으로 인쇄합니다.
           </p>
         </div>
         <span className="rounded-full border border-ink-200 bg-white px-3 py-1 text-[11px] font-semibold text-ink-400">
@@ -59,6 +59,7 @@ export default function PrintPriceSection() {
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-ink-100 bg-white px-4 py-3 text-[11px] text-ink-400 sm:px-5">
             <span>· A4 한 가지 규격만 운영</span>
             <span>· 흑백 전용</span>
+            <span>· 고품질 레이저 방식</span>
             <span>· 1페이지 = 1면</span>
             <span>· 최소 결제 금액 없음</span>
           </div>
@@ -148,11 +149,11 @@ export default function PrintPriceSection() {
       <div className="mt-5 grid gap-2 rounded-2xl border border-dashed border-ink-200 bg-white/60 p-4 text-[11px] leading-relaxed text-ink-600 sm:grid-cols-2 sm:p-5">
         <p>
           <strong className="font-semibold text-ink-800">견적서·접수증·단가표가 같은 단가를 씁니다.</strong> A4 흑백 단면{' '}
-          {won(A4_MONO_PRICE.single)} · 양면 {won(A4_MONO_PRICE.double)}으로 계산됩니다.
+          {won(A4_MONO_PRICE.single)} · 양면 {won(A4_MONO_PRICE.double)}으로 계산됩니다. 인쇄는 고품질 레이저 방식입니다.
         </p>
         <p>
-          스프링·와이어는 <strong className="font-semibold text-ink-800">1,500원부터</strong> 시작하며, 사이즈별 금액은 추후
-          확정해 안내드립니다.
+          <strong className="font-semibold text-ink-800">여유 제작 특가</strong>를 고르면 배송비를 뺀 출력·제본 금액에서 10%를
+          할인하고 영업일 4일 이내에 출고합니다(일반 출고는 영업일 1~2일).
         </p>
       </div>
     </section>

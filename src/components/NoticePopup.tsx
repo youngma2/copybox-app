@@ -5,8 +5,9 @@ import { IconClose } from './Icons';
 const DISMISS_KEY = 'copybox.notice.dismissUntil';
 
 interface NoticePopupProps {
+  /** 여유 제작 특가는 A4 흑백 화면 안에서 고릅니다 — 버튼이 그 화면으로 보냅니다. */
   onEcoQuote: () => void;
-  /** 여유 제작 특가 탭에서는 안내 CTA를 숨깁니다. */
+  /** A4 화면에서는 CTA 문구만 안내로 바꿉니다. */
   ecoAvailable?: boolean;
 }
 
@@ -99,7 +100,7 @@ export default function NoticePopup({ onEcoQuote, ecoAvailable = true }: NoticeP
                 <p className="text-[13px] font-extrabold text-mint">{ANNOUNCEMENT.ecoTitle}</p>
                 <p className="mt-1 break-words text-[11.5px] leading-relaxed text-ink-600">{ANNOUNCEMENT.ecoBody}</p>
                 <p className="mt-1.5 text-[10px] leading-relaxed text-ink-400">
-                  배송 도착일이 아닌 출고(택배 접수 완료 · 방문수령 준비 완료) 기준입니다.
+                  배송 도착일이 아닌 출고(택배 접수 완료 · 방문수령 준비 완료) 기준이며, A4 흑백 출력 안에서 고를 수 있습니다.
                 </p>
               </div>
 
@@ -126,7 +127,7 @@ export default function NoticePopup({ onEcoQuote, ecoAvailable = true }: NoticeP
                 <p className="text-[13px] font-extrabold text-mint">{ANNOUNCEMENT.ecoTitle}</p>
                 <p className="mt-1 break-words text-[11.5px] leading-relaxed text-ink-600">{ANNOUNCEMENT.ecoBody}</p>
                 <p className="mt-1.5 text-[10px] leading-relaxed text-ink-400">
-                  지금 여유 제작 특가 페이지에 계십니다. 아래 견적에서 할인이 자동으로 적용됩니다.
+                  지금 A4 흑백 화면에 계십니다. 견적의 [출고 · 여유 제작 특가]에서 고르면 출력·제본비가 10% 할인됩니다.
                 </p>
               </div>
 

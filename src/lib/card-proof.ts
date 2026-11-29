@@ -1,9 +1,10 @@
 /**
- * 명함 시안 확인 안내 문구 만들기 (관리자 → 고객)
+ * 명함 시안 문구 만들기
  *
- * · 메일은 `mailto:` 링크로 메일 작성 창만 엽니다. 절대 자동 발송하지 않습니다.
- * · 복사용 안내 문구에는 주문코드와 확인 링크가 들어갑니다.
- * · '쪼꼬 시안 요청서'는 인쇄소(성원애드피아)에 그대로 넘길 수 있는 형식입니다.
+ * · [피클에 시안 요청] — 고객이 남긴 정보·옵션·분위기를 한 장의 요청서로 묶어 복사합니다.
+ *   (앱이 메시지를 대신 보내지 않고, 사장님이 복사해 피클에 붙여 넣습니다.)
+ * · [고객 안내 문구] · [고객 메일 쓰기] — 사장님이 시안을 확인한 뒤 고객에게 보내는 안내입니다.
+ *   메일은 `mailto:` 링크로 작성 창만 열고 절대 자동 발송하지 않습니다.
  */
 
 import {
@@ -41,12 +42,17 @@ export function revisionLogs(logs: CardProofLog[]): CardProofLog[] {
   return logs.filter((log) => log.kind === 'revision');
 }
 
+/** 사장님 [확인] 기록 — 고객에게 링크가 열린 시점 */
+export function approveLogs(logs: CardProofLog[]): CardProofLog[] {
+  return logs.filter((log) => log.kind === 'approve');
+}
+
 function spaceSpec(order: OrderLike) {
   const size = cardSizeOption(order.cardSize);
   return `${size.workWidthMm}×${size.workHeightMm}mm 작업 / ${size.widthMm}×${size.heightMm}mm 재단 / CMYK`;
 }
 
-/** 복사·문자·카톡으로 보낼 시안 확인 안내 문구 */
+/** 복사·문자·카톡으로 보낼 시안 확인 안내 문구 (사장님 [확인] 후) */
 export function buildCardProofGuideText(order: OrderLike, logs: CardProofLog[]): string {
   const proof = latestProof(logs);
   const version = proof?.version ? `v${proof.version}` : 'v1';
@@ -105,21 +111,23 @@ export function mailtoHref(mail: { to: string; subject: string; body: string }):
 }
 
 /**
- * ⑧ [쪼꼬 시안 요청서 복사]
- * 고객 입력 정보 + 선택 옵션 + 수정 요청 원문 + 성원애드피아 규격을 한 번에 복사합니다.
+ * [피클에 시안 요청] — 고객 입력 정보 + 선택 옵션 + 수정 요청 원문 + 인쇄 규격을
+ * 한 장의 요청서로 묶어 복사합니다. 사장님이 피클에 그대로 붙여 넣습니다.
  */
 export function buildCardProofRequestSpec(order: OrderLike, logs: CardProofLog[]): string {
   const info = order.cardInfo;
   const revisions = revisionLogs(logs);
   const proofs = proofVersions(logs);
+  const english = info?.englishName?.trim();
   const lines: string[] = [
-    '[카피박스 · 쪼꼬 시안 요청서]',
+    '[카피박스 · 피클 시안 요청서]',
     `주문번호: ${order.orderNumber}`,
     `접수일시: ${formatOrderDate(order.createdAt)}`,
     '',
     '[고객 정보]',
     `· 성함: ${info?.name || order.customer?.name || '-'}`,
     `· 직함: ${info?.title || '-'}`,
+    `· 영문명: ${english || '없음'}`,
     `· 회사/상호: ${info?.company || '-'}`,
     `· 업종: ${info?.industry || '-'}`,
     `· 회사/브랜드 설명: ${info?.brandDescription || '-'}`,
@@ -132,9 +140,9 @@ export function buildCardProofRequestSpec(order: OrderLike, logs: CardProofLog[]
     `· 지류: ${cardSheetLabel(order.cardPaper)}`,
     `· 인쇄: ${cardPrintOption(order.cardPrint).label}`,
     `· 수량: ${order.cardQty ?? 200}매 (200매 단위)`,
-    `· 수령: 인쇄소 직배송 (배송비 3,000원)`,
+    '· 수령: 택배 배송 (배송비 3,000원)',
     '',
-    '[인쇄 규격 · 성원애드피아]',
+    '[인쇄 규격]',
     `· 작업 사이즈: ${cardSizeOption(order.cardSize).workWidthMm}×${cardSizeOption(order.cardSize).workHeightMm}mm`,
     `· 재단 사이즈: ${cardSizeOption(order.cardSize).widthMm}×${cardSizeOption(order.cardSize).heightMm}mm`,
     '· 색상 모드: CMYK',
@@ -152,8 +160,7 @@ export function buildCardProofRequestSpec(order: OrderLike, logs: CardProofLog[]
     '[시안 이력]',
     ...(proofs.length
       ? proofs.map(
-          (log) =>
-            `· v${log.version ?? '?'} (${formatOrderDate(log.createdAt)}) ${log.proofFileName ?? ''}`.trim(),
+          (log) => `· v${log.version ?? '?'} (${formatOrderDate(log.createdAt)}) ${log.proofFileName ?? ''}`.trim(),
         )
       : ['· 아직 시안 없음']),
     `· 시안 상태: ${CARD_PROOF_STATUS_LABEL[order.proofStatus]}`,
@@ -161,7 +168,10 @@ export function buildCardProofRequestSpec(order: OrderLike, logs: CardProofLog[]
       ? `· 시안 확정: ${formatOrderDate(order.proofConfirmedAt)} (v${order.proofConfirmedVersion ?? '-'})`
       : '· 시안 확정: 아직',
     '',
-    `[출고 기준] ${CARD_PROOF.leadLabel}`,
+    '[요청]',
+    '· 위 내용으로 명함 시안 1안(앞면·뒷면)을 만들어 주세요.',
+    '· 미리보기 이미지(PNG)와 인쇄용 파일(PDF)을 함께 받을 수 있게 해 주세요.',
+    `· [출고 기준] ${CARD_PROOF.leadLabel}`,
   ];
   return lines.filter((line) => line !== undefined).join('\n');
 }
@@ -169,8 +179,8 @@ export function buildCardProofRequestSpec(order: OrderLike, logs: CardProofLog[]
 /** 화면 표시용: "v2 · 2026년 11월 28일 (금) 오후 3:10" */
 export function proofVersionLabel(log: CardProofLog): string {
   const version = log.version ? `v${log.version}` : '시안';
-  return `${version} · ${formatDateLabel(log.createdAt)} ${new Date(log.createdAt).toLocaleTimeString('ko-KR', {
+  return `${formatDateLabel(log.createdAt)} ${new Date(log.createdAt).toLocaleTimeString('ko-KR', {
     hour: '2-digit',
     minute: '2-digit',
-  })}`;
+  })} · ${version}`;
 }

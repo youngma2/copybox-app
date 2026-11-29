@@ -101,11 +101,11 @@ export default function CardOptionsPanel({
       </div>
 
       <div className="space-y-5 px-4 py-5 sm:px-5 md:px-6 md:py-6">
-        {/* 규격 — 성원애드피아 대표 2종 */}
+        {/* 규격 — 대표 2종 */}
         <div>
           <div className="mb-2 flex flex-wrap items-center justify-between gap-1">
             <span className="text-[13px] font-bold text-ink-800">명함 규격</span>
-            <span className="text-[10px] font-medium text-ink-400">성원애드피아 대표 2종</span>
+            <span className="text-[10px] font-medium text-ink-400">대표 2종</span>
           </div>
           <div role="group" aria-label="명함 규격" className="grid grid-cols-2 gap-2">
             {CARD_SIZE_OPTIONS.map((option) => {
@@ -247,6 +247,36 @@ export default function CardOptionsPanel({
           </div>
 
           <div className="mt-2.5">
+            <label className="flex cursor-pointer items-center gap-1.5 text-[11px] font-semibold text-ink-700">
+              <input
+                id="card-english-toggle"
+                data-testid="card-english-toggle"
+                type="checkbox"
+                checked={value.english}
+                onChange={(event) => onChange({ english: event.target.checked })}
+                className="h-3.5 w-3.5 shrink-0 rounded border-ink-200 text-brand-600 focus:ring-brand-500"
+              />
+              영문명 입력
+            </label>
+            {value.english && (
+              <div className="mt-1.5">
+                <label htmlFor="card-info-english" className="mb-1 block text-[11px] font-semibold text-ink-700">
+                  영문명 · 영문 직함
+                </label>
+                <input
+                  id="card-info-english"
+                  data-testid="card-info-english"
+                  type="text"
+                  value={value.info.englishName}
+                  onChange={(event) => patchCardInfo({ englishName: event.target.value })}
+                  placeholder="예) Gil-dong Hong / CEO"
+                  className="field !py-2 !text-[12px]"
+                />
+              </div>
+            )}
+          </div>
+
+          <div className="mt-2.5">
             <label htmlFor="card-info-brand" className="mb-1 block text-[11px] font-semibold text-ink-700">
               회사 · 브랜드 대략적인 설명
             </label>
@@ -338,7 +368,7 @@ export default function CardOptionsPanel({
 
         <div className="grid gap-2 text-[11px] leading-relaxed text-ink-600 sm:grid-cols-2">
           <p className="rounded-lg bg-ink-50/80 px-3 py-2">
-            <strong className="font-semibold text-ink-800">인쇄소 직배송 {won(CARD_SHIPPING_FEE)}</strong> · 방문 수령 없이
+            <strong className="font-semibold text-ink-800">택배 배송 {won(CARD_SHIPPING_FEE)}</strong> · 방문 수령 없이
             배송비만 받습니다 (포장재비 없음)
           </p>
           <p className="rounded-lg bg-mint/5 px-3 py-2">

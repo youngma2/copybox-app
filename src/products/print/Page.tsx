@@ -118,6 +118,8 @@ export default function PrintProductPage({
       binding: order.binding,
       pickup: order.pickup,
       packaging: order.packagingFee > 0 ? 'box' : 'none',
+      speed: order.deliverySpeed,
+      pagesManual: true,
     });
     setFile(null);
     setReorderSource(order.orderNumber);
@@ -155,7 +157,7 @@ export default function PrintProductPage({
 
   const showBar =
     !receipt &&
-    (file !== null || options.pages > 1 || options.copies > 1 || options.binding !== 'none');
+    (file !== null || options.pages > 1 || options.copies > 1 || options.binding !== 'none' || options.speed === 'eco');
 
   return (
     <div data-testid="product-page-print">
@@ -186,7 +188,7 @@ export default function PrintProductPage({
               pages={options.pages}
               onFileChange={(next) => {
                 setFile(next);
-                if (!next) patch({ pages: 1 });
+                if (!next) patch({ pages: 1, pagesManual: false });
               }}
               onPagesChange={(pages) => patch({ pages })}
             />

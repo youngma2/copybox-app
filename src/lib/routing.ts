@@ -20,6 +20,9 @@ const ALIASES: Record<string, ProductKind> = {
   card: 'card',
   'business-card': 'card',
   myeongham: 'card',
+  // 여유 제작 특가는 이제 A4 흑백 안의 출고 옵션입니다 — 예전 링크는 A4로 보냅니다.
+  eco: 'print',
+  'eco-special': 'print',
 };
 
 export function hashForView(view: View): string {

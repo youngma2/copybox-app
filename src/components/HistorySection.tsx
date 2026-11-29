@@ -330,7 +330,7 @@ export default function HistorySection({
                           {order.product === 'card' ? (
                             <>
                               <p className="mt-1 text-ink-700">
-                                시안 확인 요청 → <strong className="font-bold">시안 확정</strong> → 인쇄중 → 완료 → <strong className="font-bold">출고</strong>
+                                시안 제작 요청 → 시안 확인 요청 → <strong className="font-bold">시안 확정</strong> → 인쇄중 → 완료 → <strong className="font-bold">출고</strong>
                               </p>
                               <p className="mt-1">시안 확정 후 인쇄가 시작되어 {CARD_PROOF.leadLabel}입니다.</p>
                             </>

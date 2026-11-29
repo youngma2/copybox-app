@@ -64,6 +64,7 @@ export function Stepper({
   label,
   testId,
   unit = '페이지',
+  disabled = false,
 }: {
   value: number;
   min: number;
@@ -73,6 +74,8 @@ export function Stepper({
   label: string;
   testId: string;
   unit?: string;
+  /** 읽기 전용 — 자동 인식된 값을 그대로 쓸 때 */
+  disabled?: boolean;
 }) {
   const [draft, setDraft] = useState(String(value));
 
@@ -87,12 +90,12 @@ export function Stepper({
   }
 
   return (
-    <div className="flex w-full max-w-[220px] items-stretch overflow-hidden rounded-xl border border-ink-200 bg-white focus-within:border-brand-500 focus-within:ring-2 focus-within:ring-brand-500/20">
+    <div className={`flex w-full max-w-[220px] items-stretch overflow-hidden rounded-xl border border-ink-200 bg-white focus-within:border-brand-500 focus-within:ring-2 focus-within:ring-brand-500/20 ${disabled ? 'bg-ink-50/70 opacity-70' : ''}`}>
       <button
         type="button"
         aria-label={`${label} 줄이기`}
         onClick={() => commit(value - step)}
-        disabled={value <= min}
+        disabled={disabled || value <= min}
         className="grid w-10 shrink-0 place-items-center text-ink-600 transition hover:bg-ink-50 disabled:opacity-30"
       >
         <IconMinus className="h-4 w-4" />
@@ -106,6 +109,7 @@ export function Stepper({
           value={draft}
           aria-label={label}
           data-testid={testId}
+          disabled={disabled}
           onChange={(event) => {
             const digits = event.target.value.replace(/[^0-9]/g, '');
             setDraft(digits);
@@ -128,7 +132,7 @@ export function Stepper({
         type="button"
         aria-label={`${label} 늘리기`}
         onClick={() => commit(value + step)}
-        disabled={value >= max}
+        disabled={disabled || value >= max}
         className="grid w-10 shrink-0 place-items-center text-ink-600 transition hover:bg-ink-50 disabled:opacity-30"
       >
         <IconPlus className="h-4 w-4" />

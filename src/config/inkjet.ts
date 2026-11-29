@@ -1,11 +1,11 @@
 /**
- * 무한잉크(안료·피그먼트 잉크) 출력 단가 설정 — 이 상품만의 단가표
+ * 잉크 방식(안료·피그먼트 잉크) 출력 단가 설정 — 이 상품만의 단가표
  *
  * A4 흑백 출력(config/pricing.ts)과 분리해 둡니다. 값만 고치면
- * 무한잉크 탭의 계산기·단가표·접수증이 함께 바뀝니다.
+ * 잉크 방식 탭의 계산기·단가표·접수증이 함께 바뀝니다.
  *
  * 단가 기준 (2026-11-26 시장 조사 + 원가 계산):
- *   · 컬러: 무한잉크 출력소 A4 1면 시세가 문서 위주 60~100원(사당 온누리인쇄 60원,
+ *   · 컬러: 잉크젯 출력소 A4 1면 시세가 문서 위주 60~100원(사당 온누리인쇄 60원,
  *     이미지·배경 많으면 120원, 통큰오피스 100원), 컬러 레이저·무인 출력은 139~250원.
  *     2026-11-26 엡손 L6460(4색 안료) 기준 A4 컬러 단면 실원가는 용지 10원 + 잉크 9~20원
  *     + 소모 3원 = 25~35원이어서, 단면 90~100원·양면 80~90원을 권장 구간으로 잡았습니다.
@@ -17,22 +17,47 @@
 
 import type { Sides } from './pricing';
 
-/** 무한잉크 출력 색상 — 흑백 / 컬러 */
-export type InkColor = 'mono' | 'color';
+/** 잉크 방식 색상 메뉴 — 컬러 / 흑백 / 혼합(페이지별 자동 판별) */
+export type InkColor = 'mono' | 'color' | 'mixed';
 
-/** A4 1페이지(1면)당 무한잉크 출력 단가 (원) */
-export const INK_PAGE_PRICE: Record<InkColor, Record<Sides, number>> = {
+/** 실제로 단가가 매겨지는 색 — 혼합은 이 두 단가를 쪽수별로 합산합니다. */
+export type InkChargeColor = 'mono' | 'color';
+
+/** A4 1페이지(1면)당 잉크 방식 출력 단가 (원) */
+export const INK_PAGE_PRICE: Record<InkChargeColor, Record<Sides, number>> = {
   mono: { single: 40, double: 35 },
   color: { single: 100, double: 90 },
 };
 
-export const INK_COLOR_LABEL: Record<InkColor, string> = { mono: '흑백', color: '컬러' };
+export const INK_COLOR_LABEL: Record<InkColor, string> = { mono: '흑백', color: '컬러', mixed: '혼합' };
+
+/** 세 가지 메뉴 설명 — 옵션 화면·단가표에 그대로 씁니다. */
+export const INK_MODE_GUIDE: { id: InkColor; label: string; body: string }[] = [
+  { id: 'color', label: '컬러', body: '문서 전체를 컬러로 인쇄합니다. 사진·도표·로고가 많은 자료에 맞습니다.' },
+  { id: 'mono', label: '흑백', body: '문서 전체를 흑백으로 인쇄합니다. 글자 위주 문서에 맞고 단가가 가장 낮습니다.' },
+  {
+    id: 'mixed',
+    label: '혼합',
+    body: 'PDF를 올리면 페이지마다 색을 검사해 컬러 쪽수·흑백 쪽수를 자동으로 나누고, 각각의 단가로 합산합니다.',
+  },
+];
+
+/** 혼합 자동 판별 동의 문구 — 주문 전 반드시 체크해야 접수됩니다. */
+export const INK_MIXED_AGREEMENT =
+  '자동 판별된 컬러·흑백 페이지 기준으로 인쇄·정산됨을 확인하고 동의합니다';
+
+/** 혼합 판별 안내 — 미세 색 오차·직접 입력 안내 */
+export const INK_MIXED_NOTICE =
+  '자동 판별은 페이지를 낮은 해상도로 훑어 옅은 색까지 살피되, 미세한 색 오차는 보정합니다. 판별 결과가 실제와 다르면 컬러·흑백 쪽수를 직접 고쳐 주세요. 접수 후에는 판별된 쪽수 기준으로 인쇄·정산됩니다.';
+
+/** 잉크 방식 제본비 — A4 흑백 제본비(스프링·와이어 1,500원~)와 같은 금액을 씁니다. */
+export const INK_BINDING_NOTE = '제본비는 A4 흑백 제본과 같은 금액(스프링·와이어 1,500원~)을 적용합니다.';
 
 /** 단가를 정한 근거 — 단가표 아래에 그대로 보여 줍니다. */
 export const INK_PRICE_BASIS = [
   '컬러 A4 1면 시세는 문서 위주 60~100원(이미지·배경이 많으면 120원)이고, 컬러 레이저·무인 출력은 139~250원이었습니다.',
   '4색 안료 잉크 기준 A4 컬러 단면 실원가는 용지·잉크·소모품을 합쳐 25~35원이어서, 단면 90~100원·양면 80~90원을 권장 구간으로 잡았습니다.',
-  '그래서 무한잉크 출력은 컬러 단면 100원·양면 90원, 흑백 단면 40원·양면 35원으로 임시 적용했습니다. 기종을 정한 뒤 조정합니다.',
+  '그래서 잉크 방식은 컬러 단면 100원·양면 90원, 흑백 단면 40원·양면 35원으로 임시 적용했습니다. 기종을 정한 뒤 조정합니다.',
 ];
 
 /** 안료(피그먼트) 잉크 특징 — 상품 설명에 그대로 씁니다. */
@@ -51,17 +76,17 @@ export const INK_FEATURES: { title: string; body: string }[] = [
   },
   {
     title: '낮은 장당 원가',
-    body: '잉크를 병으로 보충하는 무한잉크 방식이라 컬러를 많이 뽑아도 장당 비용이 낮습니다. 그만큼 컬러 단가를 낮게 드립니다.',
+    body: '잉크를 병으로 보충하는 잉크젯 방식이라 컬러를 많이 뽑아도 장당 비용이 낮습니다. 그만큼 컬러 단가를 낮게 드립니다.',
   },
 ];
 
 export const INK_NOTICE =
-  '무한잉크 출력은 안료 잉크로 컬러·흑백 모두 뽑는 상품입니다. A4 한 가지 규격이며, 단면·양면과 페이지 수를 고르면 바로 금액이 계산됩니다.';
+  '잉크 방식은 안료 잉크로 컬러·흑백·혼합을 모두 뽑는 상품입니다. A4 한 가지 규격이며, 색상 메뉴와 단면·양면, 페이지 수, 제본을 고르면 바로 금액이 계산됩니다.';
 
 export const INK_LEAD_LABEL = '영업일 1~2일 내 출고';
 export const INK_LEAD_SHORT = '1~2일 출고';
 
-export function inkUnitPrice(color: InkColor, sides: Sides): number {
+export function inkUnitPrice(color: InkChargeColor, sides: Sides): number {
   return INK_PAGE_PRICE[color][sides];
 }
 

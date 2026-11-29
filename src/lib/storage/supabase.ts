@@ -95,6 +95,8 @@ interface OrderRow {
   color_mode: string;
   sides: string;
   pages: number;
+  color_pages?: number | null;
+  mono_pages?: number | null;
   copies: number;
   binding: string;
   card_paper: string | null;
@@ -224,9 +226,11 @@ function mapOrder(row: OrderRow): Order {
     status: asOrderStatus(row.status),
     product: (isProductKind(row.product) ? row.product : 'print') as ProductKind,
     paperSize: 'A4',
-    colorMode: (row.color_mode === 'color' ? 'color' : 'mono') as ColorMode,
+    colorMode: (row.color_mode === 'color' ? 'color' : row.color_mode === 'mixed' ? 'mixed' : 'mono') as ColorMode,
     sides: (row.sides === 'double' ? 'double' : 'single') as Sides,
     pages: row.pages,
+    colorPages: row.color_pages ?? null,
+    monoPages: row.mono_pages ?? null,
     copies: row.copies,
     binding,
     cardPaper: isCardPaper(row.card_paper) ? (row.card_paper as CardPaper) : null,
@@ -440,6 +444,8 @@ const supabaseStore: CopyboxStore = {
         color_mode: quote.color,
         sides: quote.sides,
         pages: quote.pages,
+        color_pages: quote.colorPages > 0 ? quote.colorPages : null,
+        mono_pages: quote.monoPages > 0 ? quote.monoPages : null,
         copies: quote.copies,
         binding: quote.binding.id,
         card_paper: quote.product === 'card' ? quote.cardPaper : null,
@@ -681,11 +687,71 @@ const supabaseStore: CopyboxStore = {
         actor: 'admin',
       }),
     });
+    // 등록만으로는 고객에게 공개하지 않습니다 — 사장님 [확인] 후 'requested' 로 바뀝니다.
+    await rest<OrderRow[]>(`orders?id=eq.${encodeURIComponent(orderId)}`, {
+      method: 'PATCH',
+      body: JSON.stringify({ proof_status: 'pending_review' }),
+    });
+    if (!rows[0]) throw new StoreError('시안을 저장하지 못했습니다.');
+    return mapCardProofLog(rows[0]);
+  },
+
+  async requestCardDesign(orderId, message) {
+    const orderRows = await rest<OrderRow[]>(
+      `orders?select=id,customer_id,product,proof_status&id=eq.${encodeURIComponent(orderId)}&limit=1`,
+    );
+    const order = orderRows[0];
+    if (!order) throw new StoreError('해당 주문을 찾을 수 없습니다.');
+    if (order.product !== 'card') throw new StoreError('명함 주문에서만 시안 제작을 요청할 수 있습니다.');
+    if (order.proof_status === 'confirmed') throw new StoreError('이미 시안을 확정한 주문입니다.');
+    const rows = await rest<CardProofLogRow[]>('card_proof_logs', {
+      method: 'POST',
+      body: JSON.stringify({
+        order_id: orderId,
+        customer_id: order.customer_id,
+        kind: 'request',
+        version: null,
+        body: message.trim().slice(0, 2000),
+        actor: 'admin',
+      }),
+    });
+    await rest<OrderRow[]>(`orders?id=eq.${encodeURIComponent(orderId)}`, {
+      method: 'PATCH',
+      body: JSON.stringify({ proof_status: 'design_requested' }),
+    });
+    if (!rows[0]) throw new StoreError('시안 요청을 기록하지 못했습니다.');
+    return mapCardProofLog(rows[0]);
+  },
+
+  async approveCardProof(orderId) {
+    const orderRows = await rest<OrderRow[]>(
+      `orders?select=id,customer_id,product,proof_status&id=eq.${encodeURIComponent(orderId)}&limit=1`,
+    );
+    const order = orderRows[0];
+    if (!order) throw new StoreError('해당 주문을 찾을 수 없습니다.');
+    if (order.product !== 'card') throw new StoreError('명함 주문에서만 시안을 확인할 수 있습니다.');
+    if (order.proof_status === 'confirmed') throw new StoreError('이미 고객이 시안을 확정한 주문입니다.');
+    const existing = await rest<CardProofLogRow[]>(
+      `card_proof_logs?select=version&order_id=eq.${encodeURIComponent(orderId)}&kind=eq.proof`,
+    );
+    const version = existing.reduce((max, row) => Math.max(max, row.version ?? 0), 0);
+    if (version === 0) throw new StoreError('올린 시안이 없습니다. 받은 시안을 먼저 등록해 주세요.');
+    const rows = await rest<CardProofLogRow[]>('card_proof_logs', {
+      method: 'POST',
+      body: JSON.stringify({
+        order_id: orderId,
+        customer_id: order.customer_id,
+        kind: 'approve',
+        version,
+        body: `시안 v${version} 확인 · 고객 시안 확인 링크 활성화`,
+        actor: 'admin',
+      }),
+    });
     await rest<OrderRow[]>(`orders?id=eq.${encodeURIComponent(orderId)}`, {
       method: 'PATCH',
       body: JSON.stringify({ proof_status: 'requested' }),
     });
-    if (!rows[0]) throw new StoreError('시안을 저장하지 못했습니다.');
+    if (!rows[0]) throw new StoreError('시안 확인을 기록하지 못했습니다.');
     return mapCardProofLog(rows[0]);
   },
 

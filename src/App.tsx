@@ -159,8 +159,9 @@ export default function App() {
   }, [view, customer, refreshAdmin, refreshHistory]);
 
   function handleEcoQuote() {
-    // 여유 제작 특가는 별도 상품 탭입니다. 버튼을 누르면 그 상품 견적으로 이동합니다.
-    if (view !== 'eco') handleNavigate('eco');
+    // 여유 제작 특가는 따로 탭을 두지 않고 A4 흑백 화면 안의 출고 옵션으로 고릅니다.
+    if (view !== 'print') handleNavigate('print');
+    showToast('A4 흑백 화면의 [출고 · 여유 제작 특가]에서 여유특가를 고르면 출력·제본비가 10% 할인됩니다.');
   }
 
   function handleKakao() {
@@ -358,6 +359,35 @@ export default function App() {
     }
   }
 
+  async function handleRequestDesign(orderId: string, message: string) {
+    setBusyProofOrderId(orderId);
+    try {
+      await store.requestCardDesign(orderId, message);
+      await refreshAdmin();
+      if (customer) await refreshHistory(customer.id);
+    } catch (error) {
+      showToast(errorMessage(error));
+      throw error;
+    } finally {
+      setBusyProofOrderId(null);
+    }
+  }
+
+  async function handleApproveProof(orderId: string, guideText: string) {
+    setBusyProofOrderId(orderId);
+    try {
+      await store.approveCardProof(orderId);
+      await refreshAdmin();
+      if (customer) await refreshHistory(customer.id);
+      void guideText;
+    } catch (error) {
+      showToast(errorMessage(error));
+      throw error;
+    } finally {
+      setBusyProofOrderId(null);
+    }
+  }
+
   async function handleRequestRevision(orderId: string, body: string) {
     setBusyProofOrderId(orderId);
     try {
@@ -473,6 +503,8 @@ export default function App() {
             onRemovePhoto={handleRemovePhoto}
             proofLogs={proofLogs}
             onUploadProof={handleUploadProof}
+            onRequestDesign={handleRequestDesign}
+            onApproveProof={handleApproveProof}
             onRefresh={() => void refreshAdmin()}
             onSeed={() => void handleSeed()}
             onSetReviewVisibility={(reviewId, visible) => void handleReviewVisibility(reviewId, visible)}
@@ -555,7 +587,7 @@ export default function App() {
         </div>
       </footer>
 
-      <NoticePopup onEcoQuote={handleEcoQuote} ecoAvailable={view !== 'eco'} />
+      <NoticePopup onEcoQuote={handleEcoQuote} ecoAvailable={view !== 'print'} />
 
       <LoginModal
         open={loginOpen}

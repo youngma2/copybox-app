@@ -18,6 +18,10 @@ export interface Quote {
   sides: Sides;
   pages: number;
   copies: number;
+  /** 잉크 방식 혼합일 때 컬러 쪽수 (1부 기준) — 그 외에는 0 */
+  colorPages: number;
+  /** 잉크 방식 혼합일 때 흑백 쪽수 (1부 기준) — 그 외에는 0 */
+  monoPages: number;
   binding: BindingOption;
   cardPaper: CardPaper;
   cardPrint: CardPrintMode;
@@ -64,6 +68,8 @@ export const QUOTE_FALLBACK: Quote = {
   sides: 'single',
   pages: 1,
   copies: 1,
+  colorPages: 0,
+  monoPages: 0,
   binding: BINDING_OPTIONS[0],
   cardPaper: 'snow250',
   cardPrint: 'single4',

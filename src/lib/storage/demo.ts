@@ -27,7 +27,6 @@ import {
 import { BINDING_OPTIONS, isProductKind } from '../../config/pricing';
 import type { Quote } from '../quote';
 import { calculatePrintQuote } from '../../products/print/quote';
-import { calculateEcoQuote } from '../../products/eco/quote';
 import { calculateCardQuote } from '../../products/card/quote';
 import {
   StoreError,
@@ -101,7 +100,7 @@ function demoProofSvg(name: string, version: number): string {
 const DEMO_KEY = 'copybox.v3.db';
 
 interface DemoDb {
-  version: 4;
+  version: 5;
   customers: Customer[];
   orders: Order[];
   statusHistory: StatusHistory[];
@@ -114,7 +113,7 @@ interface DemoDb {
 
 function emptyDb(): DemoDb {
   return {
-    version: 4,
+    version: 5,
     customers: [],
     orders: [],
     statusHistory: [],
@@ -127,7 +126,7 @@ function emptyDb(): DemoDb {
 
 let memoryDb: DemoDb | null = null;
 
-/** v2/v3 → v4 마이그레이션: 명함 지류·면도수·시안 상태 컬럼을 채웁니다. */
+/** v2/v3/v4 → v5 마이그레이션: 명함 지류·면도수·시안 상태·잉크 혼합 쪽수 컬럼을 채웁니다. */
 function migrateOrder(raw: Partial<Order> & Record<string, unknown>): Order {
   const createdAt = String(raw.createdAt ?? nowIso());
   const binding = (raw.binding as Order['binding']) ?? 'none';
@@ -152,6 +151,8 @@ function migrateOrder(raw: Partial<Order> & Record<string, unknown>): Order {
     colorMode: (raw.colorMode as Order['colorMode']) ?? 'mono',
     sides: (raw.sides as Order['sides']) ?? 'single',
     pages: Number(raw.pages ?? 1),
+    colorPages: (raw.colorPages as number | null) ?? null,
+    monoPages: (raw.monoPages as number | null) ?? null,
     copies: Number(raw.copies ?? 1),
     binding,
     cardPaper: product === 'card' ? paper ?? 'snow250' : paper,
@@ -208,7 +209,7 @@ function loadDb(): DemoDb {
       };
       if (parsed && Array.isArray(parsed.customers) && Array.isArray(parsed.orders)) {
         memoryDb = {
-          version: 4,
+          version: 5,
           customers: parsed.customers as Customer[],
           orders: parsed.orders.map(migrateOrder),
           statusHistory: Array.isArray(parsed.statusHistory) ? (parsed.statusHistory as StatusHistory[]) : [],
@@ -277,6 +278,8 @@ function buildOrder(
     colorMode: quote.color,
     sides: quote.sides,
     pages: quote.pages,
+    colorPages: quote.colorPages > 0 ? quote.colorPages : null,
+    monoPages: quote.monoPages > 0 ? quote.monoPages : null,
     copies: quote.copies,
     binding: quote.binding.id,
     cardPaper: quote.product === 'card' ? quote.cardPaper : null,
@@ -367,6 +370,7 @@ function normalizeCardInfo(info: CardInfo | null | undefined): CardInfo | null {
     name: info.name?.trim() ?? '',
     title: info.title?.trim() ?? '',
     company: info.company?.trim() ?? '',
+    englishName: info.englishName?.trim() ?? '',
     industry: info.industry?.trim() ?? '',
     brandDescription: info.brandDescription?.trim() ?? '',
     mood: info.mood?.trim() ?? '',
@@ -383,6 +387,7 @@ function formatCardInfo(info: CardInfo): string {
     info.name ? `성함 ${info.name}` : null,
     info.title ? `직함 ${info.title}` : null,
     info.company ? `회사 ${info.company}` : null,
+    info.englishName ? `영문명 ${info.englishName}` : null,
     info.industry ? `업종 ${info.industry}` : null,
     info.brandDescription ? `브랜드 설명 ${info.brandDescription}` : null,
     info.mood ? `원하는 분위기 ${info.mood}` : null,
@@ -459,7 +464,7 @@ function updateDemoStatus(db: DemoDb, orderId: string, status: OrderStatus): voi
 /* ------------------------------------------------------------------ */
 
 interface SeedQuoteInput {
-  product: 'print' | 'eco' | 'card';
+  product: 'print' | 'card';
   size: Order['paperSize'];
   color: Order['colorMode'];
   sides: Order['sides'];
@@ -486,20 +491,7 @@ function seedQuote(input: SeedQuoteInput, at: Date): Quote {
         units: input.cardUnits,
         text: input.cardText,
         info: input.cardInfo,
-      },
-      at,
-    ).record;
-  }
-  if (input.product === 'eco') {
-    return calculateEcoQuote(
-      {
-        size: input.size,
-        sides: input.sides,
-        pages: input.pages,
-        copies: input.copies,
-        binding: input.binding,
-        pickup: input.pickup,
-        packaging: input.packaging,
+        english: Boolean(input.cardInfo.englishName?.trim()),
       },
       at,
     ).record;
@@ -513,6 +505,8 @@ function seedQuote(input: SeedQuoteInput, at: Date): Quote {
       binding: input.binding,
       pickup: input.pickup,
       packaging: input.packaging,
+      speed: input.deliverySpeed,
+      pagesManual: true,
     },
     at,
   ).record;
@@ -808,10 +802,66 @@ const demoStore: CopyboxStore = {
         orderId,
         kind: 'proof',
         version,
-        body: `${version}차 시안 업로드`,
+        body: `${version}차 시안 등록(사장님 확인 대기)`,
         proofUrl: input.fileUrl,
         proofFileName: input.fileName,
         proofFileType: input.fileType,
+        actor: 'admin',
+      },
+      createdAt,
+    );
+    // 등록만으로는 고객에게 공개되지 않습니다 — 사장님 [확인] 후 'requested' 로 바뀝니다.
+    order.proofStatus = 'pending_review';
+    order.updatedAt = createdAt;
+    saveDb(db);
+    return clone(log);
+  },
+
+  async requestCardDesign(orderId, message) {
+    const db = loadDb();
+    const order = db.orders.find((row) => row.id === orderId);
+    if (!order) throw new StoreError('해당 주문을 찾을 수 없습니다.');
+    if (order.product !== 'card') throw new StoreError('명함 주문에서만 시안 제작을 요청할 수 있습니다.');
+    if (order.proofStatus === 'confirmed') {
+      throw new StoreError('이미 시안을 확정한 주문입니다.');
+    }
+    const createdAt = nowIso();
+    const log = proofLog(
+      db,
+      orderId,
+      {
+        orderId,
+        kind: 'request',
+        version: null,
+        body: message.trim(),
+        actor: 'admin',
+      },
+      createdAt,
+    );
+    order.proofStatus = 'design_requested';
+    order.updatedAt = createdAt;
+    saveDb(db);
+    return clone(log);
+  },
+
+  async approveCardProof(orderId) {
+    const db = loadDb();
+    const order = db.orders.find((row) => row.id === orderId);
+    if (!order) throw new StoreError('해당 주문을 찾을 수 없습니다.');
+    if (order.product !== 'card') throw new StoreError('명함 주문에서만 시안을 확인할 수 있습니다.');
+    if (order.proofStatus === 'confirmed') throw new StoreError('이미 고객이 시안을 확정한 주문입니다.');
+    const version = latestProofVersion(db, orderId);
+    if (version === 0) throw new StoreError('올린 시안이 없습니다. 받은 시안을 먼저 등록해 주세요.');
+    if (order.proofStatus === 'requested') throw new StoreError('이미 고객에게 시안 확인 링크를 보냈습니다.');
+    const createdAt = nowIso();
+    const log = proofLog(
+      db,
+      orderId,
+      {
+        orderId,
+        kind: 'approve',
+        version,
+        body: `시안 v${version} 확인 · 고객 시안 확인 링크 활성화`,
         actor: 'admin',
       },
       createdAt,
@@ -830,8 +880,8 @@ const demoStore: CopyboxStore = {
     if (order.proofStatus === 'confirmed') {
       throw new StoreError('이미 시안을 확정한 주문입니다. 확정 후에는 수정·취소·환불이 불가합니다.');
     }
-    if (order.proofStatus === 'not_requested') {
-      throw new StoreError('아직 시안이 올라오지 않았습니다. 사장님이 시안을 보내 드린 뒤 요청해 주세요.');
+    if (order.proofStatus === 'not_requested' || order.proofStatus === 'design_requested') {
+      throw new StoreError('아직 사장님이 시안을 확인해 보내 드리지 않았습니다. 시안 확인 요청이 오면 수정을 요청해 주세요.');
     }
     const trimmed = body.trim();
     if (!trimmed) throw new StoreError('수정하실 내용을 적어 주세요.');
@@ -1023,7 +1073,7 @@ const demoStore: CopyboxStore = {
         status: 'shipped',
         payment: 'confirmed',
         quoteInput: {
-          product: 'eco',
+          product: 'print',
           size: 'A4',
           color: 'mono',
           sides: 'double',
@@ -1066,6 +1116,7 @@ const demoStore: CopyboxStore = {
             name: '박지훈',
             title: '실장',
             company: '한결설계',
+            englishName: '',
             industry: '건축 설계',
             brandDescription: '주거·상가 설계를 하는 5인 규모 설계사무소',
             mood: '차분·신뢰감 있는 분위기',
@@ -1088,7 +1139,7 @@ const demoStore: CopyboxStore = {
         status: 'done',
         payment: 'confirmed',
         quoteInput: {
-          product: 'eco',
+          product: 'print',
           size: 'A4',
           color: 'mono',
           sides: 'double',

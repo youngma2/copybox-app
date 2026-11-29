@@ -57,7 +57,7 @@ function CardGuide() {
         ))}
       </ul>
       <p className="mt-2.5 rounded-lg bg-ink-50 px-3 py-2.5 text-[10px] leading-relaxed text-ink-600">
-        성원애드피아 대표 규격 2종만 운영합니다. 규격에 따른 추가 금액은 없습니다(임시 단가).
+        대표 규격 2종만 운영합니다. 규격에 따른 추가 금액은 없습니다(임시 단가).
       </p>
     </div>
   );
@@ -190,13 +190,13 @@ export default function CardPriceSection() {
         <div className="card min-w-0 p-4 sm:p-5" data-testid="shipping-table">
           <div className="flex items-center justify-between gap-2">
             <h3 className="text-[14px] font-bold text-ink-900">배송비</h3>
-            <span className="rounded-full bg-ink-50 px-2 py-0.5 text-[10px] font-bold text-ink-500">인쇄소 직배송</span>
+            <span className="rounded-full bg-ink-50 px-2 py-0.5 text-[10px] font-bold text-ink-500">택배 배송</span>
           </div>
           <ul className="mt-3 space-y-2 text-[12px]">
             <li className="flex items-center justify-between gap-2">
               <span className="min-w-0 text-ink-600">
                 배송비
-                <span className="block text-[10px] text-ink-400">인쇄소 직배송 · 포장재비 없음 · 방문 수령 없음</span>
+                <span className="block text-[10px] text-ink-400">택배 배송 · 포장재비 없음 · 방문 수령 없음</span>
               </span>
               <span className="num shrink-0 font-semibold text-ink-900">{won(CARD_SHIPPING_FEE)}</span>
             </li>

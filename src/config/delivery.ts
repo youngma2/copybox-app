@@ -7,7 +7,7 @@
  *   방문 수령은 배송비 0원이고, 포장재를 고르면 박스값 1,000원이 붙습니다.
  *   퀵은 착불
  *
- * 명함은 인쇄소 직배송 3,000원 전용입니다(방문 수령 없음).
+ * 명함은 택배 배송 3,000원 전용입니다(방문 수령 없음).
  */
 
 import type { ProductKind } from './pricing';
@@ -45,14 +45,14 @@ export function pickupPackagingFee(id: PickupPackaging | string | null | undefin
   return pickupPackagingOption(id).fee;
 }
 
-/** 명함 배송비 (원) — 인쇄소 직배송이라 포장재비 없이 배송비만 받습니다. */
+/** 명함 배송비 (원) — 택배 배송이라 포장재비 없이 배송비만 받습니다. */
 export const CARD_SHIPPING_FEE = 3000;
 export const CARD_PACKAGING_FEE = 0;
 
 export const CARD_SHIPPING_NOTE =
-  '명함은 인쇄소에서 바로 보내 드려 배송비 3,000원만 받습니다 (포장재비 없음, 방문 수령 없음) · 제주·도서산간은 별도 안내';
+  '명함은 택배 배송으로 보내 드려 배송비 3,000원만 받습니다 (포장재비 없음, 방문 수령 없음) · 제주·도서산간은 별도 안내';
 
-/** 상품별 수령 비용 — 명함은 배송비 3,000원, A4·무한잉크·여유특가는 택배 4,000원 + 포장 1,000원 / 방문 수령은 고른 박스값만 */
+/** 상품별 수령 비용 — 명함은 택배 배송비 3,000원, A4·잉크 방식은 택배 4,000원 + 포장 1,000원 / 방문 수령은 고른 박스값만 */
 export function shippingFeesFor(
   product: ProductKind,
   pickup: PickupMethod,
@@ -78,7 +78,7 @@ export const SHIPPING_DETAIL = [
 export const SHIPPING_EXTRA_NOTE =
   '제주 +3,000~4,000원 · 도서산간 +4,000원 · 5kg 초과 또는 추가 박스는 별도 안내드립니다.';
 
-/** 여유 제작 특가 할인율 — 인쇄비에서 10% */
+/** 여유 제작 특가 할인율 — 출력비 + 제본비에서 10% (배송비·포장비 제외) */
 export const ECO_DISCOUNT_RATE = 0.1;
 
 export interface DeliverySpeedOption {
@@ -105,11 +105,11 @@ export const DELIVERY_SPEED_OPTIONS: DeliverySpeedOption[] = [
   {
     id: 'eco',
     emoji: '🌿',
-    label: '여유 제작 특가 (영업일 4일 내 출고 · 인쇄비 10% 할인)',
+    label: '여유 제작 특가 (영업일 4일 내 출고 · 출력·제본비 10% 할인)',
     short: '여유 제작 특가',
-    sub: '영업일 4일 내 출고 · 인쇄비 10% 할인',
+    sub: '영업일 4일 내 출고 · 출력·제본비 10% 할인',
     businessDays: 4,
-    note: '급하지 않은 주문을 모아 정성껏 인쇄합니다. 작업 일정에 따라 조기 출고될 수 있습니다.',
+    note: '급하지 않은 주문을 모아 정성껏 인쇄합니다. 할인은 배송비(포장·배송비)를 뺀 출력비·제본비에만 적용되고, 작업 일정에 따라 조기 출고될 수 있습니다.',
   },
 ];
 

@@ -89,11 +89,15 @@ function ProofTimeline({ logs }: { logs: CardProofLog[] }) {
             <span className="font-bold text-ink-700">
               {log.kind === 'note'
                 ? '주문 메모'
-                : log.kind === 'proof'
-                  ? `시안 v${log.version ?? '?'} 업로드`
-                  : log.kind === 'revision'
-                    ? '수정 요청'
-                    : '시안 확정'}
+                : log.kind === 'request'
+                  ? '피클 시안 요청'
+                  : log.kind === 'proof'
+                    ? `시안 v${log.version ?? '?'} 등록`
+                    : log.kind === 'approve'
+                      ? `시안 v${log.version ?? '?'} 확인 · 고객 링크 발송`
+                      : log.kind === 'revision'
+                        ? '수정 요청'
+                        : '시안 확정'}
             </span>
             {log.body ? <span className="ml-1 whitespace-pre-line">{log.body}</span> : null}
             {log.proofFileName ? <span className="ml-1 text-ink-400">({log.proofFileName})</span> : null}
@@ -130,6 +134,10 @@ export function CardProofCustomer({
   const revisions = revisionLogs(logs);
   const confirmed = order.proofStatus === 'confirmed';
   const reachedLimit = !canRequestRevision(order.proofRevisionCount);
+  // 사장님 [확인] 전에는 시안 파일과 확정 버튼을 고객에게 보여 주지 않습니다.
+  const activated =
+    order.proofStatus === 'requested' || order.proofStatus === 'revision_requested' || order.proofStatus === 'confirmed';
+  const visibleProof = activated ? proof : null;
 
   async function sendRevision() {
     setError(null);
@@ -182,12 +190,16 @@ export function CardProofCustomer({
       </div>
 
       <div className="mt-2">
-        <ProofPreview log={proof} testId={`card-proof-preview-${order.orderNumber}`} />
-        {proof ? (
-          <p className="mt-1 text-[10px] text-ink-400">{proofVersionLabel(proof)}</p>
+        <ProofPreview log={visibleProof} testId={`card-proof-preview-${order.orderNumber}`} />
+        {visibleProof ? (
+          <p className="mt-1 text-[10px] text-ink-400">{proofVersionLabel(visibleProof)}</p>
         ) : (
-          <p className="mt-1 text-[10px] leading-relaxed text-ink-500">
-            사장님이 시안을 만드는 중입니다. 시안이 올라오면 여기에서 미리보기로 확인하실 수 있어요.
+          <p className="mt-1 text-[10px] leading-relaxed text-ink-500" data-testid={`card-proof-waiting-${order.orderNumber}`}>
+            {order.proofStatus === 'design_requested'
+              ? '사장님이 시안 제작을 요청해 두었습니다. 시안이 도착하면 확인 후 보내 드립니다.'
+              : order.proofStatus === 'pending_review'
+                ? '시안이 도착해 사장님이 마지막으로 확인하고 있습니다. 확인이 끝나면 알려 드릴게요.'
+                : '사장님이 시안을 만드는 중입니다. 시안 확인 요청이 오면 여기에서 미리보기로 확인하실 수 있어요.'}
           </p>
         )}
       </div>
@@ -227,12 +239,14 @@ export function CardProofCustomer({
               data-testid={`card-proof-revision-input-${order.orderNumber}`}
               rows={2}
               value={draft}
-              disabled={reachedLimit || busy || working || !proof}
+              disabled={reachedLimit || busy || working || !visibleProof}
               onChange={(event) => setDraft(event.target.value)}
               placeholder={
                 reachedLimit
                   ? '수정 가능 횟수(2회)를 모두 사용했어요.'
-                  : '예) 연락처를 010-1234-5678로 바꿔 주세요. 회사 로고를 조금 키워 주세요.'
+                  : !activated
+                    ? '시안 확인 요청이 오면 수정 요청을 보낼 수 있어요.'
+                    : '예) 연락처를 010-1234-5678로 바꿔 주세요. 회사 로고를 조금 키워 주세요.'
               }
               className="field resize-none !py-2 !text-[11.5px] disabled:bg-ink-50"
             />
@@ -241,7 +255,7 @@ export function CardProofCustomer({
               <button
                 type="button"
                 data-testid={`card-proof-revision-send-${order.orderNumber}`}
-                disabled={reachedLimit || busy || working || !proof}
+                disabled={reachedLimit || busy || working || !visibleProof}
                 onClick={() => void sendRevision()}
                 className="shrink-0 rounded-lg border border-ink-300 bg-white px-3 py-1.5 text-[11px] font-bold text-ink-800 transition hover:bg-ink-50 disabled:opacity-40"
               >
@@ -289,7 +303,7 @@ export function CardProofCustomer({
             <button
               type="button"
               data-testid={`card-proof-confirm-${order.orderNumber}`}
-              disabled={busy || working || !proof || order.proofStatus === 'not_requested'}
+              disabled={busy || working || !visibleProof || order.proofStatus === 'not_requested'}
               onClick={() => setConfirmOpen(true)}
               className="mt-2 w-full rounded-xl bg-ink-900 px-3 py-2.5 text-[12px] font-bold text-white transition hover:bg-ink-800 disabled:opacity-40"
             >
@@ -327,19 +341,27 @@ export function CardProofAdmin({
   order,
   logs,
   onUpload,
+  onRequestDesign,
+  onApprove,
   onNotice,
 }: {
   order: OrderWithCustomer;
   logs: CardProofLog[];
   onUpload: (orderId: string, input: CardProofUploadInput) => Promise<void>;
+  onRequestDesign: (orderId: string, message: string) => Promise<void>;
+  onApprove: (orderId: string, guideText: string) => Promise<void>;
   onNotice: (message: string) => void;
 }) {
   const [uploading, setUploading] = useState(false);
+  const [working, setWorking] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const proof = latestProof(logs);
   const proofs = proofVersions(logs);
   const revisions = revisionLogs(logs);
   const confirmed = order.proofStatus === 'confirmed';
+  const requested = order.proofStatus === 'requested' || order.proofStatus === 'revision_requested' || confirmed;
+  const canApprove = Boolean(proof) && !requested;
+  const stepNo = confirmed ? 3 : requested ? 3 : proof ? 2 : order.proofStatus === 'design_requested' ? 1 : 0;
 
   async function handleFile(file: File | undefined) {
     if (!file) return;
@@ -355,6 +377,45 @@ export function CardProofAdmin({
     }
   }
 
+  async function requestDesign() {
+    setError(null);
+    setWorking(true);
+    try {
+      const spec = buildCardProofRequestSpec(order, logs);
+      const ok = await copyText(spec);
+      await onRequestDesign(order.id, spec);
+      onNotice(
+        ok
+          ? '시안 요청서를 복사하고 상태를 [시안 제작 요청]으로 바꿨어요. 피클에 붙여 넣어 주세요.'
+          : '상태는 [시안 제작 요청]으로 바꿨어요. 요청서 복사는 브라우저 권한 때문에 실패했으니 다시 눌러 주세요.',
+      );
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : '시안 요청을 기록하지 못했어요.');
+    } finally {
+      setWorking(false);
+    }
+  }
+
+  async function approve() {
+    if (!proof) return;
+    setError(null);
+    setWorking(true);
+    try {
+      const guide = buildCardProofGuideText(order, logs);
+      const ok = await copyText(guide);
+      await onApprove(order.id, guide);
+      onNotice(
+        ok
+          ? `시안 v${proof.version ?? 1}을 확인 처리하고 고객 시안 확인 링크를 열었어요. 안내 문구를 복사해 두었습니다.`
+          : '고객 시안 확인 링크를 열었어요. 안내 문구 복사는 브라우저 권한 때문에 실패했으니 다시 눌러 주세요.',
+      );
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : '시안을 확인 처리하지 못했어요.');
+    } finally {
+      setWorking(false);
+    }
+  }
+
   async function copyGuide() {
     const ok = await copyText(buildCardProofGuideText(order, logs));
     onNotice(ok ? '시안 확인 안내 문구를 복사했어요. 문자·카톡에 붙여 넣으세요.' : '복사하지 못했어요. 브라우저 권한을 확인해 주세요.');
@@ -362,7 +423,7 @@ export function CardProofAdmin({
 
   async function copySpec() {
     const ok = await copyText(buildCardProofRequestSpec(order, logs));
-    onNotice(ok ? '쪼꼬 시안 요청서를 복사했어요. 성원애드피아에 그대로 붙여 넣으세요.' : '복사하지 못했어요. 브라우저 권한을 확인해 주세요.');
+    onNotice(ok ? '피클 시안 요청서를 복사했어요. 피클에 그대로 붙여 넣으세요.' : '복사하지 못했어요. 브라우저 권한을 확인해 주세요.');
   }
 
   const mail = buildCardProofMail(order, logs);
@@ -391,14 +452,32 @@ export function CardProofAdmin({
         </div>
       </div>
 
-      {!confirmed && (
-        <p className="mt-1.5 rounded-lg bg-white px-2.5 py-2 text-[10.5px] leading-relaxed text-amber-900 ring-1 ring-amber-200">
-          고객이 <strong className="font-bold">[시안 확정(OK)]</strong>를 눌러야 인쇄를 시작할 수 있습니다. 확정 전에는 상태를 인쇄중으로 바꿀 수 없어요.
+      <ol className="mt-2 space-y-1 rounded-lg bg-white px-2.5 py-2 text-[10px] leading-relaxed text-ink-600 ring-1 ring-ink-100">
+        {[
+          '① 피클 시안 요청 — 고객 정보·분위기를 모아 피클에 요청서를 보냅니다.',
+          '② 시안 수신 등록 — 피클이 보낸 시안 파일을 올립니다. (고객에게는 아직 비공개)',
+          '③ 확인 · 고객 링크 발송 — 사장님이 [확인]을 눌러야 고객에게 시안 확인 링크가 열립니다.',
+        ].map((line, index) => (
+          <li key={line} className={index + 1 === stepNo ? 'font-bold text-ink-900' : undefined}>
+            {line}
+          </li>
+        ))}
+      </ol>
+
+      {confirmed ? (
+        <p className="mt-2 rounded-lg bg-mint/10 px-2.5 py-2 text-[10.5px] font-semibold text-mint">
+          고객 확정 완료 · {order.proofConfirmedAt ? formatOrderDate(order.proofConfirmedAt) : '-'} (v
+          {order.proofConfirmedVersion ?? '-'}) · 인쇄 가능
         </p>
-      )}
-      {confirmed && (
-        <p className="mt-1.5 rounded-lg bg-mint/10 px-2.5 py-2 text-[10.5px] font-semibold text-mint">
-          고객 확정 완료 · {order.proofConfirmedAt ? formatOrderDate(order.proofConfirmedAt) : '-'} (v{order.proofConfirmedVersion ?? '-'}) · 인쇄 가능
+      ) : requested ? (
+        <p className="mt-2 rounded-lg bg-white px-2.5 py-2 text-[10.5px] leading-relaxed text-amber-900 ring-1 ring-amber-200">
+          고객 시안 확인 링크가 열려 있습니다. 고객이 <strong className="font-bold">[시안 확정(OK)]</strong>를 누르면 인쇄를
+          시작할 수 있어요.
+        </p>
+      ) : (
+        <p className="mt-2 rounded-lg bg-white px-2.5 py-2 text-[10.5px] leading-relaxed text-amber-900 ring-1 ring-amber-200">
+          시안을 등록해도 고객에게는 보이지 않습니다. <strong className="font-bold">[확인 · 고객 링크 발송]</strong>을 눌러야
+          고객 시안 확인 링크가 열립니다.
         </p>
       )}
 
@@ -424,15 +503,22 @@ export function CardProofAdmin({
       )}
 
       <div className="mt-2 flex flex-wrap items-center gap-1.5">
+        <button
+          type="button"
+          data-testid={`admin-request-design-${order.orderNumber}`}
+          disabled={confirmed || working}
+          onClick={() => void requestDesign()}
+          className="rounded-lg border border-sun/70 bg-sun/30 px-2.5 py-1.5 text-[11px] font-bold text-ink-900 transition hover:bg-sun/40 disabled:opacity-40"
+        >
+          피클에 시안 요청
+        </button>
         <label
           className={`inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-3 py-1.5 text-[11px] font-bold transition ${
-            confirmed || uploading
-              ? 'cursor-not-allowed bg-ink-100 text-ink-400'
-              : 'bg-ink-900 text-white hover:bg-ink-800'
+            confirmed || uploading ? 'cursor-not-allowed bg-ink-100 text-ink-400' : 'bg-ink-900 text-white hover:bg-ink-800'
           }`}
         >
           <IconFile className="h-3.5 w-3.5" />
-          {uploading ? '올리는 중…' : `시안 파일 올리기 (v${proofs.length + 1})`}
+          {uploading ? '올리는 중…' : `시안 수신 등록 (v${proofs.length + 1})`}
           <input
             type="file"
             accept="image/*,application/pdf"
@@ -448,9 +534,20 @@ export function CardProofAdmin({
         </label>
         <button
           type="button"
+          data-testid={`admin-approve-proof-${order.orderNumber}`}
+          disabled={!canApprove || working}
+          title={canApprove ? '시안을 확인하고 고객 시안 확인 링크를 엽니다.' : '등록된 시안이 있거나 이미 링크를 연 상태입니다.'}
+          onClick={() => void approve()}
+          className="rounded-lg bg-mint px-3 py-1.5 text-[11px] font-bold text-white transition hover:bg-mint/90 disabled:opacity-40"
+        >
+          확인 · 고객 링크 발송
+        </button>
+        <button
+          type="button"
           data-testid={`admin-proof-guide-copy-${order.orderNumber}`}
+          disabled={!proof}
           onClick={() => void copyGuide()}
-          className="rounded-lg border border-ink-200 bg-white px-2.5 py-1.5 text-[11px] font-bold text-ink-700 transition hover:bg-ink-50"
+          className="rounded-lg border border-ink-200 bg-white px-2.5 py-1.5 text-[11px] font-bold text-ink-700 transition hover:bg-ink-50 disabled:opacity-40"
         >
           안내 문구 복사
         </button>
@@ -458,8 +555,9 @@ export function CardProofAdmin({
           type="button"
           data-testid={`admin-proof-mail-${order.orderNumber}`}
           data-mailto={mailtoHref(mail)}
+          disabled={!proof}
           onClick={openMail}
-          className="rounded-lg border border-brand-300 bg-brand-50 px-2.5 py-1.5 text-[11px] font-bold text-brand-700 transition hover:bg-brand-100"
+          className="rounded-lg border border-brand-300 bg-brand-50 px-2.5 py-1.5 text-[11px] font-bold text-brand-700 transition hover:bg-brand-100 disabled:opacity-40"
         >
           고객 메일 쓰기
         </button>
@@ -467,9 +565,9 @@ export function CardProofAdmin({
           type="button"
           data-testid={`admin-request-spec-${order.orderNumber}`}
           onClick={() => void copySpec()}
-          className="rounded-lg border border-sun/70 bg-sun/20 px-2.5 py-1.5 text-[11px] font-bold text-ink-900 transition hover:bg-sun/30"
+          className="rounded-lg border border-ink-200 bg-white px-2.5 py-1.5 text-[11px] font-bold text-ink-700 transition hover:bg-ink-50"
         >
-          쪼꼬 시안 요청서 복사
+          시안 요청서 복사
         </button>
       </div>
       <p className="mt-1.5 text-[9.5px] leading-relaxed text-ink-400">

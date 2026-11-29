@@ -50,6 +50,7 @@ export default function OrderPanel({
   const [notes, setNotes] = useState('');
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('bank_transfer');
   const [agree, setAgree] = useState(false);
+  const [extraAgreed, setExtraAgreed] = useState<Record<string, boolean>>({});
   const [touched, setTouched] = useState(false);
   const [step, setStep] = useState<Step>('form');
   const [submitting, setSubmitting] = useState(false);
@@ -75,11 +76,21 @@ export default function OrderPanel({
     setStep('form');
   }, [receipt]);
 
+  const agreements = view.agreements ?? [];
+  const missingAgreement = agreements.find((item) => !extraAgreed[item.id]);
+
+  // 색상 메뉴가 바뀌어 동의 항목이 달라지면 다시 체크하게 합니다.
+  const agreementKey = agreements.map((item) => item.id).join('|');
+  useEffect(() => {
+    setExtraAgreed({});
+  }, [agreementKey]);
+
   const nameError = name.trim() === '' ? '받으실 분 성함을 입력해 주세요.' : null;
   const phoneError = !isValidPhone(phone) ? '휴대폰 번호를 정확히 입력해 주세요.' : null;
   const addressError = pickup === 'delivery' && address.trim() === '' ? '배송지 주소를 입력해 주세요.' : null;
   const agreeError = !agree ? '개인정보 수집·이용에 동의해 주세요.' : null;
-  const hasError = Boolean(nameError || phoneError || addressError || agreeError);
+  const extraAgreeError = missingAgreement ? '아래 확인 사항에 동의해 주세요.' : null;
+  const hasError = Boolean(nameError || phoneError || addressError || agreeError || extraAgreeError);
   const discountLines = view.lines.filter((line) => line.tone === 'discount');
 
   function goPay(event: FormEvent) {
@@ -95,6 +106,11 @@ export default function OrderPanel({
 
   async function confirmPayment() {
     if (submitting) return;
+    if (missingAgreement) {
+      setSubmitError('확인·동의 항목을 체크해야 주문할 수 있습니다.');
+      setStep('form');
+      return;
+    }
     setSubmitError(null);
     setSubmitting(true);
     try {
@@ -320,6 +336,35 @@ export default function OrderPanel({
                   </label>
                   {touched && agreeError && <p className="mt-1 text-[11px] font-medium text-rose-600">{agreeError}</p>}
                 </div>
+
+                {agreements.length > 0 && (
+                  <div className="mt-3 rounded-xl border border-amber-200 bg-amber-50/70 px-3 py-3" data-testid="order-agreements">
+                    {agreements.map((item) => (
+                      <label
+                        key={item.id}
+                        htmlFor={`order-agree-${item.id}`}
+                        className="flex cursor-pointer items-start gap-2.5 text-[12px] leading-relaxed text-amber-900"
+                      >
+                        <input
+                          id={`order-agree-${item.id}`}
+                          data-testid={item.testId}
+                          type="checkbox"
+                          checked={Boolean(extraAgreed[item.id])}
+                          onChange={(event) =>
+                            setExtraAgreed((current) => ({ ...current, [item.id]: event.target.checked }))
+                          }
+                          className="mt-0.5 h-4 w-4 shrink-0 rounded border-amber-300 text-amber-600 focus:ring-amber-500"
+                        />
+                        <span>
+                          <strong className="font-bold">[필수 확인]</strong> {item.label}
+                        </span>
+                      </label>
+                    ))}
+                    {touched && extraAgreeError && (
+                      <p className="mt-1 text-[11px] font-medium text-rose-600">{extraAgreeError}</p>
+                    )}
+                  </div>
+                )}
 
                 <button type="submit" data-testid="submit-order" className="btn-primary mt-5 w-full !py-4">
                   결제 방법 확인하기

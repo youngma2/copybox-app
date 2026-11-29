@@ -3,8 +3,9 @@
  *
  * 인쇄비 = A4 흑백 페이지 단가 × 페이지 수 × 부수   (컬러 선택 없음)
  * 제본비 = 1부 제본비 × 부수
+ * 여유 제작 특가 = (인쇄비 + 제본비)의 10% 할인 — 배송비(포장·배송비)는 할인 대상이 아닙니다.
  * 수령 = 방문 수령(배송비 0원 + 고른 박스값) / 택배(4,000원 + 포장 1,000원)
- * 출고 = 일반 출고 영업일 1~2일 (여유 제작 특가는 별도 상품 `eco`)
+ * 출고 = 일반 출고 영업일 1~2일 / 여유 제작 특가는 영업일 4일 이내
  */
 
 import {
@@ -22,6 +23,7 @@ import {
   type Sides,
 } from '../../config/pricing';
 import {
+  ECO_DISCOUNT_RATE,
   PACKAGING_FEE,
   PICKUP_LABEL,
   SHIPPING_FEE,
@@ -30,6 +32,7 @@ import {
   dueShipDate,
   pickupPackagingOption,
   shippingFeesFor,
+  type DeliverySpeed,
   type PickupMethod,
   type PickupPackaging,
 } from '../../config/delivery';
@@ -48,6 +51,10 @@ export interface PrintOptions {
   pickup: PickupMethod;
   /** 방문 수령 포장재 — 박스 있음(+1,000원) / 박스 없음(0원) */
   packaging: PickupPackaging;
+  /** 출고 속도 — 일반(1~2일) / 여유 제작 특가(영업일 4일 · 출력·제본비 10% 할인) */
+  speed: DeliverySpeed;
+  /** 페이지 수 직접 입력 체크 — 켜야 PDF 자동 인식 값을 고칠 수 있습니다. */
+  pagesManual: boolean;
 }
 
 export const DEFAULT_PRINT_OPTIONS: PrintOptions = {
@@ -58,6 +65,8 @@ export const DEFAULT_PRINT_OPTIONS: PrintOptions = {
   binding: 'none',
   pickup: 'store',
   packaging: 'box',
+  speed: 'normal',
+  pagesManual: false,
 };
 
 export interface PrintQuote {
@@ -77,12 +86,18 @@ export function calculatePrintQuote(options: PrintOptions, now: Date = new Date(
   const unitPrice = a4MonoUnitPrice(options.sides);
   const printCost = unitPrice * pages * copies;
   const bindingCost = binding.price * copies;
+  const isEco = options.speed === 'eco';
+  // 여유 제작 특가 할인 기준 = 출력비 + 제본비 (배송비·포장비 제외)
+  const discountBase = printCost + bindingCost;
+  const discountRate = isEco ? ECO_DISCOUNT_RATE : 0;
+  const discount = Math.round(discountBase * discountRate);
   const fees = shippingFeesFor('print', options.pickup, options.packaging);
-  const due = dueShipDate(now, 'normal');
-  const total = printCost + bindingCost + fees.total;
-  const speed = deliverySpeedOption('normal');
+  const due = dueShipDate(now, options.speed);
+  const total = printCost + bindingCost - discount + fees.total;
+  const speed = deliverySpeedOption(options.speed);
   const packaging = pickupPackagingOption(options.packaging);
   const isStore = options.pickup === 'store';
+  const dueLabel = formatDateLabel(isoDate(due));
 
   const record = makeQuote({
     product: 'print',
@@ -95,18 +110,18 @@ export function calculatePrintQuote(options: PrintOptions, now: Date = new Date(
     unitPrice,
     printCost,
     bindingCost,
-    discountRate: 0,
-    discount: 0,
+    discountRate,
+    discount,
     shippingFee: fees.shippingFee,
     packagingFee: fees.packagingFee,
     shippingCost: fees.total,
     pickup: options.pickup,
     pickupPackaging: options.packaging,
-    deliverySpeed: 'normal',
+    deliverySpeed: options.speed,
     total,
     sheetsPerCopy: options.sides === 'double' ? Math.ceil(pages / 2) : pages,
     dueDate: isoDate(due),
-    leadLabel: '영업일 1~2일 내 출고',
+    leadLabel: isEco ? '영업일 4일 이내 출고' : '영업일 1~2일 내 출고',
   });
 
   const bindingLine =
@@ -114,8 +129,8 @@ export function calculatePrintQuote(options: PrintOptions, now: Date = new Date(
 
   const view: QuoteView = {
     product: 'print',
-    productName: PRINT_NAME,
-    orderTitle: PRINT_ORDER_TITLE,
+    productName: isEco ? `${PRINT_NAME} · 여유 제작 특가` : PRINT_NAME,
+    orderTitle: isEco ? 'A4 흑백 출력·제본 · 여유 제작 특가 주문 접수' : PRINT_ORDER_TITLE,
     lines: [
       {
         label: '인쇄비 · A4 흑백',
@@ -132,6 +147,17 @@ export function calculatePrintQuote(options: PrintOptions, now: Date = new Date(
         amount: bindingCost,
         testId: 'binding-cost',
       },
+      ...(isEco
+        ? [
+            {
+              label: '🌿 여유 제작 특가',
+              detail: `출력비+제본비 ${(discountRate * 100).toLocaleString('ko-KR')}% 할인 (배송비·포장비 제외)`,
+              amount: discount,
+              tone: 'discount' as const,
+              testId: 'discount-row',
+            },
+          ]
+        : []),
     ],
     total,
     optionRows: [
@@ -139,7 +165,10 @@ export function calculatePrintQuote(options: PrintOptions, now: Date = new Date(
       { label: '인쇄', value: `${SIDES_LABEL[options.sides]} · ${pages}페이지 × ${copies}부` },
       { label: '제본', value: bindingLine },
       ...(isStore ? [{ label: '포장재', value: packaging.label }] : []),
-      { label: '출고', value: `${speed.emoji} ${speed.short} · 마감 ${formatDateLabel(isoDate(due))}` },
+      {
+        label: '출고',
+        value: `${speed.emoji} ${speed.short} · 마감 ${dueLabel}${isEco ? ' · 영업일 4일 이내' : ''}`,
+      },
     ],
     extras: [],
     shipping: {
@@ -156,13 +185,17 @@ export function calculatePrintQuote(options: PrintOptions, now: Date = new Date(
     pickupOptions: ['store', 'delivery'],
     lead: {
       headline: `${speed.emoji} ${speed.short}`,
-      body: `출고 마감 ${formatDateLabel(isoDate(due))} · 영업일 1~2일 내 출고를 목표로 합니다.`,
+      body: isEco
+        ? `출고 마감 ${dueLabel} · 여유 제작 특가는 배송 도착일이 아니라 영업일 4일 이내 출고 기준입니다. 일정이 여유로우면 조기 출고됩니다.`
+        : `출고 마감 ${dueLabel} · 영업일 1~2일 내 출고를 목표로 합니다.`,
     },
     fileHint: `파일을 올리면 페이지 수가 자동으로 채워져요. 지금은 ${pages}페이지 기준입니다.`,
     notesPlaceholder: '예: 양면으로 뽑고 스프링으로 묶어 주세요 / 오늘 5시까지 찾으러 갈게요',
     emailHint: '접수·출고 안내를 메일로도 보내 드립니다. 비워 두시면 주문 이력·연락처로 안내합니다.',
-    steps: ['결제 완료 → 사장님 주문 목록에 표시', '입금 확인 후 출력·제본', '출고(택배 접수·수령 준비) → 보관 사진 확인'],
-    mobileBarTitle: `총 예상 금액 · A4 흑백 ${pages}페이지 × ${copies}부`,
+    steps: isEco
+      ? ['결제 완료 → 사장님 주문 목록에 표시', '입금 확인 후 여유 일정에 맞춰 출력·제본', '영업일 4일 이내 출고 → 보관 사진 확인']
+      : ['결제 완료 → 사장님 주문 목록에 표시', '입금 확인 후 출력·제본', '출고(택배 접수·수령 준비) → 보관 사진 확인'],
+    mobileBarTitle: `총 예상 금액 · A4 흑백 ${pages}페이지 × ${copies}부${isEco ? ' (여유특가)' : ''}`,
   };
 
   return { record, view };
@@ -171,6 +204,7 @@ export function calculatePrintQuote(options: PrintOptions, now: Date = new Date(
 /** 접수증·이력 한 줄 요약 */
 export function summarizePrintQuote(record: Quote): string {
   return [
+    record.deliverySpeed === 'eco' ? '여유 제작 특가' : 'A4 흑백',
     `A4 흑백 ${SIDES_LABEL[record.sides]}`,
     `${record.pages}페이지 × ${record.copies}부`,
     record.binding.label,

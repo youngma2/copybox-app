@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { PickupMethod } from '../../config/delivery';
 import { won } from '../../lib/format';
 import { INK_PAGE_PRICE } from '../../config/inkjet';
+import { scanPdfColors } from '../../lib/pdf-colors';
 import Uploader, { type UploadedFileMeta } from '../../components/Uploader';
 import StoreInfo from '../../components/StoreInfo';
 import FaqSection from '../../components/FaqSection';
@@ -18,7 +19,7 @@ import type { OrderFormValues } from '../../lib/order';
 import { INK_HERO, INK_QUOTE_INTRO } from './config';
 import { DEFAULT_INK_OPTIONS, calculateInkQuote, type InkOptions } from './quote';
 import { readDraft, writeDraft } from '../draft-store';
-import InkOptionsPanel from './OptionsPanel';
+import InkOptionsPanel, { type InkScanState } from './OptionsPanel';
 import InkPriceSection from './PriceSection';
 
 function InkVisual() {
@@ -29,7 +30,7 @@ function InkVisual() {
         <div className="flex items-start justify-between">
           <div>
             <p className="text-[10px] font-bold tracking-[0.22em] text-ink-400">COPYBOX · PIGMENT</p>
-            <p className="mt-1 text-sm font-extrabold text-ink-900">무한잉크 견적서</p>
+            <p className="mt-1 text-sm font-extrabold text-ink-900">잉크 방식 견적서</p>
           </div>
           <span className="rounded-full bg-brand-600 px-2 py-0.5 text-[10px] font-bold text-white">안료</span>
         </div>
@@ -43,34 +44,36 @@ function InkVisual() {
 
         <div className="mt-3 rounded-xl bg-brand-50/70 p-3">
           <div className="flex items-center justify-between text-[13px]">
-            <span className="font-semibold text-ink-800">A4 · 컬러 · 단면</span>
-            <span className="text-ink-600">{won(INK_PAGE_PRICE.color.single)}/페이지</span>
+            <span className="font-semibold text-ink-800">A4 · 혼합 · 단면</span>
+            <span className="text-ink-600">자동 판별</span>
           </div>
           <div className="mt-1.5 flex items-center justify-between text-[13px] text-ink-600">
-            <span>10페이지 × 1부</span>
-            <span className="num font-semibold text-ink-800">{won(INK_PAGE_PRICE.color.single * 10)}</span>
+            <span>컬러 4쪽 · 흑백 6쪽</span>
+            <span className="num font-semibold text-ink-800">
+              {won(INK_PAGE_PRICE.color.single * 4 + INK_PAGE_PRICE.mono.single * 6)}
+            </span>
           </div>
         </div>
 
         <div className="mt-3 flex justify-between text-[13px]">
-          <span className="text-ink-600">방문 수령 · 박스</span>
-          <span className="num font-semibold text-ink-800">1,000원</span>
+          <span className="text-ink-600">스프링 제본 (1,500원~)</span>
+          <span className="num font-semibold text-ink-800">1,500원</span>
         </div>
 
         <div className="mt-4 flex items-end justify-between border-t border-dashed border-ink-200 pt-3">
           <span className="text-xs font-semibold text-ink-400">총 예상 금액</span>
           <span className="num text-xl font-extrabold tracking-tight text-ink-900">
-            {won(INK_PAGE_PRICE.color.single * 10 + 1000)}
+            {won(INK_PAGE_PRICE.color.single * 4 + INK_PAGE_PRICE.mono.single * 6 + 1500)}
           </span>
         </div>
 
         <div className="mt-4 flex items-center gap-2 rounded-lg bg-brand-50 px-2.5 py-2 text-[10px] font-medium text-brand-700">
           <span className="h-1.5 w-1.5 rounded-full bg-brand-600" />
-          물·형광펜에 번지지 않는 안료 잉크
+          컬러·흑백 쪽수를 자동으로 나눠 계산
         </div>
       </div>
       <div className="absolute -right-3 -top-3 z-10 rotate-3 rounded-xl bg-brand-600 px-3 py-1.5 text-[11px] font-bold text-white shadow-lift">
-        컬러 · 흑백
+        컬러 · 흑백 · 혼합
       </div>
     </div>
   );
@@ -82,7 +85,7 @@ function scrollTo(sectionId: string, delay = 40) {
   }, delay);
 }
 
-/** 무한잉크 출력 페이지 — 이 메뉴의 설명·계산기·옵션·단가표만 이 안에 있습니다. */
+/** 잉크 방식 페이지 — 이 메뉴의 설명·계산기·옵션·단가표만 이 안에 있습니다. */
 export default function InkProductPage({
   customer,
   receipt,
@@ -100,6 +103,10 @@ export default function InkProductPage({
   const [options, setOptions] = useState<InkOptions>(() => readDraft('ink', DEFAULT_INK_OPTIONS));
   const [file, setFile] = useState<UploadedFileMeta | null>(null);
   const [reorderSource, setReorderSource] = useState<string | null>(null);
+  const [scan, setScan] = useState<InkScanState>({ status: 'idle', done: 0, total: 0 });
+  const [scanToken, setScanToken] = useState(0);
+  const rawFile = useRef<File | null>(null);
+  const scannedKey = useRef<string>('');
 
   const { record, view } = useMemo(() => calculateInkQuote(options), [options]);
 
@@ -107,18 +114,64 @@ export default function InkProductPage({
     writeDraft('ink', options);
   }, [options]);
 
+  // 혼합 — PDF 페이지별 컬러/흑백 자동 판별
+  useEffect(() => {
+    if (options.color !== 'mixed' || !file || file.kind !== 'pdf' || !rawFile.current) {
+      setScan({ status: 'idle', done: 0, total: 0 });
+      return;
+    }
+    const key = `${file.name}:${file.size}:${scanToken}`;
+    if (scannedKey.current === key) return;
+    scannedKey.current = key;
+    let alive = true;
+    setScan({ status: 'scanning', done: 0, total: file.pages ?? 0 });
+    scanPdfColors(rawFile.current, (progress) => {
+      if (!alive) return;
+      setScan((current) => ({ ...current, done: progress.done, total: progress.total }));
+    })
+      .then((result) => {
+        if (!alive) return;
+        setScan({ status: 'done', done: result.pages, total: result.pages });
+        setOptions((current) => ({
+          ...current,
+          colorPages: result.colorPages,
+          monoPages: result.monoPages,
+          pages: result.pages,
+        }));
+      })
+      .catch((error: unknown) => {
+        if (!alive) return;
+        setScan({
+          status: 'error',
+          done: 0,
+          total: 0,
+          message: `PDF 색을 자동으로 판별하지 못했어요. 컬러·흑백 쪽수를 직접 입력해 주세요. (${
+            error instanceof Error ? error.message : '알 수 없는 오류'
+          })`,
+        });
+      });
+    return () => {
+      alive = false;
+    };
+  }, [file, options.color, scanToken]);
+
   // 이력에서 '다시 주문'
   useEffect(() => {
     if (!reorder || reorder.order.product !== 'ink') return;
     const order = reorder.order;
+    const mixed = order.colorMode === 'mixed';
     setOptions({
       size: order.paperSize,
-      color: order.colorMode === 'color' ? 'color' : 'mono',
+      color: mixed ? 'mixed' : order.colorMode === 'color' ? 'color' : 'mono',
       sides: order.sides,
       pages: order.pages,
+      colorPages: order.colorPages ?? 0,
+      monoPages: order.monoPages ?? 0,
       copies: order.copies,
+      binding: order.binding,
       pickup: order.pickup,
       packaging: order.packagingFee > 0 ? 'box' : 'none',
+      pagesManual: true,
     });
     setFile(null);
     setReorderSource(order.orderNumber);
@@ -140,6 +193,9 @@ export default function InkProductPage({
   );
 
   async function handleSubmit(values: OrderFormValues) {
+    if (options.color === 'mixed' && options.colorPages + options.monoPages === 0) {
+      throw new Error('컬러·흑백 쪽수가 0쪽입니다. PDF를 올리거나 직접 입력으로 쪽수를 확인해 주세요.');
+    }
     await onSubmit(values, {
       quote: record,
       file: file ? { name: file.name, size: file.size, pages: file.pages } : null,
@@ -149,12 +205,16 @@ export default function InkProductPage({
   function handleReset() {
     onClearReceipt();
     setFile(null);
+    rawFile.current = null;
     setOptions(DEFAULT_INK_OPTIONS);
     setReorderSource(null);
+    setScan({ status: 'idle', done: 0, total: 0 });
     scrollTo('quote', 40);
   }
 
-  const showBar = !receipt && (file !== null || options.pages > 1 || options.copies > 1);
+  const showBar =
+    !receipt &&
+    (file !== null || options.pages > 1 || options.copies > 1 || options.binding !== 'none' || options.color === 'mixed');
 
   return (
     <div data-testid="product-page-ink">
@@ -165,7 +225,7 @@ export default function InkProductPage({
           <div className="min-w-0">
             <p className="text-xs font-bold tracking-[0.18em] text-brand-600">QUOTE</p>
             <h2 className="mt-2 text-[26px] font-extrabold tracking-tight text-ink-900 sm:text-[32px]">
-              무한잉크 실시간 견적
+              잉크 방식 실시간 견적
             </h2>
             <p className="mt-2 text-sm leading-relaxed text-ink-600">{INK_QUOTE_INTRO}</p>
           </div>
@@ -183,13 +243,26 @@ export default function InkProductPage({
               variant="print"
               file={file}
               pages={options.pages}
+              onRawFile={(next) => {
+                rawFile.current = next;
+              }}
               onFileChange={(next) => {
                 setFile(next);
-                if (!next) patch({ pages: 1 });
+                if (!next) {
+                  scannedKey.current = '';
+                  patch({ pages: 1, colorPages: 0, monoPages: 0 });
+                }
               }}
               onPagesChange={(pages) => patch({ pages })}
             />
-            <InkOptionsPanel value={options} pagesAuto={Boolean(file?.autoDetected)} fileName={file?.name ?? null} onChange={patch} />
+            <InkOptionsPanel
+              value={options}
+              pagesAuto={Boolean(file?.autoDetected)}
+              fileName={file?.name ?? null}
+              scan={scan}
+              onRescan={() => setScanToken((token) => token + 1)}
+              onChange={patch}
+            />
           </div>
           <div className="min-w-0">
             <SummaryPanel

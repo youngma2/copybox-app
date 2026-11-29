@@ -1,10 +1,10 @@
 /**
  * 명함 제작 설정 (설정·규칙층)
  *
- * 성원애드피아 대표 규격 2종만 씁니다.
+ * 전문 인쇄소에서 쓰는 대표 규격 2종만 씁니다.
  *   · 90 × 50 mm (표준)      — 작업 92 × 52 mm
  *   · 86 × 52 mm (카드형/미니) — 작업 88 × 54 mm
- * 두 규격 모두 도련 2mm를 더한 작업 사이즈로 인쇄소에 넘깁니다.
+ * 두 규격 모두 도련 2mm를 더한 작업 사이즈로 인쇄합니다.
  *
  * · 지류는 제지사 정식 품명으로 적고, 평량(g/㎡)과 질감은 카피박스가 직접 쓴 설명만 씁니다.
  *   (다른 인쇄소의 문구·사진은 가져오지 않습니다.)
@@ -21,17 +21,33 @@ export type CardPaper = 'snow250' | 'snow300' | 'banu250' | 'arte310' | 'randevu
 /** 인쇄 면·도수 — 컬러 2종만 (단면 컬러 / 양면 컬러) */
 export type CardPrintMode = 'single4' | 'double4';
 
-/** 명함 재단 규격 — 성원애드피아 대표 2종만 제공합니다. */
+/** 명함 재단 규격 — 대표 2종만 제공합니다. */
 export type CardSize = 'standard' | 'mini';
 
-/** 시안 확인 상태 — 주문 상태(5단계)와 별도로 관리합니다. */
-export type CardProofStatus = 'not_requested' | 'requested' | 'revision_requested' | 'confirmed';
+/** 시안 확인 상태 — 주문 상태(5단계)와 별도로 관리합니다.
+ *
+ *   not_requested     시안 준비 중(접수 직후)
+ *   design_requested  피클에 시안 제작을 요청함
+ *   pending_review    시안을 받아 두고 사장님이 확인하는 중(고객에게는 아직 비공개)
+ *   requested         사장님 [확인] 후 고객 시안 확인 링크가 열린 상태
+ *   revision_requested 고객 수정 요청 접수
+ *   confirmed         고객 시안 확정(OK) — 이때부터 인쇄 가능
+ */
+export type CardProofStatus =
+  | 'not_requested'
+  | 'design_requested'
+  | 'pending_review'
+  | 'requested'
+  | 'revision_requested'
+  | 'confirmed';
 
 /** 명함에 넣을 고객 정보 */
 export interface CardInfo {
   name: string;
   title: string;
   company: string;
+  /** 영문명·영문 직함 — '영문명 입력'을 체크했을 때만 씁니다 */
+  englishName: string;
   /** 업종 — 시안 방향을 잡을 때 씁니다 */
   industry: string;
   /** 회사·브랜드에 대한 대략적인 설명 */
@@ -48,6 +64,7 @@ export const CARD_DUMMY: CardInfo = {
   name: '홍길동',
   title: '대표',
   company: '카피박스',
+  englishName: 'Gil-dong Hong / CEO',
   industry: '인쇄·복사',
   brandDescription: '일산에서 복사·출력·제본을 하는 동네 인쇄소',
   mood: '깔끔·정돈된 분위기',
@@ -60,6 +77,7 @@ export const EMPTY_CARD_INFO: CardInfo = {
   name: '',
   title: '',
   company: '',
+  englishName: '',
   industry: '',
   brandDescription: '',
   mood: '',
@@ -102,7 +120,7 @@ export interface CardSizeOption {
   printSpecLine: string;
 }
 
-/** 성원애드피아 대표 규격 2종 — 이 두 가지만 선택할 수 있습니다. */
+/** 대표 규격 2종 — 이 두 가지만 선택할 수 있습니다. */
 export const CARD_SIZE_OPTIONS: CardSizeOption[] = [
   {
     id: 'standard',
@@ -115,7 +133,7 @@ export const CARD_SIZE_OPTIONS: CardSizeOption[] = [
     caption: '표준',
     best: '가장 넉넉한 표준 명함 크기',
     label: '명함 90 × 50 mm (표준)',
-    note: '성원애드피아 표준 규격 · 작업 92 × 52 mm / 재단 90 × 50 mm / CMYK',
+    note: '표준 규격 · 작업 92 × 52 mm / 재단 90 × 50 mm / CMYK',
     printSpecLine: '92×52mm 작업 / 90×50mm 재단 / CMYK',
   },
   {
@@ -129,7 +147,7 @@ export const CARD_SIZE_OPTIONS: CardSizeOption[] = [
     caption: '카드형 · 미니',
     best: '조금 작고 아담한 카드형 명함',
     label: '명함 86 × 52 mm (카드형/미니)',
-    note: '성원애드피아 카드형 규격 · 작업 88 × 54 mm / 재단 86 × 52 mm / CMYK',
+    note: '카드형 규격 · 작업 88 × 54 mm / 재단 86 × 52 mm / CMYK',
     printSpecLine: '88×54mm 작업 / 86×52mm 재단 / CMYK',
   },
 ];
@@ -280,6 +298,8 @@ export const CARD_PROOF = {
 
 export const CARD_PROOF_STATUS_LABEL: Record<CardProofStatus, string> = {
   not_requested: '시안 준비 중',
+  design_requested: '시안 제작 요청',
+  pending_review: '시안 확인 중(사장님)',
   requested: '시안 확인 요청',
   revision_requested: '수정 요청 접수',
   confirmed: '시안 확정',
@@ -287,6 +307,8 @@ export const CARD_PROOF_STATUS_LABEL: Record<CardProofStatus, string> = {
 
 export const CARD_PROOF_STATUS_TONE: Record<CardProofStatus, string> = {
   not_requested: 'bg-ink-50 text-ink-500 border-ink-200',
+  design_requested: 'bg-brand-50 text-brand-700 border-brand-200',
+  pending_review: 'bg-violet-50 text-violet-700 border-violet-200',
   requested: 'bg-amber-50 text-amber-700 border-amber-200',
   revision_requested: 'bg-rose-50 text-rose-700 border-rose-200',
   confirmed: 'bg-mint/10 text-mint border-mint/30',
@@ -296,7 +318,7 @@ export const CARD_OPEN_BADGE = '오픈 특가';
 export const CARD_NOTICE =
   '지류·규격·수량·인쇄 면을 고르면 금액이 바로 계산됩니다. 인쇄는 단면 컬러·양면 컬러 두 가지입니다. 200매 기준 임시 단가이며, 지류·수량에 따라 추후 조정될 수 있습니다.';
 export const CARD_SIZE_NOTICE =
-  '규격은 성원애드피아 대표 2종(90×50 표준 · 86×52 카드형)만 제공합니다. 규격에 따른 추가 금액은 없습니다(임시 단가).';
+  '규격은 대표 2종(90×50 표준 · 86×52 카드형)만 제공합니다. 규격에 따른 추가 금액은 없습니다(임시 단가).';
 
 export function cardPaperOption(id: CardPaper | string | null | undefined): CardPaperOption {
   return CARD_PAPER_OPTIONS.find((option) => option.id === id) ?? CARD_PAPER_OPTIONS[0];

@@ -22,6 +22,8 @@ interface AdminSectionProps {
   onRemovePhoto: (orderId: string, photoId: string) => Promise<void>;
   proofLogs: CardProofLog[];
   onUploadProof: (orderId: string, input: CardProofUploadInput) => Promise<void>;
+  onRequestDesign: (orderId: string, message: string) => Promise<void>;
+  onApproveProof: (orderId: string, guideText: string) => Promise<void>;
   onRefresh: () => void;
   onSeed: () => void;
   onSetReviewVisibility: (reviewId: string, visible: boolean) => void;
@@ -52,6 +54,8 @@ export default function AdminSection({
   onRemovePhoto,
   proofLogs,
   onUploadProof,
+  onRequestDesign,
+  onApproveProof,
   onRefresh,
   onSeed,
   onSetReviewVisibility,
@@ -125,6 +129,8 @@ export default function AdminSection({
             onRemovePhoto={onRemovePhoto}
             proofLogs={proofLogs}
             onUploadProof={onUploadProof}
+            onRequestDesign={onRequestDesign}
+            onApproveProof={onApproveProof}
             onRefresh={onRefresh}
             onSeed={onSeed}
             onNotice={onNotice}

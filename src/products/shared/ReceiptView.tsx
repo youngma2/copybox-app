@@ -14,6 +14,7 @@ function hasCardInfo(info: CardInfo): boolean {
     info.name ||
       info.title ||
       info.company ||
+      info.englishName ||
       info.industry ||
       info.brandDescription ||
       info.mood ||
@@ -40,13 +41,18 @@ export default function ReceiptView({
   const binding = BINDING_OPTIONS.find((option) => option.id === record.binding) ?? BINDING_OPTIONS[0];
   const isCard = record.product === 'card';
   const isInk = record.product === 'ink';
-  const isEco = record.product === 'eco';
+  const isEco = record.product === 'eco' || record.deliverySpeed === 'eco';
+  const inkMixed = isInk && record.colorMode === 'mixed';
   const speed = deliverySpeedOption(record.deliverySpeed);
   const size = cardSizeOption(record.cardSize);
   const productLine = isCard
     ? `명함 ${cardSheetLabel(record.cardPaper)} · ${size.short} · ${cardPrintOption(record.cardPrint).label} · ${record.cardQty}매`
     : isInk
-      ? `무한잉크 출력 A4 ${COLOR_LABEL[record.colorMode]} ${SIDES_LABEL[record.sides]} · ${record.pages}페이지 × ${record.copies}부`
+      ? `잉크 방식 A4 ${
+          inkMixed
+            ? `혼합 (컬러 ${record.colorPages ?? 0}쪽 · 흑백 ${record.monoPages ?? 0}쪽)`
+            : COLOR_LABEL[record.colorMode]
+        } ${SIDES_LABEL[record.sides]} · ${record.pages}페이지 × ${record.copies}부 · ${binding.label}`
       : `${isEco ? '여유 제작 특가 · ' : ''}A4 흑백 ${SIDES_LABEL[record.sides]} · ${record.pages}페이지 × ${record.copies}부 · ${binding.label}`;
 
   return (
@@ -131,6 +137,7 @@ export default function ReceiptView({
                         [record.cardInfo.name, record.cardInfo.title, record.cardInfo.company].filter(Boolean).join(' · '),
                         record.cardInfo.industry ? `업종 ${record.cardInfo.industry}` : '',
                         record.cardInfo.brandDescription ? `브랜드 설명 ${record.cardInfo.brandDescription}` : '',
+                        record.cardInfo.englishName ? `영문명 ${record.cardInfo.englishName}` : '',
                         record.cardInfo.mood ? `원하는 분위기 ${record.cardInfo.mood}` : '',
                         record.cardInfo.phone,
                         record.cardInfo.email,
@@ -176,11 +183,17 @@ export default function ReceiptView({
             <div className="mt-2 space-y-1.5 text-[11px] text-ink-600">
               <div className="flex justify-between gap-3">
                 <span>
-                  {isCard ? '명함 인쇄' : isInk ? `인쇄비 (${won(record.pageUnitPrice)}/페이지)` : `인쇄비 (${won(record.pageUnitPrice)}/페이지)`}
+                  {isCard
+                    ? '명함 인쇄'
+                    : isInk
+                      ? inkMixed
+                        ? '인쇄비 (컬러·흑백 쪽수별 합산)'
+                        : `인쇄비 (${won(record.pageUnitPrice)}/페이지)`
+                      : `인쇄비 (${won(record.pageUnitPrice)}/페이지)`}
                 </span>
                 <span className="num font-semibold text-ink-800">{won(record.printCost)}</span>
               </div>
-              {!isCard && !isInk && (
+              {!isCard && binding.price > 0 && (
                 <div className="flex justify-between gap-3">
                   <span>
                     {binding.label} 제본{binding.startingAt ? ' (1,500원~)' : ''} × {record.copies}부
@@ -190,7 +203,7 @@ export default function ReceiptView({
               )}
               {record.discount > 0 && (
                 <div className="flex justify-between gap-3 text-mint">
-                  <span>🌿 여유 제작 특가 (인쇄비 10%)</span>
+                  <span>🌿 여유 제작 특가 (출력·제본 10%, 배송비 제외)</span>
                   <span className="num font-semibold">-{won(record.discount)}</span>
                 </div>
               )}
@@ -198,7 +211,7 @@ export default function ReceiptView({
                 <div className="flex justify-between gap-3">
                   <span>
                     {isCard
-                      ? '배송비 (인쇄소 직배송)'
+                      ? '배송비 (택배 배송)'
                       : record.pickup === 'delivery'
                         ? '택배비 · 포장재비'
                         : '포장재비 (방문 수령 박스)'}

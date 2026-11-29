@@ -6,17 +6,19 @@
  *
  * - 판형: A4 한 가지
  * - A4 출력: **흑백 전용** — 단면 50원/페이지, 양면 40원/페이지 (컬러 선택·컬러 단가 없음)
- *   컬러 출력은 별도 상품인 `무한잉크 출력`(config/inkjet.ts)이 맡습니다.
+ *   컬러 출력은 별도 상품인 `잉크 방식`(config/inkjet.ts)이 맡습니다.
+ * - 여유 제작 특가: A4 흑백 화면 안의 출고 옵션입니다(독립 탭 없음).
+ *   출력비+제본비에서 10% 할인하고 배송비는 그대로 둡니다.
  * - 제본: 없음(0원) / 스프링(1,500원~) / 와이어(1,500원~)
  *   스프링·와이어의 사이즈별 금액은 추후 확정하며, 견적에는 최소 금액(1,500원)을 적용합니다.
  */
 
 export type PaperSize = 'A4';
-/** 레거시 주문 기록 호환용 — A4 출력은 항상 'mono' 입니다. */
-export type ColorMode = 'mono' | 'color';
+/** 'mixed' = 잉크 방식의 혼합(컬러·흑백 페이지 자동 판별) — A4 출력은 항상 'mono' 입니다. */
+export type ColorMode = 'mono' | 'color' | 'mixed';
 export type Sides = 'single' | 'double';
 export type BindingId = 'none' | 'coil' | 'wire';
-/** 상품 종류 — A4 흑백 출력 / 명함 / 무한잉크 출력 / 여유 제작 특가 */
+/** 상품 종류 — A4 흑백 출력 / 명함 / 잉크 방식 / (예전 주문 기록용) 여유 제작 특가 */
 export type ProductKind = 'print' | 'card' | 'ink' | 'eco';
 
 export const PAPER_SIZES: PaperSize[] = ['A4'];
@@ -53,13 +55,14 @@ export const PAPER_NOTE: Record<PaperSize, string> = {
   A4: '가장 일반적인 문서 크기 · A4 한 가지 규격',
 };
 
-export const COLOR_LABEL: Record<ColorMode, string> = { mono: '흑백', color: '컬러' };
+export const COLOR_LABEL: Record<ColorMode, string> = { mono: '흑백', color: '컬러', mixed: '혼합' };
 export const SIDES_LABEL: Record<Sides, string> = { single: '단면', double: '양면' };
 
 export const PRODUCT_LABEL: Record<ProductKind, string> = {
   print: 'A4 흑백 출력',
   card: '명함',
-  ink: '무한잉크 출력',
+  ink: '잉크 방식',
+  // 'eco' 는 3차까지의 주문 기록을 그대로 보여 주기 위한 이름입니다(지금은 A4 흑백 안의 출고 옵션).
   eco: '여유 제작 특가',
 };
 
