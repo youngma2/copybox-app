@@ -256,6 +256,7 @@ interface OrderRow {
   address: string | null;
   pdf_purge_at: string | null;
   file_retention_consent?: boolean | null;
+  reorder_of?: string | null;
   created_at: string;
   updated_at: string;
   order_files?: OrderFileRow[];
@@ -397,6 +398,7 @@ function mapOrder(row: OrderRow): Order {
     address: row.address,
     pdfPurgeAt: row.pdf_purge_at,
     fileRetentionConsent: Boolean(row.file_retention_consent),
+    reorderOf: row.reorder_of ?? null,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
     files: (row.order_files ?? []).map(mapFile),
@@ -714,6 +716,8 @@ const supabaseStore: CopyboxStore = {
         pickup: quote.pickup,
         address: quote.pickup === 'delivery' ? input.address.trim() || null : null,
         file_retention_consent: offersFileRetention(quote.product) && Boolean(input.fileRetentionConsent),
+        // 같은 손님·보관된 시안이 아니면 DB 트리거가 비웁니다.
+        reorder_of: quote.product === 'card' ? input.reorderOf ?? null : null,
       }),
     });
     const row = orderRows[0];

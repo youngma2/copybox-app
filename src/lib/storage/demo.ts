@@ -27,6 +27,7 @@ import {
 } from '../../config/business-card';
 import { BINDING_OPTIONS, isProductKind } from '../../config/pricing';
 import { offersFileRetention } from '../../config/files';
+import { reusableProof } from '../reorder';
 import type { Quote } from '../quote';
 import { calculatePrintQuote } from '../../products/print/quote';
 import { calculateCardQuote } from '../../products/card/quote';
@@ -191,6 +192,7 @@ function migrateOrder(raw: Partial<Order> & Record<string, unknown>): Order {
     createdAt,
     updatedAt: String(raw.updatedAt ?? createdAt),
     fileRetentionConsent: Boolean(raw.fileRetentionConsent),
+    reorderOf: (raw.reorderOf as string | null) ?? null,
     files: Array.isArray(raw.files)
       ? (raw.files as OrderFile[]).map((file) => ({ ...file, retain: Boolean(file.retain) }))
       : [],
@@ -310,6 +312,12 @@ function buildOrder(
     address: quote.pickup === 'delivery' ? input.address.trim() || null : null,
     pdfPurgeAt: null,
     fileRetentionConsent: offersFileRetention(quote.product) && Boolean(input.fileRetentionConsent),
+    reorderOf: (() => {
+      // DB 트리거와 같은 규칙 — 같은 손님의 명함 주문이고 보관된 시안이 있어야 연결합니다.
+      const source = input.reorderOf ? db.orders.find((row) => row.id === input.reorderOf) : null;
+      if (!source || quote.product !== 'card' || source.customerId !== customer.id) return null;
+      return reusableProof(source, db.cardProofLogs) ? source.id : null;
+    })(),
     createdAt,
     updatedAt: createdAt,
     files: input.file

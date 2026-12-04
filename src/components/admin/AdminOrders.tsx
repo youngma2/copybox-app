@@ -1,4 +1,5 @@
 import FileLink from '../FileLink';
+import { reusableProof } from '../../lib/reorder';
 import { useMemo, useState } from 'react';
 import { won } from '../../lib/format';
 import { formatOrderDate, formatPhone } from '../../lib/order';
@@ -9,7 +10,7 @@ import type { CardProofLog, CardProofUploadInput, OrderWithCustomer, StatusHisto
 import { describeOrderOptions, formatDateLabel } from '../../lib/describe';
 import StatusBadge, { PaymentBadge } from '../StatusBadge';
 import PickupPhotos from '../PickupPhotos';
-import { CardProofAdmin } from '../CardProof';
+import { CardProofAdmin, type LastProofReuse } from '../CardProof';
 import OrderMessages from '../OrderMessages';
 import { IconRefresh, IconUser } from '../Icons';
 
@@ -33,6 +34,15 @@ interface AdminOrdersProps {
 }
 
 const ALL = 'all';
+
+/** 명함 재주문 — 손님이 '지난번 확정 시안과 같게'를 고른 주문이면 원래 주문의 보관 시안을 찾습니다. */
+function reuseFor(order: OrderWithCustomer, orders: OrderWithCustomer[], logs: CardProofLog[]): LastProofReuse | null {
+  if (!order.reorderOf) return null;
+  const source = orders.find((row) => row.id === order.reorderOf);
+  if (!source) return null;
+  const proof = reusableProof(source, logs);
+  return { orderNumber: source.orderNumber, proof };
+}
 
 export default function AdminOrders({
   orders,
@@ -239,6 +249,7 @@ export default function AdminOrders({
               onAddPhoto={onAddPhoto}
               onRemovePhoto={onRemovePhoto}
               proofLogs={proofLogs.filter((log) => log.orderId === order.id)}
+              reuse={reuseFor(order, orders, proofLogs)}
               onUploadProof={onUploadProof}
               onRequestDesign={onRequestDesign}
               onApproveProof={onApproveProof}
@@ -266,7 +277,9 @@ function AdminOrderCard({
   onApproveProof,
   onNotice,
   onRefresh,
+  reuse,
 }: {
+  reuse: LastProofReuse | null;
   order: OrderWithCustomer;
   history: StatusHistory[];
   busy: boolean;
@@ -447,6 +460,7 @@ function AdminOrderCard({
             onApprove={onApproveProof}
             onNotice={onNotice}
             onRefresh={onRefresh}
+            reuse={reuse}
           />
         )}
 

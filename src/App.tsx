@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { reusableProof } from './lib/reorder';
 import Header from './components/Header';
 import LoginModal from './components/LoginModal';
 import HistorySection from './components/HistorySection';
@@ -267,6 +268,8 @@ export default function App() {
         : null,
       paymentMethod: values.paymentMethod,
       fileRetentionConsent: values.retainConsent,
+      // 주문서의 성함·연락처가 바뀌어 다른 손님으로 접수되면 지난 시안 연결은 하지 않습니다.
+      reorderOf: sameCustomer ? draft.reorderOf ?? null : null,
       onUploadProgress: (ratio) => setUploadProgress(ratio),
     }).finally(() => setUploadProgress(null));
     setReceipts((current) => ({ ...current, [order.product]: order }));
@@ -283,9 +286,14 @@ export default function App() {
 
   function handleReorder(order: Order) {
     setReceipts((current) => ({ ...current, [order.product]: undefined }));
-    setReorder({ order, token: Date.now() });
+    const proof = reusableProof(order, proofLogs);
+    setReorder({ order, token: Date.now(), proof });
     handleNavigate(order.product);
-    showToast(`${order.orderNumber} 옵션을 그대로 불러왔어요. 파일만 다시 올려 주세요.`);
+    showToast(
+      proof
+        ? `${order.orderNumber} 옵션과 매장에 보관된 시안을 불러왔어요.`
+        : `${order.orderNumber} 옵션을 그대로 불러왔어요. 파일만 다시 올려 주세요.`,
+    );
   }
 
   async function handleStatusChange(orderId: string, status: OrderStatus) {

@@ -7,6 +7,7 @@
 --     다음 새벽 Worker가 R2 원본까지 지웁니다.
 --   · 사장님이 [보관]으로 체크한 파일·시안은 14일 파기와 탈퇴 삭제에서 빠집니다(재주문용 보관).
 --     손님이 주문할 때 고른 '(선택) 파일 보관 동의' 여부가 함께 기록됩니다(모든 상품).
+--   · 명함 재주문 때 보관된 지난 확정 시안을 새 주문의 첫 시안으로 다시 쓸 수 있습니다(reorder_of).
 --
 -- 적용 순서: schema.sql → schema_batch4.sql → schema_batch5.sql → 이 파일. 여러 번 실행해도 안전합니다.
 
@@ -93,6 +94,43 @@ revoke all on function public.copybox_set_file_retain(uuid, boolean) from public
 revoke all on function public.copybox_set_proof_retain(uuid, boolean) from public, anon;
 grant execute on function public.copybox_set_file_retain(uuid, boolean) to authenticated;
 grant execute on function public.copybox_set_proof_retain(uuid, boolean) to authenticated;
+
+-- 1-2) 명함 재주문 — 지난 확정 시안 재사용 ------------------------------------
+--   손님이 [다시 주문]에서 '지난번 확정 시안과 같게'를 고르면 새 주문에 원래 주문을 연결합니다.
+--   같은 손님의 명함 주문이고, 사장님이 [보관] 체크한 시안이 남아 있을 때만 연결됩니다(아니면 비웁니다).
+--   새 주문은 시안 수정 횟수 0회부터 시작하고, 손님이 시안을 다시 확인(OK)해야 인쇄로 넘어갑니다.
+alter table public.orders add column if not exists reorder_of uuid references public.orders(id) on delete set null;
+comment on column public.orders.reorder_of is '지난 확정 시안을 다시 쓰려는 원래 주문 (같은 손님·보관된 시안만)';
+
+create or replace function public.copybox_check_reorder_of()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  if new.reorder_of is not null and not exists (
+    select 1
+    from public.orders o
+    join public.card_proof_logs l on l.order_id = o.id
+    where o.id = new.reorder_of
+      and o.customer_id = new.customer_id
+      and o.product = 'card'
+      and new.product = 'card'
+      and l.kind = 'proof'
+      and l.retain
+      and l.proof_url is not null
+  ) then
+    new.reorder_of := null;
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists orders_check_reorder_of on public.orders;
+create trigger orders_check_reorder_of
+  before insert on public.orders
+  for each row execute function public.copybox_check_reorder_of();
 
 -- 2) 파일 ↔ 주문자 연결 검사 — 주문자 일치 + 저장 경로 규칙 ------------------------
 create or replace function public.copybox_check_order_file_owner()

@@ -339,7 +339,14 @@ export function CardProofCustomer({
 /* 사장님 — 주문 상세의 시안 관리                                         */
 /* ------------------------------------------------------------------ */
 
+/** 명함 재주문 — 손님이 고른 '지난번 확정 시안'(원래 주문번호와 보관된 시안, 보관이 풀렸으면 null) */
+export interface LastProofReuse {
+  orderNumber: string;
+  proof: CardProofLog | null;
+}
+
 export function CardProofAdmin({
+  reuse,
   order,
   logs,
   onUpload,
@@ -351,6 +358,7 @@ export function CardProofAdmin({
   order: OrderWithCustomer;
   logs: CardProofLog[];
   onRefresh: () => void;
+  reuse?: LastProofReuse | null;
   onUpload: (orderId: string, input: CardProofUploadInput) => Promise<void>;
   onRequestDesign: (orderId: string, message: string) => Promise<void>;
   onApprove: (orderId: string, guideText: string) => Promise<void>;
@@ -376,6 +384,26 @@ export function CardProofAdmin({
       await onUpload(order.id, { fileName: file.name, fileType, fileUrl });
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : '시안을 올리지 못했어요.');
+    } finally {
+      setUploading(false);
+    }
+  }
+
+  // 지난 시안을 이번 주문의 시안으로 다시 등록 — 이후 [확인·고객 링크]와 손님 OK는 평소와 같습니다.
+  async function reuseLastProof() {
+    const last = reuse?.proof;
+    if (!last?.proofUrl) return;
+    setError(null);
+    setUploading(true);
+    try {
+      await onUpload(order.id, {
+        fileName: last.proofFileName ?? `지난 시안 v${last.version ?? ''}`,
+        fileType: last.proofFileType === 'pdf' ? 'pdf' : 'image',
+        fileUrl: last.proofUrl,
+      });
+      onNotice(`${reuse?.orderNumber} 의 시안을 이번 주문 시안으로 올렸어요. 바뀐 내용(요청 사항)을 반영했는지 확인한 뒤 [확인 · 고객 링크]를 눌러 주세요.`);
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : '지난 시안을 올리지 못했어요.');
     } finally {
       setUploading(false);
     }
@@ -455,6 +483,33 @@ export function CardProofAdmin({
           </span>
         </div>
       </div>
+
+      {reuse && (
+        <div data-testid="admin-last-proof" className="mt-2 rounded-lg border border-brand-200 bg-brand-50 px-2.5 py-2 text-[11px] leading-relaxed text-brand-900">
+          <p className="font-bold">
+            손님 요청: 지난번 확정 시안과 같게 (원 주문 <span className="num">{reuse.orderNumber}</span>
+            {reuse.proof ? `, v${reuse.proof.version ?? '?'}` : ''})
+          </p>
+          {reuse.proof ? (
+            <>
+              <p className="text-[10px] text-brand-800">바뀐 부분이 있으면 요청 사항에 적혀 있어요. 그대로면 아래 버튼으로 바로 시안을 올리세요.</p>
+              {!proof && (
+                <button
+                  type="button"
+                  disabled={uploading}
+                  onClick={() => void reuseLastProof()}
+                  data-testid={`admin-reuse-proof-${order.orderNumber}`}
+                  className="mt-1.5 rounded-lg bg-brand-600 px-2.5 py-1.5 text-[11px] font-bold text-white disabled:opacity-60"
+                >
+                  {uploading ? '올리는 중…' : '지난 시안을 이번 시안으로 올리기'}
+                </button>
+              )}
+            </>
+          ) : (
+            <p className="text-[10px] text-rose-700">원래 주문의 시안 보관이 풀려 불러올 수 없어요. 새로 시안을 받아 주세요.</p>
+          )}
+        </div>
+      )}
 
       <ol className="mt-2 space-y-1 rounded-lg bg-white px-2.5 py-2 text-[10px] leading-relaxed text-ink-600 ring-1 ring-ink-100">
         {[
