@@ -599,6 +599,17 @@ const demoStore: CopyboxStore = {
     return true;
   },
 
+  // 시안 모드는 파일 원본을 보관하지 않습니다(이름·크기·페이지 수만 기록).
+  filesEnabled: false,
+
+  async getFileDownloadUrl() {
+    return null;
+  },
+
+  async listBackupFiles() {
+    return [];
+  },
+
   async listOrdersByCustomer(customerId) {
     const db = loadDb();
     return clone(

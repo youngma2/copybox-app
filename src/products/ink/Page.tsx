@@ -198,7 +198,7 @@ export default function InkProductPage({
     }
     await onSubmit(values, {
       quote: record,
-      file: file ? { name: file.name, size: file.size, pages: file.pages } : null,
+      file: file ? { name: file.name, size: file.size, pages: file.pages, raw: file.raw } : null,
     });
   }
 

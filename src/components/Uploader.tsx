@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { fileExtension, fileSize } from '../lib/format';
 import { IconClose, IconFile, IconUpload } from './Icons';
 import { countPdfPages } from '../lib/pdf';
+import { FILES_API_URL, MAX_FILE_BYTES, MAX_FILE_MB } from '../config/files';
 
 export type FileKind = 'pdf' | 'document' | 'image';
 
@@ -11,6 +12,8 @@ export interface UploadedFileMeta {
   kind: FileKind;
   pages: number | null;
   autoDetected: boolean;
+  /** 실제 파일 — 운영 모드에서 주문 확정 후 R2 에 올립니다. */
+  raw: File | null;
 }
 
 interface UploaderProps {
@@ -27,7 +30,6 @@ interface UploaderProps {
 const ACCEPT =
   '.pdf,.hwp,.hwpx,.doc,.docx,.txt,.rtf,.ppt,.pptx,.xls,.xlsx,.jpg,.jpeg,.png,.gif,.webp,.bmp,.heic,.tif,.tiff';
 
-const MAX_BYTES = 50 * 1024 * 1024;
 
 export function detectKind(name: string): FileKind {
   const ext = fileExtension(name).toLowerCase();
@@ -62,8 +64,8 @@ export default function Uploader({ file, pages, onFileChange, onPagesChange, onR
     setNotice(null);
     setError(null);
 
-    if (candidate.size > MAX_BYTES) {
-      setError('파일이 50MB를 넘어요. 나눠서 올리시거나 매장으로 문의해 주세요.');
+    if (candidate.size > MAX_FILE_BYTES) {
+      setError(`파일이 ${MAX_FILE_MB}MB를 넘어요. 나눠서 올리시거나 매장으로 문의해 주세요.`);
       return;
     }
 
@@ -71,14 +73,14 @@ export default function Uploader({ file, pages, onFileChange, onPagesChange, onR
     onRawFile?.(candidate);
 
     if (isCard) {
-      onFileChange({ name: candidate.name, size: candidate.size, kind, pages: null, autoDetected: false });
+      onFileChange({ name: candidate.name, size: candidate.size, raw: candidate, kind, pages: null, autoDetected: false });
       // 같은 파일을 다시 고를 때도 change 이벤트가 나도록 입력값을 비웁니다.
       if (inputRef.current) inputRef.current.value = '';
       return;
     }
 
     if (kind !== 'pdf') {
-      onFileChange({ name: candidate.name, size: candidate.size, kind, pages: null, autoDetected: false });
+      onFileChange({ name: candidate.name, size: candidate.size, raw: candidate, kind, pages: null, autoDetected: false });
       setNotice('PDF가 아니면 페이지 수를 직접 입력해 주세요. (아래 인쇄 옵션에서 조정)');
       return;
     }
@@ -87,10 +89,10 @@ export default function Uploader({ file, pages, onFileChange, onPagesChange, onR
     try {
       const count = await countPdfPages(candidate);
       if (!Number.isFinite(count) || count < 1) throw new Error('empty-pdf');
-      onFileChange({ name: candidate.name, size: candidate.size, kind, pages: count, autoDetected: true });
+      onFileChange({ name: candidate.name, size: candidate.size, raw: candidate, kind, pages: count, autoDetected: true });
       onPagesChange(count);
     } catch {
-      onFileChange({ name: candidate.name, size: candidate.size, kind, pages: null, autoDetected: false });
+      onFileChange({ name: candidate.name, size: candidate.size, raw: candidate, kind, pages: null, autoDetected: false });
       setError('PDF 페이지 수를 자동으로 읽지 못했어요. 아래에서 직접 입력해 주세요. (암호가 걸린 파일일 수 있어요)');
     } finally {
       setBusy(false);
@@ -259,7 +261,7 @@ export default function Uploader({ file, pages, onFileChange, onPagesChange, onR
                   </span>
                 ))}
               </div>
-              <p className="mt-3 text-[10px] text-ink-400">최대 50MB · 파일은 서버로 전송되지 않습니다</p>
+              <p className="mt-3 text-[10px] text-ink-400">최대 {MAX_FILE_MB}MB · {FILES_API_URL ? '주문 확정 후 매장 보관함에 안전하게 저장돼요' : '파일은 서버로 전송되지 않습니다'}</p>
             </>
           )}
         </div>

@@ -9,6 +9,7 @@
 
 import { createOrderNumber, phoneDigits } from '../order';
 import { pdfPurgeDate } from '../../config/delivery';
+import { FILES_API_URL } from '../../config/files';
 import { asOrderStatus, asPaymentStatus, type OrderStatus, type PaymentMethod } from '../../config/status';
 import {
   isCardPrintMode,
@@ -25,6 +26,7 @@ import { isProductKind } from '../../config/pricing';
 import {
   StoreError,
   type CardProofLog,
+  type BackupFile,
   type CardProofUploadInput,
   type CopyboxStore,
   type Customer,
@@ -474,8 +476,78 @@ async function rest<T>(path: string, init: RequestInit = {}, auth: 'required' | 
   return (await response.json()) as T;
 }
 
-const ORDER_SELECT =
-  'orders?select=*,order_files(*),pickup_photos(*),customers(*)&order=created_at.desc&limit=500';
+const ORDER_SELECT = 'orders?select=*,order_files(*),pickup_photos(*),customers(*)&order=created_at.desc';
+
+/** 목록 전체 — 1,000건씩 나눠 끝까지 읽습니다 (매출·백업이 최근 500건에서 잘리지 않도록). */
+async function restAll<T>(path: string, pageSize = 1000): Promise<T[]> {
+  const rows: T[] = [];
+  for (let offset = 0; ; offset += pageSize) {
+    const page = await rest<T[]>(`${path}&limit=${pageSize}&offset=${offset}`);
+    rows.push(...page);
+    if (page.length < pageSize) return rows;
+  }
+}
+
+/* ------------------------------------------------------------------------- */
+/* 파일 Worker (Cloudflare R2) — 서명 URL 로 브라우저가 R2 에 바로 올립니다.     */
+/* ------------------------------------------------------------------------- */
+
+const filesEnabled = Boolean(FILES_API_URL);
+
+async function filesApi<T>(path: string, body: unknown): Promise<T> {
+  const session = await currentSession();
+  if (!session) throw new StoreError('로그인 세션이 없습니다. 새로고침 후 다시 시도해 주세요.');
+  const response = await fetch(`${FILES_API_URL}${path}`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${session.accessToken}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+  let data: unknown = null;
+  try {
+    data = await response.json();
+  } catch {
+    /* ignore */
+  }
+  if (!response.ok) {
+    const message = (data as { error?: string } | null)?.error ?? '';
+    throw new StoreError(`파일 서버 요청에 실패했습니다 (${response.status}). ${message}`.trim());
+  }
+  return data as T;
+}
+
+/** 서명 URL 로 R2 에 올립니다 — 진행률을 보여 주려고 XMLHttpRequest 를 씁니다. */
+function putWithProgress(url: string, file: File, onProgress?: (ratio: number) => void): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open('PUT', url);
+    xhr.upload.onprogress = (event) => {
+      if (event.lengthComputable) onProgress?.(event.loaded / event.total);
+    };
+    xhr.onload = () =>
+      xhr.status >= 200 && xhr.status < 300
+        ? resolve()
+        : reject(new StoreError(`파일을 올리지 못했습니다 (${xhr.status}).`));
+    xhr.onerror = () => reject(new StoreError('파일을 올리는 중 연결이 끊겼습니다.'));
+    xhr.send(file);
+  });
+}
+
+/** 주문 파일 업로드 — 서명 URL 받기 → R2 에 올리기 → Worker 가 크기 확인 후 주문자·주문에 연결해 기록 */
+async function uploadOrderFile(
+  orderId: string,
+  file: { raw: File; name: string; pages: number | null },
+  onProgress?: (ratio: number) => void,
+): Promise<OrderFileRow> {
+  const { uploadUrl, key } = await filesApi<{ uploadUrl: string; key: string }>('/upload-url', {
+    orderId,
+    fileName: file.name,
+    size: file.raw.size,
+  });
+  await putWithProgress(uploadUrl, file.raw, onProgress);
+  const row = await filesApi<OrderFileRow | null>('/complete', { orderId, key, fileName: file.name, pages: file.pages });
+  if (!row) throw new StoreError('파일 기록을 저장하지 못했습니다.');
+  return row;
+}
 
 /** 로그인한 계정에 연결된 손님 한 명 (customers.auth_user_id = 내 계정) */
 async function ownCustomer(userId: string): Promise<Customer | null> {
@@ -587,12 +659,12 @@ const supabaseStore: CopyboxStore = {
 
   async listAllOrders() {
     // 사장님 화면 — 결제가 끝난 주문만 (미결제 초안 제외)
-    const rows = await rest<OrderRow[]>(`${ORDER_SELECT}&payment_status=neq.unpaid`);
+    const rows = await restAll<OrderRow>(`${ORDER_SELECT}&payment_status=neq.unpaid`);
     return rows.map((row) => ({ ...mapOrder(row), customer: row.customers ? mapCustomer(row.customers) : null }));
   },
 
   async listCustomers() {
-    const rows = await rest<CustomerRow[]>('customers?select=*&deleted_at=is.null&order=created_at.desc&limit=500');
+    const rows = await restAll<CustomerRow>('customers?select=*&deleted_at=is.null&order=created_at.desc');
     return rows.map(mapCustomer);
   },
 
@@ -641,7 +713,23 @@ const supabaseStore: CopyboxStore = {
     if (!row) throw new StoreError('주문을 저장하지 못했습니다.');
 
     let files: OrderFile[] = [];
-    if (input.file) {
+    let uploadWarning: string | undefined;
+    if (input.file?.raw && filesEnabled) {
+      // 주문을 먼저 저장해야 파일이 그 주문·주문자 경로에 연결됩니다.
+      try {
+        const fileRow = await uploadOrderFile(
+          row.id,
+          { raw: input.file.raw, name: input.file.name, pages: input.file.pages },
+          input.onUploadProgress,
+        );
+        files = [mapFile(fileRow)];
+      } catch (error) {
+        uploadWarning = `주문(${orderNumber})은 접수됐지만 파일을 올리지 못했어요. 주문 이력에서 다시 올리거나 매장으로 보내 주세요. (${
+          error instanceof Error ? error.message : '알 수 없는 오류'
+        })`;
+      }
+    } else if (input.file) {
+      // 파일 Worker 연결 전 — 이름·크기·페이지 수만 기록합니다(원본은 보관하지 않음).
       const fileRows = await rest<OrderFileRow[]>('order_files', {
         method: 'POST',
         body: JSON.stringify({
@@ -650,7 +738,7 @@ const supabaseStore: CopyboxStore = {
           file_name: input.file.name,
           file_size: input.file.size,
           page_count: input.file.pages,
-          storage_path: `r2/${input.customerId}/${orderNumber}/${input.file.name}`,
+          storage_path: null,
         }),
       });
       files = fileRows.map(mapFile);
@@ -677,7 +765,7 @@ const supabaseStore: CopyboxStore = {
       }).catch(() => undefined);
     }
 
-    return { ...mapOrder(row), files };
+    return { ...mapOrder(row), files, uploadWarning };
   },
 
   async updateOrderStatus(orderId, status: OrderStatus) {
@@ -802,9 +890,7 @@ const supabaseStore: CopyboxStore = {
   },
 
   async listStatusHistory() {
-    const rows = await rest<StatusHistoryRow[]>(
-      'order_status_history?select=*&order=created_at.desc&limit=500',
-    );
+    const rows = await restAll<StatusHistoryRow>('order_status_history?select=*&order=created_at.desc');
     return rows.map((row) => ({
       id: row.id,
       orderId: row.order_id,
@@ -936,6 +1022,20 @@ const supabaseStore: CopyboxStore = {
 
   async seedSampleData() {
     throw new StoreError('Supabase 모드에서는 예시 데이터를 넣지 않습니다.');
+  },
+
+  filesEnabled,
+
+  async getFileDownloadUrl(fileId) {
+    if (!filesEnabled) return null;
+    const { url } = await filesApi<{ url: string }>('/download-url', { fileId });
+    return url;
+  },
+
+  async listBackupFiles(range) {
+    if (!filesEnabled) return [];
+    const { files } = await filesApi<{ files: BackupFile[] }>('/backup/files', range);
+    return files;
   },
 };
 

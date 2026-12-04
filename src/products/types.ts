@@ -105,7 +105,7 @@ export interface ReorderSignal {
 export interface ProductOrderDraft {
   quote: Quote;
   /** 저장소에 넘기는 파일 정보 (name·size·페이지 수) */
-  file: { name: string; size: number; pages: number | null } | null;
+  file: { name: string; size: number; pages: number | null; raw: File | null } | null;
 }
 
 export interface ProductPageProps {

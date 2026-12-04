@@ -48,6 +48,8 @@ export default function App() {
   const [loading, setLoading] = useState(false);
   const [busyOrderId, setBusyOrderId] = useState<string | null>(null);
   /** 관리자 화면 접근 — 운영 모드에서는 사장님 계정으로 로그인해야 열립니다. */
+  /** 손님 파일 업로드 진행률 (0~1) — 올리는 중에만 값이 있습니다. */
+  const [uploadProgress, setUploadProgress] = useState<number | null>(null);
   const [staffState, setStaffState] = useState<'checking' | 'yes' | 'no'>('checking');
 
   const showToast = useCallback((message: string) => {
@@ -260,13 +262,18 @@ export default function App() {
       customerRequest: values.notes,
       pickup: draft.quote.pickup,
       address: values.address,
-      file: draft.file ? { name: draft.file.name, size: draft.file.size, pages: draft.file.pages } : null,
+      file: draft.file
+        ? { name: draft.file.name, size: draft.file.size, pages: draft.file.pages, raw: draft.file.raw }
+        : null,
       paymentMethod: values.paymentMethod,
-    });
+      onUploadProgress: (ratio) => setUploadProgress(ratio),
+    }).finally(() => setUploadProgress(null));
     setReceipts((current) => ({ ...current, [order.product]: order }));
     await refreshHistory(owner.id);
     await refreshPublicReviews();
-    showToast(`주문이 접수됐어요 (${order.orderNumber}). 입금 확인 후 인쇄를 시작합니다.`);
+    showToast(
+      order.uploadWarning ?? `주문이 접수됐어요 (${order.orderNumber}). 입금 확인 후 인쇄를 시작합니다.`,
+    );
   }
 
   function handleClearReceipt(product: ProductKind) {
@@ -632,6 +639,20 @@ export default function App() {
         onLogin={handleLogin}
         onLookup={handleLookup}
       />
+
+      {uploadProgress !== null && (
+        <div
+          role="status"
+          data-testid="upload-progress"
+          className="fixed inset-x-4 bottom-24 z-[70] mx-auto max-w-sm rounded-2xl bg-ink-900 px-4 py-3 text-white shadow-lg lg:bottom-6"
+        >
+          <p className="text-[12px] font-bold">파일을 매장 보관함에 올리는 중… {Math.round(uploadProgress * 100)}%</p>
+          <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-white/20">
+            <div className="h-full rounded-full bg-mint" style={{ width: `${Math.round(uploadProgress * 100)}%` }} />
+          </div>
+          <p className="mt-1.5 text-[10px] text-white/70">창을 닫지 말고 잠시만 기다려 주세요.</p>
+        </div>
+      )}
 
       {toast && (
         <div

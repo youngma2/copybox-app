@@ -1,3 +1,4 @@
+import FileLink from './FileLink';
 import { useState } from 'react';
 import { won } from '../lib/format';
 import { formatOrderDate, formatPhone, PICKUP_LABEL } from '../lib/order';
@@ -12,7 +13,7 @@ import PickupPhotos from './PickupPhotos';
 import OrderMessages from './OrderMessages';
 import { ReviewForm, Stars } from './Reviews';
 import { CardProofCustomer } from './CardProof';
-import { IconArrowRight, IconFile, IconRefresh, IconShield, IconUser } from './Icons';
+import { IconArrowRight, IconRefresh, IconShield, IconUser } from './Icons';
 
 interface HistorySectionProps {
   customer: Customer | null;
@@ -272,15 +273,7 @@ export default function HistorySection({
                           <dt className="font-semibold text-ink-400">첨부파일 · 파기 예정</dt>
                           <dd data-testid="history-order-file" className="mt-0.5 break-words leading-relaxed text-ink-800">
                             {order.files.length > 0 ? (
-                              order.files.map((file) => (
-                                <span key={file.id} className="flex min-w-0 items-start gap-1.5">
-                                  <IconFile className="mt-0.5 h-3.5 w-3.5 shrink-0 text-ink-400" />
-                                  <span className="min-w-0 break-all">
-                                    {file.fileName}
-                                    {file.pageCount ? ` · ${file.pageCount}페이지` : ''}
-                                  </span>
-                                </span>
-                              ))
+                              order.files.map((file) => <FileLink key={file.id} file={file} />)
                             ) : (
                               '첨부 없음'
                             )}

@@ -1,3 +1,4 @@
+import FileLink from '../FileLink';
 import { useMemo, useState } from 'react';
 import { won } from '../../lib/format';
 import { formatOrderDate, formatPhone } from '../../lib/order';
@@ -10,7 +11,7 @@ import StatusBadge, { PaymentBadge } from '../StatusBadge';
 import PickupPhotos from '../PickupPhotos';
 import { CardProofAdmin } from '../CardProof';
 import OrderMessages from '../OrderMessages';
-import { IconFile, IconRefresh, IconUser } from '../Icons';
+import { IconRefresh, IconUser } from '../Icons';
 
 interface AdminOrdersProps {
   orders: OrderWithCustomer[];
@@ -337,15 +338,7 @@ function AdminOrderCard({
             <dt className="font-semibold text-ink-400">첨부파일 · 자동 파기</dt>
             <dd className="mt-0.5 break-words leading-relaxed text-ink-800">
               {order.files.length > 0 ? (
-                order.files.map((file) => (
-                  <span key={file.id} className="flex min-w-0 items-start gap-1.5">
-                    <IconFile className="mt-0.5 h-3.5 w-3.5 shrink-0 text-ink-400" />
-                    <span className="min-w-0 break-all">
-                      {file.fileName}
-                      {file.pageCount ? ` · ${file.pageCount}페이지` : ''}
-                    </span>
-                  </span>
-                ))
+                order.files.map((file) => <FileLink key={file.id} file={file} />)
               ) : (
                 '첨부 없음'
               )}

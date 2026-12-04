@@ -176,8 +176,10 @@ VITE_SUPABASE_ANON_KEY=<anon key>
 
 - **Supabase(무료 500MB)** — 손님·주문·상태·메시지·리뷰·파일 경로(메타데이터)만 저장
 - **Cloudflare R2(무료 10GB · 전송료 0원)** — 인쇄 PDF 원본·보관 사진 저장, Worker 서명 URL로만 접근
-- 앱은 파일 원본을 서버로 올리지 않고 **경로(`r2/<customer_id>/<order_number>/<file>`)만** 기록합니다.
-  실제 업로드·서명 URL 발급은 Supabase 키와 R2 Worker가 연결된 뒤 켜집니다.
+- 손님 파일(한 개 최대 **200MB**)은 주문 확정 뒤 브라우저 → R2 로 바로 올라가고(서명 URL), Worker 가 크기를 확인한 뒤
+  `order_files` 에 주문자·주문과 연결해 기록합니다. 경로는 `orders/<customer_id>/<order_number>/…` 이고 DB도 이 규칙을 검사합니다.
+  `VITE_FILES_API_URL`(파일 Worker 주소)이 없으면 파일 이름·크기·페이지 수만 기록합니다. 설정 방법은 `worker/README.md`.
+- 사장님 **[백업] 탭**: 주문 내역 CSV·JSON, 기간별 손님 파일 일괄 받기.
 - 시안에서는 보관 사진·리뷰 사진을 브라우저에서 축소해 data URL 로 저장합니다(`lib/image.ts`).
 
 ## 개인정보·보안 기준
@@ -193,14 +195,15 @@ VITE_SUPABASE_ANON_KEY=<anon key>
 ## Supabase 적용 순서
 
 1. 카피박스 전용 Supabase 프로젝트 생성 → SQL Editor 에서 아래 순서로 실행 (여러 번 실행해도 안전)
-   `supabase/schema.sql` → `supabase/schema_batch4.sql` → `supabase/schema_batch5.sql`
+   `supabase/schema.sql` → `supabase/schema_batch4.sql` → `supabase/schema_batch5.sql` → `supabase/schema_batch6.sql`
    - `schema_batch5.sql` 은 새 주문 금액을 DB가 단가표로 다시 계산해 검증하고(위조 방지), 결제·시안 상태를 초기값으로 고정합니다.
    - **단가를 바꾸면** `src/config/*` 와 `schema_batch5.sql` 의 `copybox_validate_new_order()` 숫자를 함께 고쳐야 합니다.
 2. Authentication > Sign In / Providers 에서 **Anonymous sign-ins 켜기** — 비회원 손님은 주문 직전에 익명 계정이 자동으로 만들어집니다
    (같은 기기·브라우저에서 주문 이력이 이어짐). 남용 방지를 위해 Rate limits·CAPTCHA 도 켜 두세요.
 3. Authentication > Users 에서 사장님 이메일·비밀번호 계정을 만들고 `staff_members` 에 등록 → `#/admin` 에서 그 계정으로 로그인. **MFA(TOTP)** 권장
-4. (추후) 카카오·네이버·구글 로그인, Cloudflare R2 Worker 연결
-5. 앱 환경변수(`VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`) 설정 후 배포. 로그인 토큰을 환경변수로 넣지 마세요(공개 사이트에 그대로 노출됩니다).
+4. Cloudflare R2 + 파일 Worker 배포(`worker/README.md`) → `supabase/schema_batch6.sql` 실행 → `VITE_FILES_API_URL` 설정
+   (카카오·네이버·구글 로그인은 추후)
+5. 앱 환경변수(`VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, `VITE_FILES_API_URL`) 설정 후 배포. 로그인 토큰을 환경변수로 넣지 마세요(공개 사이트에 그대로 노출됩니다).
 
 ## 시안에서 아직 비어 있는 값 (실제 정보 대기)
 

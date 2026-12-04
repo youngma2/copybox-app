@@ -196,8 +196,31 @@ export interface CreateOrderInput {
   customerRequest: string;
   pickup: PickupMethod;
   address: string;
-  file: { name: string; size: number; pages: number | null } | null;
+  file: { name: string; size: number; pages: number | null; raw?: File | null } | null;
   paymentMethod: PaymentMethod;
+  /** 파일 업로드 진행률 (0~1) — 운영 모드에서 R2 로 올릴 때 */
+  onUploadProgress?: (ratio: number) => void;
+}
+
+/** 주문은 저장됐지만 파일 업로드가 실패했을 때 함께 돌려주는 안내 */
+export interface CreatedOrder extends Order {
+  uploadWarning?: string;
+}
+
+/** 사장님 백업용 파일 한 건 */
+export interface BackupFile {
+  id: string;
+  orderNumber: string;
+  customerName: string;
+  fileName: string;
+  fileSize: number | null;
+  createdAt: string;
+  /** 파기 예정 시각 (출고·배송 완료 +14일) */
+  purgeAt: string | null;
+  /** 내려받을 때 이름 — 주문번호_파일명 */
+  downloadName: string;
+  /** 1시간 동안 쓸 수 있는 내려받기 주소 */
+  url: string;
 }
 
 /** 명함 시안 파일 업로드 (사장님) — 시안 모드는 data URL, 운영은 R2 경로 */
@@ -244,7 +267,13 @@ export interface CopyboxStore {
   /** 사장님 화면 — 결제 완료(입금 대기 포함)된 주문만. 미결제 초안은 제외됩니다. */
   listAllOrders(): Promise<OrderWithCustomer[]>;
   listCustomers(): Promise<Customer[]>;
-  createOrder(input: CreateOrderInput): Promise<Order>;
+  createOrder(input: CreateOrderInput): Promise<CreatedOrder>;
+  /** 손님 파일이 실제로 보관되는지 (운영 모드 + 파일 Worker 연결) */
+  readonly filesEnabled: boolean;
+  /** 파일 내려받기 주소 (본인 파일 또는 사장님). 보관하지 않는 모드면 null */
+  getFileDownloadUrl(fileId: string): Promise<string | null>;
+  /** 사장님 백업 — 기간(접수일 기준) 안의 보관 파일 목록과 내려받기 주소 */
+  listBackupFiles(range: { from?: string; to?: string }): Promise<BackupFile[]>;
   updateOrderStatus(orderId: string, status: OrderStatus): Promise<void>;
   confirmPayment(orderId: string): Promise<void>;
   addPickupPhoto(orderId: string, photoUrl: string, caption?: string): Promise<PickupPhoto[]>;
