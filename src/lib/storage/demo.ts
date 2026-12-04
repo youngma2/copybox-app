@@ -9,6 +9,7 @@
  *   reviews 는 order_id + customer_id 에 함께 묶입니다.
  */
 
+import { isoDate } from '../format';
 import { DEMO_USER_NAME, DEMO_USER_PHONE, type AccountProvider } from '../auth';
 import { createOrderNumber, phoneDigits } from '../order';
 import { cardDueShipDate, dueShipDate, pdfPurgeDate } from '../../config/delivery';
@@ -73,11 +74,6 @@ function clone<T>(value: T): T {
 
 function sortByCreatedDesc<T extends { createdAt: string }>(rows: T[]): T[] {
   return [...rows].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
-}
-
-function isoDate(date: Date): string {
-  const pad = (n: number) => String(n).padStart(2, '0');
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
 }
 
 function daysAgo(days: number, hour = 11, minute = 20): Date {
@@ -594,6 +590,13 @@ const demoStore: CopyboxStore = {
     const db = loadDb();
     db.sessionCustomerId = null;
     saveDb(db);
+  },
+
+  // 시안 모드는 이 브라우저의 데이터만 보이므로 사장님 화면을 그대로 엽니다.
+  async signInStaff() {},
+
+  async isStaff() {
+    return true;
   },
 
   async listOrdersByCustomer(customerId) {

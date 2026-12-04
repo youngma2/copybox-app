@@ -42,7 +42,7 @@ alter table public.orders
   check (proof_status in ('not_requested', 'design_requested', 'pending_review', 'requested', 'revision_requested', 'confirmed'));
 
 comment on column public.orders.proof_status is
-  '명함 시안 상태 — 준비중/피클 요청/사장님 확인중/고객 확인요청/수정요청/확정';
+  '명함 시안 상태 — 준비중/시안 제작 요청/사장님 확인중/고객 확인요청/수정요청/확정';
 
 alter table public.card_proof_logs drop constraint if exists card_proof_logs_kind_check;
 alter table public.card_proof_logs

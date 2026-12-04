@@ -8,7 +8,7 @@
  * 출고 = 시안 확정 후 영업일 2~3일 (여유특가 할인 없음)
  */
 
-import { won } from '../../lib/format';
+import { won, isoDate } from '../../lib/format';
 import {
   CARD_MAX_UNITS,
   CARD_MIN_UNITS,
@@ -55,11 +55,6 @@ export const DEFAULT_CARD_OPTIONS: CardOptions = {
 export interface CardQuote {
   record: Quote;
   view: QuoteView;
-}
-
-function isoDate(date: Date): string {
-  const pad = (n: number) => String(n).padStart(2, '0');
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
 }
 
 function cardInfoLine(info: CardInfo, english: boolean): string {
@@ -169,11 +164,6 @@ export function calculateCardQuote(options: CardOptions, now: Date = new Date())
   };
 
   return { record, view };
-}
-
-/** 접수증·이력 한 줄 요약 */
-export function summarizeCardQuote(record: Quote): string {
-  return `명함 ${cardSheetLabel(record.cardPaper)} · ${cardPrintOption(record.cardPrint).label} · ${cardSizeOption(record.cardSize).short} · ${record.cardQty}매`;
 }
 
 export { CARD_MIN_UNITS, CARD_MAX_UNITS };

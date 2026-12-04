@@ -128,7 +128,7 @@ export interface OrderMessage {
  *
  * kind
  *   note     : 주문 접수 시 고객이 남긴 주문 메모·명함 문구 (첫 기록)
- *   request  : 사장님이 피클에 시안 제작을 요청한 기록 (요청서 원문)
+ *   request  : 사장님이 시안 제작을 요청한 기록 (요청서 원문)
  *   proof    : 사장님이 받은 시안을 등록 (version = v1, v2, v3 …) — 고객에게는 아직 비공개
  *   approve  : 사장님이 시안을 확인하고 고객 시안 확인 링크를 열어 준 기록
  *   revision : 고객의 수정 요청 원문 (몇 번째 요청인지는 body와 version으로 남깁니다)
@@ -236,6 +236,10 @@ export interface CopyboxStore {
   startSession(customerId: string): Promise<void>;
   signInDemo(provider: 'kakao' | 'naver' | 'google'): Promise<Customer>;
   signOut(): Promise<void>;
+  /** 사장님 로그인 (운영 모드: 이메일·비밀번호 + staff_members 등록 확인). 시안 모드는 바로 통과합니다. */
+  signInStaff(email: string, password: string): Promise<void>;
+  /** 지금 기기의 로그인이 사장님 계정인지 (시안 모드는 항상 true) */
+  isStaff(): Promise<boolean>;
   listOrdersByCustomer(customerId: string): Promise<Order[]>;
   /** 사장님 화면 — 결제 완료(입금 대기 포함)된 주문만. 미결제 초안은 제외됩니다. */
   listAllOrders(): Promise<OrderWithCustomer[]>;
@@ -258,7 +262,7 @@ export interface CopyboxStore {
   /** 사장님이 받은 시안 파일을 등록합니다 — 새 버전(v1, v2 …)으로만 쌓이고 이전 시안은 그대로 남습니다.
    *  등록 직후에는 고객에게 공개되지 않고(사장님 확인 대기), [확인]을 눌러야 고객 링크가 열립니다. */
   uploadCardProof(orderId: string, input: CardProofUploadInput): Promise<CardProofLog>;
-  /** 사장님이 피클에 시안 제작을 요청했음을 기록합니다 (요청서 원문 보관). */
+  /** 사장님이 시안 제작을 요청했음을 기록합니다 (요청서 원문 보관). */
   requestCardDesign(orderId: string, message: string): Promise<CardProofLog>;
   /** 사장님 [확인] — 시안을 확인했음을 기록하고 고객 시안 확인 링크를 활성화합니다. */
   approveCardProof(orderId: string): Promise<CardProofLog>;

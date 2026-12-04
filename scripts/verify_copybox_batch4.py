@@ -3,10 +3,10 @@
 ① 여유 제작 특가 탭 삭제 → A4 흑백 안의 출고 옵션 (배송비 제외 10% 할인)
 ② A4 흑백 설명에 '고품질 레이저 방식'
 ③ A4 페이지 수 자동 반영 + '직접 입력' 체크박스
-④ 명함 설명에서 거래처명(성원애드피아) 전면 삭제·일반 표현 대체
+④ 명함 설명에서 거래처명 전면 삭제·일반 표현 대체
 ⑤ 명함 '인쇄소 직배송' → '택배 배송' (3,000원)
 ⑥ 명함 영문명 입력 체크박스 + 견적·접수증·시안 요청서 반영
-⑦ 명함 관리자: 피클 시안 요청 → 시안 수신 → 사장님 [확인] → 고객 링크 활성화
+⑦ 명함 관리자: 시안 제작 요청 → 시안 수신 → 사장님 [확인] → 고객 링크 활성화
 ⑧ '무한잉크 출력' → '잉크 방식'
 ⑨ 잉크 방식 단가표 흑백 양면 + 색상 3종(컬러·흑백·혼합 자동 판별·동의)
 ⑩ 잉크 방식 제본 (스프링·와이어, A4 흑백과 같은 금액)
@@ -20,7 +20,16 @@ from __future__ import annotations
 
 import pathlib
 import re
+import os
 import sys
+
+# 공개 저장소에 거래처 이름·개인정보를 남기지 않도록, 검사할 문구는 실행할 때 환경변수로만 넘깁니다.
+#   COPYBOX_BANNED_NAMES='이름1,이름2' python3 scripts/verify_copybox_batch4.py
+BANNED_NAMES = [name.strip() for name in os.environ.get('COPYBOX_BANNED_NAMES', '').split(',') if name.strip()]
+
+
+def no_banned(text: str) -> bool:
+    return not any(name in text for name in BANNED_NAMES)
 
 sys.path.insert(0, '/workspace/copybox-app/scripts')
 
@@ -162,8 +171,8 @@ with sync_playwright() as p:
     card_price = (SRC / 'products' / 'card' / 'PriceSection.tsx').read_text()
     card_proof = (SRC / 'components' / 'CardProof.tsx').read_text()
     card_proof_lib = (SRC / 'lib' / 'card-proof.ts').read_text()
-    check('④ 구조 · 소스에 거래처명 0건', '성원애드피아' not in business + card_panel + card_quote + card_price)
-    check('④ 구조 · 시안 요청서에 거래처명 0건', '성원애드피아' not in card_proof + card_proof_lib)
+    check('④ 구조 · 소스에 거래처명 0건', no_banned(business + card_panel + card_quote + card_price))
+    check('④ 구조 · 시안 요청서에 거래처명 0건', no_banned(card_proof + card_proof_lib))
     check('④ 구조 · 고객 안내는 일반 표현(전문 인쇄소)', '전문 인쇄소' in (SRC / 'products' / 'card' / 'config.ts').read_text())
     check('⑤ 구조 · 택배 배송 표기', '택배 배송' in (SRC / 'config' / 'delivery.ts').read_text())
     check('⑤ 구조 · 정적배송 문구 없음', '직배송' not in card_quote + card_price)
@@ -175,7 +184,7 @@ with sync_playwright() as p:
         status in business
         for status in ('design_requested', 'pending_review', 'requested', 'revision_requested', 'confirmed')
     ))
-    check('⑦ 구조 · 피클 시안 요청 버튼', 'admin-request-design-' in card_proof and '피클에 시안 요청' in card_proof)
+    check('⑦ 구조 · 시안 제작 요청 버튼', 'admin-request-design-' in card_proof and '시안 제작 요청' in card_proof)
     check('⑦ 구조 · 확인·고객 링크 발송 버튼', 'admin-approve-proof-' in card_proof)
     check('⑦ 구조 · [확인] 전 고객 비공개(visibleProof)', 'const visibleProof = activated ? proof : null;' in card_proof)
     check('⑦ 구조 · 저장소에 승인 단계', 'approveCardProof' in (SRC / 'lib' / 'storage' / 'types.ts').read_text())
@@ -387,7 +396,7 @@ with sync_playwright() as p:
     check('명함 탭 → 명함 페이지', count(page, '[data-testid=product-page-card]') == 1)
     check('명함 해시 #/card', page.evaluate('location.hash') == '#/card')
     card_body = text(page, 'body')
-    check('④ 명함 화면에 거래처명 없음', '성원애드피아' not in card_body and '성원' not in card_body)
+    check('④ 명함 화면에 거래처명 없음', no_banned(card_body))
     check('④ 규격은 대표 2종으로 안내', '대표 2종' in text(page, '#quote'))
     check('⑤ 택배 배송 표기', '택배 배송' in card_body)
     check('⑤ 인쇄소 직배송 표기 없음', '직배송' not in card_body)
@@ -438,17 +447,17 @@ with sync_playwright() as p:
     page.wait_for_selector(f'[data-testid=admin-card-proof-{card_no}]', timeout=8000)
     admin_scope = f'[data-testid=admin-card-proof-{card_no}]'
     check('⑦ 관리자 시안 관리 카드', count(page, admin_scope) == 1)
-    check('⑦ 피클에 시안 요청 버튼', count(page, f'[data-testid=admin-request-design-{card_no}]') == 1)
+    check('⑦ 시안 제작 요청 버튼', count(page, f'[data-testid=admin-request-design-{card_no}]') == 1)
     page.click(f'[data-testid=admin-request-design-{card_no}]')
     page.wait_for_timeout(900)
     check('⑦ 요청 후 상태 = 시안 제작 요청', '시안 제작 요청' in text(page, admin_scope))
     check('⑦ 확인 버튼은 시안 전 잠김', page.is_disabled(f'[data-testid=admin-approve-proof-{card_no}]'))
     spec = clipboard(page)
-    check('⑦ 요청서 머리 = 피클 시안 요청서', '[카피박스 · 피클 시안 요청서]' in spec)
+    check('⑦ 요청서 머리 = 시안 제작 요청서', '[카피박스 · 명함 시안 요청서]' in spec)
     check('⑦ 요청서에 영문명', '영문명: Gil-dong Hong / CEO' in spec)
     check('⑦ 요청서에 분위기', '원하는 명함 분위기: 고급·모던한 분위기' in spec)
     check('⑦ 요청서에 택배 배송', '수령: 택배 배송' in spec)
-    check('⑦ 요청서에 거래처명 없음', '성원애드피아' not in spec)
+    check('⑦ 요청서에 거래처명 없음', no_banned(spec))
 
     page.click('[data-testid=tab-history]')
     page.wait_for_timeout(700)
@@ -488,7 +497,7 @@ with sync_playwright() as p:
     check('⑦ 고객 시안 확정(OK) 기록', page.locator('[data-testid=card-proof-confirmed]').count() >= 1)
     page.click(f'[data-testid=card-proof-{card_no}] summary')
     page.wait_for_timeout(300)
-    check('⑦ 시안 타임라인에 피클 시안 요청', '피클 시안 요청' in text(page, f'[data-testid=card-proof-{card_no}]'))
+    check('⑦ 시안 타임라인에 시안 제작 요청', '시안 제작 요청' in text(page, f'[data-testid=card-proof-{card_no}]'))
     ctx.close()
 
     # ---------------- 예전 링크·공지 CTA ----------------
@@ -557,11 +566,11 @@ with sync_playwright() as p:
 # ======================================================================
 dist = pathlib.Path('/workspace/copybox-app/dist')
 blob = '\n'.join(path.read_text(errors='ignore') for path in dist.rglob('*') if path.is_file())
-for needle in ('김영민', '8651-3966', 'youngma2@naver.com', '010-8651', '성원애드피아'):
-    check(f'빌드 산출물에 "{needle}" 없음', needle not in blob)
-check('소스에 거래처명 0건', '성원애드피아' not in '\n'.join(
+for needle in BANNED_NAMES:
+    check('빌드 산출물에 금지 문구 없음', needle not in blob)
+check('소스에 거래처명 0건', no_banned('\n'.join(
     path.read_text(errors='ignore') for path in SRC.rglob('*.ts*')
-))
+)))
 check('빌드 산출물에 잉크 방식 문구', '잉크 방식' in blob)
 
 print()

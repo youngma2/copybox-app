@@ -3,9 +3,10 @@ import Header from './components/Header';
 import LoginModal from './components/LoginModal';
 import HistorySection from './components/HistorySection';
 import AdminSection from './components/AdminSection';
+import StaffLogin from './components/StaffLogin';
 import NoticePopup from './components/NoticePopup';
 import { PROVIDER_LABEL, type LoginProvider } from './lib/auth';
-import { isValidPhone, type OrderFormValues } from './lib/order';
+import { isValidPhone, phoneDigits, type OrderFormValues } from './lib/order';
 import type { ProductKind } from './config/pricing';
 import { STORE } from './config/store';
 import { hashForView, isProductView, viewFromHash, type View } from './lib/routing';
@@ -46,6 +47,8 @@ export default function App() {
   const [busyProofOrderId, setBusyProofOrderId] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [busyOrderId, setBusyOrderId] = useState<string | null>(null);
+  /** 관리자 화면 접근 — 운영 모드에서는 사장님 계정으로 로그인해야 열립니다. */
+  const [staffState, setStaffState] = useState<'checking' | 'yes' | 'no'>('checking');
 
   const showToast = useCallback((message: string) => {
     setToast({ id: Date.now(), message });
@@ -154,9 +157,32 @@ export default function App() {
 
   // 탭이 바뀌면(해시 이동 포함) 그 화면의 데이터를 새로 읽습니다.
   useEffect(() => {
-    if (view === 'admin') void refreshAdmin();
-    else if (view === 'history' && customer) void refreshHistory(customer.id);
+    if (view === 'admin') {
+      let alive = true;
+      setStaffState('checking');
+      void store.isStaff().then((staff) => {
+        if (!alive) return;
+        setStaffState(staff ? 'yes' : 'no');
+        if (staff) void refreshAdmin();
+      });
+      return () => {
+        alive = false;
+      };
+    }
+    if (view === 'history' && customer) void refreshHistory(customer.id);
+    return undefined;
   }, [view, customer, refreshAdmin, refreshHistory]);
+
+  async function handleStaffLogin(email: string, password: string) {
+    await store.signInStaff(email, password);
+    // 이 기기에 남아 있던 손님 세션은 사장님 로그인으로 바뀝니다.
+    setCustomer(null);
+    setOrders([]);
+    setMyReviews([]);
+    setStaffState('yes');
+    await refreshAdmin();
+    showToast('사장님 계정으로 로그인했어요.');
+  }
 
   function handleEcoQuote() {
     // 여유 제작 특가는 따로 탭을 두지 않고 A4 흑백 화면 안의 출고 옵션으로 고릅니다.
@@ -202,7 +228,13 @@ export default function App() {
   }
 
   async function handleOrder(values: OrderFormValues, draft: ProductOrderDraft) {
-    let owner = customer;
+    // 조회·로그인된 손님과 주문서의 성함·연락처가 다르면 다른 손님으로 보고 새로 접수합니다
+    // (매장 공용 PC 등에서 앞사람 이름으로 주문이 들어가는 것을 막습니다).
+    const sameCustomer =
+      customer !== null &&
+      customer.name.trim() === values.name.trim() &&
+      customer.phone === phoneDigits(values.phone);
+    let owner = sameCustomer ? customer : null;
     if (!owner) {
       owner = await store.ensureCustomer({
         name: values.name,
@@ -488,7 +520,11 @@ export default function App() {
           />
         )}
 
-        {view === 'admin' && (
+        {view === 'admin' && staffState !== 'yes' && (
+          <StaffLogin checking={staffState === 'checking'} onLogin={handleStaffLogin} />
+        )}
+
+        {view === 'admin' && staffState === 'yes' && (
           <AdminSection
             orders={allOrders}
             customers={customers}

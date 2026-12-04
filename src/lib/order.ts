@@ -1,5 +1,4 @@
 import { formatDateTime, todayCode } from './format';
-import type { Quote } from './quote';
 import type { PaymentMethod } from '../config/status';
 
 export { PICKUP_LABEL } from '../config/delivery';
@@ -14,18 +13,6 @@ export interface OrderFormValues {
   notes: string;
   agree: boolean;
   paymentMethod: PaymentMethod;
-}
-
-export interface OrderDraft {
-  name: string;
-  phone: string;
-  pickup: 'store' | 'delivery';
-  address: string;
-  notes: string;
-  quote: Quote;
-  fileName: string | null;
-  fileSize: number | null;
-  filePages: number | null;
 }
 
 /** 접수번호 — CB-YYMMDD-XXXXXX */
@@ -60,4 +47,9 @@ export function formatOrderDate(iso: string): string {
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return iso;
   return formatDateTime(date);
+}
+
+/** 매출에 넣는 금액 — 취소된 주문은 이력에는 남기고 금액은 0원으로 셉니다. */
+export function revenueOf(order: { status: string; totalPrice: number }): number {
+  return order.status === 'canceled' ? 0 : order.totalPrice;
 }

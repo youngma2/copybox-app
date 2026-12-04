@@ -1,5 +1,4 @@
 import { cardPrintOption, cardSheetLabel, cardSizeOption } from '../config/business-card';
-import { DELIVERY_SPEED_OPTIONS } from '../config/delivery';
 import { BINDING_OPTIONS, COLOR_LABEL, SIDES_LABEL } from '../config/pricing';
 import type { Order } from './storage';
 
@@ -57,18 +56,6 @@ export function describeOrderOptions(order: OrderOptionFields): string {
     `${order.pages}페이지 × ${order.copies}부`,
     bindingLabel(order.binding),
   ].join(' · ');
-}
-
-/** "🌿 여유 제작 특가" | "" */
-export function deliverySpeedBadge(order: Pick<Order, 'deliverySpeed'>): string {
-  if (order.deliverySpeed !== 'eco') return '';
-  const option = DELIVERY_SPEED_OPTIONS.find((row) => row.id === 'eco');
-  return option ? `${option.emoji} 여유특가` : '여유특가';
-}
-
-export function deliverySpeedLabel(order: Pick<Order, 'deliverySpeed'>): string {
-  const option = DELIVERY_SPEED_OPTIONS.find((row) => row.id === order.deliverySpeed);
-  return option ? `${option.emoji} ${option.label}` : '🚀 일반 출고';
 }
 
 /** "2026-12-03" → "2026년 12월 3일 (목)" */

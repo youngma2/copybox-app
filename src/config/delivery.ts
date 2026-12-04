@@ -8,6 +8,9 @@
  *   퀵은 착불
  *
  * 명함은 택배 배송 3,000원 전용입니다(방문 수령 없음).
+ *
+ * ⚠ 금액을 바꾸면 supabase/schema_batch5.sql 의 copybox_validate_new_order() 숫자도 같이 고쳐야 합니다
+ *   (DB가 새 주문 금액을 다시 계산해 검증하므로, 둘이 다르면 주문이 거절됩니다).
  */
 
 import type { ProductKind } from './pricing';
@@ -116,10 +119,6 @@ export const DELIVERY_SPEED_OPTIONS: DeliverySpeedOption[] = [
 export function deliverySpeedOption(speed: DeliverySpeed): DeliverySpeedOption {
   return DELIVERY_SPEED_OPTIONS.find((option) => option.id === speed) ?? DELIVERY_SPEED_OPTIONS[0];
 }
-
-/** 배송 도착일이 아닙니다 — 출고(택배 접수 완료 · 방문수령 준비 완료) 기준입니다. */
-export const ECO_DEFINITION =
-  '영업일 4일 이내 출고 기준입니다. 배송 도착일이 아니며, 출고는 택배 접수 완료 또는 방문 수령 준비 완료를 뜻합니다. 작업 일정에 따라 조기 출고될 수 있습니다.';
 
 /** 주말(토·일)을 빼고 영업일을 더합니다. 공휴일은 아직 반영하지 않습니다(추후 설정에서 추가). */
 export function addBusinessDays(base: Date, days: number): Date {

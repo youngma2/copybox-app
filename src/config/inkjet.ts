@@ -13,6 +13,9 @@
  *   · 흑백: 잉크젯 흑백은 장당 잉크 원가가 10원 미만으로 낮아, 같은 매장의 A4 흑백
  *     출력(단면 50원·양면 40원)보다 조금 낮은 단면 40원·양면 35원으로 임시 적용했습니다.
  *   · 이 값은 임시 단가입니다. 기종(L6460·L6490·GX2090·GX6090)을 정한 뒤 이 파일에서 조정하세요.
+ *
+ * ⚠ 금액을 바꾸면 supabase/schema_batch5.sql 의 copybox_validate_new_order() 숫자도 같이 고쳐야 합니다
+ *   (DB가 새 주문 금액을 다시 계산해 검증하므로, 둘이 다르면 주문이 거절됩니다).
  */
 
 import type { Sides } from './pricing';
@@ -84,12 +87,7 @@ export const INK_NOTICE =
   '잉크 방식은 안료 잉크로 컬러·흑백·혼합을 모두 뽑는 상품입니다. A4 한 가지 규격이며, 색상 메뉴와 단면·양면, 페이지 수, 제본을 고르면 바로 금액이 계산됩니다.';
 
 export const INK_LEAD_LABEL = '영업일 1~2일 내 출고';
-export const INK_LEAD_SHORT = '1~2일 출고';
-
 export function inkUnitPrice(color: InkChargeColor, sides: Sides): number {
   return INK_PAGE_PRICE[color][sides];
 }
 
-export function isInkColor(value: unknown): value is InkColor {
-  return value === 'mono' || value === 'color';
-}

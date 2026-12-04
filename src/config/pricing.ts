@@ -11,6 +11,9 @@
  *   출력비+제본비에서 10% 할인하고 배송비는 그대로 둡니다.
  * - 제본: 없음(0원) / 스프링(1,500원~) / 와이어(1,500원~)
  *   스프링·와이어의 사이즈별 금액은 추후 확정하며, 견적에는 최소 금액(1,500원)을 적용합니다.
+ *
+ * ⚠ 금액을 바꾸면 supabase/schema_batch5.sql 의 copybox_validate_new_order() 숫자도 같이 고쳐야 합니다
+ *   (DB가 새 주문 금액을 다시 계산해 검증하므로, 둘이 다르면 주문이 거절됩니다).
  */
 
 export type PaperSize = 'A4';
@@ -20,9 +23,6 @@ export type Sides = 'single' | 'double';
 export type BindingId = 'none' | 'coil' | 'wire';
 /** 상품 종류 — A4 흑백 출력 / 명함 / 잉크 방식 / (예전 주문 기록용) 여유 제작 특가 */
 export type ProductKind = 'print' | 'card' | 'ink' | 'eco';
-
-export const PAPER_SIZES: PaperSize[] = ['A4'];
-export const DEFAULT_SIZE: PaperSize = 'A4';
 
 /** A4 흑백 1페이지(1면)당 인쇄 단가 (원) — 흑백 전용 */
 export const A4_MONO_PRICE: Record<Sides, number> = { single: 50, double: 40 };
@@ -57,22 +57,6 @@ export const PAPER_NOTE: Record<PaperSize, string> = {
 
 export const COLOR_LABEL: Record<ColorMode, string> = { mono: '흑백', color: '컬러', mixed: '혼합' };
 export const SIDES_LABEL: Record<Sides, string> = { single: '단면', double: '양면' };
-
-export const PRODUCT_LABEL: Record<ProductKind, string> = {
-  print: 'A4 흑백 출력',
-  card: '명함',
-  ink: '잉크 방식',
-  // 'eco' 는 3차까지의 주문 기록을 그대로 보여 주기 위한 이름입니다(지금은 A4 흑백 안의 출고 옵션).
-  eco: '여유 제작 특가',
-};
-
-export function isBindingId(value: unknown): value is BindingId {
-  return value === 'none' || value === 'coil' || value === 'wire';
-}
-
-export function isSides(value: unknown): value is Sides {
-  return value === 'single' || value === 'double';
-}
 
 export function isProductKind(value: unknown): value is ProductKind {
   return value === 'print' || value === 'card' || value === 'ink' || value === 'eco';

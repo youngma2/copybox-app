@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { fileExtension, fileSize } from '../lib/format';
 import { IconClose, IconFile, IconUpload } from './Icons';
+import { countPdfPages } from '../lib/pdf';
 
 export type FileKind = 'pdf' | 'document' | 'image';
 
@@ -84,10 +85,7 @@ export default function Uploader({ file, pages, onFileChange, onPagesChange, onR
 
     setBusy(true);
     try {
-      const { PDFDocument } = await import('pdf-lib');
-      const buffer = await candidate.arrayBuffer();
-      const doc = await PDFDocument.load(buffer, { ignoreEncryption: true, updateMetadata: false });
-      const count = doc.getPageCount();
+      const count = await countPdfPages(candidate);
       if (!Number.isFinite(count) || count < 1) throw new Error('empty-pdf');
       onFileChange({ name: candidate.name, size: candidate.size, kind, pages: count, autoDetected: true });
       onPagesChange(count);

@@ -90,7 +90,7 @@ function ProofTimeline({ logs }: { logs: CardProofLog[] }) {
               {log.kind === 'note'
                 ? '주문 메모'
                 : log.kind === 'request'
-                  ? '피클 시안 요청'
+                  ? '시안 제작 요청'
                   : log.kind === 'proof'
                     ? `시안 v${log.version ?? '?'} 등록`
                     : log.kind === 'approve'
@@ -386,7 +386,7 @@ export function CardProofAdmin({
       await onRequestDesign(order.id, spec);
       onNotice(
         ok
-          ? '시안 요청서를 복사하고 상태를 [시안 제작 요청]으로 바꿨어요. 피클에 붙여 넣어 주세요.'
+          ? '시안 요청서를 복사하고 상태를 [시안 제작 요청]으로 바꿨어요. 시안 제작처에 붙여 넣어 주세요.'
           : '상태는 [시안 제작 요청]으로 바꿨어요. 요청서 복사는 브라우저 권한 때문에 실패했으니 다시 눌러 주세요.',
       );
     } catch (caught) {
@@ -423,7 +423,7 @@ export function CardProofAdmin({
 
   async function copySpec() {
     const ok = await copyText(buildCardProofRequestSpec(order, logs));
-    onNotice(ok ? '피클 시안 요청서를 복사했어요. 피클에 그대로 붙여 넣으세요.' : '복사하지 못했어요. 브라우저 권한을 확인해 주세요.');
+    onNotice(ok ? '시안 요청서를 복사했어요. 시안 제작처에 그대로 붙여 넣으세요.' : '복사하지 못했어요. 브라우저 권한을 확인해 주세요.');
   }
 
   const mail = buildCardProofMail(order, logs);
@@ -454,8 +454,8 @@ export function CardProofAdmin({
 
       <ol className="mt-2 space-y-1 rounded-lg bg-white px-2.5 py-2 text-[10px] leading-relaxed text-ink-600 ring-1 ring-ink-100">
         {[
-          '① 피클 시안 요청 — 고객 정보·분위기를 모아 피클에 요청서를 보냅니다.',
-          '② 시안 수신 등록 — 피클이 보낸 시안 파일을 올립니다. (고객에게는 아직 비공개)',
+          '① 시안 제작 요청 — 고객 정보·분위기를 모아 시안 제작처에 보낼 요청서를 만듭니다.',
+          '② 시안 수신 등록 — 받은 시안 파일을 올립니다. (고객에게는 아직 비공개)',
           '③ 확인 · 고객 링크 발송 — 사장님이 [확인]을 눌러야 고객에게 시안 확인 링크가 열립니다.',
         ].map((line, index) => (
           <li key={line} className={index + 1 === stepNo ? 'font-bold text-ink-900' : undefined}>
@@ -510,7 +510,7 @@ export function CardProofAdmin({
           onClick={() => void requestDesign()}
           className="rounded-lg border border-sun/70 bg-sun/30 px-2.5 py-1.5 text-[11px] font-bold text-ink-900 transition hover:bg-sun/40 disabled:opacity-40"
         >
-          피클에 시안 요청
+          시안 제작 요청
         </button>
         <label
           className={`inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-3 py-1.5 text-[11px] font-bold transition ${

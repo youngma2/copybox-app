@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { PickupMethod } from '../../config/delivery';
 import { won } from '../../lib/format';
 import { INK_PAGE_PRICE } from '../../config/inkjet';
-import { scanPdfColors } from '../../lib/pdf-colors';
+import { scanPdfColors } from '../../lib/pdf';
 import Uploader, { type UploadedFileMeta } from '../../components/Uploader';
 import StoreInfo from '../../components/StoreInfo';
 import FaqSection from '../../components/FaqSection';

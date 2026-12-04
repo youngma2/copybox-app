@@ -8,6 +8,7 @@
  * 출고 = 일반 출고 영업일 1~2일 / 여유 제작 특가는 영업일 4일 이내
  */
 
+import { isoDate } from '../../lib/format';
 import {
   BINDING_OPTIONS,
   MAX_COPIES,
@@ -24,10 +25,6 @@ import {
 } from '../../config/pricing';
 import {
   ECO_DISCOUNT_RATE,
-  PACKAGING_FEE,
-  PICKUP_LABEL,
-  SHIPPING_FEE,
-  SHIPPING_TOTAL,
   deliverySpeedOption,
   dueShipDate,
   pickupPackagingOption,
@@ -39,6 +36,7 @@ import {
 import { makeQuote, type Quote } from '../../lib/quote';
 import { formatDateLabel } from '../../lib/describe';
 import type { QuoteView } from '../types';
+import { bindingQuoteLine, bindingSummary, parcelShippingView } from '../shared/quote-parts';
 import { PRINT_NAME, PRINT_ORDER_TITLE } from './config';
 
 /** A4 흑백 출력 화면에서 고르는 값 (다른 상품 옵션은 여기에 없습니다) */
@@ -72,11 +70,6 @@ export const DEFAULT_PRINT_OPTIONS: PrintOptions = {
 export interface PrintQuote {
   record: Quote;
   view: QuoteView;
-}
-
-function isoDate(date: Date): string {
-  const pad = (n: number) => String(n).padStart(2, '0');
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
 }
 
 export function calculatePrintQuote(options: PrintOptions, now: Date = new Date()): PrintQuote {
@@ -124,8 +117,7 @@ export function calculatePrintQuote(options: PrintOptions, now: Date = new Date(
     leadLabel: isEco ? '영업일 4일 이내 출고' : '영업일 1~2일 내 출고',
   });
 
-  const bindingLine =
-    binding.id === 'none' ? '제본 없음' : `${binding.label}${binding.startingAt ? ' (1,500원~)' : ''}`;
+  const bindingLine = bindingSummary(binding);
 
   const view: QuoteView = {
     product: 'print',
@@ -138,15 +130,7 @@ export function calculatePrintQuote(options: PrintOptions, now: Date = new Date(
         amount: printCost,
         testId: 'print-cost',
       },
-      {
-        label: binding.id === 'none' ? '제본' : `${binding.label} 제본`,
-        detail:
-          binding.price === 0
-            ? '낱장 출력 · 추가 비용 없음'
-            : `${binding.price.toLocaleString('ko-KR')}원~ × ${copies}부 · 사이즈별 금액 추후 확정`,
-        amount: bindingCost,
-        testId: 'binding-cost',
-      },
+      bindingQuoteLine(binding, copies, '사이즈별 금액 추후 확정'),
       ...(isEco
         ? [
             {
@@ -171,17 +155,7 @@ export function calculatePrintQuote(options: PrintOptions, now: Date = new Date(
       },
     ],
     extras: [],
-    shipping: {
-      deliveryLabel: '택배비',
-      deliveryFee: fees.shippingFee,
-      packagingLabel: isStore ? '포장재비 (박스)' : '박스 · 포장재비',
-      packagingFee: fees.packagingFee,
-      total: fees.total,
-      chip: `택배+포장 ${SHIPPING_TOTAL.toLocaleString('ko-KR')}원`,
-      deliveryNote: `기본 택배비 ${SHIPPING_FEE.toLocaleString('ko-KR')}원 + 박스·포장재비 ${PACKAGING_FEE.toLocaleString('ko-KR')}원 = ${SHIPPING_TOTAL.toLocaleString('ko-KR')}원 · 제주·도서산간은 별도 · 퀵은 착불`,
-      summaryNote: '제주·도서산간·추가 박스는 별도 안내 · 퀵은 착불',
-      storeNote: `방문 수령은 배송비 0원 · 박스를 고르면 포장재비 ${PACKAGING_FEE.toLocaleString('ko-KR')}원이 더해집니다`,
-    },
+    shipping: parcelShippingView(fees, isStore),
     pickupOptions: ['store', 'delivery'],
     lead: {
       headline: `${speed.emoji} ${speed.short}`,
@@ -199,17 +173,6 @@ export function calculatePrintQuote(options: PrintOptions, now: Date = new Date(
   };
 
   return { record, view };
-}
-
-/** 접수증·이력 한 줄 요약 */
-export function summarizePrintQuote(record: Quote): string {
-  return [
-    record.deliverySpeed === 'eco' ? '여유 제작 특가' : 'A4 흑백',
-    `A4 흑백 ${SIDES_LABEL[record.sides]}`,
-    `${record.pages}페이지 × ${record.copies}부`,
-    record.binding.label,
-    record.pickup === 'store' ? PICKUP_LABEL.store : PICKUP_LABEL.delivery,
-  ].join(' · ');
 }
 
 export { BINDING_OPTIONS };
