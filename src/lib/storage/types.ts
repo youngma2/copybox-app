@@ -40,6 +40,8 @@ export interface OrderFile {
   fileSize: number | null;
   pageCount: number | null;
   storagePath: string | null;
+  /** 사장님 [보관] 체크 — 14일 파기·탈퇴 삭제에서 제외 */
+  retain: boolean;
   createdAt: string;
 }
 
@@ -103,6 +105,8 @@ export interface Order {
   address: string | null;
   /** 출고·배송 완료 뒤 14일 뒤 PDF 원본 파기 예정 시각 */
   pdfPurgeAt: string | null;
+  /** (명함) 손님이 주문 때 고른 파일·시안 보관 동의 */
+  fileRetentionConsent: boolean;
   createdAt: string;
   updatedAt: string;
   files: OrderFile[];
@@ -150,6 +154,8 @@ export interface CardProofLog {
   proofFileName: string | null;
   /** image | pdf */
   proofFileType: string | null;
+  /** 사장님 [보관] 체크 — 탈퇴해도 시안 파일을 지우지 않음 */
+  retain: boolean;
   actor: 'customer' | 'admin' | 'system';
   createdAt: string;
 }
@@ -198,6 +204,8 @@ export interface CreateOrderInput {
   address: string;
   file: { name: string; size: number; pages: number | null; raw?: File | null } | null;
   paymentMethod: PaymentMethod;
+  /** (명함만) 파일·시안 보관 동의 — 재주문 양식 보관, 탈퇴 후에도 보관될 수 있음 */
+  fileRetentionConsent?: boolean;
   /** 파일 업로드 진행률 (0~1) — 운영 모드에서 R2 로 올릴 때 */
   onUploadProgress?: (ratio: number) => void;
 }
@@ -217,6 +225,8 @@ export interface BackupFile {
   createdAt: string;
   /** 파기 예정 시각 (출고·배송 완료 +14일) */
   purgeAt: string | null;
+  /** 사장님이 [보관] 체크한 파일 — 파기하지 않음 */
+  retain?: boolean;
   /** 내려받을 때 이름 — 주문번호_파일명 */
   downloadName: string;
   /** 1시간 동안 쓸 수 있는 내려받기 주소 */
@@ -272,6 +282,10 @@ export interface CopyboxStore {
   readonly filesEnabled: boolean;
   /** 파일 내려받기 주소 (본인 파일 또는 사장님). 보관하지 않는 모드면 null */
   getFileDownloadUrl(fileId: string): Promise<string | null>;
+  /** 사장님 — 파일 [보관](파기 예외) 켜기/끄기 */
+  setFileRetain(fileId: string, retain: boolean): Promise<void>;
+  /** 사장님 — 명함 시안 [보관] 켜기/끄기 */
+  setProofRetain(logId: string, retain: boolean): Promise<void>;
   /** 사장님 백업 — 기간(접수일 기준) 안의 보관 파일 목록과 내려받기 주소 */
   listBackupFiles(range: { from?: string; to?: string }): Promise<BackupFile[]>;
   updateOrderStatus(orderId: string, status: OrderStatus): Promise<void>;

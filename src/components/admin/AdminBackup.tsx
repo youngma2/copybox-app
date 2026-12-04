@@ -37,7 +37,7 @@ function csvCell(value: unknown): string {
 function ordersCsv(orders: OrderWithCustomer[]): string {
   const header = [
     '주문번호', '접수일시', '상태', '결제', '상품·옵션', '수령', '주소', '요청사항',
-    '손님', '연락처', '이메일', '인쇄비', '제본비', '할인', '택배비', '포장비', '총액', '매출 반영 금액', '첨부파일', '파일 파기 예정',
+    '손님', '연락처', '이메일', '인쇄비', '제본비', '할인', '택배비', '포장비', '총액', '매출 반영 금액', '첨부파일', '파일 파기 예정', '파일 보관 동의', '보관(파기 예외) 파일',
   ];
   const rows = orders.map((order) => [
     order.orderNumber,
@@ -60,6 +60,8 @@ function ordersCsv(orders: OrderWithCustomer[]): string {
     order.status === 'canceled' ? 0 : order.totalPrice,
     order.files.map((file) => file.fileName).join(' / '),
     order.pdfPurgeAt ? formatDateLabel(order.pdfPurgeAt) : '',
+    order.fileRetentionConsent ? '동의' : '',
+    order.files.filter((file) => file.retain).map((file) => file.fileName).join(' / '),
   ]);
   return '﻿' + [header, ...rows].map((row) => row.map(csvCell).join(',')).join('\r\n');
 }
@@ -167,7 +169,7 @@ export default function AdminBackup({ orders, customers, history, reviews, proof
               접수일 기준으로 기간을 고르면 아직 보관 중인 파일을 ‘주문번호_파일명’으로 받습니다. 내려받기 주소는 1시간 동안 쓸 수 있어요.
             </p>
             <p className="mt-1 rounded-lg bg-amber-50 px-2.5 py-1.5 text-[10.5px] leading-relaxed text-amber-800">
-              손님에게 ‘출고·배송 완료 14일 뒤 원본 파기’로 안내하고 있어요. 받은 사본도 각 파일의 파기 예정일에 함께 지워 주세요.
+              손님에게 ‘출고·배송 완료 14일 뒤 원본 파기’로 안내하고 있어요. 받은 사본도 각 파일의 파기 예정일에 함께 지워 주세요. 단, [보관] 표시된 파일은 손님 동의로 계속 보관합니다.
             </p>
             <div className="mt-3 flex flex-wrap items-center gap-1.5">
               <input type="date" value={from} onChange={(event) => setFrom(event.target.value)} className="field !w-auto !py-1.5 !text-[11px]" />
@@ -191,7 +193,11 @@ export default function AdminBackup({ orders, customers, history, reviews, proof
                       <span className="num font-bold text-ink-800">{file.orderNumber}</span> · {file.customerName} · {file.fileName}
                       {file.fileSize ? ` · ${fileSize(file.fileSize)}` : ''}
                       <span className="block text-[10px] text-ink-400">
-                        {file.purgeAt ? `${formatDateLabel(file.purgeAt)} 파기 예정` : '출고·배송 완료 14일 뒤 파기'}
+                        {file.retain
+                          ? '보관(파기 예외) — 손님 동의로 재주문용 보관'
+                          : file.purgeAt
+                            ? `${formatDateLabel(file.purgeAt)} 파기 예정`
+                            : '출고·배송 완료 14일 뒤 파기'}
                       </span>
                     </span>
                     <a href={file.url} download={file.downloadName} className="rounded-md border border-ink-200 px-2 py-1 font-bold text-brand-700 hover:bg-ink-50">

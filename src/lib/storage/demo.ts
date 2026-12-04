@@ -26,6 +26,7 @@ import {
   type CardProofStatus,
 } from '../../config/business-card';
 import { BINDING_OPTIONS, isProductKind } from '../../config/pricing';
+import { offersFileRetention } from '../../config/files';
 import type { Quote } from '../quote';
 import { calculatePrintQuote } from '../../products/print/quote';
 import { calculateCardQuote } from '../../products/card/quote';
@@ -189,7 +190,10 @@ function migrateOrder(raw: Partial<Order> & Record<string, unknown>): Order {
       (shippedAt ? pdfPurgeDate(shippedAt.toISOString())?.toISOString() ?? null : null),
     createdAt,
     updatedAt: String(raw.updatedAt ?? createdAt),
-    files: Array.isArray(raw.files) ? (raw.files as OrderFile[]) : [],
+    fileRetentionConsent: Boolean(raw.fileRetentionConsent),
+    files: Array.isArray(raw.files)
+      ? (raw.files as OrderFile[]).map((file) => ({ ...file, retain: Boolean(file.retain) }))
+      : [],
     pickupPhotos: Array.isArray(raw.pickupPhotos) ? (raw.pickupPhotos as PickupPhoto[]) : [],
   };
   return order;
@@ -212,7 +216,7 @@ function loadDb(): DemoDb {
           messages: Array.isArray(parsed.messages) ? (parsed.messages as OrderMessage[]) : [],
           reviews: Array.isArray(parsed.reviews) ? (parsed.reviews as Review[]) : [],
           cardProofLogs: Array.isArray((parsed as Partial<DemoDb>).cardProofLogs)
-            ? ((parsed as Partial<DemoDb>).cardProofLogs as CardProofLog[])
+            ? ((parsed as Partial<DemoDb>).cardProofLogs as CardProofLog[]).map((log) => ({ ...log, retain: Boolean(log.retain) }))
             : [],
           sessionCustomerId: parsed.sessionCustomerId ?? null,
         };
@@ -305,6 +309,7 @@ function buildOrder(
     pickup: quote.pickup,
     address: quote.pickup === 'delivery' ? input.address.trim() || null : null,
     pdfPurgeAt: null,
+    fileRetentionConsent: offersFileRetention(quote.product) && Boolean(input.fileRetentionConsent),
     createdAt,
     updatedAt: createdAt,
     files: input.file
@@ -317,6 +322,7 @@ function buildOrder(
             fileSize: input.file.size,
             pageCount: input.file.pages,
             storagePath: `demo/${customer.id}/${orderStorageName(input.file.name)}`,
+            retain: false,
             createdAt,
           },
         ]
@@ -353,6 +359,7 @@ function buildOrder(
       proofUrl: null,
       proofFileName: null,
       proofFileType: null,
+      retain: false,
       actor: 'customer',
       createdAt,
     });
@@ -414,6 +421,7 @@ function proofLog(db: DemoDb, orderId: string, input: CardProofLogInput, created
     proofUrl: input.proofUrl ?? null,
     proofFileName: input.proofFileName ?? null,
     proofFileType: input.proofFileType ?? null,
+    retain: false,
     actor: input.actor,
     createdAt,
   };
@@ -601,6 +609,26 @@ const demoStore: CopyboxStore = {
 
   // 시안 모드는 파일 원본을 보관하지 않습니다(이름·크기·페이지 수만 기록).
   filesEnabled: false,
+
+  async setFileRetain(fileId, retain) {
+    const db = loadDb();
+    const order = db.orders.find((row) => row.files.some((file) => file.id === fileId));
+    const file = order?.files.find((row) => row.id === fileId);
+    if (!order || !file) throw new StoreError('파일을 찾을 수 없습니다.');
+    if (retain && !order.fileRetentionConsent) throw new StoreError('손님이 파일 보관에 동의한 주문만 보관할 수 있습니다.');
+    file.retain = retain;
+    saveDb(db);
+  },
+
+  async setProofRetain(logId, retain) {
+    const db = loadDb();
+    const log = db.cardProofLogs.find((row) => row.id === logId);
+    if (!log) throw new StoreError('시안 기록을 찾을 수 없습니다.');
+    const order = db.orders.find((row) => row.id === log.orderId);
+    if (retain && !order?.fileRetentionConsent) throw new StoreError('손님이 파일 보관에 동의한 주문만 보관할 수 있습니다.');
+    log.retain = retain;
+    saveDb(db);
+  },
 
   async getFileDownloadUrl() {
     return null;
@@ -973,7 +1001,8 @@ const demoStore: CopyboxStore = {
     db.orders
       .filter((order) => order.customerId === customerId)
       .forEach((order) => {
-        order.files = [];
+        // 사장님이 [보관] 체크한 파일(재주문 양식)만 남기고 나머지는 파기합니다.
+        order.files = order.files.filter((file) => file.retain);
         order.pickupPhotos = [];
         order.address = null;
         order.customerRequest = null;
@@ -986,8 +1015,10 @@ const demoStore: CopyboxStore = {
       .filter((log) => log.customerId === customerId)
       .forEach((log) => {
         // 시안 파일에도 성함·연락처가 들어가므로 탈퇴 시 파기하고, 기록(종류·시각·버전)만 남깁니다.
-        log.proofUrl = null;
-        log.proofFileName = null;
+        if (!log.retain) {
+          log.proofUrl = null;
+          log.proofFileName = null;
+        }
         log.body = log.kind === 'note' || log.kind === 'revision' ? '(탈퇴로 삭제됨)' : log.body;
       });
     db.reviews

@@ -7,6 +7,8 @@ import {
   canRequestRevision,
 } from '../config/business-card';
 import type { CardProofLog, CardProofUploadInput, Order, OrderWithCustomer } from '../lib/storage/types';
+import { store } from '../lib/storage';
+import RetainToggle from './admin/RetainToggle';
 import { formatOrderDate } from '../lib/order';
 import { copyText } from '../lib/clipboard';
 import { proofFileToDataUrl } from '../lib/image';
@@ -344,9 +346,11 @@ export function CardProofAdmin({
   onRequestDesign,
   onApprove,
   onNotice,
+  onRefresh,
 }: {
   order: OrderWithCustomer;
   logs: CardProofLog[];
+  onRefresh: () => void;
   onUpload: (orderId: string, input: CardProofUploadInput) => Promise<void>;
   onRequestDesign: (orderId: string, message: string) => Promise<void>;
   onApprove: (orderId: string, guideText: string) => Promise<void>;
@@ -486,18 +490,29 @@ export function CardProofAdmin({
         {proof && <p className="mt-1 text-[10px] text-ink-500">{proofVersionLabel(proof)}</p>}
       </div>
 
-      {proofs.length > 1 && (
-        <div className="mt-2 flex flex-wrap gap-1.5">
+      {proofs.length > 0 && (
+        <div className="mt-2 flex flex-wrap items-center gap-1.5" data-testid="admin-proof-versions">
           {proofs.map((log) => (
-            <a
-              key={log.id}
-              href={log.proofUrl ?? '#'}
-              target="_blank"
-              rel="noreferrer"
-              className="rounded-lg border border-ink-200 bg-white px-2 py-1 text-[10px] font-semibold text-ink-700"
-            >
-              v{log.version ?? '?'}
-            </a>
+            <span key={log.id} className="inline-flex items-center">
+              <a
+                href={log.proofUrl ?? '#'}
+                target="_blank"
+                rel="noreferrer"
+                className="rounded-lg border border-ink-200 bg-white px-2 py-1 text-[10px] font-semibold text-ink-700"
+              >
+                v{log.version ?? '?'}
+              </a>
+              <RetainToggle
+                retained={log.retain}
+                consent={order.fileRetentionConsent}
+                testId={`proof-retain-v${log.version ?? '0'}`}
+                onNotice={onNotice}
+                onChange={async (retain) => {
+                  await store.setProofRetain(log.id, retain);
+                  onRefresh();
+                }}
+              />
+            </span>
           ))}
         </div>
       )}

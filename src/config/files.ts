@@ -11,3 +11,22 @@ export const MAX_FILE_MB = 200;
 export const MAX_FILE_BYTES = MAX_FILE_MB * 1024 * 1024;
 
 export const FILES_API_URL = (import.meta.env.VITE_FILES_API_URL ?? '').trim().replace(/\/+$/, '');
+
+/**
+ * 파일 보관 동의 — 명함처럼 양식이 있는 상품만 받습니다.
+ * DB(schema_batch6.sql 의 copybox_card_only_retention_consent)도 같은 상품만 허용하니 함께 바꿔 주세요.
+ */
+export const RETENTION_PRODUCTS = ['card'] as const;
+
+export function offersFileRetention(product: string): boolean {
+  return (RETENTION_PRODUCTS as readonly string[]).includes(product);
+}
+
+export const FILE_RETENTION_LABEL = '(선택) 다음 주문 때 같은 양식을 쓰도록 이번 주문의 명함 파일·시안 보관에 동의합니다';
+
+export const FILE_RETENTION_DETAIL = [
+  '동의하면 이번 주문의 명함 파일과 확정 시안을 재주문용으로 매장에 보관할 수 있어요.',
+  '보관하는 파일은 출고 14일 뒤 자동 파기와 회원 탈퇴 때에도 지우지 않습니다.',
+  '보관 파일은 재주문 양식 외에는 쓰지 않고, 언제든 매장에 요청하면 바로 삭제해 드려요.',
+  '동의하지 않아도 주문할 수 있고, 이때 파일은 출고·배송 완료 14일 뒤 파기됩니다.',
+];

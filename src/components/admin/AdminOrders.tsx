@@ -243,6 +243,7 @@ export default function AdminOrders({
               onRequestDesign={onRequestDesign}
               onApproveProof={onApproveProof}
               onNotice={onNotice}
+              onRefresh={onRefresh}
             />
           ))}
         </ul>
@@ -264,6 +265,7 @@ function AdminOrderCard({
   onRequestDesign,
   onApproveProof,
   onNotice,
+  onRefresh,
 }: {
   order: OrderWithCustomer;
   history: StatusHistory[];
@@ -277,6 +279,7 @@ function AdminOrderCard({
   onRequestDesign: (orderId: string, message: string) => Promise<void>;
   onApproveProof: (orderId: string, guideText: string) => Promise<void>;
   onNotice: (message: string) => void;
+  onRefresh: () => void;
 }) {
   const isEco = order.deliverySpeed === 'eco';
   const isCard = order.product === 'card';
@@ -338,14 +341,25 @@ function AdminOrderCard({
             <dt className="font-semibold text-ink-400">첨부파일 · 자동 파기</dt>
             <dd className="mt-0.5 break-words leading-relaxed text-ink-800">
               {order.files.length > 0 ? (
-                order.files.map((file) => <FileLink key={file.id} file={file} />)
+                order.files.map((file) => (
+                  <FileLink
+                    key={file.id}
+                    file={file}
+                    admin={{ consent: order.fileRetentionConsent, onChanged: onRefresh, onNotice }}
+                  />
+                ))
               ) : (
                 '첨부 없음'
+              )}
+              {isCard && (
+                <span className="mt-1 block text-[10px] font-semibold text-ink-500" data-testid="admin-retain-consent">
+                  {order.fileRetentionConsent ? '✓ 손님이 재주문용 파일·시안 보관에 동의함' : '손님 보관 동의 없음 (보관 체크 불가)'}
+                </span>
               )}
               <span className="mt-1 block text-[10px] text-ink-400">
                 {order.pdfPurgeAt
                   ? `${formatDateLabel(order.pdfPurgeAt)} PDF 원본 자동 파기 예정`
-                  : '출고·배송 완료 후 14일 뒤 원본을 파기합니다.'}
+                  : '출고·배송 완료 후 14일 뒤 원본을 파기합니다. [보관] 체크한 파일은 제외됩니다.'}
               </span>
             </dd>
           </div>
@@ -434,6 +448,7 @@ function AdminOrderCard({
             onRequestDesign={onRequestDesign}
             onApprove={onApproveProof}
             onNotice={onNotice}
+            onRefresh={onRefresh}
           />
         )}
 

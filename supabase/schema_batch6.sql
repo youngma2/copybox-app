@@ -5,12 +5,105 @@
 --   · 매일 Worker(cron)가 파기 예정일이 지난 파일을 R2에서 지우고 기록을 '파기됨'으로 바꿉니다.
 --   · 탈퇴하면 파일 기록을 지우지 않고(지우면 R2 원본이 남아 버립니다) 파기 대상으로 돌려
 --     다음 새벽 Worker가 R2 원본까지 지웁니다.
+--   · 사장님이 [보관]으로 체크한 파일·시안은 14일 파기와 탈퇴 삭제에서 빠집니다(재주문 양식 보관용).
+--     손님이 주문할 때 고른 '(선택) 파일 보관 동의' 여부가 함께 기록됩니다.
 --
 -- 적용 순서: schema.sql → schema_batch4.sql → schema_batch5.sql → 이 파일. 여러 번 실행해도 안전합니다.
 
 -- 1) 파기 시각 --------------------------------------------------------------
 alter table public.order_files add column if not exists purged_at timestamptz;
 comment on column public.order_files.purged_at is 'R2 원본을 지운 시각 (storage_path 는 비워지고 기록만 남습니다)';
+
+-- 1-1) 파기 예외(보관) ------------------------------------------------------
+alter table public.order_files add column if not exists retain boolean not null default false;
+alter table public.order_files add column if not exists retain_set_at timestamptz;
+alter table public.card_proof_logs add column if not exists retain boolean not null default false;
+alter table public.orders add column if not exists file_retention_consent boolean not null default false;
+comment on column public.order_files.retain is '사장님이 [보관] 체크 — 14일 파기·탈퇴 삭제에서 제외 (재주문 양식 보관)';
+comment on column public.card_proof_logs.retain is '사장님이 [보관] 체크한 시안 — 탈퇴해도 시안 파일을 지우지 않음';
+comment on column public.orders.file_retention_consent is '손님이 주문 때 고른 (선택) 파일·시안 보관 동의 — 탈퇴 후 보관의 근거';
+
+-- 손님이 앱으로 보관 표시를 직접 바꾸지 못하도록, 새 파일·시안은 항상 '보관 안 함'으로 시작합니다.
+create or replace function public.copybox_reset_retain_on_insert()
+returns trigger
+language plpgsql
+as $$
+begin
+  new.retain := false;
+  if tg_table_name = 'order_files' then new.retain_set_at := null; end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists order_files_reset_retain on public.order_files;
+create trigger order_files_reset_retain
+  before insert on public.order_files
+  for each row execute function public.copybox_reset_retain_on_insert();
+drop trigger if exists card_proof_logs_reset_retain on public.card_proof_logs;
+create trigger card_proof_logs_reset_retain
+  before insert on public.card_proof_logs
+  for each row execute function public.copybox_reset_retain_on_insert();
+
+-- 보관 동의는 명함처럼 양식이 있는 상품에만 받습니다 (A4 출력·잉크 방식은 항상 false).
+create or replace function public.copybox_card_only_retention_consent()
+returns trigger
+language plpgsql
+as $$
+begin
+  if new.product <> 'card' then new.file_retention_consent := false; end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists orders_card_only_retention_consent on public.orders;
+create trigger orders_card_only_retention_consent
+  before insert on public.orders
+  for each row execute function public.copybox_card_only_retention_consent();
+
+-- 사장님 전용 — 파일·시안 [보관] 체크 켜기/끄기
+create or replace function public.copybox_set_file_retain(p_file_id uuid, p_retain boolean)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  if not public.is_copybox_staff() then raise exception '사장님만 보관 여부를 바꿀 수 있습니다.'; end if;
+  -- 손님이 주문 때 보관에 동의한 주문의 파일만 보관할 수 있습니다.
+  if p_retain and not exists (
+    select 1 from public.order_files f join public.orders o on o.id = f.order_id
+    where f.id = p_file_id and o.file_retention_consent
+  ) then
+    raise exception '손님이 파일 보관에 동의한 주문만 보관할 수 있습니다.';
+  end if;
+  update public.order_files
+     set retain = p_retain, retain_set_at = case when p_retain then now() else null end
+   where id = p_file_id;
+end;
+$$;
+
+create or replace function public.copybox_set_proof_retain(p_log_id uuid, p_retain boolean)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  if not public.is_copybox_staff() then raise exception '사장님만 보관 여부를 바꿀 수 있습니다.'; end if;
+  if p_retain and not exists (
+    select 1 from public.card_proof_logs l join public.orders o on o.id = l.order_id
+    where l.id = p_log_id and o.file_retention_consent
+  ) then
+    raise exception '손님이 파일 보관에 동의한 주문만 보관할 수 있습니다.';
+  end if;
+  update public.card_proof_logs set retain = p_retain where id = p_log_id;
+end;
+$$;
+
+revoke all on function public.copybox_set_file_retain(uuid, boolean) from public, anon;
+revoke all on function public.copybox_set_proof_retain(uuid, boolean) from public, anon;
+grant execute on function public.copybox_set_file_retain(uuid, boolean) to authenticated;
+grant execute on function public.copybox_set_proof_retain(uuid, boolean) to authenticated;
 
 -- 2) 파일 ↔ 주문자 연결 검사 — 주문자 일치 + 저장 경로 규칙 ------------------------
 create or replace function public.copybox_check_order_file_owner()
@@ -49,7 +142,8 @@ as $$
   where o.pdf_purge_at is not null
     and o.pdf_purge_at <= now()
     and f.storage_path is not null
-    and f.purged_at is null;
+    and f.purged_at is null
+    and not f.retain;   -- [보관] 체크한 파일은 파기하지 않습니다
 $$;
 
 create or replace function public.copybox_mark_file_purged(p_file_id uuid)
@@ -87,14 +181,15 @@ begin
         updated_at = now()
     where customer_id = p_customer_id;
   -- 파일 이름에도 개인정보가 들어갈 수 있어 지우고, R2 원본은 다음 새벽 Worker 가 지웁니다.
-  update public.order_files set file_name = '(탈퇴로 삭제됨)' where customer_id = p_customer_id;
+  -- 단, 사장님이 [보관] 체크한 파일은 그대로 둡니다(재주문 양식 보관).
+  update public.order_files set file_name = '(탈퇴로 삭제됨)' where customer_id = p_customer_id and not retain;
   delete from public.pickup_photos where customer_id = p_customer_id;
   update public.order_messages set body = '(탈퇴로 삭제됨)' where customer_id = p_customer_id;
   update public.reviews set body = '탈퇴한 고객의 리뷰입니다.', photo_url = null where customer_id = p_customer_id;
 
   update public.card_proof_logs
-    set proof_url = null,
-        proof_file_name = null,
+    set proof_url = case when retain then proof_url else null end,
+        proof_file_name = case when retain then proof_file_name else null end,
         body = case when kind in ('note', 'revision') then '(탈퇴로 삭제됨)' else body end
     where customer_id = p_customer_id;
 

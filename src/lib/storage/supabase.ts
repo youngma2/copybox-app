@@ -9,7 +9,7 @@
 
 import { createOrderNumber, phoneDigits } from '../order';
 import { pdfPurgeDate } from '../../config/delivery';
-import { FILES_API_URL } from '../../config/files';
+import { FILES_API_URL, offersFileRetention } from '../../config/files';
 import { asOrderStatus, asPaymentStatus, type OrderStatus, type PaymentMethod } from '../../config/status';
 import {
   isCardPrintMode,
@@ -202,6 +202,7 @@ interface OrderFileRow {
   file_size: number | null;
   page_count: number | null;
   storage_path: string | null;
+  retain?: boolean | null;
   created_at: string;
 }
 
@@ -254,6 +255,7 @@ interface OrderRow {
   pickup: string | null;
   address: string | null;
   pdf_purge_at: string | null;
+  file_retention_consent?: boolean | null;
   created_at: string;
   updated_at: string;
   order_files?: OrderFileRow[];
@@ -304,6 +306,7 @@ interface CardProofLogRow {
   proof_url: string | null;
   proof_file_name: string | null;
   proof_file_type: string | null;
+  retain?: boolean | null;
   actor: string;
   created_at: string;
 }
@@ -331,6 +334,7 @@ function mapFile(row: OrderFileRow): OrderFile {
     fileSize: row.file_size,
     pageCount: row.page_count,
     storagePath: row.storage_path,
+    retain: Boolean(row.retain),
     createdAt: row.created_at,
   };
 }
@@ -392,6 +396,7 @@ function mapOrder(row: OrderRow): Order {
     pickup: row.pickup === 'delivery' ? 'delivery' : 'store',
     address: row.address,
     pdfPurgeAt: row.pdf_purge_at,
+    fileRetentionConsent: Boolean(row.file_retention_consent),
     createdAt: row.created_at,
     updatedAt: row.updated_at,
     files: (row.order_files ?? []).map(mapFile),
@@ -437,6 +442,7 @@ function mapCardProofLog(row: CardProofLogRow): CardProofLog {
     proofUrl: row.proof_url,
     proofFileName: row.proof_file_name,
     proofFileType: row.proof_file_type,
+    retain: Boolean(row.retain),
     actor: row.actor === 'admin' ? 'admin' : row.actor === 'system' ? 'system' : 'customer',
     createdAt: row.created_at,
   };
@@ -707,6 +713,7 @@ const supabaseStore: CopyboxStore = {
         customer_request: input.customerRequest.trim() || null,
         pickup: quote.pickup,
         address: quote.pickup === 'delivery' ? input.address.trim() || null : null,
+        file_retention_consent: offersFileRetention(quote.product) && Boolean(input.fileRetentionConsent),
       }),
     });
     const row = orderRows[0];
@@ -1025,6 +1032,20 @@ const supabaseStore: CopyboxStore = {
   },
 
   filesEnabled,
+
+  async setFileRetain(fileId, retain) {
+    await rest<void>('rpc/copybox_set_file_retain', {
+      method: 'POST',
+      body: JSON.stringify({ p_file_id: fileId, p_retain: retain }),
+    });
+  },
+
+  async setProofRetain(logId, retain) {
+    await rest<void>('rpc/copybox_set_proof_retain', {
+      method: 'POST',
+      body: JSON.stringify({ p_log_id: logId, p_retain: retain }),
+    });
+  },
 
   async getFileDownloadUrl(fileId) {
     if (!filesEnabled) return null;

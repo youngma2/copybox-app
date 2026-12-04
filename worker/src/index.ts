@@ -243,6 +243,7 @@ interface BackupRow {
   file_size: number | null;
   storage_path: string | null;
   created_at: string;
+  retain: boolean;
   orders: { order_number: string; pdf_purge_at: string | null; customers: { name: string } | null } | null;
 }
 
@@ -252,7 +253,7 @@ async function handleBackupFiles(request: Request, env: Env): Promise<Response> 
   if (!staff) throw new HttpError(403, '사장님 계정만 백업할 수 있어요.');
   const body = (await request.json()) as { from?: string; to?: string };
   const params = [
-    'select=id,file_name,file_size,storage_path,created_at,orders(order_number,pdf_purge_at,customers(name))',
+    'select=id,file_name,file_size,storage_path,created_at,retain,orders(order_number,pdf_purge_at,customers(name))',
     'storage_path=not.is.null',
     'order=created_at.asc',
     'limit=1000',
@@ -272,7 +273,9 @@ async function handleBackupFiles(request: Request, env: Env): Promise<Response> 
         fileName: row.file_name,
         fileSize: row.file_size,
         createdAt: row.created_at,
-        purgeAt: row.orders?.pdf_purge_at ?? null,
+        // [보관] 체크한 파일은 파기하지 않으므로 파기 예정일이 없습니다.
+        purgeAt: row.retain ? null : row.orders?.pdf_purge_at ?? null,
+        retain: Boolean(row.retain),
         downloadName,
         url: await presign(env, row.storage_path as string, 'GET', BACKUP_URL_SECONDS, { downloadName }),
       };

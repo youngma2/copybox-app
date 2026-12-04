@@ -1,12 +1,20 @@
 import { useState } from 'react';
 import { store, type OrderFile } from '../lib/storage';
 import { IconFile } from './Icons';
+import RetainToggle from './admin/RetainToggle';
 
 /**
  * 주문 첨부파일 한 줄 — 보관 중이면 [받기] 버튼으로 원본을 내려받습니다.
  * (손님은 본인 파일만, 사장님은 전체 — 권한은 파일 Worker 와 DB RLS 가 확인합니다.)
  */
-export default function FileLink({ file }: { file: OrderFile }) {
+export default function FileLink({
+  file,
+  admin,
+}: {
+  file: OrderFile;
+  /** 사장님 화면 — 손님 보관 동의 여부와 [보관] 체크 */
+  admin?: { consent: boolean; onChanged: () => void; onNotice: (message: string) => void };
+}) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const stored = store.filesEnabled && Boolean(file.storagePath);
@@ -42,6 +50,20 @@ export default function FileLink({ file }: { file: OrderFile }) {
           </button>
         )}
         {store.filesEnabled && !file.storagePath && <span className="ml-1 text-[10px] text-ink-400">(원본 없음·파기됨)</span>}
+        {admin ? (
+          <RetainToggle
+            retained={file.retain}
+            consent={admin.consent}
+            testId="file-retain"
+            onNotice={admin.onNotice}
+            onChange={async (retain) => {
+              await store.setFileRetain(file.id, retain);
+              admin.onChanged();
+            }}
+          />
+        ) : (
+          file.retain && <span className="ml-1 text-[10px] font-semibold text-brand-700">(재주문용 매장 보관 중)</span>
+        )}
         {error && <span className="block text-[10px] text-rose-600">{error}</span>}
       </span>
     </span>

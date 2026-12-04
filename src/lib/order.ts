@@ -12,6 +12,8 @@ export interface OrderFormValues {
   address: string;
   notes: string;
   agree: boolean;
+  /** (명함만, 선택) 파일·시안 보관 동의 */
+  retainConsent: boolean;
   paymentMethod: PaymentMethod;
 }
 
