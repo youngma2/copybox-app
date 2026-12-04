@@ -96,15 +96,6 @@ export function IconArrowRight({ className = base }: IconProps) {
   );
 }
 
-export function IconSpark({ className = base }: IconProps) {
-  return (
-    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <path d="M12 3.5 13.7 9l5.5 1.7-5.5 1.7L12 18l-1.7-5.6L4.8 10.7 10.3 9 12 3.5Z" />
-      <path d="M18.5 16.5 19.3 19l2.5.8-2.5.8-.8 2.5-.8-2.5-2.5-.8 2.5-.8.8-2.5Z" transform="translate(-2 -2)" />
-    </svg>
-  );
-}
-
 export function IconShield({ className = base }: IconProps) {
   return (
     <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -199,10 +190,3 @@ export function IconChevron({ className = base }: IconProps) {
   );
 }
 
-export function IconStar({ className = base }: IconProps) {
-  return (
-    <svg className={className} viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-      <path d="m12 3.6 2.6 5.3 5.9.86-4.25 4.14 1 5.86L12 16.9l-5.25 2.76 1-5.86L3.5 9.76l5.9-.86L12 3.6Z" />
-    </svg>
-  );
-}

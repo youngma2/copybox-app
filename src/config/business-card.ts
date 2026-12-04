@@ -11,6 +11,9 @@
  * · 판매가는 `지류 기준가(단면 4도) + 면·도수 차액`으로 계산합니다. 두 표만 고치면 전체 금액이 바뀝니다.
  * · 직접 촬영한 샘플북 사진은 `public/samples/card-paper/{지류 id}.jpg` 규칙으로 넣으면
  *   해당 지류 카드에 사진이 표시되고, 없으면 준비 중 안내가 나옵니다.
+ *
+ * ⚠ 금액을 바꾸면 supabase/schema_batch7.sql 의 copybox_validate_new_order() 숫자도 같이 고쳐야 합니다
+ *   (DB가 새 주문 금액을 다시 계산해 검증하므로, 둘이 다르면 주문이 거절됩니다).
  */
 
 import { clamp } from './pricing';
@@ -27,7 +30,7 @@ export type CardSize = 'standard' | 'mini';
 /** 시안 확인 상태 — 주문 상태(5단계)와 별도로 관리합니다.
  *
  *   not_requested     시안 준비 중(접수 직후)
- *   design_requested  피클에 시안 제작을 요청함
+ *   design_requested  시안 제작처에 시안 제작을 요청함
  *   pending_review    시안을 받아 두고 사장님이 확인하는 중(고객에게는 아직 비공개)
  *   requested         사장님 [확인] 후 고객 시안 확인 링크가 열린 상태
  *   revision_requested 고객 수정 요청 접수
@@ -95,10 +98,6 @@ export const CARD_MOOD_OPTIONS: { id: string; label: string; hint: string }[] = 
   { id: 'bold', label: '화려·개성 있는 분위기', hint: '강한 색·큰 로고로 눈에 띄는 명함' },
 ];
 export const CARD_MOOD_CUSTOM = '직접 입력';
-export function moodLabel(id: string): string {
-  return CARD_MOOD_OPTIONS.find((option) => option.id === id)?.label ?? id;
-}
-
 export interface CardSizeOption {
   id: CardSize;
   /** 재단 가로·세로 (mm) */
@@ -152,20 +151,12 @@ export const CARD_SIZE_OPTIONS: CardSizeOption[] = [
   },
 ];
 
-/** 기본(표준) 규격 — 예전 주문·미리보기에서 규격을 넘기지 않을 때 씁니다. */
-export const CARD_SPEC = CARD_SIZE_OPTIONS[0];
-
 export function cardSizeOption(id: CardSize | string | null | undefined): CardSizeOption {
   return CARD_SIZE_OPTIONS.find((option) => option.id === id) ?? CARD_SIZE_OPTIONS[0];
 }
 
 export function isCardSize(value: unknown): value is CardSize {
   return CARD_SIZE_OPTIONS.some((option) => option.id === value);
-}
-
-/** 지금 고른 규격의 인쇄소 전달용 한 줄 */
-export function cardSpecLine(id: CardSize | string | null | undefined): string {
-  return cardSizeOption(id).printSpecLine;
 }
 
 /** 1묶음 = 200매 */
@@ -355,10 +346,6 @@ export function cardPaperPhotoUrl(option: CardPaperOption): string | null {
 
 export function cardUnits(value: number): number {
   return clamp(value, CARD_MIN_UNITS, CARD_MAX_UNITS);
-}
-
-export function cardSheets(units: number): number {
-  return cardUnits(units) * CARD_SHEETS_PER_UNIT;
 }
 
 /** "0/2회" ~ "2/2회" */

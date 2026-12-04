@@ -14,7 +14,7 @@ import type {
   CardProofStatus,
   CardSize,
 } from '../../config/business-card';
-import type { BindingId, ColorMode, PaperSize, ProductKind, Sides } from '../../config/pricing';
+import type { BindingId, ColorMode, CoverColor, PaperSize, ProductKind, Sides } from '../../config/pricing';
 
 export type { CardInfo, CardPaper, CardPrintMode, CardProofStatus, CardSize };
 
@@ -32,6 +32,17 @@ export interface Customer {
   deletedAt: string | null;
 }
 
+export type OrderFileRole = 'body' | 'cover';
+
+/** 주문서에서 올린 파일 한 개 (저장소에 넘기는 정보) */
+export interface OrderFileInput {
+  name: string;
+  size: number;
+  pages: number | null;
+  raw?: File | null;
+  role: OrderFileRole;
+}
+
 export interface OrderFile {
   id: string;
   orderId: string;
@@ -40,6 +51,12 @@ export interface OrderFile {
   fileSize: number | null;
   pageCount: number | null;
   storagePath: string | null;
+  /** 본문 파일(한 권으로 묶는 파일) / 표지 파일 */
+  role: OrderFileRole;
+  /** 한 권으로 묶는 순서 (본문 1, 2, 3… · 표지는 표지끼리 1, 2…) */
+  sortOrder: number;
+  /** 사장님 [보관] 체크 — 14일 파기·탈퇴 삭제에서 제외 */
+  retain: boolean;
   createdAt: string;
 }
 
@@ -88,6 +105,12 @@ export interface Order {
   proofConfirmedVersion: number | null;
   pageUnitPrice: number;
   bindingUnitPrice: number;
+  /** 표지 따로 — none / color / mono */
+  coverColor: CoverColor;
+  /** 표지 쪽수 (1부 기준) */
+  coverPages: number;
+  /** 표지 금액 합계 */
+  coverCost: number;
   printCost: number;
   discount: number;
   shippingFee: number;
@@ -103,6 +126,10 @@ export interface Order {
   address: string | null;
   /** 출고·배송 완료 뒤 14일 뒤 PDF 원본 파기 예정 시각 */
   pdfPurgeAt: string | null;
+  /** (명함) 손님이 주문 때 고른 파일·시안 보관 동의 */
+  fileRetentionConsent: boolean;
+  /** 명함 재주문 — 지난 확정 시안을 다시 쓰려는 원래 주문 id (같은 손님·보관된 시안만) */
+  reorderOf: string | null;
   createdAt: string;
   updatedAt: string;
   files: OrderFile[];
@@ -128,7 +155,7 @@ export interface OrderMessage {
  *
  * kind
  *   note     : 주문 접수 시 고객이 남긴 주문 메모·명함 문구 (첫 기록)
- *   request  : 사장님이 피클에 시안 제작을 요청한 기록 (요청서 원문)
+ *   request  : 사장님이 시안 제작을 요청한 기록 (요청서 원문)
  *   proof    : 사장님이 받은 시안을 등록 (version = v1, v2, v3 …) — 고객에게는 아직 비공개
  *   approve  : 사장님이 시안을 확인하고 고객 시안 확인 링크를 열어 준 기록
  *   revision : 고객의 수정 요청 원문 (몇 번째 요청인지는 body와 version으로 남깁니다)
@@ -150,6 +177,8 @@ export interface CardProofLog {
   proofFileName: string | null;
   /** image | pdf */
   proofFileType: string | null;
+  /** 사장님 [보관] 체크 — 탈퇴해도 시안 파일을 지우지 않음 */
+  retain: boolean;
   actor: 'customer' | 'admin' | 'system';
   createdAt: string;
 }
@@ -196,8 +225,38 @@ export interface CreateOrderInput {
   customerRequest: string;
   pickup: PickupMethod;
   address: string;
-  file: { name: string; size: number; pages: number | null } | null;
+  /** 본문 파일(순서대로) + 표지 파일 — 이 순서대로 한 권으로 묶습니다. */
+  files: OrderFileInput[];
   paymentMethod: PaymentMethod;
+  /** (명함만) 파일·시안 보관 동의 — 재주문 양식 보관, 탈퇴 후에도 보관될 수 있음 */
+  fileRetentionConsent?: boolean;
+  /** 명함 재주문 — '지난번 확정 시안과 같게'를 고른 원래 주문 id */
+  reorderOf?: string | null;
+  /** 파일 업로드 진행률 (0~1) — 운영 모드에서 R2 로 올릴 때 */
+  onUploadProgress?: (ratio: number) => void;
+}
+
+/** 주문은 저장됐지만 파일 업로드가 실패했을 때 함께 돌려주는 안내 */
+export interface CreatedOrder extends Order {
+  uploadWarning?: string;
+}
+
+/** 사장님 백업용 파일 한 건 */
+export interface BackupFile {
+  id: string;
+  orderNumber: string;
+  customerName: string;
+  fileName: string;
+  fileSize: number | null;
+  createdAt: string;
+  /** 파기 예정 시각 (출고·배송 완료 +14일) */
+  purgeAt: string | null;
+  /** 사장님이 [보관] 체크한 파일 — 파기하지 않음 */
+  retain?: boolean;
+  /** 내려받을 때 이름 — 주문번호_파일명 */
+  downloadName: string;
+  /** 1시간 동안 쓸 수 있는 내려받기 주소 */
+  url: string;
 }
 
 /** 명함 시안 파일 업로드 (사장님) — 시안 모드는 data URL, 운영은 R2 경로 */
@@ -236,11 +295,25 @@ export interface CopyboxStore {
   startSession(customerId: string): Promise<void>;
   signInDemo(provider: 'kakao' | 'naver' | 'google'): Promise<Customer>;
   signOut(): Promise<void>;
+  /** 사장님 로그인 (운영 모드: 이메일·비밀번호 + staff_members 등록 확인). 시안 모드는 바로 통과합니다. */
+  signInStaff(email: string, password: string): Promise<void>;
+  /** 지금 기기의 로그인이 사장님 계정인지 (시안 모드는 항상 true) */
+  isStaff(): Promise<boolean>;
   listOrdersByCustomer(customerId: string): Promise<Order[]>;
   /** 사장님 화면 — 결제 완료(입금 대기 포함)된 주문만. 미결제 초안은 제외됩니다. */
   listAllOrders(): Promise<OrderWithCustomer[]>;
   listCustomers(): Promise<Customer[]>;
-  createOrder(input: CreateOrderInput): Promise<Order>;
+  createOrder(input: CreateOrderInput): Promise<CreatedOrder>;
+  /** 손님 파일이 실제로 보관되는지 (운영 모드 + 파일 Worker 연결) */
+  readonly filesEnabled: boolean;
+  /** 파일 내려받기 주소 (본인 파일 또는 사장님). 보관하지 않는 모드면 null */
+  getFileDownloadUrl(fileId: string): Promise<string | null>;
+  /** 사장님 — 파일 [보관](파기 예외) 켜기/끄기 */
+  setFileRetain(fileId: string, retain: boolean): Promise<void>;
+  /** 사장님 — 명함 시안 [보관] 켜기/끄기 */
+  setProofRetain(logId: string, retain: boolean): Promise<void>;
+  /** 사장님 백업 — 기간(접수일 기준) 안의 보관 파일 목록과 내려받기 주소 */
+  listBackupFiles(range: { from?: string; to?: string }): Promise<BackupFile[]>;
   updateOrderStatus(orderId: string, status: OrderStatus): Promise<void>;
   confirmPayment(orderId: string): Promise<void>;
   addPickupPhoto(orderId: string, photoUrl: string, caption?: string): Promise<PickupPhoto[]>;
@@ -258,7 +331,7 @@ export interface CopyboxStore {
   /** 사장님이 받은 시안 파일을 등록합니다 — 새 버전(v1, v2 …)으로만 쌓이고 이전 시안은 그대로 남습니다.
    *  등록 직후에는 고객에게 공개되지 않고(사장님 확인 대기), [확인]을 눌러야 고객 링크가 열립니다. */
   uploadCardProof(orderId: string, input: CardProofUploadInput): Promise<CardProofLog>;
-  /** 사장님이 피클에 시안 제작을 요청했음을 기록합니다 (요청서 원문 보관). */
+  /** 사장님이 시안 제작을 요청했음을 기록합니다 (요청서 원문 보관). */
   requestCardDesign(orderId: string, message: string): Promise<CardProofLog>;
   /** 사장님 [확인] — 시안을 확인했음을 기록하고 고객 시안 확인 링크를 활성화합니다. */
   approveCardProof(orderId: string): Promise<CardProofLog>;

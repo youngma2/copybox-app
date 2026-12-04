@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useState } from 'react';
+import { reusableProof } from './lib/reorder';
 import Header from './components/Header';
 import LoginModal from './components/LoginModal';
 import HistorySection from './components/HistorySection';
 import AdminSection from './components/AdminSection';
+import StaffLogin from './components/StaffLogin';
 import NoticePopup from './components/NoticePopup';
 import { PROVIDER_LABEL, type LoginProvider } from './lib/auth';
-import { isValidPhone, type OrderFormValues } from './lib/order';
+import { isValidPhone, phoneDigits, type OrderFormValues } from './lib/order';
 import type { ProductKind } from './config/pricing';
 import { STORE } from './config/store';
 import { hashForView, isProductView, viewFromHash, type View } from './lib/routing';
@@ -46,6 +48,10 @@ export default function App() {
   const [busyProofOrderId, setBusyProofOrderId] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [busyOrderId, setBusyOrderId] = useState<string | null>(null);
+  /** 관리자 화면 접근 — 운영 모드에서는 사장님 계정으로 로그인해야 열립니다. */
+  /** 손님 파일 업로드 진행률 (0~1) — 올리는 중에만 값이 있습니다. */
+  const [uploadProgress, setUploadProgress] = useState<number | null>(null);
+  const [staffState, setStaffState] = useState<'checking' | 'yes' | 'no'>('checking');
 
   const showToast = useCallback((message: string) => {
     setToast({ id: Date.now(), message });
@@ -154,9 +160,32 @@ export default function App() {
 
   // 탭이 바뀌면(해시 이동 포함) 그 화면의 데이터를 새로 읽습니다.
   useEffect(() => {
-    if (view === 'admin') void refreshAdmin();
-    else if (view === 'history' && customer) void refreshHistory(customer.id);
+    if (view === 'admin') {
+      let alive = true;
+      setStaffState('checking');
+      void store.isStaff().then((staff) => {
+        if (!alive) return;
+        setStaffState(staff ? 'yes' : 'no');
+        if (staff) void refreshAdmin();
+      });
+      return () => {
+        alive = false;
+      };
+    }
+    if (view === 'history' && customer) void refreshHistory(customer.id);
+    return undefined;
   }, [view, customer, refreshAdmin, refreshHistory]);
+
+  async function handleStaffLogin(email: string, password: string) {
+    await store.signInStaff(email, password);
+    // 이 기기에 남아 있던 손님 세션은 사장님 로그인으로 바뀝니다.
+    setCustomer(null);
+    setOrders([]);
+    setMyReviews([]);
+    setStaffState('yes');
+    await refreshAdmin();
+    showToast('사장님 계정으로 로그인했어요.');
+  }
 
   function handleEcoQuote() {
     // 여유 제작 특가는 따로 탭을 두지 않고 A4 흑백 화면 안의 출고 옵션으로 고릅니다.
@@ -202,7 +231,13 @@ export default function App() {
   }
 
   async function handleOrder(values: OrderFormValues, draft: ProductOrderDraft) {
-    let owner = customer;
+    // 조회·로그인된 손님과 주문서의 성함·연락처가 다르면 다른 손님으로 보고 새로 접수합니다
+    // (매장 공용 PC 등에서 앞사람 이름으로 주문이 들어가는 것을 막습니다).
+    const sameCustomer =
+      customer !== null &&
+      customer.name.trim() === values.name.trim() &&
+      customer.phone === phoneDigits(values.phone);
+    let owner = sameCustomer ? customer : null;
     if (!owner) {
       owner = await store.ensureCustomer({
         name: values.name,
@@ -228,13 +263,19 @@ export default function App() {
       customerRequest: values.notes,
       pickup: draft.quote.pickup,
       address: values.address,
-      file: draft.file ? { name: draft.file.name, size: draft.file.size, pages: draft.file.pages } : null,
+      files: draft.files,
       paymentMethod: values.paymentMethod,
-    });
+      fileRetentionConsent: values.retainConsent,
+      // 주문서의 성함·연락처가 바뀌어 다른 손님으로 접수되면 지난 시안 연결은 하지 않습니다.
+      reorderOf: sameCustomer ? draft.reorderOf ?? null : null,
+      onUploadProgress: (ratio) => setUploadProgress(ratio),
+    }).finally(() => setUploadProgress(null));
     setReceipts((current) => ({ ...current, [order.product]: order }));
     await refreshHistory(owner.id);
     await refreshPublicReviews();
-    showToast(`주문이 접수됐어요 (${order.orderNumber}). 입금 확인 후 인쇄를 시작합니다.`);
+    showToast(
+      order.uploadWarning ?? `주문이 접수됐어요 (${order.orderNumber}). 입금 확인 후 인쇄를 시작합니다.`,
+    );
   }
 
   function handleClearReceipt(product: ProductKind) {
@@ -243,9 +284,14 @@ export default function App() {
 
   function handleReorder(order: Order) {
     setReceipts((current) => ({ ...current, [order.product]: undefined }));
-    setReorder({ order, token: Date.now() });
+    const proof = reusableProof(order, proofLogs);
+    setReorder({ order, token: Date.now(), proof });
     handleNavigate(order.product);
-    showToast(`${order.orderNumber} 옵션을 그대로 불러왔어요. 파일만 다시 올려 주세요.`);
+    showToast(
+      proof
+        ? `${order.orderNumber} 옵션과 매장에 보관된 시안을 불러왔어요.`
+        : `${order.orderNumber} 옵션을 그대로 불러왔어요. 파일만 다시 올려 주세요.`,
+    );
   }
 
   async function handleStatusChange(orderId: string, status: OrderStatus) {
@@ -488,7 +534,11 @@ export default function App() {
           />
         )}
 
-        {view === 'admin' && (
+        {view === 'admin' && staffState !== 'yes' && (
+          <StaffLogin checking={staffState === 'checking'} onLogin={handleStaffLogin} />
+        )}
+
+        {view === 'admin' && staffState === 'yes' && (
           <AdminSection
             orders={allOrders}
             customers={customers}
@@ -579,7 +629,7 @@ export default function App() {
                 ? '시안용 페이지입니다. 상호·주소·연락처·계좌는 샘플이며 실제 매장 정보로 교체해 주세요.'
                 : '카피박스 · 사업자 정보는 실제 매장 정보로 표시됩니다.'}
               <br />
-              {STORE_MODE_LABEL[storeMode]} · 인쇄 PDF는 출고·배송 완료 14일 뒤 파기 · 주민번호·카드번호 미수집 ·{' '}
+              {STORE_MODE_LABEL[storeMode]} · 인쇄 PDF는 출고·배송 완료 14일 뒤 파기(보관 동의 파일 제외) · 주민번호·카드번호 미수집 ·{' '}
               {activeMeta.navShort} 상품 탭 운영
             </p>
             <p className="shrink-0">© 2026 COPYBOX. All rights reserved.</p>
@@ -596,6 +646,20 @@ export default function App() {
         onLogin={handleLogin}
         onLookup={handleLookup}
       />
+
+      {uploadProgress !== null && (
+        <div
+          role="status"
+          data-testid="upload-progress"
+          className="fixed inset-x-4 bottom-24 z-[70] mx-auto max-w-sm rounded-2xl bg-ink-900 px-4 py-3 text-white shadow-lg lg:bottom-6"
+        >
+          <p className="text-[12px] font-bold">파일을 매장 보관함에 올리는 중… {Math.round(uploadProgress * 100)}%</p>
+          <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-white/20">
+            <div className="h-full rounded-full bg-mint" style={{ width: `${Math.round(uploadProgress * 100)}%` }} />
+          </div>
+          <p className="mt-1.5 text-[10px] text-white/70">창을 닫지 말고 잠시만 기다려 주세요.</p>
+        </div>
+      )}
 
       {toast && (
         <div

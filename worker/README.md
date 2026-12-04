@@ -1,0 +1,42 @@
+# 카피박스 파일 Worker (Cloudflare R2)
+
+손님 PDF를 Cloudflare R2에 저장하고, 주문자·주문 기록(`order_files`)에 연결합니다.
+
+- 한 파일 최대 **200MB**. 파일은 브라우저 → R2 로 바로 올라가서(서명 URL) Worker 요청 크기 제한(무료 100MB)에 걸리지 않습니다.
+- 저장 경로: `orders/{손님 id}/{주문번호}/{랜덤}-{파일명}` — DB(`schema_batch6.sql`)도 이 규칙과 주문자 일치를 검사합니다.
+- 매일 새벽 4시(한국 시간) 파기 예정일이 지난 파일을 R2에서 지우고 기록을 '파기됨'으로 바꿉니다.
+
+## 사장님이 할 일 (한 번만)
+
+1. Cloudflare 가입 → **R2** 켜기 → 버킷 `copybox-files` 만들기 (공개 접근 끔)
+2. 버킷 **Settings > CORS policy** 에 아래 붙여 넣기 (사이트에서 바로 올리고 받기 위해)
+   ```json
+   [
+     {
+       "AllowedOrigins": ["https://youngma2.github.io"],
+       "AllowedMethods": ["PUT", "GET"],
+       "AllowedHeaders": ["content-type", "content-length"],
+       "MaxAgeSeconds": 3600
+     }
+   ]
+   ```
+3. R2 **Manage API Tokens** 에서 이 버킷에 *Object Read & Write* 권한 토큰 만들기 → Access Key ID·Secret Access Key 메모
+4. 이 폴더에서 배포
+   ```bash
+   npm install
+   npx wrangler login
+   # wrangler.toml 의 SUPABASE_URL·SUPABASE_ANON_KEY 를 카피박스 전용 프로젝트 값으로 바꾸기
+   npx wrangler secret put R2_ACCOUNT_ID
+   npx wrangler secret put R2_ACCESS_KEY_ID
+   npx wrangler secret put R2_SECRET_ACCESS_KEY
+   npx wrangler secret put SUPABASE_SERVICE_ROLE_KEY   # 매일 파기에만 씁니다
+   npx wrangler deploy
+   ```
+5. 나온 Worker 주소(`https://copybox-files.<계정>.workers.dev`)를 사이트 환경변수 `VITE_FILES_API_URL` 에 넣고 다시 배포
+6. Supabase SQL Editor 에서 `supabase/schema_batch6.sql` 실행
+
+## 백업
+
+- 관리자 화면 **[백업] 탭**: 주문 내역 CSV(엑셀)·전체 JSON, 기간별 손님 파일 받기(‘주문번호_파일명’)
+- 버킷 통째로 받으려면 `rclone`(S3 호환)으로 `rclone copy r2:copybox-files ./copybox-backup` 처럼 받을 수 있습니다.
+- 손님에게 ‘출고·배송 완료 14일 뒤 원본 파기’로 안내하고 있으니, 받은 사본도 파기 예정일에 함께 지워 주세요.

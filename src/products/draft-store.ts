@@ -15,6 +15,3 @@ export function writeDraft<T>(productId: string, value: T): void {
   drafts.set(productId, value);
 }
 
-export function clearDraft(productId: string): void {
-  drafts.delete(productId);
-}

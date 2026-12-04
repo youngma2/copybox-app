@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { won } from '../../lib/format';
-import { formatOrderDate, formatPhone } from '../../lib/order';
+import { formatOrderDate, formatPhone, revenueOf } from '../../lib/order';
 import { PICKUP_LABEL } from '../../config/delivery';
 import type { Customer, OrderWithCustomer } from '../../lib/storage/types';
 import { describeOrderOptions, formatDateLabel } from '../../lib/describe';
@@ -40,7 +40,7 @@ export default function AdminCustomers({ customers, orders, onNotice }: AdminCus
         lastAt: null,
       };
       entry.orders.push(order);
-      entry.total += order.totalPrice;
+      entry.total += revenueOf(order);
       if (!entry.lastAt || order.createdAt > entry.lastAt) entry.lastAt = order.createdAt;
       map.set(order.customerId, entry);
     });

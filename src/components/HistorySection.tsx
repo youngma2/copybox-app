@@ -1,3 +1,5 @@
+import { orderFileLabel, sortOrderFiles } from '../lib/order-files';
+import FileLink from './FileLink';
 import { useState } from 'react';
 import { won } from '../lib/format';
 import { formatOrderDate, formatPhone, PICKUP_LABEL } from '../lib/order';
@@ -12,7 +14,7 @@ import PickupPhotos from './PickupPhotos';
 import OrderMessages from './OrderMessages';
 import { ReviewForm, Stars } from './Reviews';
 import { CardProofCustomer } from './CardProof';
-import { IconArrowRight, IconFile, IconRefresh, IconShield, IconUser } from './Icons';
+import { IconArrowRight, IconRefresh, IconShield, IconUser } from './Icons';
 
 interface HistorySectionProps {
   customer: Customer | null;
@@ -164,7 +166,7 @@ export default function HistorySection({
             <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-ink-100 px-3 py-2.5">
               <p className="flex min-w-0 items-start gap-1.5 text-[10px] leading-relaxed text-ink-500">
                 <IconShield className="mt-px h-3.5 w-3.5 shrink-0 text-ink-400" />
-                이름·연락처·주소는 주문 확인에만 쓰고, 인쇄 PDF 원본은 출고·배송 완료 {PDF_RETENTION_DAYS}일 뒤 파기합니다.
+                이름·연락처·주소는 주문 확인에만 쓰고, 인쇄 PDF 원본은 출고·배송 완료 {PDF_RETENTION_DAYS}일 뒤 파기합니다. (주문 때 재주문용 보관에 동의한 파일은 매장에 보관하며, 요청하시면 바로 삭제해 드려요.)
               </p>
               <button
                 type="button"
@@ -181,6 +183,7 @@ export default function HistorySection({
                 <p className="text-[11.5px] font-bold text-rose-800">정말 탈퇴하시겠어요?</p>
                 <ul className="mt-1.5 space-y-0.5 text-[10.5px] leading-relaxed text-rose-700">
                   <li>· 이름·연락처·주소·인쇄 PDF·보관 사진·메시지는 즉시 파기됩니다.</li>
+                  <li>· 주문 때 재주문용 보관에 동의해 매장이 보관 중인 파일·시안은 남습니다. 함께 지우려면 매장에 요청해 주세요.</li>
                   <li>· 결제 기록(금액·일시)만 전자상거래법에 따라 5년간 비식별로 보관됩니다.</li>
                   <li>· 보관 만료 예정: {formatDateLabel(paymentRecordUntil(new Date().toISOString()).toISOString())}</li>
                   <li>· 탈퇴 후에는 주문 이력을 다시 볼 수 없습니다.</li>
@@ -272,14 +275,12 @@ export default function HistorySection({
                           <dt className="font-semibold text-ink-400">첨부파일 · 파기 예정</dt>
                           <dd data-testid="history-order-file" className="mt-0.5 break-words leading-relaxed text-ink-800">
                             {order.files.length > 0 ? (
-                              order.files.map((file) => (
-                                <span key={file.id} className="flex min-w-0 items-start gap-1.5">
-                                  <IconFile className="mt-0.5 h-3.5 w-3.5 shrink-0 text-ink-400" />
-                                  <span className="min-w-0 break-all">
-                                    {file.fileName}
-                                    {file.pageCount ? ` · ${file.pageCount}페이지` : ''}
-                                  </span>
-                                </span>
+                              sortOrderFiles(order.files).map((file) => (
+                                <FileLink
+                                  key={file.id}
+                                  file={file}
+                                  label={order.files.length > 1 || file.role === 'cover' ? orderFileLabel(file, order.files.filter((row) => row.role === 'cover').length) : undefined}
+                                />
                               ))
                             ) : (
                               '첨부 없음'

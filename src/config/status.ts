@@ -18,15 +18,6 @@ export const ORDER_STATUS_LABEL: Record<OrderStatus, string> = {
   canceled: '취소',
 };
 
-export const ORDER_STATUS_HELP: Record<OrderStatus, string> = {
-  received: '주문과 입금을 확인하는 단계',
-  printing: '출력·제본 작업 중',
-  done: '인쇄·제본 완료 (출고 준비)',
-  shipped: '택배 접수 또는 방문 수령 준비 완료',
-  delivered: '손님이 받으신 상태',
-  canceled: '취소된 주문',
-};
-
 /** 뱃지 색상 (Tailwind 클래스) */
 export const ORDER_STATUS_TONE: Record<OrderStatus, string> = {
   received: 'bg-brand-50 text-brand-700 border-brand-200',
@@ -36,9 +27,6 @@ export const ORDER_STATUS_TONE: Record<OrderStatus, string> = {
   delivered: 'bg-mint/10 text-mint border-mint/30',
   canceled: 'bg-ink-50 text-ink-400 border-ink-200',
 };
-
-/** 출고·배송 완료 뒤 14일 PDF 파기 안내에 쓰는 상태 */
-export const PDF_PURGE_TRIGGER_STATUSES: OrderStatus[] = ['shipped', 'delivered'];
 
 export type PaymentStatus = 'unpaid' | 'awaiting_deposit' | 'confirmed';
 

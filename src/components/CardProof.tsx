@@ -7,6 +7,8 @@ import {
   canRequestRevision,
 } from '../config/business-card';
 import type { CardProofLog, CardProofUploadInput, Order, OrderWithCustomer } from '../lib/storage/types';
+import { store } from '../lib/storage';
+import RetainToggle from './admin/RetainToggle';
 import { formatOrderDate } from '../lib/order';
 import { copyText } from '../lib/clipboard';
 import { proofFileToDataUrl } from '../lib/image';
@@ -90,7 +92,7 @@ function ProofTimeline({ logs }: { logs: CardProofLog[] }) {
               {log.kind === 'note'
                 ? '주문 메모'
                 : log.kind === 'request'
-                  ? '피클 시안 요청'
+                  ? '시안 제작 요청'
                   : log.kind === 'proof'
                     ? `시안 v${log.version ?? '?'} 등록`
                     : log.kind === 'approve'
@@ -337,16 +339,26 @@ export function CardProofCustomer({
 /* 사장님 — 주문 상세의 시안 관리                                         */
 /* ------------------------------------------------------------------ */
 
+/** 명함 재주문 — 손님이 고른 '지난번 확정 시안'(원래 주문번호와 보관된 시안, 보관이 풀렸으면 null) */
+export interface LastProofReuse {
+  orderNumber: string;
+  proof: CardProofLog | null;
+}
+
 export function CardProofAdmin({
+  reuse,
   order,
   logs,
   onUpload,
   onRequestDesign,
   onApprove,
   onNotice,
+  onRefresh,
 }: {
   order: OrderWithCustomer;
   logs: CardProofLog[];
+  onRefresh: () => void;
+  reuse?: LastProofReuse | null;
   onUpload: (orderId: string, input: CardProofUploadInput) => Promise<void>;
   onRequestDesign: (orderId: string, message: string) => Promise<void>;
   onApprove: (orderId: string, guideText: string) => Promise<void>;
@@ -377,6 +389,26 @@ export function CardProofAdmin({
     }
   }
 
+  // 지난 시안을 이번 주문의 시안으로 다시 등록 — 이후 [확인·고객 링크]와 손님 OK는 평소와 같습니다.
+  async function reuseLastProof() {
+    const last = reuse?.proof;
+    if (!last?.proofUrl) return;
+    setError(null);
+    setUploading(true);
+    try {
+      await onUpload(order.id, {
+        fileName: last.proofFileName ?? `지난 시안 v${last.version ?? ''}`,
+        fileType: last.proofFileType === 'pdf' ? 'pdf' : 'image',
+        fileUrl: last.proofUrl,
+      });
+      onNotice(`${reuse?.orderNumber} 의 시안을 이번 주문 시안으로 올렸어요. 바뀐 내용(요청 사항)을 반영했는지 확인한 뒤 [확인 · 고객 링크]를 눌러 주세요.`);
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : '지난 시안을 올리지 못했어요.');
+    } finally {
+      setUploading(false);
+    }
+  }
+
   async function requestDesign() {
     setError(null);
     setWorking(true);
@@ -386,7 +418,7 @@ export function CardProofAdmin({
       await onRequestDesign(order.id, spec);
       onNotice(
         ok
-          ? '시안 요청서를 복사하고 상태를 [시안 제작 요청]으로 바꿨어요. 피클에 붙여 넣어 주세요.'
+          ? '시안 요청서를 복사하고 상태를 [시안 제작 요청]으로 바꿨어요. 시안 제작처에 붙여 넣어 주세요.'
           : '상태는 [시안 제작 요청]으로 바꿨어요. 요청서 복사는 브라우저 권한 때문에 실패했으니 다시 눌러 주세요.',
       );
     } catch (caught) {
@@ -423,7 +455,7 @@ export function CardProofAdmin({
 
   async function copySpec() {
     const ok = await copyText(buildCardProofRequestSpec(order, logs));
-    onNotice(ok ? '피클 시안 요청서를 복사했어요. 피클에 그대로 붙여 넣으세요.' : '복사하지 못했어요. 브라우저 권한을 확인해 주세요.');
+    onNotice(ok ? '시안 요청서를 복사했어요. 시안 제작처에 그대로 붙여 넣으세요.' : '복사하지 못했어요. 브라우저 권한을 확인해 주세요.');
   }
 
   const mail = buildCardProofMail(order, logs);
@@ -452,10 +484,37 @@ export function CardProofAdmin({
         </div>
       </div>
 
+      {reuse && (
+        <div data-testid="admin-last-proof" className="mt-2 rounded-lg border border-brand-200 bg-brand-50 px-2.5 py-2 text-[11px] leading-relaxed text-brand-900">
+          <p className="font-bold">
+            손님 요청: 지난번 확정 시안과 같게 (원 주문 <span className="num">{reuse.orderNumber}</span>
+            {reuse.proof ? `, v${reuse.proof.version ?? '?'}` : ''})
+          </p>
+          {reuse.proof ? (
+            <>
+              <p className="text-[10px] text-brand-800">바뀐 부분이 있으면 요청 사항에 적혀 있어요. 그대로면 아래 버튼으로 바로 시안을 올리세요.</p>
+              {!proof && (
+                <button
+                  type="button"
+                  disabled={uploading}
+                  onClick={() => void reuseLastProof()}
+                  data-testid={`admin-reuse-proof-${order.orderNumber}`}
+                  className="mt-1.5 rounded-lg bg-brand-600 px-2.5 py-1.5 text-[11px] font-bold text-white disabled:opacity-60"
+                >
+                  {uploading ? '올리는 중…' : '지난 시안을 이번 시안으로 올리기'}
+                </button>
+              )}
+            </>
+          ) : (
+            <p className="text-[10px] text-rose-700">원래 주문의 시안 보관이 풀려 불러올 수 없어요. 새로 시안을 받아 주세요.</p>
+          )}
+        </div>
+      )}
+
       <ol className="mt-2 space-y-1 rounded-lg bg-white px-2.5 py-2 text-[10px] leading-relaxed text-ink-600 ring-1 ring-ink-100">
         {[
-          '① 피클 시안 요청 — 고객 정보·분위기를 모아 피클에 요청서를 보냅니다.',
-          '② 시안 수신 등록 — 피클이 보낸 시안 파일을 올립니다. (고객에게는 아직 비공개)',
+          '① 시안 제작 요청 — 고객 정보·분위기를 모아 시안 제작처에 보낼 요청서를 만듭니다.',
+          '② 시안 수신 등록 — 받은 시안 파일을 올립니다. (고객에게는 아직 비공개)',
           '③ 확인 · 고객 링크 발송 — 사장님이 [확인]을 눌러야 고객에게 시안 확인 링크가 열립니다.',
         ].map((line, index) => (
           <li key={line} className={index + 1 === stepNo ? 'font-bold text-ink-900' : undefined}>
@@ -486,18 +545,29 @@ export function CardProofAdmin({
         {proof && <p className="mt-1 text-[10px] text-ink-500">{proofVersionLabel(proof)}</p>}
       </div>
 
-      {proofs.length > 1 && (
-        <div className="mt-2 flex flex-wrap gap-1.5">
+      {proofs.length > 0 && (
+        <div className="mt-2 flex flex-wrap items-center gap-1.5" data-testid="admin-proof-versions">
           {proofs.map((log) => (
-            <a
-              key={log.id}
-              href={log.proofUrl ?? '#'}
-              target="_blank"
-              rel="noreferrer"
-              className="rounded-lg border border-ink-200 bg-white px-2 py-1 text-[10px] font-semibold text-ink-700"
-            >
-              v{log.version ?? '?'}
-            </a>
+            <span key={log.id} className="inline-flex items-center">
+              <a
+                href={log.proofUrl ?? '#'}
+                target="_blank"
+                rel="noreferrer"
+                className="rounded-lg border border-ink-200 bg-white px-2 py-1 text-[10px] font-semibold text-ink-700"
+              >
+                v{log.version ?? '?'}
+              </a>
+              <RetainToggle
+                retained={log.retain}
+                consent={order.fileRetentionConsent}
+                testId={`proof-retain-v${log.version ?? '0'}`}
+                onNotice={onNotice}
+                onChange={async (retain) => {
+                  await store.setProofRetain(log.id, retain);
+                  onRefresh();
+                }}
+              />
+            </span>
           ))}
         </div>
       )}
@@ -510,7 +580,7 @@ export function CardProofAdmin({
           onClick={() => void requestDesign()}
           className="rounded-lg border border-sun/70 bg-sun/30 px-2.5 py-1.5 text-[11px] font-bold text-ink-900 transition hover:bg-sun/40 disabled:opacity-40"
         >
-          피클에 시안 요청
+          시안 제작 요청
         </button>
         <label
           className={`inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-3 py-1.5 text-[11px] font-bold transition ${

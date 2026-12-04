@@ -37,6 +37,17 @@ async function loadPdfjs() {
   return pdfjs;
 }
 
+/** PDF 페이지 수 (A4 흑백·잉크 방식 업로드 공통) — 파일은 서버로 보내지 않고 브라우저에서만 읽습니다. */
+export async function countPdfPages(file: File): Promise<number> {
+  const pdfjs = await loadPdfjs();
+  const doc = await pdfjs.getDocument({ data: new Uint8Array(await file.arrayBuffer()) }).promise;
+  try {
+    return doc.numPages;
+  } finally {
+    await doc.destroy();
+  }
+}
+
 function pageHasColor(canvas: HTMLCanvasElement): boolean {
   const context = canvas.getContext('2d', { willReadFrequently: true });
   if (!context) return false;

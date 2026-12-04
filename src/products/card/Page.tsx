@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { won } from '../../lib/format';
 import { CARD_DUMMY, CARD_PAPER_OPTIONS, CARD_PROOF, cardPrintOption, cardSizeOption, cardUnitPrice } from '../../config/business-card';
 import type { OrderFormValues } from '../../lib/order';
+import type { CardProofLog } from '../../lib/storage/types';
 import Uploader, { type UploadedFileMeta } from '../../components/Uploader';
 import StoreInfo from '../../components/StoreInfo';
 import FaqSection from '../../components/FaqSection';
@@ -93,6 +94,9 @@ export default function CardProductPage({
   const [options, setOptions] = useState<CardOptions>(() => readDraft('card', DEFAULT_CARD_OPTIONS));
   const [file, setFile] = useState<UploadedFileMeta | null>(null);
   const [reorderSource, setReorderSource] = useState<string | null>(null);
+  // 명함 재주문 — 매장이 보관 중인 지난 시안
+  const [reuse, setReuse] = useState<{ orderId: string; orderNumber: string; proof: CardProofLog } | null>(null);
+  const [useLastProof, setUseLastProof] = useState(true);
 
   const { record, view } = useMemo(() => calculateCardQuote(options), [options]);
 
@@ -116,6 +120,8 @@ export default function CardProductPage({
     });
     setFile(null);
     setReorderSource(order.orderNumber);
+    setReuse(reorder.proof ? { orderId: order.id, orderNumber: order.orderNumber, proof: reorder.proof } : null);
+    setUseLastProof(true);
     onReorderConsumed();
     scrollTo('quote', 140);
   }, [reorder, onReorderConsumed]);
@@ -130,7 +136,8 @@ export default function CardProductPage({
   async function handleSubmit(values: OrderFormValues) {
     await onSubmit(values, {
       quote: record,
-      file: file ? { name: file.name, size: file.size, pages: file.pages } : null,
+      files: file ? [{ name: file.name, size: file.size, pages: file.pages, raw: file.raw, role: 'body' }] : [],
+      reorderOf: reuse && useLastProof ? reuse.orderId : null,
     });
   }
 
@@ -139,6 +146,7 @@ export default function CardProductPage({
     setFile(null);
     setOptions(DEFAULT_CARD_OPTIONS);
     setReorderSource(null);
+    setReuse(null);
     scrollTo('quote', 40);
   }
 
@@ -183,6 +191,14 @@ export default function CardProductPage({
         </div>
 
         {reorderSource && <ReorderHint orderNumber={reorderSource} onDismiss={() => setReorderSource(null)} />}
+        {reuse && (
+          <LastProofChoice
+            orderNumber={reuse.orderNumber}
+            proof={reuse.proof}
+            checked={useLastProof}
+            onChange={setUseLastProof}
+          />
+        )}
 
         <div className="mt-6 grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_356px]">
           <div className="min-w-0 space-y-4">
@@ -217,6 +233,48 @@ export default function CardProductPage({
       {!receipt && (
         <MobileQuoteBar title={view.mobileBarTitle} total={record.total} onOrder={() => scrollTo('order', 0)} />
       )}
+    </div>
+  );
+}
+
+/** 명함 재주문 — 매장에 보관된 지난 시안을 그대로 쓸지 고릅니다. */
+function LastProofChoice({
+  orderNumber,
+  proof,
+  checked,
+  onChange,
+}: {
+  orderNumber: string;
+  proof: CardProofLog;
+  checked: boolean;
+  onChange: (next: boolean) => void;
+}) {
+  const isImage = proof.proofFileType === 'image' || /^data:image\//.test(proof.proofUrl ?? '');
+  return (
+    <div data-testid="card-last-proof" className="mt-3 flex flex-wrap items-start gap-3 rounded-xl border border-brand-200 bg-white px-3.5 py-3 shadow-card">
+      {isImage && proof.proofUrl ? (
+        <img src={proof.proofUrl} alt={`지난 시안 v${proof.version ?? ''}`} className="h-16 w-28 shrink-0 rounded-lg border border-ink-100 object-contain" />
+      ) : (
+        <span className="grid h-16 w-28 shrink-0 place-items-center rounded-lg border border-ink-100 bg-ink-50 text-[10px] text-ink-500">시안 파일</span>
+      )}
+      <label className="flex min-w-0 flex-1 cursor-pointer items-start gap-2.5 text-[12px] leading-relaxed text-ink-700">
+        <input
+          type="checkbox"
+          checked={checked}
+          onChange={(event) => onChange(event.target.checked)}
+          data-testid="card-use-last-proof"
+          className="mt-0.5 h-4 w-4 shrink-0 rounded border-ink-200 text-brand-600 focus:ring-brand-500"
+        />
+        <span className="min-w-0">
+          <strong className="font-semibold text-ink-900">
+            지난번 확정 시안(접수번호 <span className="num">{orderNumber}</span>, v{proof.version ?? '?'})과 같게 만들어 주세요
+          </strong>
+          <span className="mt-0.5 block text-[11px] text-ink-500">
+            매장에 보관된 시안을 이번 주문의 첫 시안으로 올려 드려요. 연락처·직함 등 바뀐 부분은 요청 사항에 적어 주세요.
+            인쇄 전에 시안을 한 번 더 확인(OK)해 주셔야 하고, 수정 횟수는 새로 2회가 주어집니다.
+          </span>
+        </span>
+      </label>
     </div>
   );
 }

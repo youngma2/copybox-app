@@ -35,15 +35,6 @@ export const ANNOUNCEMENT = {
   ecoCta: 'A4 흑백에서 여유특가 고르기',
 };
 
-/** 첫 화면 강조 배너 문구 — 여유 제작 특가 탭의 안내에 쓴다. */
-export const ECO_BANNER = {
-  eyebrow: '🌿 여유 제작 특가',
-  title: '급하지 않으시다면, 인쇄비 10% 할인',
-  body: '택배 접수 기준 영업일 4일 내 출고 · 일정 여유 시 조기 출고',
-  cta: '여유특가 바로 견적',
-  more: '자세히 보기',
-};
-
 export interface FaqItem {
   id: string;
   question: string;

@@ -32,7 +32,14 @@ export function formatDateTime(date: Date): string {
   }).format(date);
 }
 
+const pad2 = (n: number) => String(n).padStart(2, '0');
+
+/** 날짜 -> "2026-12-04" (이 기기의 현지 날짜 기준) */
+export function isoDate(date: Date): string {
+  return `${date.getFullYear()}-${pad2(date.getMonth() + 1)}-${pad2(date.getDate())}`;
+}
+
 export function todayCode(date: Date): string {
-  const pad = (n: number) => String(n).padStart(2, '0');
+  const pad = pad2;
   return `${String(date.getFullYear()).slice(2)}${pad(date.getMonth() + 1)}${pad(date.getDate())}`;
 }

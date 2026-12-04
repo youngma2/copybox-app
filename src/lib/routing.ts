@@ -13,8 +13,6 @@ export type ProductView = ProductKind;
 export type View = ProductView | 'history' | 'admin';
 
 export const PRODUCT_VIEWS: ProductView[] = PRODUCT_MODULES.map((module) => module.meta.id);
-export const VIEWS: View[] = [...PRODUCT_VIEWS, 'history', 'admin'];
-
 /** 예전에 공유된 주소도 같은 페이지로 열리게 하는 별칭 */
 const ALIASES: Record<string, ProductKind> = {
   card: 'card',
@@ -46,7 +44,3 @@ export function viewFromHash(hash: string): View {
   return matched?.meta.id ?? PRODUCT_MODULES[0].meta.id;
 }
 
-/** 상품 페이지의 canonical-ish 주소 (문서 링크·공유용) */
-export function productHash(product: ProductKind): string {
-  return hashForView(product);
-}

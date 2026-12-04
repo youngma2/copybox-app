@@ -3,7 +3,7 @@ import { fileToDataUrl } from '../lib/image';
 import { formatOrderDate } from '../lib/order';
 import { REVIEW_POLICY } from '../config/store';
 import type { Review } from '../lib/storage/types';
-import { IconClose, IconPlus } from './Icons';
+import { IconPlus } from './Icons';
 
 export function Stars({ value, size = 'md' }: { value: number; size?: 'sm' | 'md' | 'lg' }) {
   const cls = size === 'lg' ? 'text-[20px]' : size === 'sm' ? 'text-[11px]' : 'text-[14px]';
@@ -296,20 +296,3 @@ export function AdminReviews({
   );
 }
 
-export function PhotoThumb({ src, onRemove, label }: { src: string; onRemove?: () => void; label?: string }) {
-  return (
-    <span className="relative inline-block">
-      <img src={src} alt={label ?? '보관 사진'} className="h-16 w-16 rounded-lg border border-ink-100 object-cover" />
-      {onRemove && (
-        <button
-          type="button"
-          onClick={onRemove}
-          aria-label="사진 삭제"
-          className="absolute -right-1.5 -top-1.5 grid h-5 w-5 place-items-center rounded-full bg-ink-900 text-white"
-        >
-          <IconClose className="h-3 w-3" />
-        </button>
-      )}
-    </span>
-  );
-}

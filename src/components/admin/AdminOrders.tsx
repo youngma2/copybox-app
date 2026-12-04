@@ -1,3 +1,6 @@
+import FileLink from '../FileLink';
+import { reusableProof } from '../../lib/reorder';
+import { orderFileLabel, sortOrderFiles } from '../../lib/order-files';
 import { useMemo, useState } from 'react';
 import { won } from '../../lib/format';
 import { formatOrderDate, formatPhone } from '../../lib/order';
@@ -8,9 +11,9 @@ import type { CardProofLog, CardProofUploadInput, OrderWithCustomer, StatusHisto
 import { describeOrderOptions, formatDateLabel } from '../../lib/describe';
 import StatusBadge, { PaymentBadge } from '../StatusBadge';
 import PickupPhotos from '../PickupPhotos';
-import { CardProofAdmin } from '../CardProof';
+import { CardProofAdmin, type LastProofReuse } from '../CardProof';
 import OrderMessages from '../OrderMessages';
-import { IconFile, IconRefresh, IconUser } from '../Icons';
+import { IconRefresh, IconUser } from '../Icons';
 
 interface AdminOrdersProps {
   orders: OrderWithCustomer[];
@@ -32,6 +35,15 @@ interface AdminOrdersProps {
 }
 
 const ALL = 'all';
+
+/** 명함 재주문 — 손님이 '지난번 확정 시안과 같게'를 고른 주문이면 원래 주문의 보관 시안을 찾습니다. */
+function reuseFor(order: OrderWithCustomer, orders: OrderWithCustomer[], logs: CardProofLog[]): LastProofReuse | null {
+  if (!order.reorderOf) return null;
+  const source = orders.find((row) => row.id === order.reorderOf);
+  if (!source) return null;
+  const proof = reusableProof(source, logs);
+  return { orderNumber: source.orderNumber, proof };
+}
 
 export default function AdminOrders({
   orders,
@@ -238,10 +250,12 @@ export default function AdminOrders({
               onAddPhoto={onAddPhoto}
               onRemovePhoto={onRemovePhoto}
               proofLogs={proofLogs.filter((log) => log.orderId === order.id)}
+              reuse={reuseFor(order, orders, proofLogs)}
               onUploadProof={onUploadProof}
               onRequestDesign={onRequestDesign}
               onApproveProof={onApproveProof}
               onNotice={onNotice}
+              onRefresh={onRefresh}
             />
           ))}
         </ul>
@@ -263,7 +277,10 @@ function AdminOrderCard({
   onRequestDesign,
   onApproveProof,
   onNotice,
+  onRefresh,
+  reuse,
 }: {
+  reuse: LastProofReuse | null;
   order: OrderWithCustomer;
   history: StatusHistory[];
   busy: boolean;
@@ -276,6 +293,7 @@ function AdminOrderCard({
   onRequestDesign: (orderId: string, message: string) => Promise<void>;
   onApproveProof: (orderId: string, guideText: string) => Promise<void>;
   onNotice: (message: string) => void;
+  onRefresh: () => void;
 }) {
   const isEco = order.deliverySpeed === 'eco';
   const isCard = order.product === 'card';
@@ -337,22 +355,24 @@ function AdminOrderCard({
             <dt className="font-semibold text-ink-400">첨부파일 · 자동 파기</dt>
             <dd className="mt-0.5 break-words leading-relaxed text-ink-800">
               {order.files.length > 0 ? (
-                order.files.map((file) => (
-                  <span key={file.id} className="flex min-w-0 items-start gap-1.5">
-                    <IconFile className="mt-0.5 h-3.5 w-3.5 shrink-0 text-ink-400" />
-                    <span className="min-w-0 break-all">
-                      {file.fileName}
-                      {file.pageCount ? ` · ${file.pageCount}페이지` : ''}
-                    </span>
-                  </span>
+                sortOrderFiles(order.files).map((file) => (
+                  <FileLink
+                    key={file.id}
+                    file={file}
+                    label={orderFileLabel(file, order.files.filter((row) => row.role === 'cover').length)}
+                    admin={{ consent: order.fileRetentionConsent, onChanged: onRefresh, onNotice }}
+                  />
                 ))
               ) : (
                 '첨부 없음'
               )}
+              <span className="mt-1 block text-[10px] font-semibold text-ink-500" data-testid="admin-retain-consent">
+                {order.fileRetentionConsent ? '✓ 손님이 재주문용 파일·시안 보관에 동의함' : '손님 보관 동의 없음 (보관 체크 불가)'}
+              </span>
               <span className="mt-1 block text-[10px] text-ink-400">
                 {order.pdfPurgeAt
                   ? `${formatDateLabel(order.pdfPurgeAt)} PDF 원본 자동 파기 예정`
-                  : '출고·배송 완료 후 14일 뒤 원본을 파기합니다.'}
+                  : '출고·배송 완료 후 14일 뒤 원본을 파기합니다. [보관] 체크한 파일은 제외됩니다.'}
               </span>
             </dd>
           </div>
@@ -364,6 +384,12 @@ function AdminOrderCard({
               <span className="text-ink-400">인쇄비</span>
               <span className="num font-semibold text-ink-800">{won(order.printCost)}</span>
             </span>
+            {order.coverCost > 0 && (
+              <span className="flex justify-between gap-1 sm:flex-col">
+                <span className="text-ink-400">표지</span>
+                <span className="num font-semibold text-ink-800">{won(order.coverCost)}</span>
+              </span>
+            )}
             <span className="flex justify-between gap-1 sm:flex-col">
               <span className="text-ink-400">제본비</span>
               <span className="num font-semibold text-ink-800">{won(order.bindingUnitPrice * order.copies)}</span>
@@ -441,6 +467,8 @@ function AdminOrderCard({
             onRequestDesign={onRequestDesign}
             onApprove={onApproveProof}
             onNotice={onNotice}
+            onRefresh={onRefresh}
+            reuse={reuse}
           />
         )}
 

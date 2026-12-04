@@ -1,8 +1,8 @@
 /**
  * 명함 시안 문구 만들기
  *
- * · [피클에 시안 요청] — 고객이 남긴 정보·옵션·분위기를 한 장의 요청서로 묶어 복사합니다.
- *   (앱이 메시지를 대신 보내지 않고, 사장님이 복사해 피클에 붙여 넣습니다.)
+ * · [시안 제작 요청] — 고객이 남긴 정보·옵션·분위기를 한 장의 요청서로 묶어 복사합니다.
+ *   (앱이 메시지를 대신 보내지 않고, 사장님이 복사해 시안 제작처에 붙여 넣습니다.)
  * · [고객 안내 문구] · [고객 메일 쓰기] — 사장님이 시안을 확인한 뒤 고객에게 보내는 안내입니다.
  *   메일은 `mailto:` 링크로 작성 창만 열고 절대 자동 발송하지 않습니다.
  */
@@ -40,11 +40,6 @@ export function latestProof(logs: CardProofLog[]): CardProofLog | null {
 
 export function revisionLogs(logs: CardProofLog[]): CardProofLog[] {
   return logs.filter((log) => log.kind === 'revision');
-}
-
-/** 사장님 [확인] 기록 — 고객에게 링크가 열린 시점 */
-export function approveLogs(logs: CardProofLog[]): CardProofLog[] {
-  return logs.filter((log) => log.kind === 'approve');
 }
 
 function spaceSpec(order: OrderLike) {
@@ -111,8 +106,8 @@ export function mailtoHref(mail: { to: string; subject: string; body: string }):
 }
 
 /**
- * [피클에 시안 요청] — 고객 입력 정보 + 선택 옵션 + 수정 요청 원문 + 인쇄 규격을
- * 한 장의 요청서로 묶어 복사합니다. 사장님이 피클에 그대로 붙여 넣습니다.
+ * [시안 제작 요청] — 고객 입력 정보 + 선택 옵션 + 수정 요청 원문 + 인쇄 규격을
+ * 한 장의 요청서로 묶어 복사합니다. 사장님이 시안 제작처에 그대로 붙여 넣습니다.
  */
 export function buildCardProofRequestSpec(order: OrderLike, logs: CardProofLog[]): string {
   const info = order.cardInfo;
@@ -120,7 +115,7 @@ export function buildCardProofRequestSpec(order: OrderLike, logs: CardProofLog[]
   const proofs = proofVersions(logs);
   const english = info?.englishName?.trim();
   const lines: string[] = [
-    '[카피박스 · 피클 시안 요청서]',
+    '[카피박스 · 명함 시안 요청서]',
     `주문번호: ${order.orderNumber}`,
     `접수일시: ${formatOrderDate(order.createdAt)}`,
     '',

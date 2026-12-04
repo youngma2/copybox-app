@@ -5,6 +5,7 @@ import type { OrderStatus } from '../config/status';
 import AdminOrders from './admin/AdminOrders';
 import AdminCustomers from './admin/AdminCustomers';
 import AdminDashboard from './admin/AdminDashboard';
+import AdminBackup from './admin/AdminBackup';
 import { AdminReviews } from './Reviews';
 import { IconShield } from './Icons';
 
@@ -31,13 +32,14 @@ interface AdminSectionProps {
   onNotice: (message: string) => void;
 }
 
-type AdminTab = 'orders' | 'customers' | 'dashboard' | 'reviews';
+type AdminTab = 'orders' | 'customers' | 'dashboard' | 'reviews' | 'backup';
 
 const TABS: { id: AdminTab; label: string; short: string }[] = [
   { id: 'orders', label: '주문 관리', short: '주문' },
   { id: 'customers', label: '고객 DB', short: '고객' },
   { id: 'dashboard', label: '매출 대시보드', short: '매출' },
   { id: 'reviews', label: '리뷰 관리', short: '리뷰' },
+  { id: 'backup', label: '백업', short: '백업' },
 ];
 
 export default function AdminSection({
@@ -83,8 +85,8 @@ export default function AdminSection({
         <IconShield className="mt-px h-4 w-4 shrink-0" />
         <p>
           운영 전환 시에는 단순 PIN 대신 <strong className="font-bold">사장님 계정 인증 + 2단계 인증(MFA)</strong>과
-          <code className="mx-0.5 rounded bg-white/70 px-1">staff_members</code> 권한 검증을 씁니다. 지금은 완성 전 테스트를 위해
-          관리자 탭을 열어 두었습니다.
+          <code className="mx-0.5 rounded bg-white/70 px-1">staff_members</code> 권한 검증을 씁니다.
+          {storeMode === 'demo' ? ' 지금은 시안 모드라 이 브라우저에 저장된 주문만 보입니다.' : ' 사장님 계정으로 로그인된 상태입니다.'}
         </p>
       </div>
 
@@ -138,6 +140,16 @@ export default function AdminSection({
         )}
         {tab === 'customers' && <AdminCustomers customers={customers} orders={orders} onNotice={onNotice} />}
         {tab === 'dashboard' && <AdminDashboard orders={orders} />}
+        {tab === 'backup' && (
+          <AdminBackup
+            orders={orders}
+            customers={customers}
+            history={history}
+            reviews={reviews}
+            proofLogs={proofLogs}
+            onNotice={onNotice}
+          />
+        )}
         {tab === 'reviews' && (
           <AdminReviews
             reviews={reviews}

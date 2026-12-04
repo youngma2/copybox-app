@@ -13,6 +13,9 @@
  *   · 흑백: 잉크젯 흑백은 장당 잉크 원가가 10원 미만으로 낮아, 같은 매장의 A4 흑백
  *     출력(단면 50원·양면 40원)보다 조금 낮은 단면 40원·양면 35원으로 임시 적용했습니다.
  *   · 이 값은 임시 단가입니다. 기종(L6460·L6490·GX2090·GX6090)을 정한 뒤 이 파일에서 조정하세요.
+ *
+ * ⚠ 금액을 바꾸면 supabase/schema_batch7.sql 의 copybox_validate_new_order() 숫자도 같이 고쳐야 합니다
+ *   (DB가 새 주문 금액을 다시 계산해 검증하므로, 둘이 다르면 주문이 거절됩니다).
  */
 
 import type { Sides } from './pricing';
@@ -50,8 +53,8 @@ export const INK_MIXED_AGREEMENT =
 export const INK_MIXED_NOTICE =
   '자동 판별은 페이지를 낮은 해상도로 훑어 옅은 색까지 살피되, 미세한 색 오차는 보정합니다. 판별 결과가 실제와 다르면 컬러·흑백 쪽수를 직접 고쳐 주세요. 접수 후에는 판별된 쪽수 기준으로 인쇄·정산됩니다.';
 
-/** 잉크 방식 제본비 — A4 흑백 제본비(스프링·와이어 1,500원~)와 같은 금액을 씁니다. */
-export const INK_BINDING_NOTE = '제본비는 A4 흑백 제본과 같은 금액(스프링·와이어 1,500원~)을 적용합니다.';
+/** 잉크 방식 제본비 — A4 흑백 제본비(스프링 1,500원~)와 같은 금액을 씁니다. */
+export const INK_BINDING_NOTE = '제본비는 A4 흑백 제본과 같은 금액(스프링 1,500원~)을 적용합니다.';
 
 /** 단가를 정한 근거 — 단가표 아래에 그대로 보여 줍니다. */
 export const INK_PRICE_BASIS = [
@@ -84,12 +87,7 @@ export const INK_NOTICE =
   '잉크 방식은 안료 잉크로 컬러·흑백·혼합을 모두 뽑는 상품입니다. A4 한 가지 규격이며, 색상 메뉴와 단면·양면, 페이지 수, 제본을 고르면 바로 금액이 계산됩니다.';
 
 export const INK_LEAD_LABEL = '영업일 1~2일 내 출고';
-export const INK_LEAD_SHORT = '1~2일 출고';
-
 export function inkUnitPrice(color: InkChargeColor, sides: Sides): number {
   return INK_PAGE_PRICE[color][sides];
 }
 
-export function isInkColor(value: unknown): value is InkColor {
-  return value === 'mono' || value === 'color';
-}

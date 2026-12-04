@@ -9,6 +9,7 @@
 
 import { createOrderNumber, phoneDigits } from '../order';
 import { pdfPurgeDate } from '../../config/delivery';
+import { FILES_API_URL, offersFileRetention } from '../../config/files';
 import { asOrderStatus, asPaymentStatus, type OrderStatus, type PaymentMethod } from '../../config/status';
 import {
   isCardPrintMode,
@@ -25,11 +26,13 @@ import { isProductKind } from '../../config/pricing';
 import {
   StoreError,
   type CardProofLog,
+  type BackupFile,
   type CardProofUploadInput,
   type CopyboxStore,
   type Customer,
   type Order,
   type OrderFile,
+  type OrderFileRole,
   type OrderMessage,
   type PickupPhoto,
   type Review,
@@ -37,19 +40,146 @@ import {
 
 const SUPABASE_URL = (import.meta.env.VITE_SUPABASE_URL ?? '').trim().replace(/\/+$/, '');
 const SUPABASE_ANON_KEY = (import.meta.env.VITE_SUPABASE_ANON_KEY ?? '').trim();
-const SUPABASE_TOKEN_KEY = 'copybox.supabase.access_token';
+/** 로그인 세션 보관 키 — 같은 기기·브라우저에서 다시 열어도 주문 이력이 이어지도록 localStorage 에 둡니다. */
+const SESSION_KEY = 'copybox.supabase.session';
+/** 예전 버전이 쓰던 키 — 남아 있으면 지웁니다. */
+const LEGACY_TOKEN_KEY = 'copybox.supabase.access_token';
 
 export const isSupabaseConfigured = Boolean(SUPABASE_URL && SUPABASE_ANON_KEY);
 
-function supabaseToken(): string {
+/* ------------------------------------------------------------------------- */
+/* 로그인 세션 (Supabase Auth · REST)                                          */
+/*   · 손님: 주문 직전에 익명 계정을 자동으로 만듭니다(비회원 주문).              */
+/*   · 사장님: 이메일·비밀번호로 로그인하고, staff_members 에 있어야 관리자입니다. */
+/* ------------------------------------------------------------------------- */
+
+interface AuthSession {
+  accessToken: string;
+  refreshToken: string;
+  /** 만료 시각 (epoch 초) */
+  expiresAt: number;
+  userId: string;
+}
+
+interface AuthResponse {
+  access_token?: string;
+  refresh_token?: string;
+  expires_in?: number;
+  expires_at?: number;
+  user?: { id?: string } | null;
+  msg?: string;
+  error_description?: string;
+  message?: string;
+}
+
+let memorySession: AuthSession | null = null;
+
+function readSession(): AuthSession | null {
+  if (memorySession) return memorySession;
   try {
-    return (
-      sessionStorage.getItem(SUPABASE_TOKEN_KEY) ||
-      (import.meta.env.VITE_SUPABASE_ACCESS_TOKEN as string | undefined) ||
-      ''
-    );
+    localStorage.removeItem(LEGACY_TOKEN_KEY);
+    sessionStorage.removeItem(LEGACY_TOKEN_KEY);
+    const raw = localStorage.getItem(SESSION_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<AuthSession>;
+    if (!parsed.accessToken || !parsed.refreshToken || !parsed.userId || !parsed.expiresAt) return null;
+    memorySession = parsed as AuthSession;
+    return memorySession;
   } catch {
-    return '';
+    return null;
+  }
+}
+
+function writeSession(session: AuthSession | null): void {
+  memorySession = session;
+  try {
+    if (session) localStorage.setItem(SESSION_KEY, JSON.stringify(session));
+    else localStorage.removeItem(SESSION_KEY);
+  } catch {
+    /* 저장이 막힌 브라우저에서는 이 탭에서만 유지합니다. */
+  }
+}
+
+async function authRequest(path: string, body: unknown, bearer?: string): Promise<AuthSession> {
+  const response = await fetch(`${SUPABASE_URL}/auth/v1/${path}`, {
+    method: 'POST',
+    headers: {
+      apikey: SUPABASE_ANON_KEY,
+      Authorization: `Bearer ${bearer ?? SUPABASE_ANON_KEY}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify(body),
+  });
+  let data: AuthResponse = {};
+  try {
+    data = (await response.json()) as AuthResponse;
+  } catch {
+    /* ignore */
+  }
+  if (!response.ok || !data.access_token || !data.refresh_token || !data.user?.id) {
+    const detail = data.msg ?? data.error_description ?? data.message ?? '';
+    throw new StoreError(`로그인하지 못했습니다 (${response.status}). ${detail}`.trim());
+  }
+  const expiresAt = data.expires_at ?? Math.floor(Date.now() / 1000) + (data.expires_in ?? 3600);
+  const session: AuthSession = {
+    accessToken: data.access_token,
+    refreshToken: data.refresh_token,
+    expiresAt,
+    userId: data.user.id,
+  };
+  writeSession(session);
+  return session;
+}
+
+let refreshing: Promise<AuthSession | null> | null = null;
+
+/** 유효한 세션을 돌려줍니다. 만료 1분 전이면 refresh token 으로 새로 받습니다. */
+async function currentSession(): Promise<AuthSession | null> {
+  const session = readSession();
+  if (!session) return null;
+  if (session.expiresAt - 60 > Date.now() / 1000) return session;
+  if (!refreshing) {
+    refreshing = authRequest('token?grant_type=refresh_token', { refresh_token: session.refreshToken })
+      .catch(() => {
+        // refresh token 도 만료·폐기됐으면 세션을 비웁니다.
+        writeSession(null);
+        return null;
+      })
+      .finally(() => {
+        refreshing = null;
+      });
+  }
+  return refreshing;
+}
+
+/** 비회원 손님용 익명 계정 — 대시보드에서 Anonymous sign-ins 를 켜야 합니다. */
+async function signInAnonymously(): Promise<AuthSession> {
+  try {
+    return await authRequest('signup', { data: {} });
+  } catch (error) {
+    throw new StoreError(
+      `비회원 주문용 로그인을 만들지 못했습니다. (사장님: Supabase > Authentication 에서 Anonymous sign-ins 를 켜 주세요) ${
+        error instanceof Error ? error.message : ''
+      }`.trim(),
+    );
+  }
+}
+
+async function ensureSession(): Promise<AuthSession> {
+  return (await currentSession()) ?? signInAnonymously();
+}
+
+async function signOutSession(): Promise<void> {
+  const session = readSession();
+  writeSession(null);
+  if (!session) return;
+  try {
+    await fetch(`${SUPABASE_URL}/auth/v1/logout`, {
+      method: 'POST',
+      headers: { apikey: SUPABASE_ANON_KEY, Authorization: `Bearer ${session.accessToken}` },
+    });
+  } catch {
+    /* 서버 로그아웃이 실패해도 이 기기에서는 이미 지웠습니다. */
   }
 }
 
@@ -73,6 +203,9 @@ interface OrderFileRow {
   file_size: number | null;
   page_count: number | null;
   storage_path: string | null;
+  role?: string | null;
+  sort_order?: number | null;
+  retain?: boolean | null;
   created_at: string;
 }
 
@@ -111,6 +244,9 @@ interface OrderRow {
   proof_confirmed_version: number | null;
   page_unit_price: number;
   binding_unit_price: number;
+  cover_color?: string | null;
+  cover_pages?: number | null;
+  cover_cost?: number | null;
   print_cost: number | null;
   discount_amount: number | null;
   shipping_fee: number | null;
@@ -125,6 +261,8 @@ interface OrderRow {
   pickup: string | null;
   address: string | null;
   pdf_purge_at: string | null;
+  file_retention_consent?: boolean | null;
+  reorder_of?: string | null;
   created_at: string;
   updated_at: string;
   order_files?: OrderFileRow[];
@@ -175,6 +313,7 @@ interface CardProofLogRow {
   proof_url: string | null;
   proof_file_name: string | null;
   proof_file_type: string | null;
+  retain?: boolean | null;
   actor: string;
   created_at: string;
 }
@@ -202,6 +341,9 @@ function mapFile(row: OrderFileRow): OrderFile {
     fileSize: row.file_size,
     pageCount: row.page_count,
     storagePath: row.storage_path,
+    role: row.role === 'cover' ? 'cover' : 'body',
+    sortOrder: Number(row.sort_order ?? 1),
+    retain: Boolean(row.retain),
     createdAt: row.created_at,
   };
 }
@@ -249,6 +391,9 @@ function mapOrder(row: OrderRow): Order {
     proofConfirmedVersion: row.proof_confirmed_version,
     pageUnitPrice: row.page_unit_price,
     bindingUnitPrice: row.binding_unit_price,
+    coverColor: row.cover_color === 'color' || row.cover_color === 'mono' ? row.cover_color : 'none',
+    coverPages: Number(row.cover_pages ?? 0),
+    coverCost: Number(row.cover_cost ?? 0),
     printCost: row.print_cost ?? row.page_unit_price * row.pages * row.copies,
     discount: row.discount_amount ?? 0,
     shippingFee: row.shipping_fee ?? 0,
@@ -263,6 +408,8 @@ function mapOrder(row: OrderRow): Order {
     pickup: row.pickup === 'delivery' ? 'delivery' : 'store',
     address: row.address,
     pdfPurgeAt: row.pdf_purge_at,
+    fileRetentionConsent: Boolean(row.file_retention_consent),
+    reorderOf: row.reorder_of ?? null,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
     files: (row.order_files ?? []).map(mapFile),
@@ -308,18 +455,22 @@ function mapCardProofLog(row: CardProofLogRow): CardProofLog {
     proofUrl: row.proof_url,
     proofFileName: row.proof_file_name,
     proofFileType: row.proof_file_type,
+    retain: Boolean(row.retain),
     actor: row.actor === 'admin' ? 'admin' : row.actor === 'system' ? 'system' : 'customer',
     createdAt: row.created_at,
   };
 }
 
-async function rest<T>(path: string, init: RequestInit = {}): Promise<T> {
-  const token = supabaseToken();
-  if (!token) {
-    throw new StoreError(
-      'Supabase에 연결됐지만 로그인 세션(access token)이 없습니다. 손님 정보 보호를 위해 로그인 후에만 읽고 쓸 수 있습니다.',
-    );
+/**
+ * PostgREST 호출. 기본은 로그인 세션이 있어야 합니다(손님 정보 보호).
+ * `auth: 'optional'` 이면 로그인 전에도 공개 데이터(공개 후기)를 읽습니다.
+ */
+async function rest<T>(path: string, init: RequestInit = {}, auth: 'required' | 'optional' = 'required'): Promise<T> {
+  const session = await currentSession();
+  if (!session && auth === 'required') {
+    throw new StoreError('로그인 세션이 없습니다. 손님 정보 보호를 위해 로그인 후에만 읽고 쓸 수 있습니다.');
   }
+  const token = session?.accessToken ?? SUPABASE_ANON_KEY;
   const response = await fetch(`${SUPABASE_URL}/rest/v1/${path}`, {
     ...init,
     headers: {
@@ -344,25 +495,116 @@ async function rest<T>(path: string, init: RequestInit = {}): Promise<T> {
   return (await response.json()) as T;
 }
 
-const ORDER_SELECT =
-  'orders?select=*,order_files(*),pickup_photos(*),customers(*)&order=created_at.desc&limit=500';
+const ORDER_SELECT = 'orders?select=*,order_files(*),pickup_photos(*),customers(*)&order=created_at.desc';
+
+/** 목록 전체 — 1,000건씩 나눠 끝까지 읽습니다 (매출·백업이 최근 500건에서 잘리지 않도록). */
+async function restAll<T>(path: string, pageSize = 1000): Promise<T[]> {
+  const rows: T[] = [];
+  for (let offset = 0; ; offset += pageSize) {
+    const page = await rest<T[]>(`${path}&limit=${pageSize}&offset=${offset}`);
+    rows.push(...page);
+    if (page.length < pageSize) return rows;
+  }
+}
+
+/* ------------------------------------------------------------------------- */
+/* 파일 Worker (Cloudflare R2) — 서명 URL 로 브라우저가 R2 에 바로 올립니다.     */
+/* ------------------------------------------------------------------------- */
+
+const filesEnabled = Boolean(FILES_API_URL);
+
+async function filesApi<T>(path: string, body: unknown): Promise<T> {
+  const session = await currentSession();
+  if (!session) throw new StoreError('로그인 세션이 없습니다. 새로고침 후 다시 시도해 주세요.');
+  const response = await fetch(`${FILES_API_URL}${path}`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${session.accessToken}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+  let data: unknown = null;
+  try {
+    data = await response.json();
+  } catch {
+    /* ignore */
+  }
+  if (!response.ok) {
+    const message = (data as { error?: string } | null)?.error ?? '';
+    throw new StoreError(`파일 서버 요청에 실패했습니다 (${response.status}). ${message}`.trim());
+  }
+  return data as T;
+}
+
+/** 서명 URL 로 R2 에 올립니다 — 진행률을 보여 주려고 XMLHttpRequest 를 씁니다. */
+function putWithProgress(url: string, file: File, onProgress?: (ratio: number) => void): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open('PUT', url);
+    xhr.upload.onprogress = (event) => {
+      if (event.lengthComputable) onProgress?.(event.loaded / event.total);
+    };
+    xhr.onload = () =>
+      xhr.status >= 200 && xhr.status < 300
+        ? resolve()
+        : reject(new StoreError(`파일을 올리지 못했습니다 (${xhr.status}).`));
+    xhr.onerror = () => reject(new StoreError('파일을 올리는 중 연결이 끊겼습니다.'));
+    xhr.send(file);
+  });
+}
+
+/** 주문 파일 업로드 — 서명 URL 받기 → R2 에 올리기 → Worker 가 크기 확인 후 주문자·주문에 연결해 기록 */
+async function uploadOrderFile(
+  orderId: string,
+  file: { raw: File; name: string; pages: number | null; role: OrderFileRole; sortOrder: number },
+  onProgress?: (ratio: number) => void,
+): Promise<OrderFileRow> {
+  const { uploadUrl, key } = await filesApi<{ uploadUrl: string; key: string }>('/upload-url', {
+    orderId,
+    fileName: file.name,
+    size: file.raw.size,
+    role: file.role,
+    sortOrder: file.sortOrder,
+  });
+  await putWithProgress(uploadUrl, file.raw, onProgress);
+  const row = await filesApi<OrderFileRow | null>('/complete', {
+    orderId,
+    key,
+    fileName: file.name,
+    pages: file.pages,
+    role: file.role,
+    sortOrder: file.sortOrder,
+  });
+  if (!row) throw new StoreError('파일 기록을 저장하지 못했습니다.');
+  return row;
+}
+
+/** 로그인한 계정에 연결된 손님 한 명 (customers.auth_user_id = 내 계정) */
+async function ownCustomer(userId: string): Promise<Customer | null> {
+  const rows = await rest<CustomerRow[]>(
+    `customers?select=*&auth_user_id=eq.${encodeURIComponent(userId)}&deleted_at=is.null&limit=1`,
+  );
+  return rows[0] ? mapCustomer(rows[0]) : null;
+}
 
 const supabaseStore: CopyboxStore = {
   mode: 'supabase',
 
   async getSessionCustomer() {
-    if (!supabaseToken()) return null;
-    const rows = await rest<CustomerRow[]>('customers?select=*&deleted_at=is.null&limit=1');
-    return rows[0] ? mapCustomer(rows[0]) : null;
+    const session = await currentSession();
+    if (!session) return null;
+    // 사장님 계정은 손님 전체를 볼 수 있으므로, 반드시 '내 계정에 연결된 손님'으로 좁혀 찾습니다.
+    return ownCustomer(session.userId);
   },
 
   async findCustomer({ name, phone }) {
-    const rows = await rest<CustomerRow[]>(
-      `customers?select=*&phone=eq.${encodeURIComponent(phoneDigits(phone))}&name=eq.${encodeURIComponent(
-        name.trim(),
-      )}&deleted_at=is.null&limit=1`,
-    );
-    return rows[0] ? mapCustomer(rows[0]) : null;
+    const session = await currentSession();
+    if (!session) {
+      throw new StoreError(
+        '이 기기에서 주문한 이력만 조회할 수 있어요. 다른 기기에서의 조회는 카카오·네이버 로그인 연결 후 가능합니다.',
+      );
+    }
+    const own = await ownCustomer(session.userId);
+    if (own && own.phone === phoneDigits(phone) && own.name.trim() === name.trim()) return own;
+    return null;
   },
 
   async startSession() {
@@ -372,25 +614,34 @@ const supabaseStore: CopyboxStore = {
   async ensureCustomer({ name, phone, provider, email }) {
     const normalized = name.trim();
     const digits = phoneDigits(phone);
-    const rows = await rest<CustomerRow[]>(
-      `customers?select=*&phone=eq.${encodeURIComponent(digits)}&name=eq.${encodeURIComponent(
-        normalized,
-      )}&deleted_at=is.null&limit=1`,
-    );
-    if (rows[0]) {
-      const found = mapCustomer(rows[0]);
-      const trimmedEmail = email?.trim() ?? '';
-      if (trimmedEmail && found.email !== trimmedEmail) {
-        await rest<CustomerRow[]>(`customers?id=eq.${encodeURIComponent(found.id)}`, {
+    const trimmedEmail = email?.trim() ?? '';
+    let session = await ensureSession();
+    const own = await ownCustomer(session.userId);
+    if (own && own.phone === digits && own.name.trim() === normalized) {
+      if (trimmedEmail && own.email !== trimmedEmail) {
+        await rest<CustomerRow[]>(`customers?id=eq.${encodeURIComponent(own.id)}`, {
           method: 'PATCH',
           body: JSON.stringify({ email: trimmedEmail }),
         }).catch(() => undefined);
+        return { ...own, email: trimmedEmail };
       }
-      return found;
+      return own;
+    }
+    if (own) {
+      // 이 기기에 다른 손님(또는 사장님) 세션이 남아 있으면, 새 손님용 익명 계정으로 바꿔
+      // 손님끼리 주문 이력이 섞이지 않게 합니다.
+      await signOutSession();
+      session = await signInAnonymously();
     }
     const created = await rest<CustomerRow[]>('customers', {
       method: 'POST',
-      body: JSON.stringify({ name: normalized, phone: digits, provider, email: email?.trim() || null }),
+      body: JSON.stringify({
+        auth_user_id: session.userId,
+        name: normalized,
+        phone: digits,
+        provider,
+        email: trimmedEmail || null,
+      }),
     });
     if (!created[0]) throw new StoreError('손님 정보를 저장하지 못했습니다.');
     return mapCustomer(created[0]);
@@ -403,10 +654,25 @@ const supabaseStore: CopyboxStore = {
   },
 
   async signOut() {
+    await signOutSession();
+  },
+
+  async signInStaff(email, password) {
+    await signOutSession();
+    await authRequest('token?grant_type=password', { email: email.trim(), password });
+    const staff = await rest<boolean>('rpc/is_copybox_staff', { method: 'POST', body: '{}' });
+    if (!staff) {
+      await signOutSession();
+      throw new StoreError('사장님 계정으로 등록되지 않은 계정입니다. staff_members 에 등록해 주세요.');
+    }
+  },
+
+  async isStaff() {
+    if (!(await currentSession())) return false;
     try {
-      sessionStorage.removeItem(SUPABASE_TOKEN_KEY);
+      return Boolean(await rest<boolean>('rpc/is_copybox_staff', { method: 'POST', body: '{}' }));
     } catch {
-      /* ignore */
+      return false;
     }
   },
 
@@ -421,12 +687,12 @@ const supabaseStore: CopyboxStore = {
 
   async listAllOrders() {
     // 사장님 화면 — 결제가 끝난 주문만 (미결제 초안 제외)
-    const rows = await rest<OrderRow[]>(`${ORDER_SELECT}&payment_status=neq.unpaid`);
+    const rows = await restAll<OrderRow>(`${ORDER_SELECT}&payment_status=neq.unpaid`);
     return rows.map((row) => ({ ...mapOrder(row), customer: row.customers ? mapCustomer(row.customers) : null }));
   },
 
   async listCustomers() {
-    const rows = await rest<CustomerRow[]>('customers?select=*&deleted_at=is.null&order=created_at.desc&limit=500');
+    const rows = await restAll<CustomerRow>('customers?select=*&deleted_at=is.null&order=created_at.desc');
     return rows.map(mapCustomer);
   },
 
@@ -457,6 +723,9 @@ const supabaseStore: CopyboxStore = {
         proof_status: quote.product === 'card' ? 'not_requested' : 'confirmed',
         page_unit_price: quote.unitPrice,
         binding_unit_price: quote.binding.price,
+        cover_color: quote.coverColor,
+        cover_pages: quote.coverPages,
+        cover_cost: quote.coverCost,
         print_cost: quote.printCost,
         discount_amount: quote.discount,
         shipping_fee: quote.shippingFee,
@@ -469,26 +738,61 @@ const supabaseStore: CopyboxStore = {
         customer_request: input.customerRequest.trim() || null,
         pickup: quote.pickup,
         address: quote.pickup === 'delivery' ? input.address.trim() || null : null,
+        file_retention_consent: offersFileRetention(quote.product) && Boolean(input.fileRetentionConsent),
+        // 같은 손님·보관된 시안이 아니면 DB 트리거가 비웁니다.
+        reorder_of: quote.product === 'card' ? input.reorderOf ?? null : null,
       }),
     });
     const row = orderRows[0];
     if (!row) throw new StoreError('주문을 저장하지 못했습니다.');
 
-    let files: OrderFile[] = [];
-    if (input.file) {
-      const fileRows = await rest<OrderFileRow[]>('order_files', {
-        method: 'POST',
-        body: JSON.stringify({
-          order_id: row.id,
-          customer_id: input.customerId,
-          file_name: input.file.name,
-          file_size: input.file.size,
-          page_count: input.file.pages,
-          storage_path: `r2/${input.customerId}/${orderNumber}/${input.file.name}`,
-        }),
-      });
-      files = fileRows.map(mapFile);
+    // 본문 1, 2, 3… · 표지 1, 2… 순서를 붙여 그 주문 폴더에 올립니다.
+    const counter = { body: 0, cover: 0 };
+    const planned = input.files.map((file) => {
+      counter[file.role] += 1;
+      return { ...file, sortOrder: counter[file.role] };
+    });
+    const files: OrderFile[] = [];
+    const failed: string[] = [];
+    const totalBytes = planned.reduce((sum, file) => sum + (file.raw?.size ?? 0), 0) || 1;
+    let doneBytes = 0;
+    for (const file of planned) {
+      if (file.raw && filesEnabled) {
+        // 주문을 먼저 저장해야 파일이 그 주문·주문자 경로에 연결됩니다.
+        try {
+          const size = file.raw.size;
+          const fileRow = await uploadOrderFile(
+            row.id,
+            { raw: file.raw, name: file.name, pages: file.pages, role: file.role, sortOrder: file.sortOrder },
+            (ratio) => input.onUploadProgress?.((doneBytes + ratio * size) / totalBytes),
+          );
+          files.push(mapFile(fileRow));
+        } catch (error) {
+          failed.push(`${file.name} (${error instanceof Error ? error.message : '알 수 없는 오류'})`);
+        } finally {
+          doneBytes += file.raw.size;
+        }
+      } else {
+        // 파일 Worker 연결 전 — 이름·크기·페이지 수·순서만 기록합니다(원본은 보관하지 않음).
+        const fileRows = await rest<OrderFileRow[]>('order_files', {
+          method: 'POST',
+          body: JSON.stringify({
+            order_id: row.id,
+            customer_id: input.customerId,
+            file_name: file.name,
+            file_size: file.size,
+            page_count: file.pages,
+            role: file.role,
+            sort_order: file.sortOrder,
+            storage_path: null,
+          }),
+        });
+        files.push(...fileRows.map(mapFile));
+      }
     }
+    const uploadWarning = failed.length
+      ? `주문(${orderNumber})은 접수됐지만 파일 ${failed.length}개를 올리지 못했어요. 이 파일만 매장으로 다시 보내 주세요: ${failed.join(', ')}`
+      : undefined;
 
     if (quote.product === 'card') {
       // ⑦ 주문 메모·명함 정보를 시안 타임라인의 첫 기록으로 남깁니다.
@@ -511,7 +815,7 @@ const supabaseStore: CopyboxStore = {
       }).catch(() => undefined);
     }
 
-    return { ...mapOrder(row), files };
+    return { ...mapOrder(row), files, uploadWarning };
   },
 
   async updateOrderStatus(orderId, status: OrderStatus) {
@@ -592,7 +896,7 @@ const supabaseStore: CopyboxStore = {
   },
 
   async listReviews() {
-    const rows = await rest<ReviewRow[]>('reviews?select=*&order=created_at.desc&limit=200');
+    const rows = await rest<ReviewRow[]>('reviews?select=*&order=created_at.desc&limit=200', {}, 'optional');
     return rows.map(mapReview);
   },
 
@@ -636,9 +940,7 @@ const supabaseStore: CopyboxStore = {
   },
 
   async listStatusHistory() {
-    const rows = await rest<StatusHistoryRow[]>(
-      'order_status_history?select=*&order=created_at.desc&limit=500',
-    );
+    const rows = await restAll<StatusHistoryRow>('order_status_history?select=*&order=created_at.desc');
     return rows.map((row) => ({
       id: row.id,
       orderId: row.order_id,
@@ -724,56 +1026,39 @@ const supabaseStore: CopyboxStore = {
   },
 
   async approveCardProof(orderId) {
-    const orderRows = await rest<OrderRow[]>(
-      `orders?select=id,customer_id,product,proof_status&id=eq.${encodeURIComponent(orderId)}&limit=1`,
-    );
-    const order = orderRows[0];
-    if (!order) throw new StoreError('해당 주문을 찾을 수 없습니다.');
-    if (order.product !== 'card') throw new StoreError('명함 주문에서만 시안을 확인할 수 있습니다.');
-    if (order.proof_status === 'confirmed') throw new StoreError('이미 고객이 시안을 확정한 주문입니다.');
-    const existing = await rest<CardProofLogRow[]>(
-      `card_proof_logs?select=version&order_id=eq.${encodeURIComponent(orderId)}&kind=eq.proof`,
-    );
-    const version = existing.reduce((max, row) => Math.max(max, row.version ?? 0), 0);
-    if (version === 0) throw new StoreError('올린 시안이 없습니다. 받은 시안을 먼저 등록해 주세요.');
-    const rows = await rest<CardProofLogRow[]>('card_proof_logs', {
+    // 기록 남기기와 상태 변경(고객 링크 열기)을 DB 함수 하나로 한 번에 처리합니다 — 중간에 끊겨도 상태가 꼬이지 않습니다.
+    const rows = await rest<CardProofLogRow[] | CardProofLogRow>('rpc/copybox_approve_card_proof', {
       method: 'POST',
-      body: JSON.stringify({
-        order_id: orderId,
-        customer_id: order.customer_id,
-        kind: 'approve',
-        version,
-        body: `시안 v${version} 확인 · 고객 시안 확인 링크 활성화`,
-        actor: 'admin',
-      }),
+      body: JSON.stringify({ p_order_id: orderId }),
     });
-    await rest<OrderRow[]>(`orders?id=eq.${encodeURIComponent(orderId)}`, {
-      method: 'PATCH',
-      body: JSON.stringify({ proof_status: 'requested' }),
-    });
-    if (!rows[0]) throw new StoreError('시안 확인을 기록하지 못했습니다.');
-    return mapCardProofLog(rows[0]);
+    const row = Array.isArray(rows) ? rows[0] : rows;
+    if (!row) throw new StoreError('시안 확인을 기록하지 못했습니다.');
+    return mapCardProofLog(row);
   },
 
   async requestCardRevision(orderId, body) {
     // 손님은 주문 행을 직접 고칠 수 없어 RPC(security definer)로 기록·상태를 함께 저장합니다.
     const trimmed = body.trim();
     if (!trimmed) throw new StoreError('수정하실 내용을 적어 주세요.');
-    const rows = await rest<CardProofLogRow[]>('rpc/copybox_request_card_revision', {
+    const rows = await rest<CardProofLogRow[] | CardProofLogRow>('rpc/copybox_request_card_revision', {
       method: 'POST',
       body: JSON.stringify({ p_order_id: orderId, p_body: trimmed.slice(0, 1000) }),
     });
-    if (!rows[0]) throw new StoreError('수정 요청을 저장하지 못했습니다.');
-    return mapCardProofLog(rows[0]);
+    // 행 하나를 돌려주는 DB 함수는 배열이 아니라 객체 하나로 옵니다.
+    const row = Array.isArray(rows) ? rows[0] : rows;
+    if (!row) throw new StoreError('수정 요청을 저장하지 못했습니다.');
+    return mapCardProofLog(row);
   },
 
   async confirmCardProof(orderId) {
-    const rows = await rest<CardProofLogRow[]>('rpc/copybox_confirm_card_proof', {
+    const rows = await rest<CardProofLogRow[] | CardProofLogRow>('rpc/copybox_confirm_card_proof', {
       method: 'POST',
       body: JSON.stringify({ p_order_id: orderId }),
     });
-    if (!rows[0]) throw new StoreError('시안 확정을 저장하지 못했습니다.');
-    return mapCardProofLog(rows[0]);
+    // 행 하나를 돌려주는 DB 함수는 배열이 아니라 객체 하나로 옵니다.
+    const row = Array.isArray(rows) ? rows[0] : rows;
+    if (!row) throw new StoreError('시안 확정을 저장하지 못했습니다.');
+    return mapCardProofLog(row);
   },
 
   async deleteMyData(customerId) {
@@ -782,17 +1067,40 @@ const supabaseStore: CopyboxStore = {
       method: 'POST',
       body: JSON.stringify({ p_customer_id: customerId }),
     });
-    try {
-      sessionStorage.removeItem(SUPABASE_TOKEN_KEY);
-    } catch {
-      /* ignore */
-    }
+    await signOutSession();
   },
 
   async seedSampleData() {
     throw new StoreError('Supabase 모드에서는 예시 데이터를 넣지 않습니다.');
   },
+
+  filesEnabled,
+
+  async setFileRetain(fileId, retain) {
+    await rest<void>('rpc/copybox_set_file_retain', {
+      method: 'POST',
+      body: JSON.stringify({ p_file_id: fileId, p_retain: retain }),
+    });
+  },
+
+  async setProofRetain(logId, retain) {
+    await rest<void>('rpc/copybox_set_proof_retain', {
+      method: 'POST',
+      body: JSON.stringify({ p_log_id: logId, p_retain: retain }),
+    });
+  },
+
+  async getFileDownloadUrl(fileId) {
+    if (!filesEnabled) return null;
+    const { url } = await filesApi<{ url: string }>('/download-url', { fileId });
+    return url;
+  },
+
+  async listBackupFiles(range) {
+    if (!filesEnabled) return [];
+    const { files } = await filesApi<{ files: BackupFile[] }>('/backup/files', range);
+    return files;
+  },
 };
 
 export { supabaseStore };
-export const supabaseConfigured = isSupabaseConfigured;

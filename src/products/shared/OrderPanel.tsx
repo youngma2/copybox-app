@@ -4,6 +4,7 @@ import { won } from '../../lib/format';
 import { PICKUP_LABEL, type PickupMethod } from '../../config/delivery';
 import { PAYMENT_METHOD_LABEL, PAYMENT_NOTICE, type PaymentMethod } from '../../config/status';
 import { formatPhone, isValidPhone, type OrderFormValues } from '../../lib/order';
+import { FILE_RETENTION_DETAIL, FILE_RETENTION_LABEL, offersFileRetention } from '../../config/files';
 import type { Customer, Order, StoreMode } from '../../lib/storage/types';
 import type { UploadedFileMeta } from '../../components/Uploader';
 import type { QuoteView } from '../types';
@@ -50,6 +51,7 @@ export default function OrderPanel({
   const [notes, setNotes] = useState('');
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('bank_transfer');
   const [agree, setAgree] = useState(false);
+  const [retainConsent, setRetainConsent] = useState(false);
   const [extraAgreed, setExtraAgreed] = useState<Record<string, boolean>>({});
   const [touched, setTouched] = useState(false);
   const [step, setStep] = useState<Step>('form');
@@ -114,7 +116,10 @@ export default function OrderPanel({
     setSubmitError(null);
     setSubmitting(true);
     try {
-      await onSubmit({ name, phone, email, address, notes, agree, paymentMethod });
+      await onSubmit({
+        name, phone, email, address, notes, agree, paymentMethod,
+        retainConsent: offersFileRetention(view.product) && retainConsent,
+      });
     } catch (error) {
       setSubmitError(error instanceof Error ? error.message : '주문을 저장하지 못했습니다. 잠시 후 다시 시도해 주세요.');
     } finally {
@@ -331,7 +336,7 @@ export default function OrderPanel({
                     />
                     <span>
                       <strong className="font-semibold text-ink-800">[필수]</strong> 개인정보 수집·이용에 동의합니다.
-                      (성함·연락처·배송지 수집 / 주문 확인·이력 조회 / 인쇄 PDF는 출고·배송 완료 14일 뒤 파기 / 주민번호·카드번호는 받지 않습니다)
+                      (성함·연락처·배송지 수집 / 주문 확인·이력 조회 / 인쇄 PDF는 출고·배송 완료 14일 뒤 파기(아래 보관에 따로 동의한 파일 제외) / 주민번호·카드번호는 받지 않습니다)
                     </span>
                   </label>
                   {touched && agreeError && <p className="mt-1 text-[11px] font-medium text-rose-600">{agreeError}</p>}
@@ -363,6 +368,28 @@ export default function OrderPanel({
                     {touched && extraAgreeError && (
                       <p className="mt-1 text-[11px] font-medium text-rose-600">{extraAgreeError}</p>
                     )}
+                  </div>
+                )}
+
+                {offersFileRetention(view.product) && (
+                  <div className="mt-3 rounded-xl border border-ink-100 bg-ink-50/60 px-3 py-3" data-testid="order-retain">
+                    <label className="flex cursor-pointer items-start gap-2.5 text-[12px] leading-relaxed text-ink-700">
+                      <input
+                        type="checkbox"
+                        checked={retainConsent}
+                        onChange={(event) => setRetainConsent(event.target.checked)}
+                        data-testid="order-retain-consent"
+                        className="mt-0.5 h-4 w-4 shrink-0 rounded border-ink-200 text-brand-600 focus:ring-brand-500"
+                      />
+                      <span>
+                        <strong className="font-semibold text-ink-800">{FILE_RETENTION_LABEL}</strong>
+                        <ul className="mt-1 list-disc space-y-0.5 pl-4 text-[11px] text-ink-500">
+                          {FILE_RETENTION_DETAIL.map((line) => (
+                            <li key={line}>{line}</li>
+                          ))}
+                        </ul>
+                      </span>
+                    </label>
                   </div>
                 )}
 

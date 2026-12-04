@@ -9,6 +9,7 @@
  *   reviews 는 order_id + customer_id 에 함께 묶입니다.
  */
 
+import { isoDate } from '../format';
 import { DEMO_USER_NAME, DEMO_USER_PHONE, type AccountProvider } from '../auth';
 import { createOrderNumber, phoneDigits } from '../order';
 import { cardDueShipDate, dueShipDate, pdfPurgeDate } from '../../config/delivery';
@@ -25,6 +26,9 @@ import {
   type CardProofStatus,
 } from '../../config/business-card';
 import { BINDING_OPTIONS, isProductKind } from '../../config/pricing';
+import { offersFileRetention } from '../../config/files';
+import { reusableProof } from '../reorder';
+import { orderFilePrefix } from '../order-files';
 import type { Quote } from '../quote';
 import { calculatePrintQuote } from '../../products/print/quote';
 import { calculateCardQuote } from '../../products/card/quote';
@@ -38,6 +42,7 @@ import {
   type Customer,
   type Order,
   type OrderFile,
+  type OrderFileInput,
   type OrderMessage,
   type PickupPhoto,
   type Review,
@@ -73,11 +78,6 @@ function clone<T>(value: T): T {
 
 function sortByCreatedDesc<T extends { createdAt: string }>(rows: T[]): T[] {
   return [...rows].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
-}
-
-function isoDate(date: Date): string {
-  const pad = (n: number) => String(n).padStart(2, '0');
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
 }
 
 function daysAgo(days: number, hour = 11, minute = 20): Date {
@@ -174,6 +174,9 @@ function migrateOrder(raw: Partial<Order> & Record<string, unknown>): Order {
     proofConfirmedVersion: (raw.proofConfirmedVersion as number | null) ?? null,
     pageUnitPrice: Number(raw.pageUnitPrice ?? 0),
     bindingUnitPrice: Number(raw.bindingUnitPrice ?? bindingOption.price),
+    coverColor: (raw.coverColor as Order['coverColor']) ?? 'none',
+    coverPages: Number(raw.coverPages ?? 0),
+    coverCost: Number(raw.coverCost ?? 0),
     printCost,
     discount: Number(raw.discount ?? 0),
     shippingFee: Number(raw.shippingFee ?? 0),
@@ -193,7 +196,16 @@ function migrateOrder(raw: Partial<Order> & Record<string, unknown>): Order {
       (shippedAt ? pdfPurgeDate(shippedAt.toISOString())?.toISOString() ?? null : null),
     createdAt,
     updatedAt: String(raw.updatedAt ?? createdAt),
-    files: Array.isArray(raw.files) ? (raw.files as OrderFile[]) : [],
+    fileRetentionConsent: Boolean(raw.fileRetentionConsent),
+    reorderOf: (raw.reorderOf as string | null) ?? null,
+    files: Array.isArray(raw.files)
+      ? (raw.files as OrderFile[]).map((file, index) => ({
+          ...file,
+          retain: Boolean(file.retain),
+          role: file.role === 'cover' ? 'cover' : 'body',
+          sortOrder: Number(file.sortOrder ?? index + 1),
+        }))
+      : [],
     pickupPhotos: Array.isArray(raw.pickupPhotos) ? (raw.pickupPhotos as PickupPhoto[]) : [],
   };
   return order;
@@ -216,7 +228,7 @@ function loadDb(): DemoDb {
           messages: Array.isArray(parsed.messages) ? (parsed.messages as OrderMessage[]) : [],
           reviews: Array.isArray(parsed.reviews) ? (parsed.reviews as Review[]) : [],
           cardProofLogs: Array.isArray((parsed as Partial<DemoDb>).cardProofLogs)
-            ? ((parsed as Partial<DemoDb>).cardProofLogs as CardProofLog[])
+            ? ((parsed as Partial<DemoDb>).cardProofLogs as CardProofLog[]).map((log) => ({ ...log, retain: Boolean(log.retain) }))
             : [],
           sessionCustomerId: parsed.sessionCustomerId ?? null,
         };
@@ -253,6 +265,28 @@ function findCustomerInDb(db: DemoDb, input: { name: string; phone: string }): C
   return db.customers.find(
     (customer) => !customer.deletedAt && customer.phone === phone && normalizeName(customer.name) === name,
   );
+}
+
+/** 주문서 파일 목록 → 주문 파일 기록 (본문 1, 2, 3… · 표지 1, 2… 순서) */
+function orderFileRecords(files: OrderFileInput[], customerId: string, createdAt: string): OrderFile[] {
+  const counter = { body: 0, cover: 0 };
+  return files.map((file) => {
+    counter[file.role] += 1;
+    const sortOrder = counter[file.role];
+    return {
+      id: uid(),
+      orderId: '',
+      customerId,
+      fileName: file.name,
+      fileSize: file.size,
+      pageCount: file.pages,
+      storagePath: `demo/${customerId}/${orderFilePrefix(file.role, sortOrder)}-${orderStorageName(file.name)}`,
+      role: file.role,
+      sortOrder,
+      retain: false,
+      createdAt,
+    };
+  });
 }
 
 function orderStorageName(name: string): string {
@@ -294,6 +328,9 @@ function buildOrder(
     proofConfirmedVersion: null,
     pageUnitPrice: quote.unitPrice,
     bindingUnitPrice: quote.binding.price,
+    coverColor: quote.coverColor,
+    coverPages: quote.coverPages,
+    coverCost: quote.coverCost,
     printCost: quote.printCost,
     discount: quote.discount,
     shippingFee: quote.shippingFee,
@@ -309,22 +346,16 @@ function buildOrder(
     pickup: quote.pickup,
     address: quote.pickup === 'delivery' ? input.address.trim() || null : null,
     pdfPurgeAt: null,
+    fileRetentionConsent: offersFileRetention(quote.product) && Boolean(input.fileRetentionConsent),
+    reorderOf: (() => {
+      // DB 트리거와 같은 규칙 — 같은 손님의 명함 주문이고 보관된 시안이 있어야 연결합니다.
+      const source = input.reorderOf ? db.orders.find((row) => row.id === input.reorderOf) : null;
+      if (!source || quote.product !== 'card' || source.customerId !== customer.id) return null;
+      return reusableProof(source, db.cardProofLogs) ? source.id : null;
+    })(),
     createdAt,
     updatedAt: createdAt,
-    files: input.file
-      ? [
-          {
-            id: uid(),
-            orderId: '',
-            customerId: customer.id,
-            fileName: input.file.name,
-            fileSize: input.file.size,
-            pageCount: input.file.pages,
-            storagePath: `demo/${customer.id}/${orderStorageName(input.file.name)}`,
-            createdAt,
-          },
-        ]
-      : [],
+    files: orderFileRecords(input.files, customer.id, createdAt),
     pickupPhotos: [],
   };
   order.files = order.files.map((file) => ({ ...file, orderId: order.id }));
@@ -357,6 +388,7 @@ function buildOrder(
       proofUrl: null,
       proofFileName: null,
       proofFileType: null,
+      retain: false,
       actor: 'customer',
       createdAt,
     });
@@ -418,6 +450,7 @@ function proofLog(db: DemoDb, orderId: string, input: CardProofLogInput, created
     proofUrl: input.proofUrl ?? null,
     proofFileName: input.proofFileName ?? null,
     proofFileType: input.proofFileType ?? null,
+    retain: false,
     actor: input.actor,
     createdAt,
   };
@@ -507,6 +540,8 @@ function seedQuote(input: SeedQuoteInput, at: Date): Quote {
       packaging: input.packaging,
       speed: input.deliverySpeed,
       pagesManual: true,
+      cover: 'none',
+      coverPages: 1,
     },
     at,
   ).record;
@@ -594,6 +629,44 @@ const demoStore: CopyboxStore = {
     const db = loadDb();
     db.sessionCustomerId = null;
     saveDb(db);
+  },
+
+  // 시안 모드는 이 브라우저의 데이터만 보이므로 사장님 화면을 그대로 엽니다.
+  async signInStaff() {},
+
+  async isStaff() {
+    return true;
+  },
+
+  // 시안 모드는 파일 원본을 보관하지 않습니다(이름·크기·페이지 수만 기록).
+  filesEnabled: false,
+
+  async setFileRetain(fileId, retain) {
+    const db = loadDb();
+    const order = db.orders.find((row) => row.files.some((file) => file.id === fileId));
+    const file = order?.files.find((row) => row.id === fileId);
+    if (!order || !file) throw new StoreError('파일을 찾을 수 없습니다.');
+    if (retain && !order.fileRetentionConsent) throw new StoreError('손님이 파일 보관에 동의한 주문만 보관할 수 있습니다.');
+    file.retain = retain;
+    saveDb(db);
+  },
+
+  async setProofRetain(logId, retain) {
+    const db = loadDb();
+    const log = db.cardProofLogs.find((row) => row.id === logId);
+    if (!log) throw new StoreError('시안 기록을 찾을 수 없습니다.');
+    const order = db.orders.find((row) => row.id === log.orderId);
+    if (retain && !order?.fileRetentionConsent) throw new StoreError('손님이 파일 보관에 동의한 주문만 보관할 수 있습니다.');
+    log.retain = retain;
+    saveDb(db);
+  },
+
+  async getFileDownloadUrl() {
+    return null;
+  },
+
+  async listBackupFiles() {
+    return [];
   },
 
   async listOrdersByCustomer(customerId) {
@@ -959,7 +1032,8 @@ const demoStore: CopyboxStore = {
     db.orders
       .filter((order) => order.customerId === customerId)
       .forEach((order) => {
-        order.files = [];
+        // 사장님이 [보관] 체크한 파일(재주문 양식)만 남기고 나머지는 파기합니다.
+        order.files = order.files.filter((file) => file.retain);
         order.pickupPhotos = [];
         order.address = null;
         order.customerRequest = null;
@@ -972,8 +1046,10 @@ const demoStore: CopyboxStore = {
       .filter((log) => log.customerId === customerId)
       .forEach((log) => {
         // 시안 파일에도 성함·연락처가 들어가므로 탈퇴 시 파기하고, 기록(종류·시각·버전)만 남깁니다.
-        log.proofUrl = null;
-        log.proofFileName = null;
+        if (!log.retain) {
+          log.proofUrl = null;
+          log.proofFileName = null;
+        }
         log.body = log.kind === 'note' || log.kind === 'revision' ? '(탈퇴로 삭제됨)' : log.body;
       });
     db.reviews
@@ -1068,7 +1144,7 @@ const demoStore: CopyboxStore = {
         name: '이서연',
         phone: '01034567890',
         provider: 'google',
-        request: '와이어 제본으로 3부, 급하지 않습니다',
+        request: '스프링 제본으로 3부, 급하지 않습니다',
         createdAt: daysAgo(6, 15, 5),
         status: 'shipped',
         payment: 'confirmed',
@@ -1079,7 +1155,7 @@ const demoStore: CopyboxStore = {
           sides: 'double',
           pages: 62,
           copies: 3,
-          binding: 'wire',
+          binding: 'coil',
           packaging: 'none',
           cardPaper: 'snow250',
           cardPrint: 'single4',
@@ -1174,7 +1250,7 @@ const demoStore: CopyboxStore = {
           customerRequest: seed.request,
           pickup: seed.quoteInput.pickup,
           address: seed.address ?? '',
-          file: seed.file,
+          files: seed.file ? [{ ...seed.file, role: 'body' }] : [],
           paymentMethod: 'bank_transfer',
         },
         createdAt,

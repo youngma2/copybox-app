@@ -27,8 +27,6 @@ export const inkModule: ProductModule = { meta: INK_META, Page: InkProductPage }
 /** 탭 노출 순서 = 이 배열 순서 */
 export const PRODUCT_MODULES: ProductModule[] = [printModule, cardModule, inkModule];
 
-export const PRODUCT_ORDER: ProductKind[] = PRODUCT_MODULES.map((module) => module.meta.id);
-
 export function productModule(id: ProductKind): ProductModule {
   return PRODUCT_MODULES.find((module) => module.meta.id === id) ?? PRODUCT_MODULES[0];
 }
@@ -37,6 +35,3 @@ export function productMeta(id: ProductKind): ProductMeta {
   return productModule(id).meta;
 }
 
-export function isProductId(value: unknown): value is ProductKind {
-  return PRODUCT_MODULES.some((module) => module.meta.id === value);
-}

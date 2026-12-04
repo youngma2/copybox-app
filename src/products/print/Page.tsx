@@ -2,7 +2,8 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { won } from '../../lib/format';
 import { A4_MONO_PRICE } from '../../config/pricing';
 import type { PickupMethod } from '../../config/delivery';
-import Uploader, { type UploadedFileMeta } from '../../components/Uploader';
+import FileListUploader, { summarizeFiles, sumPages, type ListedFile } from '../../components/FileListUploader';
+import CoverField from '../shared/CoverField';
 import StoreInfo from '../../components/StoreInfo';
 import FaqSection from '../../components/FaqSection';
 import { ReviewSummary } from '../../components/Reviews';
@@ -96,7 +97,10 @@ export default function PrintProductPage({
   onSubmit,
 }: ProductPageProps) {
   const [options, setOptions] = useState<PrintOptions>(() => readDraft('print', DEFAULT_PRINT_OPTIONS));
-  const [file, setFile] = useState<UploadedFileMeta | null>(null);
+  const [bodyFiles, setBodyFiles] = useState<ListedFile[]>([]);
+  const [coverFiles, setCoverFiles] = useState<ListedFile[]>([]);
+  const file = useMemo(() => summarizeFiles(bodyFiles, coverFiles), [bodyFiles, coverFiles]);
+  const bodyCount = sumPages(bodyFiles);
   const [reorderSource, setReorderSource] = useState<string | null>(null);
 
   const { record, view } = useMemo(() => calculatePrintQuote(options), [options]);
@@ -105,6 +109,19 @@ export default function PrintProductPage({
   useEffect(() => {
     writeDraft('print', options);
   }, [options]);
+
+  // 본문 파일 페이지 합계 → 페이지 수 (직접 입력을 켜지 않았을 때)
+  useEffect(() => {
+    if (bodyFiles.length === 0) return;
+    const { pages } = sumPages(bodyFiles);
+    setOptions((current) => (current.pagesManual || pages < 1 ? current : { ...current, pages }));
+  }, [bodyFiles]);
+
+  // 표지 파일 쪽수 → 표지 쪽수 (파일이 없거나 못 읽으면 1쪽)
+  useEffect(() => {
+    const { pages } = sumPages(coverFiles);
+    setOptions((current) => ({ ...current, coverPages: Math.max(1, pages) }));
+  }, [coverFiles]);
 
   // 이력에서 '다시 주문'
   useEffect(() => {
@@ -120,8 +137,11 @@ export default function PrintProductPage({
       packaging: order.packagingFee > 0 ? 'box' : 'none',
       speed: order.deliverySpeed,
       pagesManual: true,
+      cover: order.coverColor,
+      coverPages: Math.max(1, order.coverPages),
     });
-    setFile(null);
+    setBodyFiles([]);
+    setCoverFiles([]);
     setReorderSource(order.orderNumber);
     onReorderConsumed();
     scrollTo('quote', 140);
@@ -143,13 +163,23 @@ export default function PrintProductPage({
   async function handleSubmit(values: OrderFormValues) {
     await onSubmit(values, {
       quote: record,
-      file: file ? { name: file.name, size: file.size, pages: file.pages } : null,
+      files: [
+        ...bodyFiles.map((item) => ({ name: item.name, size: item.size, pages: item.pages, raw: item.raw, role: 'body' as const })),
+        ...(options.cover === 'none' ? [] : coverFiles).map((item) => ({
+          name: item.name,
+          size: item.size,
+          pages: item.pages,
+          raw: item.raw,
+          role: 'cover' as const,
+        })),
+      ],
     });
   }
 
   function handleReset() {
     onClearReceipt();
-    setFile(null);
+    setBodyFiles([]);
+    setCoverFiles([]);
     setOptions(DEFAULT_PRINT_OPTIONS);
     setReorderSource(null);
     scrollTo('quote', 40);
@@ -182,17 +212,31 @@ export default function PrintProductPage({
 
         <div className="mt-6 grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_356px]">
           <div className="min-w-0 space-y-4">
-            <Uploader
-              variant="print"
-              file={file}
-              pages={options.pages}
-              onFileChange={(next) => {
-                setFile(next);
-                if (!next) patch({ pages: 1, pagesManual: false });
+            <FileListUploader
+              role="body"
+              title="인쇄할 파일 (본문)"
+              subtitle="여러 파일을 순서대로 한 권으로 묶어 드려요 · PDF는 페이지 수를 자동으로 세요"
+              emptyTitle="한 권으로 만들고 싶은 파일을 올려 주세요"
+              files={bodyFiles}
+              onChange={(next) => {
+                setBodyFiles(next);
+                if (next.length === 0) patch({ pages: 1, pagesManual: false });
               }}
-              onPagesChange={(pages) => patch({ pages })}
             />
-            <PrintOptionsPanel value={options} pagesAuto={Boolean(file?.autoDetected)} fileName={file?.name ?? null} onChange={patch} />
+            <CoverField
+              product="print"
+              sides={options.sides}
+              cover={options.cover}
+              files={coverFiles}
+              onCoverChange={(cover) => patch({ cover })}
+              onFilesChange={setCoverFiles}
+            />
+            <PrintOptionsPanel
+              value={options}
+              pagesAuto={bodyFiles.length > 0 && bodyCount.complete}
+              fileName={file?.name ?? null}
+              onChange={patch}
+            />
           </div>
           <div className="min-w-0">
             <SummaryPanel

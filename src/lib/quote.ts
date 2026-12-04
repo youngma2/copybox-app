@@ -6,7 +6,7 @@
  * 손님 화면에서는 상품별 옵션 타입만 쓰고, 다른 상품의 입력 필드는 보이지 않습니다.
  */
 
-import { BINDING_OPTIONS, type BindingId, type BindingOption, type ColorMode, type PaperSize, type ProductKind, type Sides } from '../config/pricing';
+import { BINDING_OPTIONS, type BindingId, type BindingOption, type ColorMode, type CoverColor, type PaperSize, type ProductKind, type Sides } from '../config/pricing';
 import type { CardInfo, CardPaper, CardPrintMode, CardSize } from '../config/business-card';
 import { EMPTY_CARD_INFO } from '../config/business-card';
 import type { DeliverySpeed, PickupMethod, PickupPackaging } from '../config/delivery';
@@ -23,6 +23,12 @@ export interface Quote {
   /** 잉크 방식 혼합일 때 흑백 쪽수 (1부 기준) — 그 외에는 0 */
   monoPages: number;
   binding: BindingOption;
+  /** 표지 따로 — none / 컬러 / 흑백 */
+  coverColor: CoverColor;
+  /** 표지 쪽수 (1부 기준, 표지 없으면 0) */
+  coverPages: number;
+  /** 표지 금액 합계 (A4: 1권당 금액 × 부수 / 잉크: 단가 × 표지 쪽수 × 부수) */
+  coverCost: number;
   cardPaper: CardPaper;
   cardPrint: CardPrintMode;
   /** 명함 재단 규격 — 90×50(표준) / 86×52(카드형) */
@@ -71,6 +77,9 @@ export const QUOTE_FALLBACK: Quote = {
   colorPages: 0,
   monoPages: 0,
   binding: BINDING_OPTIONS[0],
+  coverColor: 'none',
+  coverPages: 0,
+  coverCost: 0,
   cardPaper: 'snow250',
   cardPrint: 'single4',
   cardSize: 'standard',
@@ -99,4 +108,4 @@ export function makeQuote(patch: Partial<Quote> & { product: ProductKind }): Quo
   return { ...QUOTE_FALLBACK, ...patch };
 }
 
-export type { BindingId, ColorMode, PaperSize, Sides };
+export type { BindingId, ColorMode, CoverColor, PaperSize, Sides };

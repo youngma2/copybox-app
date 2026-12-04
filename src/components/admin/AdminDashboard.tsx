@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
-import { won } from '../../lib/format';
+import { isoDate, won } from '../../lib/format';
+import { revenueOf } from '../../lib/order';
 import type { OrderWithCustomer } from '../../lib/storage/types';
 import { describeOrderOptions } from '../../lib/describe';
 
@@ -11,9 +12,7 @@ function pad(value: number): string {
   return String(value).padStart(2, '0');
 }
 
-function toKey(date: Date): string {
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
-}
+const toKey = isoDate;
 
 function startOfDay(date: Date): Date {
   const next = new Date(date.getTime());
@@ -67,8 +66,11 @@ export default function AdminDashboard({ orders }: { orders: OrderWithCustomer[]
     [orders, start, end],
   );
 
-  const revenue = filtered.reduce((sum, order) => sum + order.totalPrice, 0);
-  const average = filtered.length > 0 ? Math.round(revenue / filtered.length) : 0;
+  // 취소된 주문은 주문 이력(건수)에는 남기고, 매출·객단가 금액에서는 뺍니다.
+  const canceledCount = filtered.filter((order) => order.status === 'canceled').length;
+  const paidCount = filtered.length - canceledCount;
+  const revenue = filtered.reduce((sum, order) => sum + revenueOf(order), 0);
+  const average = paidCount > 0 ? Math.round(revenue / paidCount) : 0;
 
   const byWeekday = useMemo(() => {
     const buckets = new Array(7).fill(0) as number[];
@@ -93,7 +95,7 @@ export default function AdminDashboard({ orders }: { orders: OrderWithCustomer[]
       const label = describeOrderOptions(order);
       const entry = map.get(key) ?? { label, count: 0, revenue: 0 };
       entry.count += 1;
-      entry.revenue += order.totalPrice;
+      entry.revenue += revenueOf(order);
       map.set(key, entry);
     });
     return Array.from(map.values())
@@ -167,6 +169,11 @@ export default function AdminDashboard({ orders }: { orders: OrderWithCustomer[]
             {filtered.length}
             <span className="ml-0.5 text-[11px] font-bold text-ink-400">건</span>
           </dd>
+          {canceledCount > 0 && (
+            <p data-testid="dashboard-canceled" className="mt-0.5 text-[10px] text-ink-400">
+              취소 {canceledCount}건 포함 · 금액은 매출에서 제외
+            </p>
+          )}
         </div>
         <div className="card col-span-2 px-3 py-3 sm:col-span-1">
           <dt className="text-[10px] font-semibold text-ink-400">평균 객단가</dt>
