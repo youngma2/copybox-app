@@ -14,7 +14,7 @@ import type {
   CardProofStatus,
   CardSize,
 } from '../../config/business-card';
-import type { BindingId, ColorMode, PaperSize, ProductKind, Sides } from '../../config/pricing';
+import type { BindingId, ColorMode, CoverColor, PaperSize, ProductKind, Sides } from '../../config/pricing';
 
 export type { CardInfo, CardPaper, CardPrintMode, CardProofStatus, CardSize };
 
@@ -32,6 +32,17 @@ export interface Customer {
   deletedAt: string | null;
 }
 
+export type OrderFileRole = 'body' | 'cover';
+
+/** 주문서에서 올린 파일 한 개 (저장소에 넘기는 정보) */
+export interface OrderFileInput {
+  name: string;
+  size: number;
+  pages: number | null;
+  raw?: File | null;
+  role: OrderFileRole;
+}
+
 export interface OrderFile {
   id: string;
   orderId: string;
@@ -40,6 +51,10 @@ export interface OrderFile {
   fileSize: number | null;
   pageCount: number | null;
   storagePath: string | null;
+  /** 본문 파일(한 권으로 묶는 파일) / 표지 파일 */
+  role: OrderFileRole;
+  /** 한 권으로 묶는 순서 (본문 1, 2, 3… · 표지는 표지끼리 1, 2…) */
+  sortOrder: number;
   /** 사장님 [보관] 체크 — 14일 파기·탈퇴 삭제에서 제외 */
   retain: boolean;
   createdAt: string;
@@ -90,6 +105,12 @@ export interface Order {
   proofConfirmedVersion: number | null;
   pageUnitPrice: number;
   bindingUnitPrice: number;
+  /** 표지 따로 — none / color / mono */
+  coverColor: CoverColor;
+  /** 표지 쪽수 (1부 기준) */
+  coverPages: number;
+  /** 표지 금액 합계 */
+  coverCost: number;
   printCost: number;
   discount: number;
   shippingFee: number;
@@ -204,7 +225,8 @@ export interface CreateOrderInput {
   customerRequest: string;
   pickup: PickupMethod;
   address: string;
-  file: { name: string; size: number; pages: number | null; raw?: File | null } | null;
+  /** 본문 파일(순서대로) + 표지 파일 — 이 순서대로 한 권으로 묶습니다. */
+  files: OrderFileInput[];
   paymentMethod: PaymentMethod;
   /** (명함만) 파일·시안 보관 동의 — 재주문 양식 보관, 탈퇴 후에도 보관될 수 있음 */
   fileRetentionConsent?: boolean;

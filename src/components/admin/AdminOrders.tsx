@@ -1,5 +1,6 @@
 import FileLink from '../FileLink';
 import { reusableProof } from '../../lib/reorder';
+import { orderFileLabel, sortOrderFiles } from '../../lib/order-files';
 import { useMemo, useState } from 'react';
 import { won } from '../../lib/format';
 import { formatOrderDate, formatPhone } from '../../lib/order';
@@ -354,10 +355,11 @@ function AdminOrderCard({
             <dt className="font-semibold text-ink-400">첨부파일 · 자동 파기</dt>
             <dd className="mt-0.5 break-words leading-relaxed text-ink-800">
               {order.files.length > 0 ? (
-                order.files.map((file) => (
+                sortOrderFiles(order.files).map((file) => (
                   <FileLink
                     key={file.id}
                     file={file}
+                    label={orderFileLabel(file, order.files.filter((row) => row.role === 'cover').length)}
                     admin={{ consent: order.fileRetentionConsent, onChanged: onRefresh, onNotice }}
                   />
                 ))
@@ -382,6 +384,12 @@ function AdminOrderCard({
               <span className="text-ink-400">인쇄비</span>
               <span className="num font-semibold text-ink-800">{won(order.printCost)}</span>
             </span>
+            {order.coverCost > 0 && (
+              <span className="flex justify-between gap-1 sm:flex-col">
+                <span className="text-ink-400">표지</span>
+                <span className="num font-semibold text-ink-800">{won(order.coverCost)}</span>
+              </span>
+            )}
             <span className="flex justify-between gap-1 sm:flex-col">
               <span className="text-ink-400">제본비</span>
               <span className="num font-semibold text-ink-800">{won(order.bindingUnitPrice * order.copies)}</span>

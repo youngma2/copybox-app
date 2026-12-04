@@ -20,7 +20,7 @@ PDF를 끌어다 놓으면 브라우저 안에서 페이지 수를 세고, 옵�
 | ⑦ 시안 요청·확인 흐름 | 관리자 주문 상세에서 **[시안 제작 요청]**(요청서 복사 + 상태 전환) → **[시안 수신 등록]**(파일 등록, 고객 비공개) → **[확인 · 고객 링크 발송]** 순서. 사장님이 [확인]을 눌러야만 고객 `내 주문 이력`에 시안 미리보기와 확정 버튼이 열립니다 |
 | ⑧ 탭 이름 | `무한잉크 출력` → **`잉크 방식`** (상단·모바일 탭·제목·단가표·접수증 모두) |
 | ⑨ 색상 3종 + 혼합 자동 판별 | 단가표에 **흑백 양면 35원**까지 표시하고, `컬러` · `흑백` · `혼합` 3개 메뉴를 제공합니다. 혼합은 PDF를 pdf.js로 페이지별 렌더링해 RGB를 검사(미세 색 오차 보정)하고 컬러·흑백 쪽수를 합산하며, 직접 입력으로 고칠 수 있습니다. **“자동 판별된 컬러·흑백 페이지 기준으로 인쇄·정산됨을 확인하고 동의합니다”** 체크 전에는 주문이 접수되지 않습니다 |
-| ⑩ 잉크 방식 제본 | `스프링` · `와이어` 제본을 추가하고 A4 흑백과 같은 금액(1,500원~)을 적용합니다. 견적·접수증에 제본비가 함께 계산됩니다 |
+| ⑩ 잉크 방식 제본 | `스프링` 제본(와이어·무선 제본은 받지 않음)을 추가하고 A4 흑백과 같은 금액(1,500원~)을 적용합니다. 견적·접수증에 제본비가 함께 계산됩니다 |
 
 ### 잉크 방식 단가 (임시)
 
@@ -195,9 +195,10 @@ VITE_SUPABASE_ANON_KEY=<anon key>
 ## Supabase 적용 순서
 
 1. 카피박스 전용 Supabase 프로젝트 생성 → SQL Editor 에서 아래 순서로 실행 (여러 번 실행해도 안전)
-   `supabase/schema.sql` → `supabase/schema_batch4.sql` → `supabase/schema_batch5.sql` → `supabase/schema_batch6.sql`
+   `supabase/schema.sql` → `supabase/schema_batch4.sql` → `supabase/schema_batch5.sql` → `supabase/schema_batch6.sql` → `supabase/schema_batch7.sql`
    - `schema_batch5.sql` 은 새 주문 금액을 DB가 단가표로 다시 계산해 검증하고(위조 방지), 결제·시안 상태를 초기값으로 고정합니다.
-   - **단가를 바꾸면** `src/config/*` 와 `schema_batch5.sql` 의 `copybox_validate_new_order()` 숫자를 함께 고쳐야 합니다.
+   - `schema_batch7.sql` 은 여러 파일 한 권(본문 순서)·표지 따로(본문과 같은 장당 단가)·스프링 제본만 받도록 검증을 바꿉니다.
+   - **단가를 바꾸면** `src/config/*` 와 `schema_batch7.sql` 의 `copybox_validate_new_order()` 숫자를 함께 고쳐야 합니다.
 2. Authentication > Sign In / Providers 에서 **Anonymous sign-ins 켜기** — 비회원 손님은 주문 직전에 익명 계정이 자동으로 만들어집니다
    (같은 기기·브라우저에서 주문 이력이 이어짐). 남용 방지를 위해 Rate limits·CAPTCHA 도 켜 두세요.
 3. Authentication > Users 에서 사장님 이메일·비밀번호 계정을 만들고 `staff_members` 에 등록 → `#/admin` 에서 그 계정으로 로그인. **MFA(TOTP)** 권장
@@ -208,6 +209,6 @@ VITE_SUPABASE_ANON_KEY=<anon key>
 ## 시안에서 아직 비어 있는 값 (실제 정보 대기)
 
 - 실제 매장 정보(주소·전화·영업시간·카카오톡 채널): `src/config/store.ts` 의 `STORE`
-- 스프링·와이어 사이즈별 세부 단가표: `src/config/pricing.ts` 의 `BINDING_OPTIONS`
+- 스프링 사이즈별 세부 단가표: `src/config/pricing.ts` 의 `BINDING_OPTIONS`
 - 카피박스 전용 Supabase 키·R2 버킷: `.env`
 - 입금 계좌·카카오페이 송금 링크: `src/products/shared/OrderPanel.tsx` 결제 안내 문구

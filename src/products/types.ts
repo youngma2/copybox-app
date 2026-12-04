@@ -13,7 +13,7 @@ import type { ProductKind } from '../config/pricing';
 import type { PickupMethod } from '../config/delivery';
 import type { OrderFormValues } from '../lib/order';
 import type { Quote } from '../lib/quote';
-import type { CardProofLog, Customer, Order, Review, StoreMode } from '../lib/storage/types';
+import type { CardProofLog, Customer, Order, OrderFileInput, Review, StoreMode } from '../lib/storage/types';
 
 /** 상단 탭·해시 주소·안내 띠 */
 export interface ProductMeta {
@@ -106,8 +106,8 @@ export interface ReorderSignal {
 
 export interface ProductOrderDraft {
   quote: Quote;
-  /** 저장소에 넘기는 파일 정보 (name·size·페이지 수) */
-  file: { name: string; size: number; pages: number | null; raw: File | null } | null;
+  /** 저장소에 넘기는 파일 — 본문(순서대로) + 표지 */
+  files: OrderFileInput[];
   /** 명함 재주문 — 지난 확정 시안을 다시 쓸 원래 주문 id */
   reorderOf?: string | null;
 }

@@ -9,6 +9,7 @@
  *
  * 인쇄비 = 컬러 단가 × 컬러 쪽수 × 부수 + 흑백 단가 × 흑백 쪽수 × 부수
  * 제본비 = 1부 제본비 × 부수 (A4 흑백 제본비와 같은 금액)
+ * 표지(선택) = 본문과 같은 잉크 단가(컬러 또는 흑백) × 표지 쪽수 × 부수
  * 수령 = 방문 수령(배송비 0원 + 고른 박스값) / 택배(4,000원 + 포장 1,000원)
  * 출고 = 영업일 1~2일
  */
@@ -16,6 +17,7 @@
 import { isoDate } from '../../lib/format';
 import {
   BINDING_OPTIONS,
+  COVER_COLOR_LABEL,
   MAX_COPIES,
   MAX_PAGES,
   MIN_COPIES,
@@ -23,6 +25,7 @@ import {
   bindingById,
   clamp,
   type BindingId,
+  type CoverColor,
   type PaperSize,
   type Sides,
 } from '../../config/pricing';
@@ -42,6 +45,7 @@ import {
   type PickupMethod,
   type PickupPackaging,
 } from '../../config/delivery';
+import { coverUnitPrice } from '../../config/cover';
 import { makeQuote, type Quote } from '../../lib/quote';
 import { formatDateLabel } from '../../lib/describe';
 import type { QuoteView } from '../types';
@@ -65,6 +69,10 @@ export interface InkOptions {
   packaging: PickupPackaging;
   /** 쪽수 직접 입력 체크 — 자동 판별값을 고칠 수 있습니다. */
   pagesManual: boolean;
+  /** 표지 따로 넣기 — none / 컬러 / 흑백 (본문과 같은 단가) */
+  cover: CoverColor;
+  /** 표지 쪽수 (표지 파일에서 자동으로 셉니다) */
+  coverPages: number;
 }
 
 export const DEFAULT_INK_OPTIONS: InkOptions = {
@@ -79,6 +87,8 @@ export const DEFAULT_INK_OPTIONS: InkOptions = {
   pickup: 'store',
   packaging: 'box',
   pagesManual: false,
+  cover: 'none',
+  coverPages: 1,
 };
 
 export interface InkQuote {
@@ -106,11 +116,25 @@ export function calculateInkQuote(options: InkOptions, now: Date = new Date()): 
   const colorCost = colorUnit * counts.color * copies;
   const monoCost = monoUnit * counts.mono * copies;
   const printCost = colorCost + monoCost;
+  const hasCover = options.cover !== 'none';
+  const coverPages = hasCover ? clamp(options.coverPages, 1, 20) : 0;
+  const coverUnit = options.cover === 'none' ? 0 : coverUnitPrice('ink', options.cover, options.sides);
+  const coverCost = coverUnit * coverPages * copies;
+  const coverLine = hasCover
+    ? [
+        {
+          label: `표지 · ${COVER_COLOR_LABEL[options.cover]}`,
+          detail: `${SIDES_LABEL[options.sides]} ${coverUnit.toLocaleString('ko-KR')}원/쪽 × ${coverPages}쪽 × ${copies}부 · 본문과 같은 단가`,
+          amount: coverCost,
+          testId: 'cover-cost',
+        },
+      ]
+    : [];
   const binding = bindingById(options.binding);
   const bindingCost = binding.price * copies;
   const fees = shippingFeesFor('ink', options.pickup, options.packaging);
   const due = dueShipDate(now, 'normal');
-  const total = printCost + bindingCost + fees.total;
+  const total = printCost + coverCost + bindingCost + fees.total;
   const speed = deliverySpeedOption('normal');
   const packaging = pickupPackagingOption(options.packaging);
   const isStore = options.pickup === 'store';
@@ -128,6 +152,9 @@ export function calculateInkQuote(options: InkOptions, now: Date = new Date()): 
     monoPages: mixed ? counts.mono : 0,
     copies,
     binding,
+    coverColor: options.cover,
+    coverPages,
+    coverCost,
     unitPrice: mixed ? 0 : options.color === 'color' ? colorUnit : monoUnit,
     printCost,
     bindingCost,
@@ -167,6 +194,7 @@ export function calculateInkQuote(options: InkOptions, now: Date = new Date()): 
             amount: monoCost,
             testId: 'ink-mono-cost',
           },
+          ...coverLine,
           bindingQuoteLine(binding, copies, 'A4 흑백 제본과 같은 금액'),
         ]
       : [
@@ -178,6 +206,7 @@ export function calculateInkQuote(options: InkOptions, now: Date = new Date()): 
             amount: printCost,
             testId: 'print-cost',
           },
+          ...coverLine,
           bindingQuoteLine(binding, copies, 'A4 흑백 제본과 같은 금액'),
         ],
     total,
@@ -185,6 +214,7 @@ export function calculateInkQuote(options: InkOptions, now: Date = new Date()): 
       { label: '규격 · 잉크', value: `${options.size} · 안료 잉크 · ${colorLabel}` },
       { label: '색상 메뉴', value: mixed ? `혼합 (${countLine})` : colorLabel },
       { label: '인쇄', value: `${SIDES_LABEL[options.sides]} · ${countLine} × ${copies}부` },
+      ...(hasCover ? [{ label: '표지', value: `${COVER_COLOR_LABEL[options.cover]} · 별도 파일 ${coverPages}쪽` }] : []),
       { label: '제본', value: bindingLine },
       ...(isStore ? [{ label: '포장재', value: packaging.label }] : []),
       { label: '출고', value: `${speed.emoji} ${speed.short} · 마감 ${formatDateLabel(isoDate(due))}` },

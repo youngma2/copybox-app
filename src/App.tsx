@@ -263,9 +263,7 @@ export default function App() {
       customerRequest: values.notes,
       pickup: draft.quote.pickup,
       address: values.address,
-      file: draft.file
-        ? { name: draft.file.name, size: draft.file.size, pages: draft.file.pages, raw: draft.file.raw }
-        : null,
+      files: draft.files,
       paymentMethod: values.paymentMethod,
       fileRetentionConsent: values.retainConsent,
       // 주문서의 성함·연락처가 바뀌어 다른 손님으로 접수되면 지난 시안 연결은 하지 않습니다.

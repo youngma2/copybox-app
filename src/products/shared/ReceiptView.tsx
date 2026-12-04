@@ -1,5 +1,5 @@
 import { won } from '../../lib/format';
-import { BINDING_OPTIONS, COLOR_LABEL, SIDES_LABEL } from '../../config/pricing';
+import { BINDING_OPTIONS, COLOR_LABEL, COVER_COLOR_LABEL, LEGACY_BINDING_OPTIONS, SIDES_LABEL } from '../../config/pricing';
 import { CARD_PROOF, CARD_PROOF_STATUS_LABEL, cardPrintOption, cardSheetLabel, cardSizeOption, type CardInfo } from '../../config/business-card';
 import { PICKUP_LABEL, deliverySpeedOption } from '../../config/delivery';
 import { ORDER_STATUS_LABEL, PAYMENT_METHOD_LABEL, PAYMENT_STATUS_LABEL } from '../../config/status';
@@ -38,7 +38,7 @@ export default function ReceiptView({
   onReset: () => void;
   onViewHistory: () => void;
 }) {
-  const binding = BINDING_OPTIONS.find((option) => option.id === record.binding) ?? BINDING_OPTIONS[0];
+  const binding = [...BINDING_OPTIONS, ...LEGACY_BINDING_OPTIONS].find((option) => option.id === record.binding) ?? BINDING_OPTIONS[0];
   const isCard = record.product === 'card';
   const isInk = record.product === 'ink';
   const isEco = record.product === 'eco' || record.deliverySpeed === 'eco';
@@ -193,6 +193,14 @@ export default function ReceiptView({
                 </span>
                 <span className="num font-semibold text-ink-800">{won(record.printCost)}</span>
               </div>
+              {record.coverCost > 0 && (
+                <div className="flex justify-between gap-3">
+                  <span>
+                    {COVER_COLOR_LABEL[record.coverColor]} {record.coverPages}쪽 × {record.copies}부
+                  </span>
+                  <span className="num font-semibold text-ink-800">{won(record.coverCost)}</span>
+                </div>
+              )}
               {!isCard && binding.price > 0 && (
                 <div className="flex justify-between gap-3">
                   <span>

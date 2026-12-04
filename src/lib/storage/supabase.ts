@@ -32,6 +32,7 @@ import {
   type Customer,
   type Order,
   type OrderFile,
+  type OrderFileRole,
   type OrderMessage,
   type PickupPhoto,
   type Review,
@@ -202,6 +203,8 @@ interface OrderFileRow {
   file_size: number | null;
   page_count: number | null;
   storage_path: string | null;
+  role?: string | null;
+  sort_order?: number | null;
   retain?: boolean | null;
   created_at: string;
 }
@@ -241,6 +244,9 @@ interface OrderRow {
   proof_confirmed_version: number | null;
   page_unit_price: number;
   binding_unit_price: number;
+  cover_color?: string | null;
+  cover_pages?: number | null;
+  cover_cost?: number | null;
   print_cost: number | null;
   discount_amount: number | null;
   shipping_fee: number | null;
@@ -335,6 +341,8 @@ function mapFile(row: OrderFileRow): OrderFile {
     fileSize: row.file_size,
     pageCount: row.page_count,
     storagePath: row.storage_path,
+    role: row.role === 'cover' ? 'cover' : 'body',
+    sortOrder: Number(row.sort_order ?? 1),
     retain: Boolean(row.retain),
     createdAt: row.created_at,
   };
@@ -383,6 +391,9 @@ function mapOrder(row: OrderRow): Order {
     proofConfirmedVersion: row.proof_confirmed_version,
     pageUnitPrice: row.page_unit_price,
     bindingUnitPrice: row.binding_unit_price,
+    coverColor: row.cover_color === 'color' || row.cover_color === 'mono' ? row.cover_color : 'none',
+    coverPages: Number(row.cover_pages ?? 0),
+    coverCost: Number(row.cover_cost ?? 0),
     printCost: row.print_cost ?? row.page_unit_price * row.pages * row.copies,
     discount: row.discount_amount ?? 0,
     shippingFee: row.shipping_fee ?? 0,
@@ -543,16 +554,25 @@ function putWithProgress(url: string, file: File, onProgress?: (ratio: number) =
 /** 주문 파일 업로드 — 서명 URL 받기 → R2 에 올리기 → Worker 가 크기 확인 후 주문자·주문에 연결해 기록 */
 async function uploadOrderFile(
   orderId: string,
-  file: { raw: File; name: string; pages: number | null },
+  file: { raw: File; name: string; pages: number | null; role: OrderFileRole; sortOrder: number },
   onProgress?: (ratio: number) => void,
 ): Promise<OrderFileRow> {
   const { uploadUrl, key } = await filesApi<{ uploadUrl: string; key: string }>('/upload-url', {
     orderId,
     fileName: file.name,
     size: file.raw.size,
+    role: file.role,
+    sortOrder: file.sortOrder,
   });
   await putWithProgress(uploadUrl, file.raw, onProgress);
-  const row = await filesApi<OrderFileRow | null>('/complete', { orderId, key, fileName: file.name, pages: file.pages });
+  const row = await filesApi<OrderFileRow | null>('/complete', {
+    orderId,
+    key,
+    fileName: file.name,
+    pages: file.pages,
+    role: file.role,
+    sortOrder: file.sortOrder,
+  });
   if (!row) throw new StoreError('파일 기록을 저장하지 못했습니다.');
   return row;
 }
@@ -703,6 +723,9 @@ const supabaseStore: CopyboxStore = {
         proof_status: quote.product === 'card' ? 'not_requested' : 'confirmed',
         page_unit_price: quote.unitPrice,
         binding_unit_price: quote.binding.price,
+        cover_color: quote.coverColor,
+        cover_pages: quote.coverPages,
+        cover_cost: quote.coverCost,
         print_cost: quote.printCost,
         discount_amount: quote.discount,
         shipping_fee: quote.shippingFee,
@@ -723,37 +746,53 @@ const supabaseStore: CopyboxStore = {
     const row = orderRows[0];
     if (!row) throw new StoreError('주문을 저장하지 못했습니다.');
 
-    let files: OrderFile[] = [];
-    let uploadWarning: string | undefined;
-    if (input.file?.raw && filesEnabled) {
-      // 주문을 먼저 저장해야 파일이 그 주문·주문자 경로에 연결됩니다.
-      try {
-        const fileRow = await uploadOrderFile(
-          row.id,
-          { raw: input.file.raw, name: input.file.name, pages: input.file.pages },
-          input.onUploadProgress,
-        );
-        files = [mapFile(fileRow)];
-      } catch (error) {
-        uploadWarning = `주문(${orderNumber})은 접수됐지만 파일을 올리지 못했어요. 주문 이력에서 다시 올리거나 매장으로 보내 주세요. (${
-          error instanceof Error ? error.message : '알 수 없는 오류'
-        })`;
+    // 본문 1, 2, 3… · 표지 1, 2… 순서를 붙여 그 주문 폴더에 올립니다.
+    const counter = { body: 0, cover: 0 };
+    const planned = input.files.map((file) => {
+      counter[file.role] += 1;
+      return { ...file, sortOrder: counter[file.role] };
+    });
+    const files: OrderFile[] = [];
+    const failed: string[] = [];
+    const totalBytes = planned.reduce((sum, file) => sum + (file.raw?.size ?? 0), 0) || 1;
+    let doneBytes = 0;
+    for (const file of planned) {
+      if (file.raw && filesEnabled) {
+        // 주문을 먼저 저장해야 파일이 그 주문·주문자 경로에 연결됩니다.
+        try {
+          const size = file.raw.size;
+          const fileRow = await uploadOrderFile(
+            row.id,
+            { raw: file.raw, name: file.name, pages: file.pages, role: file.role, sortOrder: file.sortOrder },
+            (ratio) => input.onUploadProgress?.((doneBytes + ratio * size) / totalBytes),
+          );
+          files.push(mapFile(fileRow));
+        } catch (error) {
+          failed.push(`${file.name} (${error instanceof Error ? error.message : '알 수 없는 오류'})`);
+        } finally {
+          doneBytes += file.raw.size;
+        }
+      } else {
+        // 파일 Worker 연결 전 — 이름·크기·페이지 수·순서만 기록합니다(원본은 보관하지 않음).
+        const fileRows = await rest<OrderFileRow[]>('order_files', {
+          method: 'POST',
+          body: JSON.stringify({
+            order_id: row.id,
+            customer_id: input.customerId,
+            file_name: file.name,
+            file_size: file.size,
+            page_count: file.pages,
+            role: file.role,
+            sort_order: file.sortOrder,
+            storage_path: null,
+          }),
+        });
+        files.push(...fileRows.map(mapFile));
       }
-    } else if (input.file) {
-      // 파일 Worker 연결 전 — 이름·크기·페이지 수만 기록합니다(원본은 보관하지 않음).
-      const fileRows = await rest<OrderFileRow[]>('order_files', {
-        method: 'POST',
-        body: JSON.stringify({
-          order_id: row.id,
-          customer_id: input.customerId,
-          file_name: input.file.name,
-          file_size: input.file.size,
-          page_count: input.file.pages,
-          storage_path: null,
-        }),
-      });
-      files = fileRows.map(mapFile);
     }
+    const uploadWarning = failed.length
+      ? `주문(${orderNumber})은 접수됐지만 파일 ${failed.length}개를 올리지 못했어요. 이 파일만 매장으로 다시 보내 주세요: ${failed.join(', ')}`
+      : undefined;
 
     if (quote.product === 'card') {
       // ⑦ 주문 메모·명함 정보를 시안 타임라인의 첫 기록으로 남깁니다.

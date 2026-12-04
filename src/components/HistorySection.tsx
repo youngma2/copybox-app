@@ -1,3 +1,4 @@
+import { orderFileLabel, sortOrderFiles } from '../lib/order-files';
 import FileLink from './FileLink';
 import { useState } from 'react';
 import { won } from '../lib/format';
@@ -274,7 +275,13 @@ export default function HistorySection({
                           <dt className="font-semibold text-ink-400">첨부파일 · 파기 예정</dt>
                           <dd data-testid="history-order-file" className="mt-0.5 break-words leading-relaxed text-ink-800">
                             {order.files.length > 0 ? (
-                              order.files.map((file) => <FileLink key={file.id} file={file} />)
+                              sortOrderFiles(order.files).map((file) => (
+                                <FileLink
+                                  key={file.id}
+                                  file={file}
+                                  label={order.files.length > 1 || file.role === 'cover' ? orderFileLabel(file, order.files.filter((row) => row.role === 'cover').length) : undefined}
+                                />
+                              ))
                             ) : (
                               '첨부 없음'
                             )}

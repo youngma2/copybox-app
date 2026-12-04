@@ -73,7 +73,7 @@ export default function InkPriceSection() {
           <span>· A4 한 가지 규격</span>
           <span>· 안료 잉크</span>
           <span>· 흑백 양면 35원</span>
-          <span>· 제본 스프링·와이어</span>
+          <span>· 제본 스프링</span>
         </div>
       </div>
 

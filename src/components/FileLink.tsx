@@ -10,8 +10,11 @@ import RetainToggle from './admin/RetainToggle';
 export default function FileLink({
   file,
   admin,
+  label,
 }: {
   file: OrderFile;
+  /** 묶는 순서 표시 — "본문 1" / "표지" */
+  label?: string;
   /** 사장님 화면 — 손님 보관 동의 여부와 [보관] 체크 */
   admin?: { consent: boolean; onChanged: () => void; onNotice: (message: string) => void };
 }) {
@@ -36,6 +39,7 @@ export default function FileLink({
     <span className="flex min-w-0 items-start gap-1.5">
       <IconFile className="mt-0.5 h-3.5 w-3.5 shrink-0 text-ink-400" />
       <span className="min-w-0 break-all">
+        {label && <span className="mr-1 rounded bg-ink-100 px-1 py-0.5 text-[9px] font-bold text-ink-600">{label}</span>}
         {file.fileName}
         {file.pageCount ? ` · ${file.pageCount}페이지` : ''}
         {stored && (

@@ -176,9 +176,17 @@ function orderPrefix(order: Pick<OrderRow, 'customer_id' | 'order_number'>): str
   return `orders/${order.customer_id}/${order.order_number}/`;
 }
 
+const fileRole = (role: unknown): 'body' | 'cover' => (role === 'cover' ? 'cover' : 'body');
+const fileSort = (value: unknown): number =>
+  typeof value === 'number' && Number.isFinite(value) ? Math.min(999, Math.max(1, Math.floor(value))) : 1;
+function filePrefix(role: unknown, sortOrder: unknown): string {
+  const seq = String(fileSort(sortOrder)).padStart(2, '0');
+  return fileRole(role) === 'cover' ? `cover-${seq}` : seq;
+}
+
 async function handleUploadUrl(request: Request, env: Env): Promise<Response> {
   const token = bearer(request);
-  const body = (await request.json()) as { orderId?: string; fileName?: string; size?: number };
+  const body = (await request.json()) as { orderId?: string; fileName?: string; size?: number; role?: string; sortOrder?: number };
   if (!body.orderId || !body.fileName || typeof body.size !== 'number') {
     throw new HttpError(400, '주문 번호·파일 이름·크기가 필요해요.');
   }
@@ -186,14 +194,22 @@ async function handleUploadUrl(request: Request, env: Env): Promise<Response> {
     throw new HttpError(400, '파일은 한 개당 200MB까지 올릴 수 있어요.');
   }
   const order = await ownOrder(env, token, body.orderId);
-  const key = `${orderPrefix(order)}${crypto.randomUUID().slice(0, 8)}-${safeName(body.fileName)}`;
+  // 이름 앞에 묶는 순서를 붙입니다 — 본문 01-, 02- … / 표지 cover-01- (앱 src/lib/order-files.ts 와 같은 규칙)
+  const key = `${orderPrefix(order)}${filePrefix(body.role, body.sortOrder)}-${crypto.randomUUID().slice(0, 8)}-${safeName(body.fileName)}`;
   const uploadUrl = await presign(env, key, 'PUT', UPLOAD_URL_SECONDS, { contentLength: body.size });
   return json(request, env, { uploadUrl, key, expiresIn: UPLOAD_URL_SECONDS });
 }
 
 async function handleComplete(request: Request, env: Env): Promise<Response> {
   const token = bearer(request);
-  const body = (await request.json()) as { orderId?: string; key?: string; fileName?: string; pages?: number | null };
+  const body = (await request.json()) as {
+    orderId?: string;
+    key?: string;
+    fileName?: string;
+    pages?: number | null;
+    role?: string;
+    sortOrder?: number;
+  };
   if (!body.orderId || !body.key || !body.fileName) throw new HttpError(400, '업로드 정보가 부족해요.');
   const order = await ownOrder(env, token, body.orderId);
   if (!body.key.startsWith(orderPrefix(order))) throw new HttpError(403, '이 주문의 파일 경로가 아니에요.');
@@ -214,6 +230,8 @@ async function handleComplete(request: Request, env: Env): Promise<Response> {
       file_name: body.fileName.slice(0, 255),
       file_size: head.size,
       page_count: body.pages && body.pages > 0 ? Math.floor(body.pages) : null,
+      role: fileRole(body.role),
+      sort_order: fileSort(body.sortOrder),
       storage_path: body.key,
     }),
   });
@@ -244,6 +262,8 @@ interface BackupRow {
   storage_path: string | null;
   created_at: string;
   retain: boolean;
+  role: string | null;
+  sort_order: number | null;
   orders: { order_number: string; pdf_purge_at: string | null; customers: { name: string } | null } | null;
 }
 
@@ -253,7 +273,7 @@ async function handleBackupFiles(request: Request, env: Env): Promise<Response> 
   if (!staff) throw new HttpError(403, '사장님 계정만 백업할 수 있어요.');
   const body = (await request.json()) as { from?: string; to?: string };
   const params = [
-    'select=id,file_name,file_size,storage_path,created_at,retain,orders(order_number,pdf_purge_at,customers(name))',
+    'select=id,file_name,file_size,storage_path,created_at,retain,role,sort_order,orders(order_number,pdf_purge_at,customers(name))',
     'storage_path=not.is.null',
     'order=created_at.asc',
     'limit=1000',
@@ -264,8 +284,9 @@ async function handleBackupFiles(request: Request, env: Env): Promise<Response> 
   const files = await Promise.all(
     rows.map(async (row) => {
       const orderNumber = row.orders?.order_number ?? 'unknown';
-      // 내려받을 때 이름: 주문번호_파일명 (폴더 대신 이름 앞에 주문번호를 붙여 정리됩니다)
-      const downloadName = `${orderNumber}_${row.file_name}`;
+      // 내려받을 때 이름: 주문번호_순서_파일명 (본문 01, 02… / 표지) — 받은 폴더에서 묶는 순서대로 정렬됩니다.
+      const seq = String(row.sort_order ?? 1).padStart(2, '0');
+      const downloadName = `${orderNumber}_${row.role === 'cover' ? `표지${seq}` : seq}_${row.file_name}`;
       return {
         id: row.id,
         orderNumber,

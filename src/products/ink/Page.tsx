@@ -3,7 +3,8 @@ import type { PickupMethod } from '../../config/delivery';
 import { won } from '../../lib/format';
 import { INK_PAGE_PRICE } from '../../config/inkjet';
 import { scanPdfColors } from '../../lib/pdf';
-import Uploader, { type UploadedFileMeta } from '../../components/Uploader';
+import FileListUploader, { summarizeFiles, sumPages, type ListedFile } from '../../components/FileListUploader';
+import CoverField from '../shared/CoverField';
 import StoreInfo from '../../components/StoreInfo';
 import FaqSection from '../../components/FaqSection';
 import { ReviewSummary } from '../../components/Reviews';
@@ -101,12 +102,16 @@ export default function InkProductPage({
   onSubmit,
 }: ProductPageProps) {
   const [options, setOptions] = useState<InkOptions>(() => readDraft('ink', DEFAULT_INK_OPTIONS));
-  const [file, setFile] = useState<UploadedFileMeta | null>(null);
+  const [bodyFiles, setBodyFiles] = useState<ListedFile[]>([]);
+  const [coverFiles, setCoverFiles] = useState<ListedFile[]>([]);
+  const file = useMemo(() => summarizeFiles(bodyFiles, coverFiles), [bodyFiles, coverFiles]);
+  const bodyCount = sumPages(bodyFiles);
   const [reorderSource, setReorderSource] = useState<string | null>(null);
   const [scan, setScan] = useState<InkScanState>({ status: 'idle', done: 0, total: 0 });
   const [scanToken, setScanToken] = useState(0);
-  const rawFile = useRef<File | null>(null);
   const scannedKey = useRef<string>('');
+  // 파일별 색 판별 결과 (같은 파일을 다시 검사하지 않도록)
+  const scanCache = useRef(new Map<string, { colorPages: number; monoPages: number; pages: number }>());
 
   const { record, view } = useMemo(() => calculateInkQuote(options), [options]);
 
@@ -114,46 +119,81 @@ export default function InkProductPage({
     writeDraft('ink', options);
   }, [options]);
 
-  // 혼합 — PDF 페이지별 컬러/흑백 자동 판별
+  // 본문 파일 페이지 합계 → 페이지 수 (직접 입력을 켜지 않았을 때)
   useEffect(() => {
-    if (options.color !== 'mixed' || !file || file.kind !== 'pdf' || !rawFile.current) {
+    if (bodyFiles.length === 0) return;
+    const { pages } = sumPages(bodyFiles);
+    setOptions((current) => (current.pagesManual || pages < 1 ? current : { ...current, pages }));
+  }, [bodyFiles]);
+
+  // 표지 파일 쪽수 → 표지 쪽수 (파일이 없거나 못 읽으면 1쪽)
+  useEffect(() => {
+    const { pages } = sumPages(coverFiles);
+    setOptions((current) => ({ ...current, coverPages: Math.max(1, pages) }));
+  }, [coverFiles]);
+
+  // 혼합 — 본문 PDF 파일들의 페이지별 컬러/흑백 자동 판별 (파일마다 검사해서 합산)
+  useEffect(() => {
+    if (options.color !== 'mixed' || bodyFiles.length === 0) {
       setScan({ status: 'idle', done: 0, total: 0 });
+      scannedKey.current = '';
       return;
     }
-    const key = `${file.name}:${file.size}:${scanToken}`;
+    const key = `${bodyFiles.map((item) => item.id).join(',')}:${scanToken}`;
     if (scannedKey.current === key) return;
     scannedKey.current = key;
+    if (scanToken > 0) scanCache.current.clear();
+    const unreadable = bodyFiles.filter((item) => item.kind !== 'pdf' || !item.raw);
     let alive = true;
-    setScan({ status: 'scanning', done: 0, total: file.pages ?? 0 });
-    scanPdfColors(rawFile.current, (progress) => {
+    const total = bodyFiles.reduce((sum, item) => sum + (item.pages ?? 0), 0);
+    setScan({ status: 'scanning', done: 0, total });
+    (async () => {
+      let color = 0;
+      let mono = 0;
+      let done = 0;
+      for (const item of bodyFiles) {
+        if (item.kind !== 'pdf' || !item.raw) continue;
+        let result = scanCache.current.get(item.id);
+        if (!result) {
+          const base = done;
+          const scanned = await scanPdfColors(item.raw, (progress) => {
+            if (alive) setScan((current) => ({ ...current, done: base + progress.done }));
+          });
+          result = { colorPages: scanned.colorPages, monoPages: scanned.monoPages, pages: scanned.pages };
+          scanCache.current.set(item.id, result);
+        }
+        if (!alive) return;
+        color += result.colorPages;
+        mono += result.monoPages;
+        done += result.pages;
+      }
       if (!alive) return;
-      setScan((current) => ({ ...current, done: progress.done, total: progress.total }));
-    })
-      .then((result) => {
-        if (!alive) return;
-        setScan({ status: 'done', done: result.pages, total: result.pages });
-        setOptions((current) => ({
-          ...current,
-          colorPages: result.colorPages,
-          monoPages: result.monoPages,
-          pages: result.pages,
-        }));
-      })
-      .catch((error: unknown) => {
-        if (!alive) return;
+      if (unreadable.length) {
         setScan({
           status: 'error',
-          done: 0,
-          total: 0,
-          message: `PDF 색을 자동으로 판별하지 못했어요. 컬러·흑백 쪽수를 직접 입력해 주세요. (${
-            error instanceof Error ? error.message : '알 수 없는 오류'
-          })`,
+          done,
+          total,
+          message: `PDF가 아닌 파일(${unreadable.map((item) => item.name).join(', ')})은 색을 판별하지 못했어요. 컬러·흑백 쪽수를 직접 입력해 주세요.`,
         });
+      } else {
+        setScan({ status: 'done', done, total: done });
+      }
+      setOptions((current) => ({ ...current, colorPages: color, monoPages: mono, pages: color + mono }));
+    })().catch((error: unknown) => {
+      if (!alive) return;
+      setScan({
+        status: 'error',
+        done: 0,
+        total: 0,
+        message: `PDF 색을 자동으로 판별하지 못했어요. 컬러·흑백 쪽수를 직접 입력해 주세요. (${
+          error instanceof Error ? error.message : '알 수 없는 오류'
+        })`,
       });
+    });
     return () => {
       alive = false;
     };
-  }, [file, options.color, scanToken]);
+  }, [bodyFiles, options.color, scanToken]);
 
   // 이력에서 '다시 주문'
   useEffect(() => {
@@ -172,8 +212,11 @@ export default function InkProductPage({
       pickup: order.pickup,
       packaging: order.packagingFee > 0 ? 'box' : 'none',
       pagesManual: true,
+      cover: order.coverColor,
+      coverPages: Math.max(1, order.coverPages),
     });
-    setFile(null);
+    setBodyFiles([]);
+    setCoverFiles([]);
     setReorderSource(order.orderNumber);
     onReorderConsumed();
     scrollTo('quote', 140);
@@ -198,14 +241,24 @@ export default function InkProductPage({
     }
     await onSubmit(values, {
       quote: record,
-      file: file ? { name: file.name, size: file.size, pages: file.pages, raw: file.raw } : null,
+      files: [
+        ...bodyFiles.map((item) => ({ name: item.name, size: item.size, pages: item.pages, raw: item.raw, role: 'body' as const })),
+        ...(options.cover === 'none' ? [] : coverFiles).map((item) => ({
+          name: item.name,
+          size: item.size,
+          pages: item.pages,
+          raw: item.raw,
+          role: 'cover' as const,
+        })),
+      ],
     });
   }
 
   function handleReset() {
     onClearReceipt();
-    setFile(null);
-    rawFile.current = null;
+    setBodyFiles([]);
+    setCoverFiles([]);
+    scanCache.current.clear();
     setOptions(DEFAULT_INK_OPTIONS);
     setReorderSource(null);
     setScan({ status: 'idle', done: 0, total: 0 });
@@ -239,25 +292,28 @@ export default function InkProductPage({
 
         <div className="mt-6 grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_356px]">
           <div className="min-w-0 space-y-4">
-            <Uploader
-              variant="print"
-              file={file}
-              pages={options.pages}
-              onRawFile={(next) => {
-                rawFile.current = next;
+            <FileListUploader
+              role="body"
+              title="인쇄할 파일 (본문)"
+              subtitle="여러 파일을 순서대로 한 권으로 묶어 드려요 · PDF는 페이지 수를 자동으로 세요"
+              emptyTitle="한 권으로 만들고 싶은 파일을 올려 주세요"
+              files={bodyFiles}
+              onChange={(next) => {
+                setBodyFiles(next);
+                if (next.length === 0) patch({ pages: 1, colorPages: 0, monoPages: 0, pagesManual: false });
               }}
-              onFileChange={(next) => {
-                setFile(next);
-                if (!next) {
-                  scannedKey.current = '';
-                  patch({ pages: 1, colorPages: 0, monoPages: 0 });
-                }
-              }}
-              onPagesChange={(pages) => patch({ pages })}
+            />
+            <CoverField
+              product="ink"
+              sides={options.sides}
+              cover={options.cover}
+              files={coverFiles}
+              onCoverChange={(cover) => patch({ cover })}
+              onFilesChange={setCoverFiles}
             />
             <InkOptionsPanel
               value={options}
-              pagesAuto={Boolean(file?.autoDetected)}
+              pagesAuto={bodyFiles.length > 0 && bodyCount.complete}
               fileName={file?.name ?? null}
               scan={scan}
               onRescan={() => setScanToken((token) => token + 1)}

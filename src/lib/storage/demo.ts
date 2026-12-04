@@ -28,6 +28,7 @@ import {
 import { BINDING_OPTIONS, isProductKind } from '../../config/pricing';
 import { offersFileRetention } from '../../config/files';
 import { reusableProof } from '../reorder';
+import { orderFilePrefix } from '../order-files';
 import type { Quote } from '../quote';
 import { calculatePrintQuote } from '../../products/print/quote';
 import { calculateCardQuote } from '../../products/card/quote';
@@ -41,6 +42,7 @@ import {
   type Customer,
   type Order,
   type OrderFile,
+  type OrderFileInput,
   type OrderMessage,
   type PickupPhoto,
   type Review,
@@ -172,6 +174,9 @@ function migrateOrder(raw: Partial<Order> & Record<string, unknown>): Order {
     proofConfirmedVersion: (raw.proofConfirmedVersion as number | null) ?? null,
     pageUnitPrice: Number(raw.pageUnitPrice ?? 0),
     bindingUnitPrice: Number(raw.bindingUnitPrice ?? bindingOption.price),
+    coverColor: (raw.coverColor as Order['coverColor']) ?? 'none',
+    coverPages: Number(raw.coverPages ?? 0),
+    coverCost: Number(raw.coverCost ?? 0),
     printCost,
     discount: Number(raw.discount ?? 0),
     shippingFee: Number(raw.shippingFee ?? 0),
@@ -194,7 +199,12 @@ function migrateOrder(raw: Partial<Order> & Record<string, unknown>): Order {
     fileRetentionConsent: Boolean(raw.fileRetentionConsent),
     reorderOf: (raw.reorderOf as string | null) ?? null,
     files: Array.isArray(raw.files)
-      ? (raw.files as OrderFile[]).map((file) => ({ ...file, retain: Boolean(file.retain) }))
+      ? (raw.files as OrderFile[]).map((file, index) => ({
+          ...file,
+          retain: Boolean(file.retain),
+          role: file.role === 'cover' ? 'cover' : 'body',
+          sortOrder: Number(file.sortOrder ?? index + 1),
+        }))
       : [],
     pickupPhotos: Array.isArray(raw.pickupPhotos) ? (raw.pickupPhotos as PickupPhoto[]) : [],
   };
@@ -257,6 +267,28 @@ function findCustomerInDb(db: DemoDb, input: { name: string; phone: string }): C
   );
 }
 
+/** 주문서 파일 목록 → 주문 파일 기록 (본문 1, 2, 3… · 표지 1, 2… 순서) */
+function orderFileRecords(files: OrderFileInput[], customerId: string, createdAt: string): OrderFile[] {
+  const counter = { body: 0, cover: 0 };
+  return files.map((file) => {
+    counter[file.role] += 1;
+    const sortOrder = counter[file.role];
+    return {
+      id: uid(),
+      orderId: '',
+      customerId,
+      fileName: file.name,
+      fileSize: file.size,
+      pageCount: file.pages,
+      storagePath: `demo/${customerId}/${orderFilePrefix(file.role, sortOrder)}-${orderStorageName(file.name)}`,
+      role: file.role,
+      sortOrder,
+      retain: false,
+      createdAt,
+    };
+  });
+}
+
 function orderStorageName(name: string): string {
   const safe = name.replace(/[^\w.\-가-힣]/g, '_').slice(-80);
   return `${Date.now()}-${safe}`;
@@ -296,6 +328,9 @@ function buildOrder(
     proofConfirmedVersion: null,
     pageUnitPrice: quote.unitPrice,
     bindingUnitPrice: quote.binding.price,
+    coverColor: quote.coverColor,
+    coverPages: quote.coverPages,
+    coverCost: quote.coverCost,
     printCost: quote.printCost,
     discount: quote.discount,
     shippingFee: quote.shippingFee,
@@ -320,21 +355,7 @@ function buildOrder(
     })(),
     createdAt,
     updatedAt: createdAt,
-    files: input.file
-      ? [
-          {
-            id: uid(),
-            orderId: '',
-            customerId: customer.id,
-            fileName: input.file.name,
-            fileSize: input.file.size,
-            pageCount: input.file.pages,
-            storagePath: `demo/${customer.id}/${orderStorageName(input.file.name)}`,
-            retain: false,
-            createdAt,
-          },
-        ]
-      : [],
+    files: orderFileRecords(input.files, customer.id, createdAt),
     pickupPhotos: [],
   };
   order.files = order.files.map((file) => ({ ...file, orderId: order.id }));
@@ -519,6 +540,8 @@ function seedQuote(input: SeedQuoteInput, at: Date): Quote {
       packaging: input.packaging,
       speed: input.deliverySpeed,
       pagesManual: true,
+      cover: 'none',
+      coverPages: 1,
     },
     at,
   ).record;
@@ -1121,7 +1144,7 @@ const demoStore: CopyboxStore = {
         name: '이서연',
         phone: '01034567890',
         provider: 'google',
-        request: '와이어 제본으로 3부, 급하지 않습니다',
+        request: '스프링 제본으로 3부, 급하지 않습니다',
         createdAt: daysAgo(6, 15, 5),
         status: 'shipped',
         payment: 'confirmed',
@@ -1132,7 +1155,7 @@ const demoStore: CopyboxStore = {
           sides: 'double',
           pages: 62,
           copies: 3,
-          binding: 'wire',
+          binding: 'coil',
           packaging: 'none',
           cardPaper: 'snow250',
           cardPrint: 'single4',
@@ -1227,7 +1250,7 @@ const demoStore: CopyboxStore = {
           customerRequest: seed.request,
           pickup: seed.quoteInput.pickup,
           address: seed.address ?? '',
-          file: seed.file,
+          files: seed.file ? [{ ...seed.file, role: 'body' }] : [],
           paymentMethod: 'bank_transfer',
         },
         createdAt,

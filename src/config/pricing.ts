@@ -9,10 +9,10 @@
  *   컬러 출력은 별도 상품인 `잉크 방식`(config/inkjet.ts)이 맡습니다.
  * - 여유 제작 특가: A4 흑백 화면 안의 출고 옵션입니다(독립 탭 없음).
  *   출력비+제본비에서 10% 할인하고 배송비는 그대로 둡니다.
- * - 제본: 없음(0원) / 스프링(1,500원~) / 와이어(1,500원~)
- *   스프링·와이어의 사이즈별 금액은 추후 확정하며, 견적에는 최소 금액(1,500원)을 적용합니다.
+ * - 제본: 없음(0원) / 스프링(1,500원~) — 와이어·무선 제본은 하지 않습니다(예전 와이어 주문은 기록만 남음)
+ *   스프링의 사이즈별 금액은 추후 확정하며, 견적에는 최소 금액(1,500원)을 적용합니다.
  *
- * ⚠ 금액을 바꾸면 supabase/schema_batch5.sql 의 copybox_validate_new_order() 숫자도 같이 고쳐야 합니다
+ * ⚠ 금액을 바꾸면 supabase/schema_batch7.sql 의 copybox_validate_new_order() 숫자도 같이 고쳐야 합니다
  *   (DB가 새 주문 금액을 다시 계산해 검증하므로, 둘이 다르면 주문이 거절됩니다).
  */
 
@@ -45,11 +45,15 @@ export interface BindingOption {
 export const BINDING_OPTIONS: BindingOption[] = [
   { id: 'none', label: '제본 없음', price: 0, startingAt: false, note: '낱장으로 출력 · 추가 비용 없음' },
   { id: 'coil', label: '스프링', price: 1500, startingAt: true, note: '사이즈별 금액 추후 확정' },
-  { id: 'wire', label: '와이어', price: 1500, startingAt: true, note: '사이즈별 금액 추후 확정' },
+];
+
+/** 예전 주문 기록에만 남아 있는 제본 (새 주문에서는 고를 수 없음 — 2026-12-04 스프링만 하기로) */
+export const LEGACY_BINDING_OPTIONS: BindingOption[] = [
+  { id: 'wire', label: '와이어', price: 1500, startingAt: true, note: '지금은 받지 않는 제본' },
 ];
 
 export const BINDING_NOTE =
-  '스프링·와이어는 1,500원부터 시작하며, 사이즈별 금액은 추후 확정해 안내드립니다. 견적서에는 최소 금액(1,500원)이 적용됩니다.';
+  '스프링 제본은 1,500원부터 시작하며, 사이즈별 금액은 추후 확정해 안내드립니다. 견적서에는 최소 금액(1,500원)이 적용됩니다.';
 
 export const PAPER_NOTE: Record<PaperSize, string> = {
   A4: '가장 일반적인 문서 크기 · A4 한 가지 규격',
@@ -63,7 +67,7 @@ export function isProductKind(value: unknown): value is ProductKind {
 }
 
 export function bindingById(id: BindingId): BindingOption {
-  return BINDING_OPTIONS.find((option) => option.id === id) ?? BINDING_OPTIONS[0];
+  return [...BINDING_OPTIONS, ...LEGACY_BINDING_OPTIONS].find((option) => option.id === id) ?? BINDING_OPTIONS[0];
 }
 
 export function clamp(value: number, min: number, max: number): number {
@@ -75,3 +79,26 @@ export function clamp(value: number, min: number, max: number): number {
 export function a4MonoUnitPrice(sides: Sides): number {
   return A4_MONO_PRICE[sides];
 }
+
+/* ------------------------------------------------------------------ */
+/* 표지 (본문과 따로 올리는 표지 파일)                                    */
+/* ------------------------------------------------------------------ */
+
+/** 표지 색 — none(표지 따로 안 넣음) / 컬러 / 흑백 */
+export type CoverColor = 'none' | 'color' | 'mono';
+
+export const COVER_COLOR_LABEL: Record<CoverColor, string> = { none: '표지 없음', color: '컬러 표지', mono: '흑백 표지' };
+
+/**
+ * 표지 단가 — 본문과 같은 장당 단가로 표지 쪽수만큼 받습니다 (2026-12-04 사장님 결정).
+ *   · 흑백 표지: 그 상품의 흑백 단가 (A4 출력 단면 50 · 양면 40 / 잉크 단면 40 · 양면 35)
+ *   · 컬러 표지: 잉크 컬러 단가 (단면 100 · 양면 90) — A4 출력은 흑백 전용이라 컬러 표지는 잉크로 출력합니다.
+ *   · 종이: 지금은 본문과 같은 A4 용지(추가금 0원). 나중에 표지 용지를 고르게 되면
+ *     COVER_PAPER_SURCHARGE 에 표지 1쪽당 추가금을 넣으세요.
+ *
+ * ⚠ 바꾸면 supabase/schema_batch7.sql 의 copybox_validate_new_order() 숫자도 같이 고쳐야 합니다.
+ */
+export const COVER_PAPER_SURCHARGE = 0;
+
+/** 한 주문에 올릴 수 있는 파일 수 (본문 + 표지) */
+export const MAX_ORDER_FILES = 30;

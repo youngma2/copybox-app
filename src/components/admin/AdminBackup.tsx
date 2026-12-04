@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { fileSize, isoDate, won } from '../../lib/format';
 import { describeOrderOptions, formatDateLabel } from '../../lib/describe';
 import { formatOrderDate } from '../../lib/order';
+import { orderFileLabel, sortOrderFiles } from '../../lib/order-files';
 import { ORDER_STATUS_LABEL, PAYMENT_STATUS_LABEL } from '../../config/status';
 import { PICKUP_LABEL } from '../../config/delivery';
 import { store, type BackupFile, type CardProofLog, type Customer, type OrderWithCustomer, type Review, type StatusHistory } from '../../lib/storage';
@@ -37,7 +38,7 @@ function csvCell(value: unknown): string {
 function ordersCsv(orders: OrderWithCustomer[]): string {
   const header = [
     '주문번호', '접수일시', '상태', '결제', '상품·옵션', '수령', '주소', '요청사항',
-    '손님', '연락처', '이메일', '인쇄비', '제본비', '할인', '택배비', '포장비', '총액', '매출 반영 금액', '첨부파일', '파일 파기 예정', '파일 보관 동의', '보관(파기 예외) 파일',
+    '손님', '연락처', '이메일', '인쇄비', '표지', '제본비', '할인', '택배비', '포장비', '총액', '매출 반영 금액', '첨부파일', '파일 파기 예정', '파일 보관 동의', '보관(파기 예외) 파일',
   ];
   const rows = orders.map((order) => [
     order.orderNumber,
@@ -52,13 +53,16 @@ function ordersCsv(orders: OrderWithCustomer[]): string {
     order.customer?.phone ?? '',
     order.customer?.email ?? '',
     order.printCost,
+    order.coverCost,
     order.bindingUnitPrice * order.copies,
     order.discount,
     order.shippingFee,
     order.packagingFee,
     order.totalPrice,
     order.status === 'canceled' ? 0 : order.totalPrice,
-    order.files.map((file) => file.fileName).join(' / '),
+    sortOrderFiles(order.files)
+      .map((file) => `${orderFileLabel(file, order.files.filter((row) => row.role === 'cover').length)}: ${file.fileName}`)
+      .join(' / '),
     order.pdfPurgeAt ? formatDateLabel(order.pdfPurgeAt) : '',
     order.fileRetentionConsent ? '동의' : '',
     order.files.filter((file) => file.retain).map((file) => file.fileName).join(' / '),

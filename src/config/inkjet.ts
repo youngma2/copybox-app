@@ -14,7 +14,7 @@
  *     출력(단면 50원·양면 40원)보다 조금 낮은 단면 40원·양면 35원으로 임시 적용했습니다.
  *   · 이 값은 임시 단가입니다. 기종(L6460·L6490·GX2090·GX6090)을 정한 뒤 이 파일에서 조정하세요.
  *
- * ⚠ 금액을 바꾸면 supabase/schema_batch5.sql 의 copybox_validate_new_order() 숫자도 같이 고쳐야 합니다
+ * ⚠ 금액을 바꾸면 supabase/schema_batch7.sql 의 copybox_validate_new_order() 숫자도 같이 고쳐야 합니다
  *   (DB가 새 주문 금액을 다시 계산해 검증하므로, 둘이 다르면 주문이 거절됩니다).
  */
 
@@ -53,8 +53,8 @@ export const INK_MIXED_AGREEMENT =
 export const INK_MIXED_NOTICE =
   '자동 판별은 페이지를 낮은 해상도로 훑어 옅은 색까지 살피되, 미세한 색 오차는 보정합니다. 판별 결과가 실제와 다르면 컬러·흑백 쪽수를 직접 고쳐 주세요. 접수 후에는 판별된 쪽수 기준으로 인쇄·정산됩니다.';
 
-/** 잉크 방식 제본비 — A4 흑백 제본비(스프링·와이어 1,500원~)와 같은 금액을 씁니다. */
-export const INK_BINDING_NOTE = '제본비는 A4 흑백 제본과 같은 금액(스프링·와이어 1,500원~)을 적용합니다.';
+/** 잉크 방식 제본비 — A4 흑백 제본비(스프링 1,500원~)와 같은 금액을 씁니다. */
+export const INK_BINDING_NOTE = '제본비는 A4 흑백 제본과 같은 금액(스프링 1,500원~)을 적용합니다.';
 
 /** 단가를 정한 근거 — 단가표 아래에 그대로 보여 줍니다. */
 export const INK_PRICE_BASIS = [
