@@ -27,7 +27,7 @@ export default function SummaryPanel({
 
   return (
     <aside className="lg:sticky lg:top-24" aria-label="예상 견적 요약">
-      <div className="card overflow-hidden">
+      <div className="overflow-hidden rounded-3xl bg-white shadow-lift">
         <div className="flex items-start justify-between gap-3 bg-ink-900 px-5 py-4 text-white">
           <div>
             <p className="text-[11px] font-medium text-white/50">예상 견적 · {view.productName}</p>
@@ -92,7 +92,7 @@ export default function SummaryPanel({
                         data-testid={`summary-pickup-${method}`}
                         onClick={() => onChangePickup(method)}
                         className={`rounded-lg px-2 py-1 text-[10px] font-bold transition ${
-                          selected ? 'bg-brand-600 text-white' : 'bg-ink-50 text-ink-600 hover:bg-ink-100'
+                          selected ? 'bg-brand-600 text-white' : 'bg-paper text-ink-600 hover:bg-brand-50'
                         }`}
                       >
                         {method === 'store' ? '방문 수령' : '택배'}
@@ -143,7 +143,7 @@ export default function SummaryPanel({
               <p
                 data-testid="total-amount"
                 data-total={view.total}
-                className="num shrink-0 text-[28px] font-extrabold leading-none tracking-tight text-ink-900"
+                className="num shrink-0 text-[32px] font-black leading-none tracking-[-0.03em] text-ink-900"
               >
                 {won(view.total)}
               </p>
@@ -159,7 +159,7 @@ export default function SummaryPanel({
             </p>
           </div>
 
-          <button type="button" data-testid="goto-order" onClick={onOrder} className="btn-primary mt-4 w-full">
+          <button type="button" data-testid="goto-order" onClick={onOrder} className="btn-sun mt-4 w-full !py-4 !text-base">
             이 견적으로 주문 접수
             <IconArrowRight className="h-4 w-4" />
           </button>

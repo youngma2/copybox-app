@@ -42,7 +42,7 @@ export default function Header({ view, onNavigate, user, onLoginClick, onLogout 
         </div>
       </div>
 
-      <header className="sticky top-0 z-40 border-b border-ink-100 bg-paper/90 backdrop-blur-md">
+      <header className="sticky top-0 z-40 border-b border-ink-100 bg-white/95 backdrop-blur-md">
         <div className="container-page">
           <div className="flex h-16 items-center justify-between gap-2">
             <button
@@ -51,7 +51,7 @@ export default function Header({ view, onNavigate, user, onLoginClick, onLogout 
               className="flex shrink-0 items-center gap-2.5 text-left"
               aria-label="카피박스 홈"
             >
-              <span className="grid h-9 w-9 place-items-center rounded-xl bg-brand-600 text-white shadow-lift">
+              <span className="grid h-9 w-9 place-items-center rounded-[11px] bg-brand-600 text-white">
                 <svg viewBox="0 0 24 24" className="h-[18px] w-[18px]" fill="none" aria-hidden="true">
                   <path d="M7 3.5h7L18.5 8v12.5h-11z" fill="currentColor" opacity="0.95" />
                   <path d="M14 3.5V8h4.5" fill="none" stroke="#1E4FD8" strokeWidth="1.4" />
@@ -59,12 +59,12 @@ export default function Header({ view, onNavigate, user, onLoginClick, onLogout 
                 </svg>
               </span>
               <span className="leading-none">
-                <span className="block text-[17px] font-extrabold tracking-tight text-ink-900">카피박스</span>
+                <span className="block text-[18px] font-black tracking-tight text-ink-900">카피박스</span>
                 <span className="mt-1 block text-[10px] font-semibold tracking-[0.22em] text-ink-400">COPYBOX</span>
               </span>
             </button>
 
-            <nav className="hidden items-center gap-1 md:flex" aria-label="주요 메뉴">
+            <nav className="hidden items-center gap-1 rounded-2xl bg-paper p-1 md:flex" aria-label="주요 메뉴">
               {TABS.map((tab) => {
                 const active = tab.id === view;
                 return (
@@ -74,8 +74,8 @@ export default function Header({ view, onNavigate, user, onLoginClick, onLogout 
                     data-testid={`tab-${tab.testId}`}
                     aria-current={active ? 'page' : undefined}
                     onClick={() => onNavigate(tab.id)}
-                    className={`rounded-lg px-3 py-2 text-sm font-semibold transition ${
-                      active ? 'bg-white text-brand-700 shadow-card' : 'text-ink-600 hover:bg-ink-50 hover:text-ink-900'
+                    className={`rounded-xl px-3 py-2 text-sm font-semibold transition lg:px-3.5 ${
+                      active ? 'bg-brand-600 font-bold text-white' : 'text-ink-600 hover:bg-white hover:text-ink-900'
                     }`}
                   >
                     {tab.label}
@@ -123,9 +123,9 @@ export default function Header({ view, onNavigate, user, onLoginClick, onLogout 
                   type="button"
                   data-testid="login-open"
                   onClick={onLoginClick}
-                  className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-ink-200 bg-white px-2.5 py-2 text-[12px] font-semibold text-ink-800 transition hover:border-ink-400 hover:bg-ink-50 sm:px-3 sm:text-[13px]"
+                  className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-brand-50 px-2.5 py-2 text-[12px] font-bold text-brand-700 transition hover:bg-brand-100 sm:px-3 sm:text-[13px]"
                 >
-                  <IconUser className="h-4 w-4 shrink-0 text-ink-600" />
+                  <IconUser className="h-4 w-4 shrink-0 text-brand-600" />
                   간편 로그인
                 </button>
               )}
@@ -133,14 +133,14 @@ export default function Header({ view, onNavigate, user, onLoginClick, onLogout 
               <button
                 type="button"
                 onClick={() => onNavigate(productTab)}
-                className="btn-primary hidden !rounded-xl !px-4 !py-2 !text-[13px] sm:inline-flex"
+                className="btn-sun hidden !rounded-xl !px-4 !py-2 !text-[13px] sm:inline-flex"
               >
                 견적 내기
               </button>
             </div>
           </div>
 
-          <nav className="flex items-center gap-1 overflow-x-auto pb-2 md:hidden" aria-label="모바일 메뉴">
+          <nav className="flex items-center gap-1.5 overflow-x-auto pb-2.5 md:hidden" aria-label="모바일 메뉴">
             {TABS.map((tab) => {
               const active = tab.id === view;
               return (
@@ -150,8 +150,8 @@ export default function Header({ view, onNavigate, user, onLoginClick, onLogout 
                   data-testid={`mtab-${tab.testId}`}
                   aria-current={active ? 'page' : undefined}
                   onClick={() => onNavigate(tab.id)}
-                  className={`min-w-0 flex-1 whitespace-nowrap rounded-lg px-1 py-2 text-center text-[12px] font-semibold transition ${
-                    active ? 'bg-white text-brand-700 shadow-card' : 'text-ink-600 hover:bg-ink-50'
+                  className={`min-w-0 flex-1 whitespace-nowrap rounded-full px-1 py-2 text-center text-[12px] font-semibold transition ${
+                    active ? 'bg-brand-600 font-bold text-white' : 'bg-paper text-ink-600 hover:bg-brand-50'
                   }`}
                 >
                   {tab.short}
