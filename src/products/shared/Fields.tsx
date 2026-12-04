@@ -38,7 +38,7 @@ export function Segmented<T extends string>({
             className={`min-w-0 rounded-xl border px-2 py-2.5 text-center transition ${
               selected
                 ? 'border-brand-600 bg-brand-50 text-brand-700 ring-1 ring-brand-600'
-                : 'border-ink-100 bg-white text-ink-800 hover:border-ink-200 hover:bg-ink-50/60'
+                : 'border-ink-200 bg-white text-ink-800 hover:border-brand-300 hover:bg-brand-50/50'
             }`}
           >
             <span className="block truncate text-sm font-bold">{option.label}</span>

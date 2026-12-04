@@ -24,8 +24,8 @@ export default {
           200: '#D5D9E3',
           400: '#7A8397',
           600: '#3C4557',
-          800: '#1A2233',
-          900: '#0C1322',
+          800: '#1A2747',
+          900: '#0E1A36',
         },
         brand: {
           50: '#EEF4FF',
@@ -36,8 +36,9 @@ export default {
           600: '#1E4FD8',
           700: '#1A41B4',
         },
-        paper: '#FBFAF7',
+        paper: '#F3F6FD',
         sun: '#FFD84D',
+        'sun-deep': '#E8B800',
         mint: '#17A673',
       },
       boxShadow: {
