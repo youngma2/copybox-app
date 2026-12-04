@@ -5,8 +5,8 @@
 --   · 매일 Worker(cron)가 파기 예정일이 지난 파일을 R2에서 지우고 기록을 '파기됨'으로 바꿉니다.
 --   · 탈퇴하면 파일 기록을 지우지 않고(지우면 R2 원본이 남아 버립니다) 파기 대상으로 돌려
 --     다음 새벽 Worker가 R2 원본까지 지웁니다.
---   · 사장님이 [보관]으로 체크한 파일·시안은 14일 파기와 탈퇴 삭제에서 빠집니다(재주문 양식 보관용).
---     손님이 주문할 때 고른 '(선택) 파일 보관 동의' 여부가 함께 기록됩니다.
+--   · 사장님이 [보관]으로 체크한 파일·시안은 14일 파기와 탈퇴 삭제에서 빠집니다(재주문용 보관).
+--     손님이 주문할 때 고른 '(선택) 파일 보관 동의' 여부가 함께 기록됩니다(모든 상품).
 --
 -- 적용 순서: schema.sql → schema_batch4.sql → schema_batch5.sql → 이 파일. 여러 번 실행해도 안전합니다.
 
@@ -44,21 +44,10 @@ create trigger card_proof_logs_reset_retain
   before insert on public.card_proof_logs
   for each row execute function public.copybox_reset_retain_on_insert();
 
--- 보관 동의는 명함처럼 양식이 있는 상품에만 받습니다 (A4 출력·잉크 방식은 항상 false).
-create or replace function public.copybox_card_only_retention_consent()
-returns trigger
-language plpgsql
-as $$
-begin
-  if new.product <> 'card' then new.file_retention_consent := false; end if;
-  return new;
-end;
-$$;
-
+-- 보관 동의는 모든 상품(A4 출력·잉크·명함) 주문에서 손님이 고를 수 있습니다.
+-- (예전에 만든 '명함만' 제한 트리거가 있으면 지웁니다.)
 drop trigger if exists orders_card_only_retention_consent on public.orders;
-create trigger orders_card_only_retention_consent
-  before insert on public.orders
-  for each row execute function public.copybox_card_only_retention_consent();
+drop function if exists public.copybox_card_only_retention_consent();
 
 -- 사장님 전용 — 파일·시안 [보관] 체크 켜기/끄기
 create or replace function public.copybox_set_file_retain(p_file_id uuid, p_retain boolean)

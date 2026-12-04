@@ -336,7 +336,7 @@ export default function OrderPanel({
                     />
                     <span>
                       <strong className="font-semibold text-ink-800">[필수]</strong> 개인정보 수집·이용에 동의합니다.
-                      (성함·연락처·배송지 수집 / 주문 확인·이력 조회 / 인쇄 PDF는 출고·배송 완료 14일 뒤 파기(아래 보관에 따로 동의한 명함 파일 제외) / 주민번호·카드번호는 받지 않습니다)
+                      (성함·연락처·배송지 수집 / 주문 확인·이력 조회 / 인쇄 PDF는 출고·배송 완료 14일 뒤 파기(아래 보관에 따로 동의한 파일 제외) / 주민번호·카드번호는 받지 않습니다)
                     </span>
                   </label>
                   {touched && agreeError && <p className="mt-1 text-[11px] font-medium text-rose-600">{agreeError}</p>}

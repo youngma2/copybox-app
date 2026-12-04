@@ -351,11 +351,9 @@ function AdminOrderCard({
               ) : (
                 '첨부 없음'
               )}
-              {isCard && (
-                <span className="mt-1 block text-[10px] font-semibold text-ink-500" data-testid="admin-retain-consent">
-                  {order.fileRetentionConsent ? '✓ 손님이 재주문용 파일·시안 보관에 동의함' : '손님 보관 동의 없음 (보관 체크 불가)'}
-                </span>
-              )}
+              <span className="mt-1 block text-[10px] font-semibold text-ink-500" data-testid="admin-retain-consent">
+                {order.fileRetentionConsent ? '✓ 손님이 재주문용 파일·시안 보관에 동의함' : '손님 보관 동의 없음 (보관 체크 불가)'}
+              </span>
               <span className="mt-1 block text-[10px] text-ink-400">
                 {order.pdfPurgeAt
                   ? `${formatDateLabel(order.pdfPurgeAt)} PDF 원본 자동 파기 예정`

@@ -623,7 +623,7 @@ export default function App() {
                 ? '시안용 페이지입니다. 상호·주소·연락처·계좌는 샘플이며 실제 매장 정보로 교체해 주세요.'
                 : '카피박스 · 사업자 정보는 실제 매장 정보로 표시됩니다.'}
               <br />
-              {STORE_MODE_LABEL[storeMode]} · 인쇄 PDF는 출고·배송 완료 14일 뒤 파기(명함 보관 동의 파일 제외) · 주민번호·카드번호 미수집 ·{' '}
+              {STORE_MODE_LABEL[storeMode]} · 인쇄 PDF는 출고·배송 완료 14일 뒤 파기(보관 동의 파일 제외) · 주민번호·카드번호 미수집 ·{' '}
               {activeMeta.navShort} 상품 탭 운영
             </p>
             <p className="shrink-0">© 2026 COPYBOX. All rights reserved.</p>
