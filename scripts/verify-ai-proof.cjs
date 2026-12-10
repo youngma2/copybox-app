@@ -89,11 +89,14 @@ await page.click(`[data-testid=admin-approve-proof-${no}]`); await page.waitForT
 await page.click('[data-testid=tab-history]');
 await page.waitForSelector(`[data-testid=ai-variants-${no}] img`);
 ok('남은 횟수 0 → 다시 받기 잠김', await page.locator(`[data-testid=ai-round-send-${no}]`).isDisabled());
+ok('주문 현황에 [시안 보기] 칸', (await t(`[data-testid=history-proof-link-${no}]`)).includes('시안 보기'));
+ok('회차 1차·2차·3차', await page.locator(`[data-testid=ai-rounds-${no}] [role=tab]`).count() === 3);
+await page.click('[data-testid=ai-round-tab-1]');
 await page.click(`[data-testid=ai-variants-${no}] [data-testid=ai-variant-3]`);
 await page.click(`[data-testid=card-proof-confirm-${no}]`);
 await page.click(`[data-testid=card-proof-confirm-yes-${no}]`);
 await page.waitForSelector('[data-testid=card-proof-confirmed]');
-ok('3번 시안 확정', (await t('[data-testid=card-proof-confirmed]')).includes('3번'));
+ok('지난 회차(1차 3번)로 확정', (await t('[data-testid=card-proof-confirmed]')).includes('1차 3번'));
 await page.screenshot({ path: '/tmp/history.png', fullPage: false });
 await page.click('[data-testid=tab-admin]'); await page.waitForSelector(scope);
 ok('인쇄 PDF 작업 대기', (await t('[data-testid=admin-ai-pending]')).includes('인쇄 PDF'));

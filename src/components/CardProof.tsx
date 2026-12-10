@@ -148,10 +148,22 @@ export function CardProofCustomer({
   return <DesignerProofCustomer order={order} logs={logs} busy={busy} onRequestRevision={onRequestRevision} onConfirm={onConfirm} />;
 }
 
-/** 사장님이 [확인]한 버전까지만 — 확인 전 시안은 고객에게 보이지 않습니다 (운영은 DB가 한 번 더 막음). */
+/** 사장님이 [확인]해 보낸 회차만 — 확인 전 시안은 고객에게 보이지 않습니다 (운영은 DB가 한 번 더 막음). */
 function customerVisibleLogs(logs: CardProofLog[]): CardProofLog[] {
-  const approved = logs.filter((log) => log.kind === 'approve').reduce((max, log) => Math.max(max, log.version ?? 0), 0);
-  return logs.filter((log) => log.kind !== 'proof' || (log.version ?? 0) <= approved);
+  const approved = new Set(logs.filter((log) => log.kind === 'approve').map((log) => log.version ?? 0));
+  return logs.filter((log) => log.kind !== 'proof' || approved.has(log.version ?? 0));
+}
+
+/** 고객에게 보낸 시안 회차 — 1차, 2차, 3차 … (버전 순) */
+function proofRounds(visible: CardProofLog[]): { round: number; version: number; logs: CardProofLog[] }[] {
+  const versions = [...new Set(visible.filter((log) => log.kind === 'proof').map((log) => log.version ?? 0))].sort((a, b) => a - b);
+  return versions.map((version, index) => ({
+    round: index + 1,
+    version,
+    logs: visible
+      .filter((log) => log.kind === 'proof' && (log.version ?? 0) === version)
+      .sort((a, b) => (a.variant ?? 0) - (b.variant ?? 0)),
+  }));
 }
 
 function ModePicker({ value, onChange, testId }: { value: AiProofMode; onChange: (mode: AiProofMode) => void; testId: string }) {
@@ -188,21 +200,28 @@ function AiProofCustomer({
   order: Order;
   logs: CardProofLog[];
   busy: boolean;
-  onConfirm: (orderId: string, variant?: number | null) => Promise<void>;
+  onConfirm: (orderId: string, variant?: number | null, version?: number | null) => Promise<void>;
   onRequestAiRound: (orderId: string, mode: AiProofMode, note: string) => Promise<void>;
 }) {
   const visible = customerVisibleLogs(logs);
   const confirmed = order.proofStatus === 'confirmed';
-  const opened = order.proofStatus === 'requested' || confirmed;
-  const variants = order.proofStatus === 'requested' ? latestVariants(visible) : [];
-  const [picked, setPicked] = useState<number | null>(null);
+  const rounds = proofRounds(visible);
+  const canPick = order.proofStatus === 'requested';
+  const [roundNo, setRoundNo] = useState<number | null>(null);
+  const shownRound = rounds.find((row) => row.round === roundNo) ?? rounds[rounds.length - 1] ?? null;
+  const variants = shownRound?.logs ?? [];
+  const [pick, setPick] = useState<{ version: number; variant: number } | null>(null);
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [mode, setMode] = useState<AiProofMode>(order.cardInfo?.aiMode ?? 'auto');
   const [note, setNote] = useState('');
   const [working, setWorking] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const left = aiCreditsLeft(order);
-  const pickedLog = variants.find((log) => (log.variant ?? 1) === picked) ?? (variants.length === 1 ? variants[0] : null);
+  const pickedLog =
+    (pick && visible.find((log) => log.kind === 'proof' && log.version === pick.version && (log.variant ?? 1) === pick.variant)) ||
+    (rounds.length === 1 && variants.length === 1 ? variants[0] : null);
+  const pickedRound = pickedLog ? rounds.find((row) => row.version === pickedLog.version)?.round : null;
+  const latestRound = rounds[rounds.length - 1]?.round ?? 0;
   const confirmedLog = [...logs].reverse().find((log) => log.kind === 'confirm') ?? null;
 
   async function run(action: () => Promise<void>) {
@@ -239,12 +258,14 @@ function AiProofCustomer({
           )}
           <p className="mt-2 rounded-lg bg-mint/10 px-2.5 py-2 text-[11px] leading-relaxed text-mint" data-testid="card-proof-confirmed">
             <strong className="font-bold">시안 확정 완료</strong> · {order.proofConfirmedAt ? formatOrderDate(order.proofConfirmedAt) : '-'}
-            {confirmedLog?.variant ? ` (v${confirmedLog.version} · ${confirmedLog.variant}번)` : ''}
+            {confirmedLog?.variant
+              ? ` (${rounds.find((row) => row.version === confirmedLog.version)?.round ?? '-'}차 ${confirmedLog.variant}번)`
+              : ''}
             <br />
             매장에서 인쇄용 파일을 만들어 인쇄합니다. {CARD_PROOF.leadLabel}.
           </p>
         </div>
-      ) : !opened ? (
+      ) : !canPick && rounds.length === 0 ? (
         <p className="mt-2 rounded-lg bg-white px-2.5 py-3 text-[11px] leading-relaxed text-ink-600" data-testid={`card-proof-waiting-${order.orderNumber}`}>
           {order.proofStatus === 'revision_requested'
             ? '새 시안을 만들고 있어요. 사장님이 확인한 뒤 보내 드리면 메일로 알려 드릴게요.'
@@ -253,7 +274,34 @@ function AiProofCustomer({
         </p>
       ) : (
         <>
-          <p className="mt-2 text-[11px] text-ink-600">마음에 드는 시안을 한 장 눌러 고른 뒤 확정해 주세요. 그림은 미리 보기용이라 흐리게 보여요.</p>
+          {!canPick && (
+            <p className="mt-2 rounded-lg bg-white px-2.5 py-2 text-[11px] leading-relaxed text-ink-600" data-testid={`card-proof-waiting-${order.orderNumber}`}>
+              {latestRound + 1}차 시안을 만들고 있어요. 사장님이 확인한 뒤 보내 드리면 메일로 알려 드릴게요. 지난 시안은 아래에서 다시 볼 수 있어요.
+            </p>
+          )}
+          {rounds.length > 1 && (
+            <div className="mt-2 flex flex-wrap gap-1.5" role="tablist" data-testid={`ai-rounds-${order.orderNumber}`}>
+              {rounds.map((row) => (
+                <button
+                  key={row.version}
+                  type="button"
+                  role="tab"
+                  aria-selected={shownRound?.round === row.round}
+                  data-testid={`ai-round-tab-${row.round}`}
+                  onClick={() => setRoundNo(row.round)}
+                  className={`rounded-full px-3 py-1 text-[11px] font-bold ${
+                    shownRound?.round === row.round ? 'bg-ink-900 text-white' : 'border border-ink-200 bg-white text-ink-700'
+                  }`}
+                >
+                  {row.round}차 시안{row.round === latestRound ? ' (최신)' : ''}
+                </button>
+              ))}
+            </div>
+          )}
+          <p className="mt-2 text-[11px] text-ink-600">
+            {rounds.length > 1 ? `${shownRound?.round}차 시안이에요. ` : ''}
+            {canPick ? '마음에 드는 시안을 한 장 눌러 고른 뒤 확정해 주세요. 지난 회차에서 골라도 돼요. ' : ''}그림은 미리 보기용이라 흐리게 보여요.
+          </p>
           <div className="mt-2 grid grid-cols-2 gap-2" data-testid={`ai-variants-${order.orderNumber}`}>
             {variants.map((log) => {
               const no = log.variant ?? 1;
@@ -264,33 +312,35 @@ function AiProofCustomer({
                   type="button"
                   data-testid={`ai-variant-${no}`}
                   aria-pressed={selected}
-                  onClick={() => setPicked(no)}
+                  disabled={!canPick}
+                  onClick={() => setPick({ version: log.version ?? 0, variant: no })}
                   className={`overflow-hidden rounded-xl border bg-white text-left transition ${
                     selected ? 'border-brand-600 ring-2 ring-brand-500' : 'border-ink-100 hover:border-ink-300'
                   }`}
                 >
                   {log.proofUrl && <img src={log.proofUrl} alt={`시안 ${no}번`} className="h-auto w-full object-contain" />}
                   <span className="block px-2 py-1 text-[10px] font-bold text-ink-700">
-                    {no}번{selected ? ' · 고름' : ''}
+                    {shownRound?.round}차 {no}번{selected ? ' · 고름' : ''}
                   </span>
                 </button>
               );
             })}
           </div>
 
+          {canPick && (<>
           <div className="mt-2.5 rounded-lg border border-rose-200 bg-rose-50/80 px-2.5 py-2 text-[10.5px] leading-relaxed text-rose-800">
             {CARD_PROOF.confirmWarning}
           </div>
           {confirmOpen && pickedLog ? (
             <div className="mt-2 rounded-lg border border-ink-300 bg-white px-2.5 py-2.5" data-testid="card-proof-confirm-panel">
-              <p className="text-[11px] font-bold text-ink-900">{pickedLog.variant ?? 1}번 시안으로 확정할까요?</p>
+              <p className="text-[11px] font-bold text-ink-900">{pickedRound}차 {pickedLog.variant ?? 1}번 시안으로 확정할까요?</p>
               <p className="mt-1 text-[10px] leading-relaxed text-ink-600">확정 후에는 수정·취소·환불이 불가합니다.</p>
               <div className="mt-2 flex gap-1.5">
                 <button
                   type="button"
                   data-testid={`card-proof-confirm-yes-${order.orderNumber}`}
                   disabled={working || busy}
-                  onClick={() => void run(() => onConfirm(order.id, pickedLog.variant ?? null).then(() => setConfirmOpen(false)))}
+                  onClick={() => void run(() => onConfirm(order.id, pickedLog.variant ?? null, pickedLog.version).then(() => setConfirmOpen(false)))}
                   className="rounded-lg bg-ink-900 px-3 py-1.5 text-[11px] font-bold text-white disabled:opacity-50"
                 >
                   {working ? '확정 중…' : '확정하고 인쇄 진행'}
@@ -308,7 +358,7 @@ function AiProofCustomer({
               onClick={() => setConfirmOpen(true)}
               className="mt-2 w-full rounded-xl bg-ink-900 px-3 py-2.5 text-[12px] font-bold text-white transition hover:bg-ink-800 disabled:opacity-40"
             >
-              {pickedLog ? `${pickedLog.variant ?? 1}번 시안으로 확정(OK)` : '시안을 한 장 골라 주세요'}
+              {pickedLog ? `${pickedRound}차 ${pickedLog.variant ?? 1}번 시안으로 확정(OK)` : '시안을 한 장 골라 주세요'}
             </button>
           )}
 
@@ -337,9 +387,10 @@ function AiProofCustomer({
               onClick={() => void run(() => onRequestAiRound(order.id, mode, note.trim()).then(() => setNote('')))}
               className="mt-1.5 w-full rounded-lg border border-ink-300 bg-white px-3 py-1.5 text-[11px] font-bold text-ink-800 transition hover:bg-ink-50 disabled:opacity-40"
             >
-              {left === 0 ? '남은 횟수가 없어요' : `${AI_PROOF_MODE_LABEL[mode]}로 다시 받기 (1회 사용)`}
+              {left === 0 ? '남은 횟수가 없어요' : `${AI_PROOF_MODE_LABEL[mode]}로 ${latestRound + 1}차 시안 받기 (1회 사용)`}
             </button>
           </div>
+          </>)}
         </>
       )}
 
@@ -755,7 +806,11 @@ function AiProofAdmin({
       {variants.length > 0 && !confirmed && (
         <div className="mt-2">
           <p className="text-[10.5px] font-semibold text-ink-700">
-            v{variants[0].version} 시안 {variants.length}장 {reviewing ? '· 고객 비공개 (확인 대기)' : '· 고객에게 공개됨'}
+            {(() => {
+              const sent = new Set(logs.filter((log) => log.kind === 'approve').map((log) => log.version ?? 0)).size;
+              return reviewing ? `${sent + 1}차 시안` : `${sent}차 시안`;
+            })()}{' '}
+            {variants.length}장 {reviewing ? '· 고객 비공개 (확인 대기)' : '· 고객에게 공개됨'}
           </p>
           <div className="mt-1 grid grid-cols-2 gap-1.5 sm:grid-cols-4" data-testid="admin-ai-variants">
             {variants.map((log) => (

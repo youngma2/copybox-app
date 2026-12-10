@@ -465,10 +465,10 @@ export default function App() {
     }
   }
 
-  async function handleConfirmProof(orderId: string, variant?: number | null) {
+  async function handleConfirmProof(orderId: string, variant?: number | null, version?: number | null) {
     setBusyProofOrderId(orderId);
     try {
-      await store.confirmCardProof(orderId, variant);
+      await store.confirmCardProof(orderId, variant, version);
       if (customer) await refreshHistory(customer.id);
       await refreshAdmin();
       showToast('시안을 확정했어요. 확정 시각과 시안이 기록되고 인쇄가 시작됩니다.');

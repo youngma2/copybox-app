@@ -375,7 +375,7 @@ export interface CopyboxStore {
   requestCardRevision(orderId: string, body: string): Promise<CardProofLog>;
   /** 고객 [시안 확정(OK)] — 확정 시각·확정 시안 버전을 남기고, 이때부터 인쇄를 시작할 수 있습니다.
    *  AI 시안은 고객이 고른 몇 번째 시안(variant)을 같이 넘기고, 확정되면 PC에 인쇄 PDF 작업이 쌓입니다. */
-  confirmCardProof(orderId: string, variant?: number | null): Promise<CardProofLog>;
+  confirmCardProof(orderId: string, variant?: number | null, version?: number | null): Promise<CardProofLog>;
   /** AI 시안 — 이 주문의 PC 작업 목록 (사장님) */
   listAiProofJobs(orderId: string): Promise<AiProofJob[]>;
   /** AI 시안 — 사장님 [다시 만들기 요청] (흐린 시안을 새로 받음, 고객 횟수 차감 없음) */

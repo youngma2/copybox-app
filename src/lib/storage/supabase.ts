@@ -1094,10 +1094,10 @@ const supabaseStore: CopyboxStore = {
     return mapCardProofLog(row);
   },
 
-  async confirmCardProof(orderId, variant) {
+  async confirmCardProof(orderId, variant, version) {
     const rows = await rest<CardProofLogRow[] | CardProofLogRow>('rpc/copybox_confirm_card_proof', {
       method: 'POST',
-      body: JSON.stringify({ p_order_id: orderId, p_variant: variant ?? null }),
+      body: JSON.stringify({ p_order_id: orderId, p_variant: variant ?? null, p_version: version ?? null }),
     });
     // 행 하나를 돌려주는 DB 함수는 배열이 아니라 객체 하나로 옵니다.
     const row = Array.isArray(rows) ? rows[0] : rows;
