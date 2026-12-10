@@ -1067,7 +1067,7 @@ const demoStore: CopyboxStore = {
     return clone(log);
   },
 
-  async confirmCardProof(orderId, variant) {
+  async confirmCardProof(orderId, variant, chosenVersion) {
     const db = loadDb();
     const order = db.orders.find((row) => row.id === orderId);
     if (!order) throw new StoreError('해당 주문을 찾을 수 없습니다.');
@@ -1075,7 +1075,9 @@ const demoStore: CopyboxStore = {
     if (order.proofStatus === 'confirmed') {
       throw new StoreError('이미 시안을 확정한 주문입니다.');
     }
-    const version = latestProofVersion(db, orderId);
+    const approved = db.cardProofLogs.filter((row) => row.orderId === orderId && row.kind === 'approve').map((row) => row.version ?? 0);
+    if (chosenVersion && !approved.includes(chosenVersion)) throw new StoreError('사장님이 보내 드린 시안 중에서 골라 주세요.');
+    const version = chosenVersion || latestProofVersion(db, orderId);
     if (version === 0) {
       throw new StoreError('아직 확인하실 시안이 없습니다. 사장님이 시안을 올린 뒤 확정해 주세요.');
     }

@@ -32,7 +32,7 @@ interface HistorySectionProps {
   proofLogs: CardProofLog[];
   busyProofOrderId: string | null;
   onRequestRevision: (orderId: string, body: string) => Promise<void>;
-  onConfirmProof: (orderId: string, variant?: number | null) => Promise<void>;
+  onConfirmProof: (orderId: string, variant?: number | null, version?: number | null) => Promise<void>;
   onRequestAiRound: (orderId: string, mode: AiProofMode, note: string) => Promise<void>;
   onNotice: (message: string) => void;
 }
@@ -65,7 +65,7 @@ export default function HistorySection({
     if (!focusOrder || orders.length === 0) return;
     const target = document.querySelector(`[data-order-number="${CSS.escape(focusOrder)}"]`);
     if (!target) return;
-    const proof = target.querySelector('[data-testid^="card-proof-"]') ?? target;
+    const proof = document.getElementById(`proof-${focusOrder}`) ?? target;
     window.setTimeout(() => proof.scrollIntoView({ behavior: 'smooth', block: 'start' }), 120);
   }, [focusOrder, orders.length]);
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -267,6 +267,22 @@ export default function HistorySection({
                         )}
                         <PaymentBadge status={order.paymentStatus} />
                         <StatusBadge status={order.status} />
+                        {order.product === 'card' && (
+                          <a
+                            href={`#/history?order=${encodeURIComponent(order.orderNumber)}`}
+                            data-testid={`history-proof-link-${order.orderNumber}`}
+                            onClick={(event) => {
+                              event.preventDefault();
+                              window.history.replaceState(null, '', `#/history?order=${encodeURIComponent(order.orderNumber)}`);
+                              document.getElementById(`proof-${order.orderNumber}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                            }}
+                            className={`rounded-full px-2.5 py-1 text-[11px] font-bold ${
+                              order.proofStatus === 'requested' ? 'bg-brand-600 text-white' : 'border border-brand-300 bg-white text-brand-700'
+                            }`}
+                          >
+                            {order.proofStatus === 'requested' ? '시안 보기 · 도착' : '시안 보기'}
+                          </a>
+                        )}
                       </div>
                     </div>
 
@@ -331,6 +347,7 @@ export default function HistorySection({
                       </dl>
 
                       {order.product === 'card' && (
+                        <div id={`proof-${order.orderNumber}`} className="scroll-mt-20">
                         <CardProofCustomer
                           order={order}
                           logs={proofLogs.filter((log) => log.orderId === order.id)}
@@ -339,6 +356,7 @@ export default function HistorySection({
                           onConfirm={onConfirmProof}
                           onRequestAiRound={onRequestAiRound}
                         />
+                        </div>
                       )}
 
                       <div className="grid gap-2 sm:grid-cols-2">

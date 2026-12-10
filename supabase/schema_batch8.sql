@@ -69,19 +69,20 @@ create policy "order_files insert own"
     )
   );
 
--- 3) 시안 권한 — 사장님이 확인하기 전 시안은 손님에게 보이지 않게 ----------------------
---    (사람 시안·AI 시안 모두: 마지막 [확인] 버전보다 새 시안은 숨김)
-create or replace function public.copybox_customer_visible_proof_version(p_order_id uuid)
-returns integer
+-- 3) 시안 권한 — 사장님이 확인해 보낸 회차(1차·2차·3차…)만 손님에게 보이게 ----------------
+--    (사람 시안·AI 시안 모두: [확인] 기록이 있는 버전만 공개, 지난 회차도 다시 볼 수 있음)
+drop function if exists public.copybox_customer_visible_proof_version(uuid);
+create or replace function public.copybox_proof_version_sent(p_order_id uuid, p_version integer)
+returns boolean
 language sql
 stable
 security definer
 set search_path = public
 as $$
-  select coalesce(max(version), 0) from public.card_proof_logs where order_id = p_order_id and kind = 'approve'
+  select exists (select 1 from public.card_proof_logs where order_id = p_order_id and kind = 'approve' and version = p_version)
 $$;
-revoke all on function public.copybox_customer_visible_proof_version(uuid) from public, anon;
-grant execute on function public.copybox_customer_visible_proof_version(uuid) to authenticated;
+revoke all on function public.copybox_proof_version_sent(uuid, integer) from public, anon;
+grant execute on function public.copybox_proof_version_sent(uuid, integer) to authenticated;
 
 drop policy if exists "card proof logs select own" on public.card_proof_logs;
 create policy "card proof logs select own"
@@ -97,7 +98,7 @@ create policy "card proof logs select own"
       )
       and (
         card_proof_logs.kind <> 'proof'
-        or coalesce(card_proof_logs.version, 0) <= public.copybox_customer_visible_proof_version(card_proof_logs.order_id)
+        or public.copybox_proof_version_sent(card_proof_logs.order_id, card_proof_logs.version)
       )
     )
   );
@@ -299,7 +300,9 @@ grant execute on function public.copybox_request_ai_redo(uuid, text) to authenti
 
 -- 8) 고객 확정 — AI 시안은 고른 한 장(variant)으로 확정하고 인쇄 PDF 작업을 쌓습니다 -------
 drop function if exists public.copybox_confirm_card_proof(uuid);
-create or replace function public.copybox_confirm_card_proof(p_order_id uuid, p_variant integer default null)
+drop function if exists public.copybox_confirm_card_proof(uuid, integer);
+-- p_version: 고객이 고른 회차의 버전 (지난 회차에서 골라도 됨, 사장님이 보낸 회차만). 없으면 마지막으로 보낸 회차.
+create or replace function public.copybox_confirm_card_proof(p_order_id uuid, p_variant integer default null, p_version integer default null)
 returns public.card_proof_logs
 language plpgsql
 security definer
@@ -327,10 +330,17 @@ begin
   end if;
   v_ai := public.copybox_is_ai_order(v_order.card_info);
 
-  -- 고객이 볼 수 있는(사장님이 확인한) 마지막 버전
-  v_ver := public.copybox_customer_visible_proof_version(p_order_id);
-  if v_ver = 0 then
-    select coalesce(max(version), 0) into v_ver from public.card_proof_logs where order_id = p_order_id and kind = 'proof';
+  -- 고객이 고른 회차 (사장님이 보낸 회차만) — 안 정했으면 마지막으로 보낸 회차
+  if p_version is not null then
+    if not public.copybox_proof_version_sent(p_order_id, p_version) then
+      raise exception '사장님이 보내 드린 시안 중에서 골라 주세요.';
+    end if;
+    v_ver := p_version;
+  else
+    select coalesce(max(version), 0) into v_ver from public.card_proof_logs where order_id = p_order_id and kind = 'approve';
+    if v_ver = 0 then
+      select coalesce(max(version), 0) into v_ver from public.card_proof_logs where order_id = p_order_id and kind = 'proof';
+    end if;
   end if;
   select count(*) into v_count from public.card_proof_logs where order_id = p_order_id and kind = 'proof' and version = v_ver;
   if v_count = 0 then raise exception '아직 확인하실 시안이 없습니다.'; end if;
@@ -367,8 +377,8 @@ begin
   return v_log;
 end;
 $$;
-revoke all on function public.copybox_confirm_card_proof(uuid, integer) from public, anon;
-grant execute on function public.copybox_confirm_card_proof(uuid, integer) to authenticated;
+revoke all on function public.copybox_confirm_card_proof(uuid, integer, integer) from public, anon;
+grant execute on function public.copybox_confirm_card_proof(uuid, integer, integer) to authenticated;
 
 -- 9) 매장 PC 전용 (Worker가 서비스 키로만 부름) --------------------------------------
 -- 새 작업 하나 가져가기 — 두 PC가 같은 작업을 가져가지 않게 잠그고, 오래 안 끝난 작업은 다시 내줍니다.
