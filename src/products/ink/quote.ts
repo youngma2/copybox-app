@@ -23,6 +23,8 @@ import {
   MIN_COPIES,
   SIDES_LABEL,
   bindingById,
+  bindingUnitPrice,
+  sheetsPerCopy,
   clamp,
   type BindingId,
   type CoverColor,
@@ -130,7 +132,11 @@ export function calculateInkQuote(options: InkOptions, now: Date = new Date()): 
         },
       ]
     : [];
-  const binding = bindingById(options.binding);
+  // 스프링 금액은 1부 종이 장수(표지 포함) 구간으로 정합니다 (config/pricing.ts SPRING_TIERS)
+  const binding = {
+    ...bindingById(options.binding),
+    price: bindingUnitPrice(options.binding, sheetsPerCopy(usesPages, coverPages, options.sides)),
+  };
   const bindingCost = binding.price * copies;
   const fees = shippingFeesFor('ink', options.pickup, options.packaging);
   const due = dueShipDate(now, 'normal');

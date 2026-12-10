@@ -79,7 +79,7 @@ export default function StoreInfo({ onSampleAction }: StoreInfoProps) {
                   <a href={STORE.phoneHref} className="num font-semibold underline decoration-ink-200 underline-offset-4 hover:decoration-brand-500">
                     {STORE.phone}
                   </a>
-                  <span className="mt-0.5 block text-[11px] text-ink-400">샘플 번호 · 영업시간 내 연결</span>
+                  <span className="mt-0.5 block text-[11px] text-ink-400">{STORE.isSample ? '샘플 번호 · ' : ''}영업시간 내 연결</span>
                 </dd>
               </div>
 
@@ -97,8 +97,11 @@ export default function StoreInfo({ onSampleAction }: StoreInfoProps) {
                   <IconTruck className="h-[18px] w-[18px]" />
                 </dt>
                 <dd className="text-[13px] text-ink-800">
-                  주차 <span className="font-semibold">건물 뒤편 30분 무료</span>
-                  <span className="mt-0.5 block text-[11px] text-ink-400">만차 시 인근 공영주차장 이용 (샘플)</span>
+                  주차 <span className="font-semibold">{STORE.parking}</span>
+                  <span className="mt-0.5 block text-[11px] text-ink-400">
+                    {STORE.parkingNote}
+                    {STORE.isSample ? ' (샘플)' : ''}
+                  </span>
                 </dd>
               </div>
             </dl>
@@ -108,14 +111,26 @@ export default function StoreInfo({ onSampleAction }: StoreInfoProps) {
                 <IconPhone className="h-4 w-4" />
                 전화하기
               </a>
-              <button
-                type="button"
-                onClick={() => onSampleAction('시안 화면입니다 · 카카오톡 채널 링크를 실제 주소로 연결해 주세요.')}
-                className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#FEE500] px-4 py-2.5 text-[13px] font-bold text-[#191919] transition hover:brightness-[0.97]"
-              >
-                <IconChat className="h-4 w-4" />
-                카카오톡 문의
-              </button>
+              {STORE.kakaoUrl ? (
+                <a
+                  href={STORE.kakaoUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#FEE500] px-4 py-2.5 text-[13px] font-bold text-[#191919] transition hover:brightness-[0.97]"
+                >
+                  <IconChat className="h-4 w-4" />
+                  카카오톡 문의
+                </a>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => onSampleAction('시안 화면입니다 · 카카오톡 채널 링크를 실제 주소로 연결해 주세요.')}
+                  className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#FEE500] px-4 py-2.5 text-[13px] font-bold text-[#191919] transition hover:brightness-[0.97]"
+                >
+                  <IconChat className="h-4 w-4" />
+                  카카오톡 문의
+                </button>
+              )}
             </div>
           </div>
 
@@ -130,13 +145,24 @@ export default function StoreInfo({ onSampleAction }: StoreInfoProps) {
                 <p className="mt-1 max-w-[240px] text-[11px] leading-relaxed text-ink-400">
                   네이버 지도 · 카카오맵을 이 자리에 넣으면 실제 매장 위치가 표시됩니다. (샘플)
                 </p>
-                <button
-                  type="button"
-                  onClick={() => onSampleAction('시안 화면입니다 · 지도 API 또는 매장 위치 링크를 연결해 주세요.')}
-                  className="mt-4 rounded-lg border border-ink-200 bg-white px-3 py-1.5 text-[11px] font-semibold text-ink-800 transition hover:bg-ink-50"
-                >
-                  길찾기 (샘플)
-                </button>
+                {STORE.mapUrl ? (
+                  <a
+                    href={STORE.mapUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="mt-4 rounded-lg border border-ink-200 bg-white px-3 py-1.5 text-[11px] font-semibold text-ink-800 transition hover:bg-ink-50"
+                  >
+                    길찾기 (지도 열기)
+                  </a>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => onSampleAction('시안 화면입니다 · 지도 API 또는 매장 위치 링크를 연결해 주세요.')}
+                    className="mt-4 rounded-lg border border-ink-200 bg-white px-3 py-1.5 text-[11px] font-semibold text-ink-800 transition hover:bg-ink-50"
+                  >
+                    길찾기 (샘플)
+                  </button>
+                )}
               </div>
             </div>
             <div className="grid gap-2 border-t border-ink-100 p-4 sm:grid-cols-2">

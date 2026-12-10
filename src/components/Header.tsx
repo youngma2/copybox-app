@@ -1,3 +1,4 @@
+import { STORE } from '../config/store';
 import { PROVIDER_LABEL } from '../lib/auth';
 import type { Customer } from '../lib/storage';
 import { PRODUCT_MODULES, productMeta } from '../products/registry';
@@ -86,11 +87,11 @@ export default function Header({ view, onNavigate, user, onLoginClick, onLogout 
 
             <div className="flex min-w-0 items-center gap-1.5">
               <a
-                href="tel:031-000-0000"
+                href={STORE.phoneHref}
                 className="hidden items-center gap-1.5 rounded-lg px-2.5 py-2 text-sm font-semibold text-ink-600 transition hover:bg-ink-50 lg:flex"
               >
                 <IconPhone className="h-4 w-4" />
-                031-000-0000
+                {STORE.phone}
               </a>
 
               {user ? (
