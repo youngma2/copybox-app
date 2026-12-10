@@ -25,6 +25,7 @@ import type { BindingId, ColorMode, ProductKind, Sides } from '../../config/pric
 import { isProductKind } from '../../config/pricing';
 import {
   StoreError,
+  type AiProofJob,
   type CardProofLog,
   type BackupFile,
   type CardProofUploadInput,
@@ -242,6 +243,7 @@ interface OrderRow {
   proof_revision_count: number | null;
   proof_confirmed_at: string | null;
   proof_confirmed_version: number | null;
+  ai_credits_used?: number | null;
   page_unit_price: number;
   binding_unit_price: number;
   cover_color?: string | null;
@@ -314,9 +316,48 @@ interface CardProofLogRow {
   proof_file_name: string | null;
   proof_file_type: string | null;
   retain?: boolean | null;
+  variant?: number | null;
   actor: string;
   created_at: string;
 }
+
+interface AiProofJobRow {
+  id: string;
+  order_id: string;
+  kind: string;
+  status: string;
+  mode: string | null;
+  charged: boolean;
+  note: string | null;
+  chosen_version: number | null;
+  chosen_variant: number | null;
+  attempts: number;
+  error: string | null;
+  claimed_at: string | null;
+  finished_at: string | null;
+  created_at: string;
+}
+
+function mapAiJob(row: AiProofJobRow): AiProofJob {
+  return {
+    id: row.id,
+    orderId: row.order_id,
+    kind: row.kind === 'make_print_pdf' ? 'make_print_pdf' : 'make_previews',
+    status: (['queued', 'claimed', 'done', 'failed', 'canceled'] as const).find((value) => value === row.status) ?? 'queued',
+    mode: row.mode === 'manual' ? 'manual' : row.mode === 'auto' ? 'auto' : null,
+    charged: Boolean(row.charged),
+    note: row.note,
+    chosenVersion: row.chosen_version,
+    chosenVariant: row.chosen_variant,
+    attempts: row.attempts,
+    error: row.error,
+    claimedAt: row.claimed_at,
+    finishedAt: row.finished_at,
+    createdAt: row.created_at,
+  };
+}
+
+const FILE_ROLES: OrderFileRole[] = ['body', 'cover', 'logo', 'sample', 'print'];
 
 function mapCustomer(row: CustomerRow): Customer {
   return {
@@ -341,7 +382,7 @@ function mapFile(row: OrderFileRow): OrderFile {
     fileSize: row.file_size,
     pageCount: row.page_count,
     storagePath: row.storage_path,
-    role: row.role === 'cover' ? 'cover' : 'body',
+    role: FILE_ROLES.find((role) => role === row.role) ?? 'body',
     sortOrder: Number(row.sort_order ?? 1),
     retain: Boolean(row.retain),
     createdAt: row.created_at,
@@ -389,6 +430,7 @@ function mapOrder(row: OrderRow): Order {
     proofRevisionCount: row.proof_revision_count ?? 0,
     proofConfirmedAt: row.proof_confirmed_at,
     proofConfirmedVersion: row.proof_confirmed_version,
+    aiCreditsUsed: row.ai_credits_used ?? 0,
     pageUnitPrice: row.page_unit_price,
     bindingUnitPrice: row.binding_unit_price,
     coverColor: row.cover_color === 'color' || row.cover_color === 'mono' ? row.cover_color : 'none',
@@ -444,7 +486,8 @@ function mapReview(row: ReviewRow): Review {
 }
 
 function mapCardProofLog(row: CardProofLogRow): CardProofLog {
-  const kind = row.kind === 'proof' || row.kind === 'revision' || row.kind === 'confirm' ? row.kind : 'note';
+  const kinds = ['note', 'request', 'proof', 'approve', 'revision', 'confirm'] as const;
+  const kind = kinds.find((value) => value === row.kind) ?? 'note';
   return {
     id: row.id,
     orderId: row.order_id,
@@ -456,6 +499,7 @@ function mapCardProofLog(row: CardProofLogRow): CardProofLog {
     proofFileName: row.proof_file_name,
     proofFileType: row.proof_file_type,
     retain: Boolean(row.retain),
+    variant: row.variant ?? null,
     actor: row.actor === 'admin' ? 'admin' : row.actor === 'system' ? 'system' : 'customer',
     createdAt: row.created_at,
   };
@@ -747,9 +791,9 @@ const supabaseStore: CopyboxStore = {
     if (!row) throw new StoreError('주문을 저장하지 못했습니다.');
 
     // 본문 1, 2, 3… · 표지 1, 2… 순서를 붙여 그 주문 폴더에 올립니다.
-    const counter = { body: 0, cover: 0 };
+    const counter: Record<string, number> = {};
     const planned = input.files.map((file) => {
-      counter[file.role] += 1;
+      counter[file.role] = (counter[file.role] ?? 0) + 1;
       return { ...file, sortOrder: counter[file.role] };
     });
     const files: OrderFile[] = [];
@@ -1050,15 +1094,51 @@ const supabaseStore: CopyboxStore = {
     return mapCardProofLog(row);
   },
 
-  async confirmCardProof(orderId) {
+  async confirmCardProof(orderId, variant) {
     const rows = await rest<CardProofLogRow[] | CardProofLogRow>('rpc/copybox_confirm_card_proof', {
       method: 'POST',
-      body: JSON.stringify({ p_order_id: orderId }),
+      body: JSON.stringify({ p_order_id: orderId, p_variant: variant ?? null }),
     });
     // 행 하나를 돌려주는 DB 함수는 배열이 아니라 객체 하나로 옵니다.
     const row = Array.isArray(rows) ? rows[0] : rows;
     if (!row) throw new StoreError('시안 확정을 저장하지 못했습니다.');
     return mapCardProofLog(row);
+  },
+
+  async listAiProofJobs(orderId) {
+    const rows = await rest<AiProofJobRow[]>(`ai_proof_jobs?select=*&order_id=eq.${encodeURIComponent(orderId)}&order=created_at.asc`);
+    return rows.map(mapAiJob);
+  },
+
+  async requestAiProofRedo(orderId, note) {
+    const rows = await rest<AiProofJobRow[] | AiProofJobRow>('rpc/copybox_request_ai_redo', {
+      method: 'POST',
+      body: JSON.stringify({ p_order_id: orderId, p_note: note }),
+    });
+    const row = Array.isArray(rows) ? rows[0] : rows;
+    if (!row) throw new StoreError('다시 만들기를 요청하지 못했습니다.');
+    return mapAiJob(row);
+  },
+
+  async requestAiProofRound(orderId, mode, note) {
+    const rows = await rest<AiProofJobRow[] | AiProofJobRow>('rpc/copybox_request_ai_round', {
+      method: 'POST',
+      body: JSON.stringify({ p_order_id: orderId, p_mode: mode, p_note: note }),
+    });
+    const row = Array.isArray(rows) ? rows[0] : rows;
+    if (!row) throw new StoreError('시안을 다시 요청하지 못했습니다.');
+    return mapAiJob(row);
+  },
+
+  async getPcStatus() {
+    const rows = await rest<{ last_seen_at: string | null; agent: string | null }[]>('pc_status?select=last_seen_at,agent&id=eq.1');
+    return { lastSeenAt: rows[0]?.last_seen_at ?? null, agent: rows[0]?.agent ?? null };
+  },
+
+  async notifyProofReady(orderId) {
+    if (!filesEnabled) return null;
+    const result = await filesApi<{ ok: boolean; channel: string }>('/notify/proof-ready', { orderId });
+    return { channel: result.channel };
   },
 
   async deleteMyData(customerId) {

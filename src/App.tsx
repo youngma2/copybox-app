@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import type { AiProofMode } from './config/ai-proof';
 import { reusableProof } from './lib/reorder';
 import Header from './components/Header';
 import LoginModal from './components/LoginModal';
@@ -449,10 +450,25 @@ export default function App() {
     }
   }
 
-  async function handleConfirmProof(orderId: string) {
+  async function handleRequestAiRound(orderId: string, mode: AiProofMode, note: string) {
     setBusyProofOrderId(orderId);
     try {
-      await store.confirmCardProof(orderId);
+      await store.requestAiProofRound(orderId, mode, note);
+      if (customer) await refreshHistory(customer.id);
+      await refreshAdmin();
+      showToast('새 시안을 요청했어요. 사장님이 확인한 뒤 보내 드려요.');
+    } catch (error) {
+      showToast(errorMessage(error));
+      throw error;
+    } finally {
+      setBusyProofOrderId(null);
+    }
+  }
+
+  async function handleConfirmProof(orderId: string, variant?: number | null) {
+    setBusyProofOrderId(orderId);
+    try {
+      await store.confirmCardProof(orderId, variant);
       if (customer) await refreshHistory(customer.id);
       await refreshAdmin();
       showToast('시안을 확정했어요. 확정 시각과 시안이 기록되고 인쇄가 시작됩니다.');
@@ -530,6 +546,7 @@ export default function App() {
             busyProofOrderId={busyProofOrderId}
             onRequestRevision={handleRequestRevision}
             onConfirmProof={handleConfirmProof}
+            onRequestAiRound={handleRequestAiRound}
             onNotice={showToast}
           />
         )}

@@ -33,7 +33,16 @@ import type { Quote } from '../quote';
 import { calculatePrintQuote } from '../../products/print/quote';
 import { calculateCardQuote } from '../../products/card/quote';
 import {
+  AI_PROOF,
+  cleanExtraContacts,
+  isAiProofMode,
+  type AiProofMode,
+} from '../../config/ai-proof';
+import { buildDemoPreviewSvg } from '../ai-proof';
+import {
   StoreError,
+  type AiProofJob,
+  type PcStatus,
   type CardProofLog,
   type CardProofLogInput,
   type CardProofUploadInput,
@@ -108,6 +117,9 @@ interface DemoDb {
   reviews: Review[];
   /** 명함 시안 타임라인 — 덮어쓰지 않고 쌓기만 합니다. */
   cardProofLogs: CardProofLog[];
+  /** AI 시안 — 매장 PC에 맡긴 작업 */
+  aiJobs: AiProofJob[];
+  pcStatus: PcStatus;
   sessionCustomerId: string | null;
 }
 
@@ -120,6 +132,8 @@ function emptyDb(): DemoDb {
     messages: [],
     reviews: [],
     cardProofLogs: [],
+    aiJobs: [],
+    pcStatus: { lastSeenAt: null, agent: null },
     sessionCustomerId: null,
   };
 }
@@ -172,6 +186,7 @@ function migrateOrder(raw: Partial<Order> & Record<string, unknown>): Order {
     proofRevisionCount: Number(raw.proofRevisionCount ?? 0),
     proofConfirmedAt: (raw.proofConfirmedAt as string | null) ?? null,
     proofConfirmedVersion: (raw.proofConfirmedVersion as number | null) ?? null,
+    aiCreditsUsed: typeof raw.aiCreditsUsed === 'number' ? raw.aiCreditsUsed : 0,
     pageUnitPrice: Number(raw.pageUnitPrice ?? 0),
     bindingUnitPrice: Number(raw.bindingUnitPrice ?? bindingOption.price),
     coverColor: (raw.coverColor as Order['coverColor']) ?? 'none',
@@ -228,8 +243,14 @@ function loadDb(): DemoDb {
           messages: Array.isArray(parsed.messages) ? (parsed.messages as OrderMessage[]) : [],
           reviews: Array.isArray(parsed.reviews) ? (parsed.reviews as Review[]) : [],
           cardProofLogs: Array.isArray((parsed as Partial<DemoDb>).cardProofLogs)
-            ? ((parsed as Partial<DemoDb>).cardProofLogs as CardProofLog[]).map((log) => ({ ...log, retain: Boolean(log.retain) }))
+            ? ((parsed as Partial<DemoDb>).cardProofLogs as CardProofLog[]).map((log) => ({
+                ...log,
+                retain: Boolean(log.retain),
+                variant: log.variant ?? null,
+              }))
             : [],
+          aiJobs: Array.isArray((parsed as Partial<DemoDb>).aiJobs) ? ((parsed as Partial<DemoDb>).aiJobs as AiProofJob[]) : [],
+          pcStatus: (parsed as Partial<DemoDb>).pcStatus ?? { lastSeenAt: null, agent: null },
           sessionCustomerId: parsed.sessionCustomerId ?? null,
         };
         return memoryDb;
@@ -269,9 +290,9 @@ function findCustomerInDb(db: DemoDb, input: { name: string; phone: string }): C
 
 /** 주문서 파일 목록 → 주문 파일 기록 (본문 1, 2, 3… · 표지 1, 2… 순서) */
 function orderFileRecords(files: OrderFileInput[], customerId: string, createdAt: string): OrderFile[] {
-  const counter = { body: 0, cover: 0 };
+  const counter: Record<string, number> = {};
   return files.map((file) => {
-    counter[file.role] += 1;
+    counter[file.role] = (counter[file.role] ?? 0) + 1;
     const sortOrder = counter[file.role];
     return {
       id: uid(),
@@ -326,6 +347,7 @@ function buildOrder(
     proofRevisionCount: 0,
     proofConfirmedAt: quote.product === 'card' ? null : createdAt,
     proofConfirmedVersion: null,
+    aiCreditsUsed: 0,
     pageUnitPrice: quote.unitPrice,
     bindingUnitPrice: quote.binding.price,
     coverColor: quote.coverColor,
@@ -389,11 +411,58 @@ function buildOrder(
       proofFileName: null,
       proofFileType: null,
       retain: false,
+      variant: null,
       actor: 'customer',
       createdAt,
     });
+    // AI 시안 주문이면 매장 PC 작업(첫 시안 1회)을 쌓습니다.
+    if (order.cardInfo?.proofSource === 'ai') {
+      queueAiJob(db, order, {
+        kind: 'make_previews',
+        mode: order.cardInfo.aiMode ?? 'auto',
+        charged: true,
+        note: order.cardInfo.aiMode === 'manual' ? order.cardInfo.manualRequest ?? null : null,
+      }, createdAt);
+    }
   }
   return order;
+}
+
+/** 매장 PC 작업 하나를 쌓습니다 (운영 DB 함수 copybox_queue_ai_job 과 같은 규칙). */
+function queueAiJob(
+  db: DemoDb,
+  order: Order,
+  input: { kind: AiProofJob['kind']; mode: AiProofMode | null; charged: boolean; note: string | null; chosenVersion?: number | null; chosenVariant?: number | null },
+  createdAt: string,
+): AiProofJob {
+  if (input.charged) {
+    if (order.aiCreditsUsed >= AI_PROOF.credits) {
+      throw new StoreError(`시안은 주문 하나에 ${AI_PROOF.credits}번까지 받을 수 있어요. 남은 횟수가 없어요.`);
+    }
+    order.aiCreditsUsed += 1;
+  }
+  // 같은 종류의 대기 작업은 새 작업으로 바꿉니다 (중복 생성 방지).
+  for (const job of db.aiJobs) {
+    if (job.orderId === order.id && job.kind === input.kind && job.status === 'queued') job.status = 'canceled';
+  }
+  const job: AiProofJob = {
+    id: uid(),
+    orderId: order.id,
+    kind: input.kind,
+    status: 'queued',
+    mode: input.mode,
+    charged: input.charged,
+    note: input.note?.trim() || null,
+    chosenVersion: input.chosenVersion ?? null,
+    chosenVariant: input.chosenVariant ?? null,
+    attempts: 0,
+    error: null,
+    claimedAt: null,
+    finishedAt: null,
+    createdAt,
+  };
+  db.aiJobs.push(job);
+  return job;
 }
 
 function normalizeCardInfo(info: CardInfo | null | undefined): CardInfo | null {
@@ -410,7 +479,15 @@ function normalizeCardInfo(info: CardInfo | null | undefined): CardInfo | null {
     email: info.email?.trim() ?? '',
     address: info.address?.trim() ?? '',
   };
-  return Object.values(trimmed).some(Boolean) ? trimmed : null;
+  if (!Object.values(trimmed).some(Boolean)) return null;
+  if (info.proofSource === 'ai') {
+    trimmed.proofSource = 'ai';
+    trimmed.aiMode = isAiProofMode(info.aiMode) ? info.aiMode : 'auto';
+    if (trimmed.aiMode === 'manual' && info.manualRequest?.trim()) trimmed.manualRequest = info.manualRequest.trim().slice(0, 500);
+  }
+  const extra = cleanExtraContacts(info.extraContacts);
+  if (extra.length > 0) trimmed.extraContacts = extra;
+  return trimmed;
 }
 
 /** "성함 홍길동 · 직함 대표 · 회사 카피박스 · 업종 인쇄 …" */
@@ -426,6 +503,9 @@ function formatCardInfo(info: CardInfo): string {
     info.phone ? `연락처 ${info.phone}` : null,
     info.email ? `이메일 ${info.email}` : null,
     info.address ? `주소 ${info.address}` : null,
+    ...(info.extraContacts ?? []).map((row) => `${row.kind} ${row.value}`),
+    info.proofSource === 'ai' ? `시안 방식 ${info.aiMode === 'manual' ? '직접 만들기' : '자동 시안'}` : null,
+    info.manualRequest ? `직접 요청 ${info.manualRequest}` : null,
   ]
     .filter(Boolean)
     .join(' · ');
@@ -451,6 +531,7 @@ function proofLog(db: DemoDb, orderId: string, input: CardProofLogInput, created
     proofFileName: input.proofFileName ?? null,
     proofFileType: input.proofFileType ?? null,
     retain: false,
+    variant: input.variant ?? null,
     actor: input.actor,
     createdAt,
   };
@@ -676,7 +757,8 @@ const demoStore: CopyboxStore = {
     ).map((order) => ({
       ...order,
       pickupPhotos: order.pickupPhotos ?? [],
-      files: order.files ?? [],
+      // 인쇄 PDF(PC가 만든 것)는 사장님만 — 운영에서는 DB 권한이 막습니다.
+      files: (order.files ?? []).filter((file) => file.role !== 'print'),
     }));
   },
 
@@ -956,6 +1038,9 @@ const demoStore: CopyboxStore = {
     if (order.proofStatus === 'not_requested' || order.proofStatus === 'design_requested') {
       throw new StoreError('아직 사장님이 시안을 확인해 보내 드리지 않았습니다. 시안 확인 요청이 오면 수정을 요청해 주세요.');
     }
+    if (order.cardInfo?.proofSource === 'ai') {
+      throw new StoreError('이 주문은 [시안 다시 받기]로 직접 만들기·자동 시안 중 골라 다시 받아 주세요.');
+    }
     const trimmed = body.trim();
     if (!trimmed) throw new StoreError('수정하실 내용을 적어 주세요.');
     if (order.proofRevisionCount >= CARD_PROOF.maxRevisions) {
@@ -982,7 +1067,7 @@ const demoStore: CopyboxStore = {
     return clone(log);
   },
 
-  async confirmCardProof(orderId) {
+  async confirmCardProof(orderId, variant) {
     const db = loadDb();
     const order = db.orders.find((row) => row.id === orderId);
     if (!order) throw new StoreError('해당 주문을 찾을 수 없습니다.');
@@ -995,9 +1080,13 @@ const demoStore: CopyboxStore = {
       throw new StoreError('아직 확인하실 시안이 없습니다. 사장님이 시안을 올린 뒤 확정해 주세요.');
     }
     const createdAt = nowIso();
-    const confirmedProof = db.cardProofLogs.find(
+    const candidates = db.cardProofLogs.filter(
       (row) => row.orderId === orderId && row.kind === 'proof' && row.version === version,
     );
+    const isAi = order.cardInfo?.proofSource === 'ai';
+    if (isAi && candidates.length > 1 && !variant) throw new StoreError('마음에 드는 시안을 한 장 골라 주세요.');
+    const confirmedProof = (variant ? candidates.find((row) => row.variant === variant) : null) ?? candidates[0];
+    if (variant && confirmedProof?.variant !== variant) throw new StoreError('고른 시안을 찾지 못했어요. 새로고침 후 다시 골라 주세요.');
     const log = proofLog(
       db,
       orderId,
@@ -1005,7 +1094,8 @@ const demoStore: CopyboxStore = {
         orderId,
         kind: 'confirm',
         version,
-        body: `고객 시안 확정 (v${version})`,
+        body: confirmedProof?.variant ? `고객 시안 확정 (v${version} · ${confirmedProof.variant}번)` : `고객 시안 확정 (v${version})`,
+        variant: confirmedProof?.variant ?? null,
         proofUrl: confirmedProof?.proofUrl ?? null,
         proofFileName: confirmedProof?.proofFileName ?? null,
         proofFileType: confirmedProof?.proofFileType ?? null,
@@ -1018,8 +1108,134 @@ const demoStore: CopyboxStore = {
     order.proofConfirmedVersion = version;
     order.dueShipDate = isoDate(cardDueShipDate(createdAt, CARD_PROOF.leadBusinessDays));
     order.updatedAt = createdAt;
+    // AI 시안 — 고른 시안으로 인쇄 PDF(CMYK)를 만들도록 매장 PC에 맡깁니다 (고객 횟수 차감 없음).
+    if (isAi) {
+      queueAiJob(db, order, {
+        kind: 'make_print_pdf',
+        mode: null,
+        charged: false,
+        note: null,
+        chosenVersion: version,
+        chosenVariant: confirmedProof?.variant ?? null,
+      }, createdAt);
+    }
     saveDb(db);
     return clone(log);
+  },
+
+  async listAiProofJobs(orderId) {
+    const db = loadDb();
+    return clone(db.aiJobs.filter((job) => job.orderId === orderId).sort((a, b) => a.createdAt.localeCompare(b.createdAt)));
+  },
+
+  async requestAiProofRedo(orderId, note) {
+    const db = loadDb();
+    const order = db.orders.find((row) => row.id === orderId);
+    if (!order || order.cardInfo?.proofSource !== 'ai') throw new StoreError('AI 시안 주문이 아니에요.');
+    if (order.proofStatus === 'confirmed') throw new StoreError('고객이 이미 시안을 확정한 주문이에요.');
+    const createdAt = nowIso();
+    const last = [...db.aiJobs].reverse().find((job) => job.orderId === orderId && job.kind === 'make_previews');
+    const job = queueAiJob(db, order, { kind: 'make_previews', mode: last?.mode ?? 'auto', charged: false, note: note || '사장님 다시 만들기' }, createdAt);
+    proofLog(db, orderId, { orderId, kind: 'request', body: `사장님 [다시 만들기 요청]${note.trim() ? ` · ${note.trim()}` : ''}`, actor: 'admin' }, createdAt);
+    order.updatedAt = createdAt;
+    saveDb(db);
+    return clone(job);
+  },
+
+  async requestAiProofRound(orderId, mode, note) {
+    const db = loadDb();
+    const order = db.orders.find((row) => row.id === orderId);
+    if (!order || order.cardInfo?.proofSource !== 'ai') throw new StoreError('AI 시안 주문이 아니에요.');
+    if (order.proofStatus === 'confirmed') throw new StoreError('이미 시안을 확정한 주문입니다.');
+    if (order.proofStatus !== 'requested') {
+      throw new StoreError('지금 받은 시안을 확인한 뒤에 다시 받을 수 있어요.');
+    }
+    if (!isAiProofMode(mode)) throw new StoreError('직접 만들기·자동 시안 중 하나를 골라 주세요.');
+    if (mode === 'manual' && !note.trim()) throw new StoreError('직접 만들기는 원하는 배경·색·배치를 적어 주세요.');
+    const createdAt = nowIso();
+    const job = queueAiJob(db, order, { kind: 'make_previews', mode, charged: true, note }, createdAt);
+    proofLog(
+      db,
+      orderId,
+      {
+        orderId,
+        kind: 'revision',
+        version: latestProofVersion(db, orderId) || null,
+        body: `[${mode === 'manual' ? '직접 만들기' : '자동 시안'}] ${note.trim() || '다른 시안으로 다시 받기'}`,
+        actor: 'customer',
+      },
+      createdAt,
+    );
+    order.proofStatus = 'revision_requested';
+    order.updatedAt = createdAt;
+    saveDb(db);
+    return clone(job);
+  },
+
+  async notifyProofReady() {
+    // 데모에서는 실제로 보내지 않습니다 — 화면에서 안내 문구 복사·메일 쓰기로 대신합니다.
+    return null;
+  },
+
+  async getPcStatus() {
+    return clone(loadDb().pcStatus);
+  },
+
+  /** 데모 — 가짜 PC가 대기 작업을 처리합니다. 실제 PC는 Worker /pc/jobs/* 로 같은 일을 합니다. */
+  async runDemoPc() {
+    const db = loadDb();
+    const now = nowIso();
+    db.pcStatus = { lastSeenAt: now, agent: '데모 가짜 PC' };
+    let done = 0;
+    for (const job of db.aiJobs.filter((row) => row.status === 'queued')) {
+      const order = db.orders.find((row) => row.id === job.orderId);
+      if (!order) continue;
+      job.attempts += 1;
+      job.claimedAt = now;
+      if (job.kind === 'make_previews') {
+        const version = latestProofVersion(db, order.id) + 1;
+        for (let variant = 1; variant <= AI_PROOF.previewCount; variant += 1) {
+          proofLog(
+            db,
+            order.id,
+            {
+              orderId: order.id,
+              kind: 'proof',
+              version,
+              variant,
+              body: `PC 시안 v${version}-${variant} (${job.mode === 'manual' ? '직접 만들기' : '자동 시안'} · 사장님 확인 대기)`,
+              proofUrl: buildDemoPreviewSvg(order, version, variant),
+              proofFileName: `AI시안_v${version}-${variant}.svg`,
+              proofFileType: 'image',
+              actor: 'system',
+            },
+            now,
+          );
+        }
+        order.proofStatus = 'pending_review';
+      } else {
+        const sortOrder = order.files.filter((file) => file.role === 'print').length + 1;
+        order.files.push({
+          id: uid(),
+          orderId: order.id,
+          customerId: order.customerId,
+          fileName: `${order.orderNumber}_인쇄_CMYK.pdf`,
+          fileSize: null,
+          pageCount: order.cardPrint === 'double4' ? 2 : 1,
+          storagePath: `demo/${order.customerId}/print-${String(sortOrder).padStart(2, '0')}-${order.orderNumber}.pdf`,
+          role: 'print',
+          sortOrder,
+          retain: false,
+          createdAt: now,
+        });
+      }
+      job.status = 'done';
+      job.finishedAt = now;
+      order.updatedAt = now;
+      done += 1;
+    }
+    saveDb(db);
+    return done;
   },
 
   async deleteMyData(customerId) {

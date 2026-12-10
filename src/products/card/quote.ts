@@ -27,6 +27,7 @@ import {
 } from '../../config/business-card';
 import { CARD_SHIPPING_FEE, cardDueShipDate, shippingFeesFor } from '../../config/delivery';
 import { makeQuote, type Quote } from '../../lib/quote';
+import { AI_PROOF, AI_PROOF_MODE_LABEL, EXTRA_CONTACT_LABEL, cleanExtraContacts } from '../../config/ai-proof';
 import type { QuoteView } from '../types';
 import { CARD_NAME, CARD_ORDER_TITLE } from './config';
 
@@ -60,7 +61,8 @@ export interface CardQuote {
 function cardInfoLine(info: CardInfo, english: boolean): string {
   const head = [info.name, info.title, info.company].filter(Boolean).join(' · ');
   const englishLine = english && info.englishName.trim() ? `영문 ${info.englishName.trim()}` : '';
-  const tail = [info.phone, info.email, info.address].filter(Boolean).join(' · ');
+  const extra = (info.extraContacts ?? []).map((row) => `${EXTRA_CONTACT_LABEL[row.kind]} ${row.value}`);
+  const tail = [info.phone, ...extra, info.email, info.address].filter(Boolean).join(' · ');
   return [head, englishLine, tail].filter(Boolean).join(' · ');
 }
 
@@ -72,7 +74,17 @@ export function calculateCardQuote(options: CardOptions, now: Date = new Date())
   const fees = shippingFeesFor('card', 'delivery');
   const due = cardDueShipDate(now, CARD_PROOF.leadBusinessDays);
   const total = printCost + fees.total;
-  const info: CardInfo = options.english ? options.info : { ...options.info, englishName: '' };
+  const baseInfo: CardInfo = options.english ? options.info : { ...options.info, englishName: '' };
+  // 시안 방식 — AI(직접 만들기/자동 시안) 또는 디자이너. 직접 만들기 요청은 직접 만들기일 때만 보냅니다.
+  const proofSource = AI_PROOF.enabled ? baseInfo.proofSource ?? AI_PROOF.defaultSource : 'designer';
+  const aiMode = baseInfo.aiMode ?? 'auto';
+  const info: CardInfo = {
+    ...baseInfo,
+    proofSource,
+    aiMode: proofSource === 'ai' ? aiMode : undefined,
+    manualRequest: proofSource === 'ai' && aiMode === 'manual' ? baseInfo.manualRequest?.trim() || undefined : undefined,
+    extraContacts: cleanExtraContacts(baseInfo.extraContacts),
+  };
   const paperName = cardSheetLabel(options.paper);
   const printLabel = cardPrintOption(options.print).label;
   const size = cardSizeOption(options.size);
@@ -135,6 +147,14 @@ export function calculateCardQuote(options: CardOptions, now: Date = new Date())
         ? [{ label: '회사/브랜드 설명', value: options.info.brandDescription.trim() }]
         : []),
       ...(mood ? [{ label: '원하는 명함 분위기', value: mood }] : []),
+      {
+        label: '시안 방식',
+        value:
+          info.proofSource === 'ai'
+            ? `${AI_PROOF_MODE_LABEL[info.aiMode ?? 'auto']} (주문당 시안 ${AI_PROOF.credits}회)`
+            : '디자이너 시안 (수정 2회)',
+      },
+      ...(info.manualRequest ? [{ label: '직접 만들기 요청', value: info.manualRequest }] : []),
     ],
     shipping: {
       deliveryLabel: '배송비 (택배 배송)',

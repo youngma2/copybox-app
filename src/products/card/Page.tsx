@@ -19,6 +19,8 @@ import { DEFAULT_CARD_OPTIONS, calculateCardQuote, type CardOptions } from './qu
 import { readDraft, writeDraft } from '../draft-store';
 import CardOptionsPanel from './OptionsPanel';
 import CardPriceSection from './PriceSection';
+import AiProofFields, { type AiAttachment } from './AiProofFields';
+import { AI_PROOF, AI_CREDIT_NOTICE } from '../../config/ai-proof';
 
 function CardVisual() {
   const paper = CARD_PAPER_OPTIONS[0];
@@ -97,6 +99,10 @@ export default function CardProductPage({
   // 명함 재주문 — 매장이 보관 중인 지난 시안
   const [reuse, setReuse] = useState<{ orderId: string; orderNumber: string; proof: CardProofLog } | null>(null);
   const [useLastProof, setUseLastProof] = useState(true);
+  // AI 시안 — 로고·기존 명함 사진 (주문할 때 함께 올림)
+  const [aiFiles, setAiFiles] = useState<AiAttachment[]>([]);
+  const proofSource = AI_PROOF.enabled ? options.info.proofSource ?? AI_PROOF.defaultSource : 'designer';
+  const aiMode = options.info.aiMode ?? 'auto';
 
   const { record, view } = useMemo(() => calculateCardQuote(options), [options]);
 
@@ -136,7 +142,12 @@ export default function CardProductPage({
   async function handleSubmit(values: OrderFormValues) {
     await onSubmit(values, {
       quote: record,
-      files: file ? [{ name: file.name, size: file.size, pages: file.pages, raw: file.raw, role: 'body' }] : [],
+      files: [
+        ...(file ? [{ name: file.name, size: file.size, pages: file.pages, raw: file.raw, role: 'body' as const }] : []),
+        ...(proofSource === 'ai'
+          ? aiFiles.map((row) => ({ name: row.file.name, size: row.file.size, pages: null, raw: row.file, role: row.role }))
+          : []),
+      ],
       reorderOf: reuse && useLastProof ? reuse.orderId : null,
     });
   }
@@ -144,6 +155,7 @@ export default function CardProductPage({
   function handleReset() {
     onClearReceipt();
     setFile(null);
+    setAiFiles([]);
     setOptions(DEFAULT_CARD_OPTIONS);
     setReorderSource(null);
     setReuse(null);
@@ -170,7 +182,7 @@ export default function CardProductPage({
                 사장님이 시안을 확인해 링크를 보내면 → 고객 [시안 확정(OK)] → 인쇄·재단. 시안 확인 전에는 인쇄가 시작되지 않습니다.
               </p>
               <p className="mt-1 break-words text-[11px] font-semibold text-amber-800">
-                ※ 시안 수정은 최대 2회까지 가능합니다 (2회 초과 수정 불가)
+                {proofSource === 'ai' ? `※ ${AI_CREDIT_NOTICE}` : '※ 시안 수정은 최대 2회까지 가능합니다 (2회 초과 수정 불가)'}
               </p>
             </div>
           </div>
@@ -204,6 +216,14 @@ export default function CardProductPage({
           <div className="min-w-0 space-y-4">
             <Uploader variant="card" file={file} pages={options.units} onFileChange={setFile} onPagesChange={() => undefined} />
             <CardOptionsPanel value={options} onChange={patch} />
+            <AiProofFields
+              source={proofSource}
+              mode={aiMode}
+              manualRequest={options.info.manualRequest ?? ''}
+              attachments={aiFiles}
+              onChange={(next) => patch({ info: { ...options.info, ...next } })}
+              onAttachmentsChange={setAiFiles}
+            />
           </div>
           <div className="min-w-0">
             <SummaryPanel view={view} pickup="delivery" file={file} onOrder={() => scrollTo('order')} onChangePickup={noopPickup} />

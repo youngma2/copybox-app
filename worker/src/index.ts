@@ -10,6 +10,17 @@
  *   POST /backup/files 사장님: 기간 안 파일 목록 + 내려받기 URL (백업용, 1시간)
  *   cron (매일)        파기 예정일이 지난 PDF를 R2에서 지우고 DB 기록을 '파기됨'으로 바꿉니다.
  *
+ *   ── 매장 PC(로컬 AI) 시안 연동 (schema_batch8.sql · docs/ai-proof-pc-api.md) ──
+ *   POST /pc/jobs/next            PC: 새 작업 하나 가져가기 (1~2분마다)
+ *   POST /pc/jobs/previews        PC: 흐린 시안 여러 장 올리기 → '사장님 확인 중'
+ *   POST /pc/jobs/print-upload-url PC: 인쇄 PDF 올릴 서명 URL
+ *   POST /pc/jobs/print-complete  PC: 인쇄 PDF 기록 (사장님만 보임)
+ *   POST /pc/jobs/fail            PC: 실패 알림 (3번까지 다시 시도)
+ *   PC는 헤더 `X-PC-Key` 로 인증합니다 (wrangler secret PC_API_KEY). 포트를 열 필요가 없습니다.
+ *
+ *   ── 고객 알림 ──
+ *   POST /notify/proof-ready      사장님: [고객에게 보내기]를 누를 때만 시안 알림 (처음엔 메일 → 나중에 알림톡)
+ *
  * 권한 판단은 모두 Supabase 쪽 RLS 에 맡깁니다 — 손님의 로그인 토큰으로 DB를 조회해
  * 보이지 않는 주문·파일이면 거절합니다. 서비스 키는 매일 파기(cron)에만 씁니다.
  */
@@ -26,6 +37,16 @@ export interface Env {
   SUPABASE_ANON_KEY: string;
   SUPABASE_SERVICE_ROLE_KEY: string;
   ALLOWED_ORIGINS: string;
+  /** 매장 PC 전용 열쇠 (wrangler secret put PC_API_KEY) — 없으면 /pc/* 를 막습니다. */
+  PC_API_KEY?: string;
+  /** 고객 알림 방법 — email(지금) / alimtalk(나중) / off */
+  NOTIFY_CHANNEL?: string;
+  /** 시안 확인 화면 주소 앞부분 (예: https://youngma2.github.io/copybox-app/) */
+  SITE_URL?: string;
+  /** 메일 발송 (Resend) — wrangler secret put RESEND_API_KEY */
+  RESEND_API_KEY?: string;
+  /** 보내는 사람 (예: 카피박스 <proof@도메인>) */
+  MAIL_FROM?: string;
 }
 
 /** 한 파일 최대 크기 — 앱(src/config/files.ts)과 같은 값 */
@@ -176,12 +197,16 @@ function orderPrefix(order: Pick<OrderRow, 'customer_id' | 'order_number'>): str
   return `orders/${order.customer_id}/${order.order_number}/`;
 }
 
-const fileRole = (role: unknown): 'body' | 'cover' => (role === 'cover' ? 'cover' : 'body');
+/** 손님이 올릴 수 있는 파일 종류 — 인쇄 PDF(print)는 PC만 올립니다. */
+type CustomerFileRole = 'body' | 'cover' | 'logo' | 'sample';
+const fileRole = (role: unknown): CustomerFileRole =>
+  role === 'cover' || role === 'logo' || role === 'sample' ? role : 'body';
 const fileSort = (value: unknown): number =>
   typeof value === 'number' && Number.isFinite(value) ? Math.min(999, Math.max(1, Math.floor(value))) : 1;
 function filePrefix(role: unknown, sortOrder: unknown): string {
   const seq = String(fileSort(sortOrder)).padStart(2, '0');
-  return fileRole(role) === 'cover' ? `cover-${seq}` : seq;
+  const kind = fileRole(role);
+  return kind === 'body' ? seq : `${kind}-${seq}`;
 }
 
 async function handleUploadUrl(request: Request, env: Env): Promise<Response> {
@@ -286,7 +311,8 @@ async function handleBackupFiles(request: Request, env: Env): Promise<Response> 
       const orderNumber = row.orders?.order_number ?? 'unknown';
       // 내려받을 때 이름: 주문번호_순서_파일명 (본문 01, 02… / 표지) — 받은 폴더에서 묶는 순서대로 정렬됩니다.
       const seq = String(row.sort_order ?? 1).padStart(2, '0');
-      const downloadName = `${orderNumber}_${row.role === 'cover' ? `표지${seq}` : seq}_${row.file_name}`;
+      const label = row.role === 'cover' ? `표지${seq}` : row.role === 'logo' ? `로고${seq}` : row.role === 'sample' ? `기존명함${seq}` : row.role === 'print' ? `인쇄${seq}` : seq;
+      const downloadName = `${orderNumber}_${label}_${row.file_name}`;
       return {
         id: row.id,
         orderNumber,
@@ -321,6 +347,214 @@ async function purgeDueFiles(env: Env): Promise<void> {
   }
 }
 
+/* ------------------------------------------------------------------ */
+/* 매장 PC(로컬 AI) 시안 연동                                           */
+/* ------------------------------------------------------------------ */
+
+const PC_FILE_URL_SECONDS = 10 * 60;
+const PREVIEW_MAX_COUNT = 12;
+/** 흐린 시안 한 장 최대 크기 (data URL 글자 수) — DB 함수와 같은 값 */
+const PREVIEW_MAX_CHARS = 600_000;
+const PRINT_MAX_BYTES = 100 * 1024 * 1024;
+
+/** 같은 길이로 비교해 시간 차이로 열쇠를 알아내지 못하게 합니다. */
+function safeEqual(a: string, b: string): boolean {
+  const left = new TextEncoder().encode(a);
+  const right = new TextEncoder().encode(b);
+  let diff = left.length ^ right.length;
+  for (let i = 0; i < Math.max(left.length, right.length); i += 1) diff |= (left[i] ?? 0) ^ (right[i] ?? 0);
+  return diff === 0;
+}
+
+function assertPc(request: Request, env: Env): void {
+  const key = request.headers.get('X-PC-Key') ?? '';
+  if (!env.PC_API_KEY || env.PC_API_KEY.length < 24) throw new HttpError(503, 'PC 연결 열쇠(PC_API_KEY)가 설정되지 않았어요.');
+  if (!safeEqual(key, env.PC_API_KEY)) throw new HttpError(401, 'PC 열쇠가 맞지 않아요.');
+}
+
+function rpcService<T>(env: Env, name: string, args: Record<string, unknown>): Promise<T> {
+  return db<T>(env, env.SUPABASE_SERVICE_ROLE_KEY, `rpc/${name}`, { method: 'POST', body: JSON.stringify(args) });
+}
+
+interface ClaimedJob {
+  job_id: string;
+  type: 'make_previews' | 'make_print_pdf';
+  order: { order_id: string; order_number: string; customer_id: string } & Record<string, unknown>;
+  files: { id: string; role: string; name: string; storage_path: string }[];
+  [key: string]: unknown;
+}
+
+interface JobRow {
+  id: string;
+  kind: string;
+  status: string;
+  orders: { customer_id: string; order_number: string } | null;
+}
+
+async function claimedJob(env: Env, jobId: unknown, kind: string): Promise<JobRow> {
+  if (typeof jobId !== 'string' || !/^[0-9a-f-]{36}$/i.test(jobId)) throw new HttpError(400, '작업 번호가 필요해요.');
+  const rows = await db<JobRow[]>(
+    env,
+    env.SUPABASE_SERVICE_ROLE_KEY,
+    `ai_proof_jobs?select=id,kind,status,orders(customer_id,order_number)&id=eq.${jobId}&limit=1`,
+  );
+  const job = rows[0];
+  if (!job || job.status !== 'claimed' || job.kind !== kind || !job.orders) throw new HttpError(409, '가져간 작업이 아니에요.');
+  return job;
+}
+
+async function handlePc(path: string, request: Request, env: Env): Promise<Response> {
+  assertPc(request, env);
+  const body = (await request.json().catch(() => ({}))) as Record<string, unknown>;
+
+  if (path === '/pc/jobs/next') {
+    const agent = typeof body.agent === 'string' ? body.agent.slice(0, 80) : '';
+    const job = await rpcService<ClaimedJob | null>(env, 'copybox_pc_claim_job', { p_agent: agent });
+    if (!job) return json(request, env, { job: null });
+    // 로고·기존 명함 사진은 10분짜리 받기 주소로만 넘깁니다 (저장 경로는 숨김).
+    const files = await Promise.all(
+      (job.files ?? []).map(async (file) => ({
+        role: file.role,
+        name: file.name,
+        url: await presign(env, file.storage_path, 'GET', PC_FILE_URL_SECONDS, { downloadName: file.name }),
+      })),
+    );
+    return json(request, env, { job: { ...job, files } });
+  }
+
+  if (path === '/pc/jobs/previews') {
+    await claimedJob(env, body.jobId, 'make_previews');
+    const previews = Array.isArray(body.previews) ? body.previews : [];
+    if (previews.length < 1 || previews.length > PREVIEW_MAX_COUNT) throw new HttpError(400, `시안은 1~${PREVIEW_MAX_COUNT}장만 올릴 수 있어요.`);
+    const cleaned = previews.map((item, index) => {
+      const row = item as { image?: unknown; name?: unknown };
+      const image = typeof row.image === 'string' ? row.image : '';
+      if (!/^data:image\/(png|jpeg|webp);base64,/.test(image)) throw new HttpError(400, `${index + 1}번 시안 형식이 맞지 않아요 (PNG·JPG·WEBP).`);
+      if (image.length > PREVIEW_MAX_CHARS) throw new HttpError(400, `${index + 1}번 시안이 너무 커요. 흐린 미리 보기만 올려 주세요.`);
+      return { image, name: typeof row.name === 'string' ? safeName(row.name) : undefined };
+    });
+    const count = await rpcService<number>(env, 'copybox_pc_add_previews', { p_job_id: body.jobId, p_previews: cleaned });
+    return json(request, env, { ok: true, count });
+  }
+
+  if (path === '/pc/jobs/print-upload-url') {
+    const job = await claimedJob(env, body.jobId, 'make_print_pdf');
+    const size = typeof body.size === 'number' ? body.size : 0;
+    if (size <= 0 || size > PRINT_MAX_BYTES) throw new HttpError(400, '인쇄 PDF는 100MB까지 올릴 수 있어요.');
+    const fileName = safeName(typeof body.fileName === 'string' ? body.fileName : 'print.pdf');
+    if (!/\.pdf$/i.test(fileName)) throw new HttpError(400, '인쇄 파일은 PDF만 올릴 수 있어요.');
+    const key = `${orderPrefix(job.orders!)}print-${crypto.randomUUID().slice(0, 8)}-${fileName}`;
+    const uploadUrl = await presign(env, key, 'PUT', UPLOAD_URL_SECONDS, { contentLength: size });
+    return json(request, env, { uploadUrl, key, expiresIn: UPLOAD_URL_SECONDS });
+  }
+
+  if (path === '/pc/jobs/print-complete') {
+    const job = await claimedJob(env, body.jobId, 'make_print_pdf');
+    const key = typeof body.key === 'string' ? body.key : '';
+    if (!key.startsWith(`${orderPrefix(job.orders!)}print-`)) throw new HttpError(403, '이 주문의 인쇄 파일 경로가 아니에요.');
+    const head = await env.BUCKET.head(key);
+    if (!head) throw new HttpError(400, '올린 인쇄 PDF를 찾지 못했어요.');
+    const fileId = await rpcService<string>(env, 'copybox_pc_add_print_file', {
+      p_job_id: body.jobId,
+      p_storage_path: key,
+      p_file_name: safeName(typeof body.fileName === 'string' ? body.fileName : 'print.pdf'),
+      p_file_size: head.size,
+      p_pages: typeof body.pages === 'number' ? Math.floor(body.pages) : 0,
+    });
+    return json(request, env, { ok: true, fileId });
+  }
+
+  if (path === '/pc/jobs/fail') {
+    if (typeof body.jobId !== 'string') throw new HttpError(400, '작업 번호가 필요해요.');
+    await rpcService<void>(env, 'copybox_pc_fail_job', {
+      p_job_id: body.jobId,
+      p_error: typeof body.error === 'string' ? body.error.slice(0, 500) : '알 수 없는 오류',
+    });
+    return json(request, env, { ok: true });
+  }
+
+  throw new HttpError(404, '없는 주소예요.');
+}
+
+/* ------------------------------------------------------------------ */
+/* 고객 알림 — 시안 준비 (처음엔 메일, 나중에 카카오 알림톡)                  */
+/* ------------------------------------------------------------------ */
+
+interface ProofReadyMessage {
+  to: { name: string; email: string | null; phone: string };
+  orderNumber: string;
+  link: string;
+}
+
+/** 알림 보내기 — 방법이 바뀌어도(메일 → 알림톡) 이 함수 하나만 고칩니다. */
+async function sendProofReady(env: Env, message: ProofReadyMessage): Promise<{ channel: string; detail: string }> {
+  const channel = (env.NOTIFY_CHANNEL ?? 'email').trim();
+  if (channel === 'email') {
+    if (!env.RESEND_API_KEY || !env.MAIL_FROM) throw new HttpError(501, '메일 발송 설정(RESEND_API_KEY·MAIL_FROM)이 아직 없어요.');
+    if (!message.to.email) throw new HttpError(400, '고객 이메일이 없어 메일 알림을 보낼 수 없어요. 안내 문구를 복사해 문자로 보내 주세요.');
+    const html = `<div style="font-family:sans-serif;line-height:1.6">
+<p>${escapeHtml(message.to.name)}님, 주문하신 명함 시안이 준비됐어요.</p>
+<p>아래 버튼을 누르면 시안 확인 화면으로 바로 들어가요.</p>
+<p><a href="${message.link}" style="display:inline-block;padding:10px 18px;background:#1d4ed8;color:#fff;border-radius:8px;text-decoration:none">시안 확인하기</a></p>
+<p style="color:#666;font-size:12px">접수번호 ${escapeHtml(message.orderNumber)} · 카피박스</p></div>`;
+    const response = await fetch('https://api.resend.com/emails', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${env.RESEND_API_KEY}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        from: env.MAIL_FROM,
+        to: [message.to.email],
+        subject: `[카피박스] 명함 시안 확인 요청 - ${message.orderNumber}`,
+        html,
+      }),
+    });
+    if (!response.ok) throw new HttpError(502, `메일을 보내지 못했어요 (${response.status}).`);
+    return { channel, detail: 'sent' };
+  }
+  if (channel === 'alimtalk') {
+    // 나중에: 카카오 알림톡(비즈 채널·템플릿 승인 후) — 같은 message 로 보내면 됩니다.
+    throw new HttpError(501, '알림톡은 아직 연결 전이에요.');
+  }
+  throw new HttpError(501, '고객 알림이 꺼져 있어요.');
+}
+
+function escapeHtml(value: string): string {
+  return value.replace(/[<>&"']/g, (char) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;', "'": '&#39;' })[char] ?? char);
+}
+
+async function handleNotifyProofReady(request: Request, env: Env): Promise<Response> {
+  const token = bearer(request);
+  const staff = await db<boolean>(env, token, 'rpc/is_copybox_staff', { method: 'POST', body: '{}' });
+  if (!staff) throw new HttpError(403, '사장님 계정만 알림을 보낼 수 있어요.');
+  const body = (await request.json()) as { orderId?: string };
+  if (!body.orderId) throw new HttpError(400, '주문을 골라 주세요.');
+  const rows = await db<{ id: string; order_number: string; proof_status: string; customers: { name: string; email: string | null; phone: string } | null }[]>(
+    env,
+    token,
+    `orders?select=id,order_number,proof_status,customers(name,email,phone)&id=eq.${encodeURIComponent(body.orderId)}&limit=1`,
+  );
+  const order = rows[0];
+  if (!order || !order.customers) throw new HttpError(404, '주문을 찾을 수 없어요.');
+  // [고객에게 보내기](시안 확인) 뒤에만 — 확인 전 시안을 알리지 않습니다.
+  if (order.proof_status !== 'requested') throw new HttpError(400, '시안을 확인해 고객에게 공개한 뒤에 알릴 수 있어요.');
+  const site = (env.SITE_URL ?? '').replace(/#.*$/, '');
+  const link = `${site}#/history?order=${encodeURIComponent(order.order_number)}`;
+  let result: { channel: string; detail: string };
+  try {
+    result = await sendProofReady(env, { to: order.customers, orderNumber: order.order_number, link });
+  } catch (error) {
+    await db(env, env.SUPABASE_SERVICE_ROLE_KEY, 'notification_logs', {
+      method: 'POST',
+      body: JSON.stringify({ order_id: order.id, channel: env.NOTIFY_CHANNEL === 'alimtalk' ? 'alimtalk' : 'email', ok: false, detail: error instanceof Error ? error.message.slice(0, 300) : 'error' }),
+    }).catch(() => undefined);
+    throw error;
+  }
+  await db(env, env.SUPABASE_SERVICE_ROLE_KEY, 'notification_logs', {
+    method: 'POST',
+    body: JSON.stringify({ order_id: order.id, channel: result.channel, ok: true, detail: result.detail }),
+  });
+  return json(request, env, { ok: true, channel: result.channel });
+}
+
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: corsHeaders(request, env) });
@@ -331,6 +565,8 @@ export default {
       if (path === '/complete') return await handleComplete(request, env);
       if (path === '/download-url') return await handleDownloadUrl(request, env);
       if (path === '/backup/files') return await handleBackupFiles(request, env);
+      if (path.startsWith('/pc/')) return await handlePc(path, request, env);
+      if (path === '/notify/proof-ready') return await handleNotifyProofReady(request, env);
       return json(request, env, { error: '없는 주소예요.' }, 404);
     } catch (error) {
       const status = error instanceof HttpError ? error.status : 500;

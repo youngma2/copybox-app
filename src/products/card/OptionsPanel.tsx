@@ -26,6 +26,60 @@ import {
 import { CARD_SHIPPING_FEE } from '../../config/delivery';
 import { Segmented, Stepper, type SegmentedOption } from '../shared/Fields';
 import type { CardOptions } from './quote';
+import { EXTRA_CONTACT_LABEL, EXTRA_CONTACT_MAX, type ExtraContact, type ExtraContactKind } from '../../config/ai-proof';
+
+/** 전화·휴대폰·팩스·이메일을 [+ 추가]로 여러 줄 (줄마다 [✕]) */
+function ExtraContactsEditor({ value, onChange }: { value: ExtraContact[]; onChange: (next: ExtraContact[]) => void }) {
+  const kinds = Object.keys(EXTRA_CONTACT_LABEL) as ExtraContactKind[];
+  function patch(index: number, next: Partial<ExtraContact>) {
+    onChange(value.map((row, i) => (i === index ? { ...row, ...next } : row)));
+  }
+  return (
+    <div className="mt-2.5" data-testid="card-extra-contacts">
+      {value.map((row, index) => (
+        <div key={index} className="mb-1.5 flex items-center gap-1.5">
+          <select
+            value={row.kind}
+            aria-label="연락처 종류"
+            onChange={(event) => patch(index, { kind: event.target.value as ExtraContactKind })}
+            className="field !w-[88px] shrink-0 !py-2 !text-[12px]"
+          >
+            {kinds.map((kind) => (
+              <option key={kind} value={kind}>
+                {EXTRA_CONTACT_LABEL[kind]}
+              </option>
+            ))}
+          </select>
+          <input
+            value={row.value}
+            data-testid={`card-extra-contact-${index}`}
+            onChange={(event) => patch(index, { value: event.target.value })}
+            placeholder={row.kind === 'email' ? 'name@example.com' : '02-000-0000'}
+            className="field min-w-0 flex-1 !py-2 !text-[12px]"
+          />
+          <button
+            type="button"
+            aria-label="이 줄 지우기"
+            onClick={() => onChange(value.filter((_, i) => i !== index))}
+            className="grid h-8 w-8 shrink-0 place-items-center rounded-lg border border-ink-200 bg-white text-[12px] text-ink-500 hover:bg-ink-50"
+          >
+            ✕
+          </button>
+        </div>
+      ))}
+      {value.length < EXTRA_CONTACT_MAX && (
+        <button
+          type="button"
+          data-testid="card-extra-contact-add"
+          onClick={() => onChange([...value, { kind: 'phone', value: '' }])}
+          className="rounded-lg border border-dashed border-ink-300 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-ink-600 hover:bg-ink-50"
+        >
+          + 연락처 추가 (전화·휴대폰·팩스·이메일)
+        </button>
+      )}
+    </div>
+  );
+}
 
 /** 지류 샘플북 사진 슬롯 — 직접 찍은 사진이 없으면 '준비 중'으로 자리를 지킵니다. */
 function PaperSample({ paperId }: { paperId: CardPaper }) {
@@ -49,7 +103,9 @@ function PaperSample({ paperId }: { paperId: CardPaper }) {
   );
 }
 
-const CARD_INFO_FIELDS: { key: keyof CardInfo; label: string; placeholder: string; testId: string }[] = [
+type CardTextField = Exclude<keyof CardInfo, 'proofSource' | 'extraContacts' | 'aiMode' | 'manualRequest'>;
+
+const CARD_INFO_FIELDS: { key: CardTextField; label: string; placeholder: string; testId: string }[] = [
   { key: 'name', label: '성함', placeholder: CARD_DUMMY.name, testId: 'card-info-name' },
   { key: 'title', label: '직함', placeholder: CARD_DUMMY.title, testId: 'card-info-title' },
   { key: 'company', label: '회사 · 상호', placeholder: CARD_DUMMY.company, testId: 'card-info-company' },
@@ -245,6 +301,8 @@ export default function CardOptionsPanel({
               </div>
             ))}
           </div>
+
+          <ExtraContactsEditor value={value.info.extraContacts ?? []} onChange={(extraContacts) => patchCardInfo({ extraContacts })} />
 
           <div className="mt-2.5">
             <label className="flex cursor-pointer items-center gap-1.5 text-[11px] font-semibold text-ink-700">
