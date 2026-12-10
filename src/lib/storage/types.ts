@@ -14,6 +14,7 @@ import type {
   CardProofStatus,
   CardSize,
 } from '../../config/business-card';
+import type { AiProofJobKind, AiProofJobStatus, AiProofMode } from '../../config/ai-proof';
 import type { BindingId, ColorMode, CoverColor, PaperSize, ProductKind, Sides } from '../../config/pricing';
 
 export type { CardInfo, CardPaper, CardPrintMode, CardProofStatus, CardSize };
@@ -32,7 +33,8 @@ export interface Customer {
   deletedAt: string | null;
 }
 
-export type OrderFileRole = 'body' | 'cover';
+/** body·cover = 인쇄할 파일 / logo·sample = AI 시안용 로고·기존 명함 사진 / print = PC가 만든 인쇄 PDF(사장님만) */
+export type OrderFileRole = 'body' | 'cover' | 'logo' | 'sample' | 'print';
 
 /** 주문서에서 올린 파일 한 개 (저장소에 넘기는 정보) */
 export interface OrderFileInput {
@@ -103,6 +105,8 @@ export interface Order {
   proofConfirmedAt: string | null;
   /** 고객이 확정한 시안 버전 (v1, v2 …) */
   proofConfirmedVersion: number | null;
+  /** AI 시안 — 고객이 쓴 시안 횟수 (총 AI_PROOF.credits 회). 사람 시안 주문은 0 */
+  aiCreditsUsed: number;
   pageUnitPrice: number;
   bindingUnitPrice: number;
   /** 표지 따로 — none / color / mono */
@@ -179,8 +183,39 @@ export interface CardProofLog {
   proofFileType: string | null;
   /** 사장님 [보관] 체크 — 탈퇴해도 시안 파일을 지우지 않음 */
   retain: boolean;
+  /** AI 시안 — 같은 버전 안의 몇 번째 시안인지 (1~4). 사람 시안은 null */
+  variant: number | null;
   actor: 'customer' | 'admin' | 'system';
   createdAt: string;
+}
+
+/** 매장 PC(로컬 AI)에 맡긴 작업 한 건 */
+export interface AiProofJob {
+  id: string;
+  orderId: string;
+  kind: AiProofJobKind;
+  status: AiProofJobStatus;
+  /** 직접 만들기 / 자동 시안 (인쇄 PDF 작업은 null) */
+  mode: AiProofMode | null;
+  /** 고객 시안 횟수에서 뺐는지 (고객이 받은 회차 = true, 사장님 [다시 만들기] = false) */
+  charged: boolean;
+  /** 다시 받기 요청 내용 · 사장님 메모 */
+  note: string | null;
+  /** 인쇄 PDF 작업 — 고객이 고른 시안 (버전·몇 번째) */
+  chosenVersion: number | null;
+  chosenVariant: number | null;
+  attempts: number;
+  error: string | null;
+  claimedAt: string | null;
+  finishedAt: string | null;
+  createdAt: string;
+}
+
+/** 매장 PC 연결 상태 */
+export interface PcStatus {
+  lastSeenAt: string | null;
+  /** PC가 알려 준 이름·버전 (예: 작업홈 v0.16.33) */
+  agent: string | null;
 }
 
 export interface CardProofLogInput {
@@ -191,6 +226,7 @@ export interface CardProofLogInput {
   proofUrl?: string | null;
   proofFileName?: string | null;
   proofFileType?: string | null;
+  variant?: number | null;
   actor: 'customer' | 'admin' | 'system';
 }
 
@@ -337,8 +373,22 @@ export interface CopyboxStore {
   approveCardProof(orderId: string): Promise<CardProofLog>;
   /** 고객 시안 수정 요청 — 최대 2회. 원문과 요청 시각을 그대로 보관합니다. */
   requestCardRevision(orderId: string, body: string): Promise<CardProofLog>;
-  /** 고객 [시안 확정(OK)] — 확정 시각·확정 시안 버전을 남기고, 이때부터 인쇄를 시작할 수 있습니다. */
-  confirmCardProof(orderId: string): Promise<CardProofLog>;
+  /** 고객 [시안 확정(OK)] — 확정 시각·확정 시안 버전을 남기고, 이때부터 인쇄를 시작할 수 있습니다.
+   *  AI 시안은 고객이 고른 몇 번째 시안(variant)을 같이 넘기고, 확정되면 PC에 인쇄 PDF 작업이 쌓입니다. */
+  confirmCardProof(orderId: string, variant?: number | null): Promise<CardProofLog>;
+  /** AI 시안 — 이 주문의 PC 작업 목록 (사장님) */
+  listAiProofJobs(orderId: string): Promise<AiProofJob[]>;
+  /** AI 시안 — 사장님 [다시 만들기 요청] (흐린 시안을 새로 받음, 고객 횟수 차감 없음) */
+  requestAiProofRedo(orderId: string, note: string): Promise<AiProofJob>;
+  /** AI 시안 — 고객 [시안 다시 받기] (직접/자동 골라 1회 차감, 총 AI_PROOF.credits 회) */
+  requestAiProofRound(orderId: string, mode: AiProofMode, note: string): Promise<AiProofJob>;
+  /** AI 시안 — 매장 PC 마지막 연결 시각 */
+  getPcStatus(): Promise<PcStatus>;
+  /** 고객 시안 알림 — 사장님 [고객에게 보내기] 뒤에만 (처음엔 메일 → 나중에 알림톡).
+   *  보낼 수 없는 모드면 null (그때는 안내 문구 복사·메일 쓰기로 대신합니다). */
+  notifyProofReady(orderId: string): Promise<{ channel: string } | null>;
+  /** 데모 전용 — 가짜 PC가 대기 중인 작업을 처리합니다 (운영 모드에는 없음) */
+  runDemoPc?(): Promise<number>;
   /** 회원 탈퇴 — 이름·연락처·주소·파일 즉시 파기, 결제 기록만 비식별 보관 */
   deleteMyData(customerId: string): Promise<void>;
   seedSampleData(): Promise<void>;

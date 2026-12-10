@@ -6,6 +6,7 @@ import { ORDER_STATUS_LABEL, PAYMENT_METHOD_LABEL, PAYMENT_STATUS_LABEL } from '
 import { STORE } from '../../config/store';
 import { formatOrderDate, formatPhone } from '../../lib/order';
 import { formatDateLabel } from '../../lib/describe';
+import { AI_PROOF, AI_PROOF_MODE_LABEL, EXTRA_CONTACT_LABEL } from '../../config/ai-proof';
 import type { Customer, Order, StoreMode } from '../../lib/storage/types';
 import { IconCheck } from '../../components/Icons';
 
@@ -140,8 +141,13 @@ export default function ReceiptView({
                         record.cardInfo.englishName ? `영문명 ${record.cardInfo.englishName}` : '',
                         record.cardInfo.mood ? `원하는 분위기 ${record.cardInfo.mood}` : '',
                         record.cardInfo.phone,
+                        ...(record.cardInfo.extraContacts ?? []).map((row) => `${EXTRA_CONTACT_LABEL[row.kind]} ${row.value}`),
                         record.cardInfo.email,
                         record.cardInfo.address,
+                        record.cardInfo.proofSource === 'ai'
+                          ? `시안 방식 ${AI_PROOF_MODE_LABEL[record.cardInfo.aiMode ?? 'auto']} (주문당 ${AI_PROOF.credits}회)`
+                          : '',
+                        record.cardInfo.manualRequest ? `직접 요청 ${record.cardInfo.manualRequest}` : '',
                       ]
                         .filter(Boolean)
                         .join('\n')}

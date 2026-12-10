@@ -1,6 +1,7 @@
 import { orderFileLabel, sortOrderFiles } from '../lib/order-files';
 import FileLink from './FileLink';
-import { useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import type { AiProofMode } from '../config/ai-proof';
 import { won } from '../lib/format';
 import { formatOrderDate, formatPhone, PICKUP_LABEL } from '../lib/order';
 import { PROVIDER_LABEL } from '../lib/auth';
@@ -31,7 +32,8 @@ interface HistorySectionProps {
   proofLogs: CardProofLog[];
   busyProofOrderId: string | null;
   onRequestRevision: (orderId: string, body: string) => Promise<void>;
-  onConfirmProof: (orderId: string) => Promise<void>;
+  onConfirmProof: (orderId: string, variant?: number | null) => Promise<void>;
+  onRequestAiRound: (orderId: string, mode: AiProofMode, note: string) => Promise<void>;
   onNotice: (message: string) => void;
 }
 
@@ -51,8 +53,21 @@ export default function HistorySection({
   busyProofOrderId,
   onRequestRevision,
   onConfirmProof,
+  onRequestAiRound,
   onNotice,
 }: HistorySectionProps) {
+  // 알림 메일·알림톡 링크(#/history?order=접수번호) — 그 주문의 시안 화면으로 바로 이동합니다.
+  const focusOrder = useMemo(() => {
+    const match = /[?&]order=([^&]+)/.exec(typeof window === 'undefined' ? '' : window.location.hash);
+    return match ? decodeURIComponent(match[1]) : null;
+  }, []);
+  useEffect(() => {
+    if (!focusOrder || orders.length === 0) return;
+    const target = document.querySelector(`[data-order-number="${CSS.escape(focusOrder)}"]`);
+    if (!target) return;
+    const proof = target.querySelector('[data-testid^="card-proof-"]') ?? target;
+    window.setTimeout(() => proof.scrollIntoView({ behavior: 'smooth', block: 'start' }), 120);
+  }, [focusOrder, orders.length]);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
@@ -233,7 +248,8 @@ export default function HistorySection({
                     key={order.id}
                     data-testid="history-order"
                     data-order-number={order.orderNumber}
-                    className="card min-w-0 overflow-hidden"
+                    data-focused={focusOrder === order.orderNumber ? 'true' : undefined}
+                    className={`card min-w-0 overflow-hidden${focusOrder === order.orderNumber ? ' ring-2 ring-brand-500' : ''}`}
                   >
                     <div className="flex flex-wrap items-start justify-between gap-2 border-b border-ink-100 px-4 py-3.5 sm:px-5">
                       <div className="min-w-0">
@@ -321,6 +337,7 @@ export default function HistorySection({
                           busy={busyProofOrderId === order.id}
                           onRequestRevision={onRequestRevision}
                           onConfirm={onConfirmProof}
+                          onRequestAiRound={onRequestAiRound}
                         />
                       )}
 

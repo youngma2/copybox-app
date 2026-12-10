@@ -35,6 +35,17 @@
 5. 나온 Worker 주소(`https://copybox-files.<계정>.workers.dev`)를 사이트 환경변수 `VITE_FILES_API_URL` 에 넣고 다시 배포
 6. Supabase SQL Editor 에서 `supabase/schema_batch6.sql` 실행
 
+## 매장 PC(로컬 AI) 시안 연동 · 고객 알림 (8차)
+
+1. Supabase SQL Editor 에서 `supabase/schema_batch8.sql` 실행
+2. PC 전용 열쇠 만들기(24자 이상 무작위) → `npx wrangler secret put PC_API_KEY` → 같은 값을 매장 PC 작업홈 설정에 넣기
+   (열쇠는 저장소·문서·work-log 어디에도 적지 않습니다)
+3. 고객 시안 알림 메일: [Resend](https://resend.com) 가입 → 보내는 도메인 인증 → API 키를 `npx wrangler secret put RESEND_API_KEY`,
+   `wrangler.toml` 의 `MAIL_FROM`·`SITE_URL` 고치기. 나중에 알림톡으로 바꾸면 `NOTIFY_CHANNEL = "alimtalk"`.
+4. `npx wrangler deploy`
+
+PC가 부르는 주소·주문 형식은 `docs/ai-proof-pc-api.md` 에 있습니다.
+
 ## 백업
 
 - 관리자 화면 **[백업] 탭**: 주문 내역 CSV(엑셀)·전체 JSON, 기간별 손님 파일 받기(‘주문번호_파일명’)

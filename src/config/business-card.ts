@@ -17,6 +17,7 @@
  */
 
 import { clamp } from './pricing';
+import type { AiProofMode, CardProofSource, ExtraContact } from './ai-proof';
 
 /** 지류 id — 제지사 품명 기준 */
 export type CardPaper = 'snow250' | 'snow300' | 'banu250' | 'arte310' | 'randevu240';
@@ -60,6 +61,14 @@ export interface CardInfo {
   phone: string;
   email: string;
   address: string;
+  /** 시안 방식 — 사람이 직접 만드는 시안(designer) / AI 자동 시안(ai). 없으면 designer (예전 주문) */
+  proofSource?: CardProofSource;
+  /** 첫 시안을 받는 방법 — 직접 만들기 / 자동 시안 */
+  aiMode?: AiProofMode;
+  /** [직접 만들기] — 배경 색·무늬·배치를 고객이 직접 적은 내용 */
+  manualRequest?: string;
+  /** [+ 추가]로 넣은 연락처 줄 (전화 2개 등) */
+  extraContacts?: ExtraContact[];
 }
 
 /** 입력 예시로만 쓰는 더미 정보 — 실제 고객·사장님 정보가 아닙니다. */

@@ -22,10 +22,11 @@ import { formatDateLabel } from './describe';
 
 type OrderLike = Order & { customer?: Customer | null };
 
-/** 고객이 시안을 확인할 주소 (내 주문 이력) */
-export function proofCheckLink(): string {
+/** 고객이 시안을 확인할 주소 — 누르면 내 주문 이력의 그 주문 시안 화면으로 바로 들어갑니다. */
+export function proofCheckLink(orderNumber?: string): string {
   if (typeof window === 'undefined') return '';
-  return `${window.location.origin}${window.location.pathname}#/history`;
+  const base = `${window.location.origin}${window.location.pathname}#/history`;
+  return orderNumber ? `${base}?order=${encodeURIComponent(orderNumber)}` : base;
 }
 
 /** 시안 버전 목록 (v1, v2 …) */
@@ -55,7 +56,7 @@ export function buildCardProofGuideText(order: OrderLike, logs: CardProofLog[]):
     `[카피박스] 명함 시안 확인 요청 - ${order.orderNumber}`,
     '',
     `${order.customer?.name ?? '고객'}님, 요청하신 명함 시안(${version})이 준비되었습니다.`,
-    `▶ 확인 링크: ${proofCheckLink()}`,
+    `▶ 확인 링크: ${proofCheckLink(order.orderNumber)}`,
     '',
     `· 시안 확인은 위 링크의 '내 주문 이력'에서 하실 수 있습니다.`,
     `· ${CARD_PROOF.revisionNotice.replace('※ ', '')}`,
@@ -82,7 +83,7 @@ export function buildCardProofMail(order: OrderLike, logs: CardProofLog[]): { to
     '',
     '▶ 주문번호: ' + order.orderNumber,
     '▶ 시안 버전: ' + version,
-    '▶ 시안 확인 링크: ' + proofCheckLink(),
+    '▶ 시안 확인 링크: ' + proofCheckLink(order.orderNumber),
     '',
     "링크에서 '내 주문 이력'을 열면 시안 미리보기와 [시안 확정(OK)] 버튼이 있습니다.",
     '· 수정 횟수가 정해져 있으니 오타·연락처·배치를 꼼꼼히 확인하신 뒤 확정 버튼을 눌러 주세요.',

@@ -18,5 +18,13 @@ ALLOWED_ORIGINS = "https://youngma2.github.io,http://127.0.0.1:5175,http://127.0
 SUPABASE_URL = "https://<프로젝트>.supabase.co"
 SUPABASE_ANON_KEY = "<anon key>"
 
+# 고객 시안 알림 — 사장님이 [고객에게 보내기]를 누를 때만 보냅니다. email(지금) → alimtalk(나중) / off
+NOTIFY_CHANNEL = "email"
+# 알림 링크가 열 사이트 주소 (끝에 / 포함)
+SITE_URL = "https://youngma2.github.io/copybox-app/"
+# 보내는 사람 — 메일 서비스(Resend)에서 인증한 도메인 주소
+MAIL_FROM = "카피박스 <proof@example.com>"
+
 # 아래 값은 공개하면 안 되므로 `wrangler secret put 이름` 으로만 넣습니다.
 #   R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY, SUPABASE_SERVICE_ROLE_KEY
+#   PC_API_KEY (매장 PC 전용 열쇠, 24자 이상 무작위), RESEND_API_KEY (메일 발송)

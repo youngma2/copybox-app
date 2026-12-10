@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import {
   CARD_PROOF,
   CARD_PROOF_STATUS_LABEL,
@@ -23,6 +23,18 @@ import {
   revisionLogs,
 } from '../lib/card-proof';
 import { IconFile, IconShield } from './Icons';
+import {
+  AI_CREDIT_NOTICE,
+  AI_JOB_KIND_LABEL,
+  AI_JOB_STATUS_LABEL,
+  AI_PROOF,
+  AI_PROOF_MODE_HINT,
+  AI_PROOF_MODE_LABEL,
+  EXTRA_CONTACT_LABEL,
+  type AiProofMode,
+} from '../config/ai-proof';
+import { aiCreditsLeft, isAiOrder, latestVariants, pcOnline, pendingJob } from '../lib/ai-proof';
+import type { AiProofJob, PcStatus } from '../lib/storage/types';
 
 function ProofBadge({ order }: { order: Pick<Order, 'proofStatus'> }) {
   return (
@@ -121,12 +133,242 @@ export function CardProofCustomer({
   busy,
   onRequestRevision,
   onConfirm,
+  onRequestAiRound,
 }: {
   order: Order;
   logs: CardProofLog[];
   busy: boolean;
   onRequestRevision: (orderId: string, body: string) => Promise<void>;
-  onConfirm: (orderId: string) => Promise<void>;
+  onConfirm: (orderId: string, variant?: number | null) => Promise<void>;
+  onRequestAiRound?: (orderId: string, mode: AiProofMode, note: string) => Promise<void>;
+}) {
+  if (isAiOrder(order) && onRequestAiRound) {
+    return <AiProofCustomer order={order} logs={logs} busy={busy} onConfirm={onConfirm} onRequestAiRound={onRequestAiRound} />;
+  }
+  return <DesignerProofCustomer order={order} logs={logs} busy={busy} onRequestRevision={onRequestRevision} onConfirm={onConfirm} />;
+}
+
+/** 사장님이 [확인]한 버전까지만 — 확인 전 시안은 고객에게 보이지 않습니다 (운영은 DB가 한 번 더 막음). */
+function customerVisibleLogs(logs: CardProofLog[]): CardProofLog[] {
+  const approved = logs.filter((log) => log.kind === 'approve').reduce((max, log) => Math.max(max, log.version ?? 0), 0);
+  return logs.filter((log) => log.kind !== 'proof' || (log.version ?? 0) <= approved);
+}
+
+function ModePicker({ value, onChange, testId }: { value: AiProofMode; onChange: (mode: AiProofMode) => void; testId: string }) {
+  return (
+    <div className="grid grid-cols-2 gap-1.5" role="radiogroup">
+      {(['auto', 'manual'] as AiProofMode[]).map((mode) => (
+        <button
+          key={mode}
+          type="button"
+          role="radio"
+          aria-checked={value === mode}
+          data-testid={`${testId}-${mode}`}
+          onClick={() => onChange(mode)}
+          className={`rounded-lg border px-2.5 py-2 text-left transition ${
+            value === mode ? 'border-brand-500 bg-brand-50 ring-1 ring-brand-500' : 'border-ink-200 bg-white hover:border-ink-300'
+          }`}
+        >
+          <span className="block text-[12px] font-bold text-ink-900">{AI_PROOF_MODE_LABEL[mode]}</span>
+          <span className="mt-0.5 block text-[10px] leading-snug text-ink-500">{AI_PROOF_MODE_HINT[mode]}</span>
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** 고객 — AI 시안 (직접 만들기 / 자동 시안, 주문당 총 3회) */
+function AiProofCustomer({
+  order,
+  logs,
+  busy,
+  onConfirm,
+  onRequestAiRound,
+}: {
+  order: Order;
+  logs: CardProofLog[];
+  busy: boolean;
+  onConfirm: (orderId: string, variant?: number | null) => Promise<void>;
+  onRequestAiRound: (orderId: string, mode: AiProofMode, note: string) => Promise<void>;
+}) {
+  const visible = customerVisibleLogs(logs);
+  const confirmed = order.proofStatus === 'confirmed';
+  const opened = order.proofStatus === 'requested' || confirmed;
+  const variants = order.proofStatus === 'requested' ? latestVariants(visible) : [];
+  const [picked, setPicked] = useState<number | null>(null);
+  const [confirmOpen, setConfirmOpen] = useState(false);
+  const [mode, setMode] = useState<AiProofMode>(order.cardInfo?.aiMode ?? 'auto');
+  const [note, setNote] = useState('');
+  const [working, setWorking] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const left = aiCreditsLeft(order);
+  const pickedLog = variants.find((log) => (log.variant ?? 1) === picked) ?? (variants.length === 1 ? variants[0] : null);
+  const confirmedLog = [...logs].reverse().find((log) => log.kind === 'confirm') ?? null;
+
+  async function run(action: () => Promise<void>) {
+    setError(null);
+    setWorking(true);
+    try {
+      await action();
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : '처리하지 못했어요.');
+    } finally {
+      setWorking(false);
+    }
+  }
+
+  return (
+    <div data-testid={`card-proof-${order.orderNumber}`} className="min-w-0 rounded-xl border border-brand-200 bg-brand-50/40 px-3 py-3">
+      <div className="flex flex-wrap items-center justify-between gap-1.5">
+        <p className="text-[12px] font-extrabold text-ink-900">명함 시안 고르기</p>
+        <div className="flex flex-wrap items-center gap-1.5">
+          <ProofBadge order={order} />
+          <span
+            data-testid={`ai-credits-${order.orderNumber}`}
+            className="rounded-full bg-white px-2 py-1 text-[10px] font-bold text-ink-600 ring-1 ring-ink-200"
+          >
+            시안 {order.aiCreditsUsed}/{AI_PROOF.credits}회 사용
+          </span>
+        </div>
+      </div>
+
+      {confirmed ? (
+        <div className="mt-2">
+          {confirmedLog?.proofUrl && (
+            <img src={confirmedLog.proofUrl} alt="확정한 시안" className="mx-auto max-h-[220px] w-auto max-w-full rounded-xl border border-ink-100 bg-white object-contain" />
+          )}
+          <p className="mt-2 rounded-lg bg-mint/10 px-2.5 py-2 text-[11px] leading-relaxed text-mint" data-testid="card-proof-confirmed">
+            <strong className="font-bold">시안 확정 완료</strong> · {order.proofConfirmedAt ? formatOrderDate(order.proofConfirmedAt) : '-'}
+            {confirmedLog?.variant ? ` (v${confirmedLog.version} · ${confirmedLog.variant}번)` : ''}
+            <br />
+            매장에서 인쇄용 파일을 만들어 인쇄합니다. {CARD_PROOF.leadLabel}.
+          </p>
+        </div>
+      ) : !opened ? (
+        <p className="mt-2 rounded-lg bg-white px-2.5 py-3 text-[11px] leading-relaxed text-ink-600" data-testid={`card-proof-waiting-${order.orderNumber}`}>
+          {order.proofStatus === 'revision_requested'
+            ? '새 시안을 만들고 있어요. 사장님이 확인한 뒤 보내 드리면 메일로 알려 드릴게요.'
+            : '시안을 만들고 있어요. 사장님이 확인한 뒤 보내 드리면 메일로 알려 드릴게요.'}{' '}
+          ({AI_PROOF.readyLabel})
+        </p>
+      ) : (
+        <>
+          <p className="mt-2 text-[11px] text-ink-600">마음에 드는 시안을 한 장 눌러 고른 뒤 확정해 주세요. 그림은 미리 보기용이라 흐리게 보여요.</p>
+          <div className="mt-2 grid grid-cols-2 gap-2" data-testid={`ai-variants-${order.orderNumber}`}>
+            {variants.map((log) => {
+              const no = log.variant ?? 1;
+              const selected = pickedLog?.id === log.id;
+              return (
+                <button
+                  key={log.id}
+                  type="button"
+                  data-testid={`ai-variant-${no}`}
+                  aria-pressed={selected}
+                  onClick={() => setPicked(no)}
+                  className={`overflow-hidden rounded-xl border bg-white text-left transition ${
+                    selected ? 'border-brand-600 ring-2 ring-brand-500' : 'border-ink-100 hover:border-ink-300'
+                  }`}
+                >
+                  {log.proofUrl && <img src={log.proofUrl} alt={`시안 ${no}번`} className="h-auto w-full object-contain" />}
+                  <span className="block px-2 py-1 text-[10px] font-bold text-ink-700">
+                    {no}번{selected ? ' · 고름' : ''}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="mt-2.5 rounded-lg border border-rose-200 bg-rose-50/80 px-2.5 py-2 text-[10.5px] leading-relaxed text-rose-800">
+            {CARD_PROOF.confirmWarning}
+          </div>
+          {confirmOpen && pickedLog ? (
+            <div className="mt-2 rounded-lg border border-ink-300 bg-white px-2.5 py-2.5" data-testid="card-proof-confirm-panel">
+              <p className="text-[11px] font-bold text-ink-900">{pickedLog.variant ?? 1}번 시안으로 확정할까요?</p>
+              <p className="mt-1 text-[10px] leading-relaxed text-ink-600">확정 후에는 수정·취소·환불이 불가합니다.</p>
+              <div className="mt-2 flex gap-1.5">
+                <button
+                  type="button"
+                  data-testid={`card-proof-confirm-yes-${order.orderNumber}`}
+                  disabled={working || busy}
+                  onClick={() => void run(() => onConfirm(order.id, pickedLog.variant ?? null).then(() => setConfirmOpen(false)))}
+                  className="rounded-lg bg-ink-900 px-3 py-1.5 text-[11px] font-bold text-white disabled:opacity-50"
+                >
+                  {working ? '확정 중…' : '확정하고 인쇄 진행'}
+                </button>
+                <button type="button" onClick={() => setConfirmOpen(false)} className="rounded-lg border border-ink-200 bg-white px-3 py-1.5 text-[11px] font-semibold text-ink-600">
+                  취소
+                </button>
+              </div>
+            </div>
+          ) : (
+            <button
+              type="button"
+              data-testid={`card-proof-confirm-${order.orderNumber}`}
+              disabled={busy || working || !pickedLog}
+              onClick={() => setConfirmOpen(true)}
+              className="mt-2 w-full rounded-xl bg-ink-900 px-3 py-2.5 text-[12px] font-bold text-white transition hover:bg-ink-800 disabled:opacity-40"
+            >
+              {pickedLog ? `${pickedLog.variant ?? 1}번 시안으로 확정(OK)` : '시안을 한 장 골라 주세요'}
+            </button>
+          )}
+
+          <div className="mt-3 rounded-lg bg-white px-2.5 py-2.5 ring-1 ring-ink-100" data-testid={`ai-round-${order.orderNumber}`}>
+            <p className="flex flex-wrap items-center justify-between gap-1 text-[11px] font-bold text-ink-800">
+              <span>마음에 드는 게 없으면 다시 받기</span>
+              <span className={left === 0 ? 'text-rose-600' : 'text-ink-400'}>남은 횟수 {left}회</span>
+            </p>
+            <p className="mt-0.5 text-[10px] leading-relaxed text-ink-500">{AI_CREDIT_NOTICE}</p>
+            <div className="mt-2">
+              <ModePicker value={mode} onChange={setMode} testId="ai-round-mode" />
+            </div>
+            <textarea
+              rows={2}
+              value={note}
+              data-testid={`ai-round-note-${order.orderNumber}`}
+              disabled={left === 0 || working || busy}
+              onChange={(event) => setNote(event.target.value)}
+              placeholder={mode === 'manual' ? '예) 남색 바탕에 흰 글씨, 이름은 왼쪽 위에 크게' : '(선택) 예) 조금 더 밝은 분위기로'}
+              className="field mt-2 resize-none !py-2 !text-[11.5px] disabled:bg-ink-50"
+            />
+            <button
+              type="button"
+              data-testid={`ai-round-send-${order.orderNumber}`}
+              disabled={left === 0 || working || busy || (mode === 'manual' && !note.trim())}
+              onClick={() => void run(() => onRequestAiRound(order.id, mode, note.trim()).then(() => setNote('')))}
+              className="mt-1.5 w-full rounded-lg border border-ink-300 bg-white px-3 py-1.5 text-[11px] font-bold text-ink-800 transition hover:bg-ink-50 disabled:opacity-40"
+            >
+              {left === 0 ? '남은 횟수가 없어요' : `${AI_PROOF_MODE_LABEL[mode]}로 다시 받기 (1회 사용)`}
+            </button>
+          </div>
+        </>
+      )}
+
+      {error && (
+        <p role="alert" className="mt-1.5 rounded-lg bg-white px-2.5 py-1.5 text-[10.5px] font-semibold text-rose-600">
+          {error}
+        </p>
+      )}
+      <details className="mt-2">
+        <summary className="cursor-pointer text-[10px] font-semibold text-ink-500">시안 기록 {visible.length}건 보기</summary>
+        <ProofTimeline logs={visible.filter((log) => log.kind !== 'proof')} />
+      </details>
+    </div>
+  );
+}
+
+/** 고객 — 사람(디자이너) 시안 (기존 방식, 수정 2회) */
+function DesignerProofCustomer({
+  order,
+  logs,
+  busy,
+  onRequestRevision,
+  onConfirm,
+}: {
+  order: Order;
+  logs: CardProofLog[];
+  busy: boolean;
+  onRequestRevision: (orderId: string, body: string) => Promise<void>;
+  onConfirm: (orderId: string, variant?: number | null) => Promise<void>;
 }) {
   const [draft, setDraft] = useState('');
   const [confirmOpen, setConfirmOpen] = useState(false);
@@ -364,6 +606,285 @@ export function CardProofAdmin({
   onApprove: (orderId: string, guideText: string) => Promise<void>;
   onNotice: (message: string) => void;
 }) {
+  if (isAiOrder(order)) {
+    return <AiProofAdmin order={order} logs={logs} onApprove={onApprove} onNotice={onNotice} onRefresh={onRefresh} />;
+  }
+  return (
+    <DesignerProofAdmin
+      reuse={reuse}
+      order={order}
+      logs={logs}
+      onUpload={onUpload}
+      onRequestDesign={onRequestDesign}
+      onApprove={onApprove}
+      onNotice={onNotice}
+      onRefresh={onRefresh}
+    />
+  );
+}
+
+/** 사장님 — AI 시안 (매장 PC가 만든 흐린 시안 확인 → 고객에게 보내기 → 인쇄 PDF) */
+function AiProofAdmin({
+  order,
+  logs,
+  onApprove,
+  onNotice,
+  onRefresh,
+}: {
+  order: OrderWithCustomer;
+  logs: CardProofLog[];
+  onApprove: (orderId: string, guideText: string) => Promise<void>;
+  onNotice: (message: string) => void;
+  onRefresh: () => void;
+}) {
+  const [jobs, setJobs] = useState<AiProofJob[]>([]);
+  const [pc, setPc] = useState<PcStatus>({ lastSeenAt: null, agent: null });
+  const [note, setNote] = useState('');
+  const [working, setWorking] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const info = order.cardInfo;
+  const variants = latestVariants(logs);
+  const confirmed = order.proofStatus === 'confirmed';
+  const reviewing = order.proofStatus === 'pending_review';
+  const pending = pendingJob(jobs);
+  const printFiles = order.files.filter((file) => file.role === 'print');
+  const attachments = order.files.filter((file) => file.role === 'logo' || file.role === 'sample');
+  const online = pcOnline(pc.lastSeenAt);
+  const lastFailed = [...jobs].reverse().find((job) => job.status === 'failed' || (job.error && job.status === 'queued'));
+
+  const load = useCallback(async () => {
+    try {
+      const [jobRows, status] = await Promise.all([store.listAiProofJobs(order.id), store.getPcStatus()]);
+      setJobs(jobRows);
+      setPc(status);
+    } catch {
+      /* 화면은 그대로 */
+    }
+  }, [order.id]);
+
+  useEffect(() => {
+    void load();
+  }, [load, logs.length, order.proofStatus, order.files.length]);
+
+  async function run(action: () => Promise<void>) {
+    setError(null);
+    setWorking(true);
+    try {
+      await action();
+      await load();
+      onRefresh();
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : '처리하지 못했어요.');
+    } finally {
+      setWorking(false);
+    }
+  }
+
+  // [확인 · 고객에게 보내기] — 고객에게 공개하고, 그다음 알림(메일 → 나중에 알림톡)을 보냅니다. 누를 때만 보냄.
+  async function sendToCustomer() {
+    await run(async () => {
+      const guide = buildCardProofGuideText(order, logs);
+      await onApprove(order.id, guide);
+      let sent: { channel: string } | null = null;
+      try {
+        sent = await store.notifyProofReady(order.id);
+      } catch (caught) {
+        onNotice(`고객에게 공개했어요. 알림은 보내지 못했어요: ${caught instanceof Error ? caught.message : ''} — 안내 문구를 복사해 문자로 보내 주세요.`);
+        return;
+      }
+      if (sent) {
+        onNotice(`고객에게 공개하고 ${sent.channel === 'alimtalk' ? '알림톡' : '메일'}로 알렸어요. 고객은 링크를 누르면 시안 화면으로 바로 들어가요.`);
+      } else {
+        const ok = await copyText(guide);
+        onNotice(ok ? '고객에게 공개했어요. (데모·메일 미설정) 안내 문구를 복사해 두었으니 문자·카톡으로 보내 주세요.' : '고객에게 공개했어요. 안내 문구 복사는 실패했어요.');
+      }
+    });
+  }
+
+  async function openPrintFile(fileId: string) {
+    const url = await store.getFileDownloadUrl(fileId).catch(() => null);
+    if (url) window.open(url, '_blank', 'noopener');
+    else onNotice('데모에서는 인쇄 PDF를 실제로 받지 않아요. 운영(파일 서버 연결)에서는 여기서 바로 내려받아요.');
+  }
+
+  return (
+    <div data-testid={`admin-card-proof-${order.orderNumber}`} className="min-w-0 rounded-xl border border-brand-200 bg-brand-50/40 px-3 py-3">
+      <div className="flex flex-wrap items-center justify-between gap-1.5">
+        <p className="text-[12px] font-extrabold text-ink-900">
+          AI 시안 관리 · {AI_PROOF_MODE_LABEL[info?.aiMode ?? 'auto']}
+        </p>
+        <div className="flex flex-wrap items-center gap-1.5">
+          <ProofBadge order={order} />
+          <span className="rounded-full bg-white px-2 py-1 text-[10px] font-bold text-ink-600 ring-1 ring-ink-200">
+            고객 시안 {order.aiCreditsUsed}/{AI_PROOF.credits}회
+          </span>
+          <span
+            data-testid="admin-pc-status"
+            className={`rounded-full px-2 py-1 text-[10px] font-bold ring-1 ${online ? 'bg-mint/10 text-mint ring-mint/30' : 'bg-ink-50 text-ink-500 ring-ink-200'}`}
+            title={pc.agent ?? undefined}
+          >
+            PC {online ? '연결됨' : pc.lastSeenAt ? `끊김 · 마지막 ${formatOrderDate(pc.lastSeenAt)}` : '연결 기록 없음'}
+          </span>
+        </div>
+      </div>
+
+      {(info?.manualRequest || (info?.extraContacts?.length ?? 0) > 0 || attachments.length > 0) && (
+        <div className="mt-2 rounded-lg bg-white px-2.5 py-2 text-[10.5px] leading-relaxed text-ink-600 ring-1 ring-ink-100">
+          {info?.manualRequest && <p><strong className="text-ink-800">직접 요청</strong> · {info.manualRequest}</p>}
+          {(info?.extraContacts ?? []).length > 0 && (
+            <p><strong className="text-ink-800">추가 연락처</strong> · {(info?.extraContacts ?? []).map((row) => `${EXTRA_CONTACT_LABEL[row.kind]} ${row.value}`).join(' · ')}</p>
+          )}
+          {attachments.length > 0 && <p><strong className="text-ink-800">첨부</strong> · {attachments.map((file) => file.fileName).join(', ')}</p>}
+        </div>
+      )}
+
+      {pending && (
+        <p data-testid="admin-ai-pending" className="mt-2 rounded-lg bg-white px-2.5 py-2 text-[10.5px] text-ink-700 ring-1 ring-ink-100">
+          PC {AI_JOB_KIND_LABEL[pending.kind]} {AI_JOB_STATUS_LABEL[pending.status]}
+          {pending.mode ? ` (${AI_PROOF_MODE_LABEL[pending.mode]})` : ''}
+          {pending.note ? ` · ${pending.note}` : ''}
+          {!online && ' — PC가 켜지면 자동으로 가져가요.'}
+        </p>
+      )}
+      {lastFailed?.error && (
+        <p className="mt-1.5 rounded-lg bg-rose-50 px-2.5 py-1.5 text-[10.5px] font-semibold text-rose-700">
+          PC 오류{lastFailed.status === 'failed' ? '(3회 실패, 멈춤)' : '(다시 시도 중)'}: {lastFailed.error}
+        </p>
+      )}
+
+      {variants.length > 0 && !confirmed && (
+        <div className="mt-2">
+          <p className="text-[10.5px] font-semibold text-ink-700">
+            v{variants[0].version} 시안 {variants.length}장 {reviewing ? '· 고객 비공개 (확인 대기)' : '· 고객에게 공개됨'}
+          </p>
+          <div className="mt-1 grid grid-cols-2 gap-1.5 sm:grid-cols-4" data-testid="admin-ai-variants">
+            {variants.map((log) => (
+              <a key={log.id} href={log.proofUrl ?? '#'} target="_blank" rel="noreferrer" className="overflow-hidden rounded-lg border border-ink-100 bg-white">
+                {log.proofUrl && <img src={log.proofUrl} alt={`시안 ${log.variant ?? 1}번`} className="h-auto w-full object-contain" />}
+                <span className="block px-1.5 py-0.5 text-[10px] font-bold text-ink-600">{log.variant ?? 1}번</span>
+              </a>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {confirmed && (
+        <div className="mt-2 rounded-lg bg-mint/10 px-2.5 py-2 text-[10.5px] leading-relaxed text-mint">
+          <p className="font-semibold">
+            고객 확정 · {order.proofConfirmedAt ? formatOrderDate(order.proofConfirmedAt) : '-'}
+            {(() => {
+              const log = [...logs].reverse().find((row) => row.kind === 'confirm');
+              return log?.variant ? ` (v${log.version} · ${log.variant}번)` : '';
+            })()}
+          </p>
+          <div className="mt-1.5" data-testid="admin-print-files">
+            {printFiles.length === 0 ? (
+              <span className="text-ink-600">인쇄 PDF(CMYK)를 PC가 만드는 중이에요.</span>
+            ) : (
+              printFiles.map((file) => (
+                <button
+                  key={file.id}
+                  type="button"
+                  onClick={() => void openPrintFile(file.id)}
+                  className="mr-1.5 inline-flex items-center gap-1 rounded-lg bg-ink-900 px-2.5 py-1.5 text-[11px] font-bold text-white"
+                >
+                  <IconFile className="h-3.5 w-3.5" /> 인쇄 PDF 받기 · {file.fileName}
+                </button>
+              ))
+            )}
+          </div>
+        </div>
+      )}
+
+      {!confirmed && (
+        <div className="mt-2 flex flex-wrap items-center gap-1.5">
+          <button
+            type="button"
+            data-testid={`admin-approve-proof-${order.orderNumber}`}
+            disabled={!reviewing || variants.length === 0 || working}
+            onClick={() => void sendToCustomer()}
+            className="rounded-lg bg-mint px-3 py-1.5 text-[11px] font-bold text-white transition hover:bg-mint/90 disabled:opacity-40"
+          >
+            확인 · 고객에게 보내기
+          </button>
+          <input
+            value={note}
+            onChange={(event) => setNote(event.target.value)}
+            placeholder="(선택) 다시 만들 때 PC에 줄 메모"
+            className="field min-w-[160px] flex-1 !py-1.5 !text-[11px]"
+          />
+          <button
+            type="button"
+            data-testid={`admin-ai-redo-${order.orderNumber}`}
+            disabled={working || Boolean(pending)}
+            onClick={() => void run(async () => {
+              await store.requestAiProofRedo(order.id, note.trim());
+              setNote('');
+              onNotice('PC에 다시 만들기를 요청했어요. 고객 시안 횟수는 줄지 않아요.');
+            })}
+            className="rounded-lg border border-ink-200 bg-white px-2.5 py-1.5 text-[11px] font-bold text-ink-700 transition hover:bg-ink-50 disabled:opacity-40"
+          >
+            다시 만들기 요청
+          </button>
+        </div>
+      )}
+      {store.runDemoPc && (
+        <button
+          type="button"
+          data-testid="admin-demo-pc"
+          disabled={working || !pending}
+          onClick={() => void run(async () => {
+            const count = await store.runDemoPc!();
+            onNotice(count ? `데모 가짜 PC가 작업 ${count}건을 처리했어요.` : '처리할 작업이 없어요.');
+          })}
+          className="mt-2 rounded-lg border border-dashed border-ink-300 px-2.5 py-1.5 text-[10.5px] font-semibold text-ink-600 disabled:opacity-40"
+        >
+          (데모) 가짜 PC로 작업 처리하기
+        </button>
+      )}
+
+      {error && (
+        <p role="alert" className="mt-1.5 rounded-lg bg-white px-2.5 py-1.5 text-[10.5px] font-semibold text-rose-600">
+          {error}
+        </p>
+      )}
+      <details className="mt-2">
+        <summary className="cursor-pointer text-[10px] font-semibold text-ink-500">시안 타임라인 {logs.length}건 · PC 작업 {jobs.length}건</summary>
+        <ProofTimeline logs={logs.filter((log) => log.kind !== 'proof')} />
+        <ol className="mt-1.5 space-y-1 text-[10px] text-ink-500">
+          {jobs.map((job) => (
+            <li key={job.id}>
+              {formatOrderDate(job.createdAt)} · {AI_JOB_KIND_LABEL[job.kind]} {job.mode ? `(${AI_PROOF_MODE_LABEL[job.mode]})` : ''} · {AI_JOB_STATUS_LABEL[job.status]}
+              {job.charged ? ' · 고객 1회' : ''}
+              {job.error ? ` · ${job.error}` : ''}
+            </li>
+          ))}
+        </ol>
+      </details>
+    </div>
+  );
+}
+
+/** 사장님 — 사람(디자이너) 시안 (기존 방식) */
+function DesignerProofAdmin({
+  reuse,
+  order,
+  logs,
+  onUpload,
+  onRequestDesign,
+  onApprove,
+  onNotice,
+  onRefresh,
+}: {
+  order: OrderWithCustomer;
+  logs: CardProofLog[];
+  onRefresh: () => void;
+  reuse?: LastProofReuse | null;
+  onUpload: (orderId: string, input: CardProofUploadInput) => Promise<void>;
+  onRequestDesign: (orderId: string, message: string) => Promise<void>;
+  onApprove: (orderId: string, guideText: string) => Promise<void>;
+  onNotice: (message: string) => void;
+}) {
   const [uploading, setUploading] = useState(false);
   const [working, setWorking] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -436,6 +957,12 @@ export function CardProofAdmin({
       const guide = buildCardProofGuideText(order, logs);
       const ok = await copyText(guide);
       await onApprove(order.id, guide);
+      // 고객 알림(메일 → 나중에 알림톡) — 사장님이 누른 지금만 보냅니다.
+      const sent = await store.notifyProofReady(order.id).catch(() => null);
+      if (sent) {
+        onNotice(`시안 v${proof.version ?? 1}을 고객에게 공개하고 ${sent.channel === 'alimtalk' ? '알림톡' : '메일'}로 알렸어요.`);
+        return;
+      }
       onNotice(
         ok
           ? `시안 v${proof.version ?? 1}을 확인 처리하고 고객 시안 확인 링크를 열었어요. 안내 문구를 복사해 두었습니다.`
