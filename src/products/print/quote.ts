@@ -20,6 +20,8 @@ import {
   SIDES_LABEL,
   a4MonoUnitPrice,
   bindingById,
+  bindingUnitPrice,
+  sheetsPerCopy,
   clamp,
   type BindingId,
   type CoverColor,
@@ -85,13 +87,14 @@ export interface PrintQuote {
 export function calculatePrintQuote(options: PrintOptions, now: Date = new Date()): PrintQuote {
   const pages = clamp(options.pages, MIN_PAGES, MAX_PAGES);
   const copies = clamp(options.copies, MIN_COPIES, MAX_COPIES);
-  const binding = bindingById(options.binding);
   const unitPrice = a4MonoUnitPrice(options.sides);
   const printCost = unitPrice * pages * copies;
   const hasCover = options.cover !== 'none';
   const coverPages = hasCover ? clamp(options.coverPages, 1, 20) : 0;
   const coverUnit = options.cover === 'none' ? 0 : coverUnitPrice('print', options.cover, options.sides);
   const coverCost = coverUnit * coverPages * copies;
+  // 스프링 금액은 1부 종이 장수(표지 포함) 구간으로 정합니다 (config/pricing.ts SPRING_TIERS)
+  const binding = { ...bindingById(options.binding), price: bindingUnitPrice(options.binding, sheetsPerCopy(pages, coverPages, options.sides)) };
   const bindingCost = binding.price * copies;
   const isEco = options.speed === 'eco';
   // 여유 제작 특가 할인 기준 = 출력비 + 표지 + 제본비 (배송비·포장비 제외)

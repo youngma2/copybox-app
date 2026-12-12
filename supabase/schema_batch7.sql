@@ -39,7 +39,19 @@ alter table public.order_files add constraint order_files_role_check check (role
 comment on column public.order_files.role is '본문(body, 한 권으로 묶는 파일) / 표지(cover)';
 comment on column public.order_files.sort_order is '묶는 순서 — 본문 1, 2, 3… · 표지 1, 2…';
 
--- 3) 새 주문 검증 (5차 함수를 표지·스프링 기준으로 바꿉니다) -----------------------
+-- 3) 스프링 제본 금액 — 1부 종이 장수(양면 2쪽 = 1장, 표지 포함) 구간별 ------------------
+--    ⚠ 앱 src/config/pricing.ts 의 SPRING_TIERS 와 같은 숫자로 맞춥니다. 지금은 한 구간(1,500원).
+create or replace function public.copybox_spring_price(p_sheets integer)
+returns integer
+language sql
+immutable
+as $$
+  select case
+    when p_sheets <= 9999 then 1500
+  end;
+$$;
+
+-- 4) 새 주문 검증 (5차 함수를 표지·스프링 기준으로 바꿉니다) -----------------------
 create or replace function public.copybox_validate_new_order()
 returns trigger
 language plpgsql
@@ -72,15 +84,6 @@ begin
   new.proof_confirmed_version := null;
   new.paper_size := 'A4';
 
-  -- 제본 1부 금액 — 스프링만 받습니다(사이즈별 금액 확정 전까지 1,500원). 와이어·무선 제본은 새 주문 불가.
-  v_binding := case new.binding when 'none' then 0 when 'coil' then 1500 end;
-  if v_binding is null then
-    raise exception '지금은 스프링 제본만 받고 있어요. 새로고침 후 다시 주문해 주세요.';
-  end if;
-  if new.binding_unit_price <> v_binding then
-    raise exception '제본 금액이 단가표와 다릅니다. 새로고침 후 다시 주문해 주세요.';
-  end if;
-
   -- 표지(선택) — 표지 쪽수 1~20, 명함은 표지 없음
   if new.cover_color not in ('none', 'color', 'mono') then
     raise exception '표지 색을 다시 골라 주세요.';
@@ -89,6 +92,20 @@ begin
     new.cover_pages := 0;
   elsif new.product = 'card' or new.cover_pages not between 1 and 20 then
     raise exception '표지 쪽수가 맞지 않습니다 (1~20쪽).';
+  end if;
+
+  -- 제본 1부 금액 — 스프링만 받습니다(1부 종이 장수 구간별, copybox_spring_price). 와이어·무선 제본은 새 주문 불가.
+  v_binding := case new.binding
+    when 'none' then 0
+    when 'coil' then public.copybox_spring_price(
+      case when new.sides = 'double' then ceil(greatest(1, new.pages + new.cover_pages) / 2.0)::integer
+           else greatest(1, new.pages + new.cover_pages) end)
+  end;
+  if v_binding is null then
+    raise exception '지금은 스프링 제본만 받고 있어요. 새로고침 후 다시 주문해 주세요.';
+  end if;
+  if new.binding_unit_price <> v_binding then
+    raise exception '제본 금액이 단가표와 다릅니다. 새로고침 후 다시 주문해 주세요.';
   end if;
 
   if new.product = 'print' then

@@ -102,3 +102,29 @@ export const COVER_PAPER_SURCHARGE = 0;
 
 /** 한 주문에 올릴 수 있는 파일 수 (본문 + 표지) */
 export const MAX_ORDER_FILES = 30;
+
+/* ------------------------------------------------------------------ */
+/* 스프링 제본 두께(장수)별 금액                                          */
+/* ------------------------------------------------------------------ */
+
+/**
+ * ⚠ (받을 값) 스프링 사이즈별 금액 — 1부의 종이 장수(양면은 2쪽 = 1장, 표지 포함) 기준.
+ * 지금은 한 구간(전부 1,500원)만 있습니다. 사장님이 정해 주시면 아래처럼 구간을 늘리면 됩니다.
+ *   예) [{ maxSheets: 50, price: 1500 }, { maxSheets: 100, price: 2000 }, { maxSheets: 9999, price: 3000 }]
+ * 마지막 구간의 maxSheets 는 반드시 9999 로 두세요(그 이상은 없음).
+ * ⚠ 바꾸면 supabase/schema_batch7.sql 의 copybox_spring_price() 도 같은 숫자로 고쳐야 합니다.
+ */
+export const SPRING_TIERS: { maxSheets: number; price: number }[] = [{ maxSheets: 9999, price: 1500 }];
+
+/** 1부의 종이 장수 — 양면이면 2쪽이 1장. 표지도 본문과 같은 면으로 셉니다. */
+export function sheetsPerCopy(pages: number, coverPages: number, sides: Sides): number {
+  const total = Math.max(1, pages + coverPages);
+  return sides === 'double' ? Math.ceil(total / 2) : total;
+}
+
+/** 제본 1부 금액 — 제본 없음 0원, 스프링은 장수 구간별 금액 */
+export function bindingUnitPrice(id: BindingId, sheets: number): number {
+  if (id === 'none') return 0;
+  if (id !== 'coil') return bindingById(id).price;
+  return (SPRING_TIERS.find((tier) => sheets <= tier.maxSheets) ?? SPRING_TIERS[SPRING_TIERS.length - 1]).price;
+}

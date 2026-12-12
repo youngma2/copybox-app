@@ -1,4 +1,5 @@
 import { won } from '../../lib/format';
+import { KAKAOPAY_LINK, KAKAOPAY_READY, bankLine } from '../../config/payment';
 import { BINDING_OPTIONS, COLOR_LABEL, COVER_COLOR_LABEL, LEGACY_BINDING_OPTIONS, SIDES_LABEL } from '../../config/pricing';
 import { CARD_PROOF, CARD_PROOF_STATUS_LABEL, cardPrintOption, cardSheetLabel, cardSizeOption, type CardInfo } from '../../config/business-card';
 import { PICKUP_LABEL, deliverySpeedOption } from '../../config/delivery';
@@ -69,6 +70,22 @@ export default function ReceiptView({
           접수 내용은 <strong className="font-semibold text-ink-800">내 주문 이력</strong>에서 언제든 다시 볼 수 있습니다.
         </p>
       </div>
+
+      {record.paymentStatus === 'awaiting_deposit' && (
+        <div data-testid="receipt-deposit" className="mt-5 rounded-2xl border border-amber-200 bg-amber-50/70 px-4 py-3 text-[12px] leading-relaxed text-amber-900">
+          <p className="font-bold">
+            입금해 주세요 · <span className="num">{won(record.totalPrice)}</span>
+          </p>
+          {record.paymentMethod === 'kakaopay' && KAKAOPAY_READY ? (
+            <a href={KAKAOPAY_LINK} target="_blank" rel="noreferrer" className="mt-1 inline-block font-bold underline">
+              카카오페이로 송금하기
+            </a>
+          ) : (
+            <p className="num mt-0.5">{bankLine()}</p>
+          )}
+          <p className="mt-0.5 text-[11px] text-amber-800">입금자명(송금 메모)은 주문자 성함으로 해 주세요. 확인되면 바로 작업을 시작합니다.</p>
+        </div>
+      )}
 
       <div className="mt-6 overflow-hidden rounded-2xl border border-ink-100 bg-white shadow-card">
         <div className="flex flex-wrap items-start justify-between gap-3 border-b border-dashed border-ink-200 bg-ink-50/60 px-5 py-4">
@@ -280,7 +297,8 @@ export default function ReceiptView({
         </button>
       </div>
       <p className="mt-3 text-center text-[11px] text-ink-400">
-        문의: {STORE.phone} (샘플) · 평일 09:00–19:00 · 입금 문의는 카카오톡 {STORE.kakaoChannel}
+        문의: {STORE.phone}
+        {STORE.isSample ? ' (샘플)' : ''} · {STORE.hours[0].day} {STORE.hours[0].time} · 입금 문의는 카카오톡 {STORE.kakaoChannel}
       </p>
     </div>
   );
