@@ -7,7 +7,7 @@
 --   · 매장 PC는 포트를 열지 않고 Worker(/pc/jobs/*)에 1~2분마다 새 작업을 물어 가져갑니다.
 --     PC 전용 함수는 서비스 키(service_role)로만 부를 수 있습니다.
 --   · PC가 올린 흐린 시안은 '사장님 확인 중'(pending_review) → 사장님 [확인·고객에게 보내기] 후에만 고객에게 보입니다.
---   · 고객이 시안 한 장을 골라 확정하면 PC에 인쇄 PDF 작업이 쌓이고, 결과는 order_files(role = 'print')로
+--   · 고객이 시안 한 장을 골라 확정하면 PC에 인쇄 PDF 작업이 쌓이고, 결과(시안용 design + 인쇄용 print 2개)는 order_files로
 --     사장님에게만 보입니다 (고객에게는 인쇄 파일을 주지 않음).
 --
 -- 적용 순서: schema.sql → batch4 → batch5 → batch6 → batch7 → 이 파일. 여러 번 실행해도 안전합니다.
@@ -29,9 +29,9 @@ comment on column public.card_proof_logs.variant is 'AI 시안 — 같은 버전
 
 alter table public.order_files drop constraint if exists order_files_role_check;
 alter table public.order_files add constraint order_files_role_check
-  check (role in ('body', 'cover', 'logo', 'sample', 'print'));
+  check (role in ('body', 'cover', 'logo', 'sample', 'print', 'design'));
 comment on column public.order_files.role is
-  '본문(body) / 표지(cover) / AI 시안용 로고(logo)·기존 명함 사진(sample) / PC가 만든 인쇄 PDF(print, 사장님만)';
+  '본문(body) / 표지(cover) / AI 시안용 로고(logo)·기존 명함 사진(sample) / PC가 만든 확정 파일(사장님만): 인쇄용 PDF(print, 글자 전부 아웃라인) · 시안용 PDF(design, 글꼴 살아 있음)';
 
 create or replace function public.copybox_is_ai_order(p_card_info jsonb)
 returns boolean language sql immutable as $$ select coalesce(p_card_info ->> 'proofSource', '') = 'ai' $$;
@@ -42,7 +42,7 @@ create policy "order_files select own"
   on public.order_files for select
   to authenticated
   using (
-    order_files.role <> 'print'
+    order_files.role not in ('print', 'design')
     and exists (
       select 1
       from public.orders o
@@ -454,7 +454,20 @@ begin
       'card_info', v_order.card_info - 'proofSource'
     ),
     'files', v_files,
-    'chosen', v_proof
+    'chosen', v_proof,
+    -- 시안·인쇄 파일 공용 기준 (성원애드피아 접수 기준 · 로컬 AI 시안 공장과 같음)
+    'print_spec', case when v_job.kind = 'make_print_pdf' then jsonb_build_object(
+      'bleed_mm', 1,
+      'icc', 'Japan Color 2001 Coated',
+      'max_ink_percent', 240,
+      'min_dpi', 300,
+      'black_text', 'K100',
+      'overprint', false,
+      'outputs', jsonb_build_array(
+        jsonb_build_object('variant', 'design', 'suffix', '_시안용.pdf', 'fonts', 'embedded'),
+        jsonb_build_object('variant', 'print',  'suffix', '_인쇄용.pdf', 'fonts', 'outlined')
+      )
+    ) end
   );
 end;
 $$;
@@ -507,35 +520,52 @@ begin
 end;
 $$;
 
--- 인쇄 PDF 기록 (파일은 Worker가 R2에 올린 뒤) — 사장님만 보이는 role = 'print'
-create or replace function public.copybox_pc_add_print_file(
-  p_job_id uuid, p_storage_path text, p_file_name text, p_file_size bigint, p_pages integer
-)
-returns uuid
+-- 확정 파일 2개 기록 (파일은 Worker가 R2에 올린 뒤) — 사장님만 보이는 role = 'design'(시안용) · 'print'(인쇄용)
+--   공용 기준: 확정하면 파일 2개를 늘 함께. 둘 다 와야 작업 완료. 인쇄용은 글자 전부 아웃라인(PC가 검사 후 outlined = true).
+drop function if exists public.copybox_pc_add_print_file(uuid, text, text, bigint, integer);
+create or replace function public.copybox_pc_add_print_files(p_job_id uuid, p_files jsonb)
+returns integer
 language plpgsql
 security definer
 set search_path = public
 as $$
 declare
-  v_job   public.ai_proof_jobs%rowtype;
-  v_order public.orders%rowtype;
-  v_id    uuid;
-  v_sort  integer;
+  v_job    public.ai_proof_jobs%rowtype;
+  v_order  public.orders%rowtype;
+  v_item   jsonb;
+  v_role   text;
+  v_path   text;
+  v_sort   integer;
+  v_n      integer := 0;
 begin
   select * into v_job from public.ai_proof_jobs where id = p_job_id for update;
   if not found or v_job.status <> 'claimed' or v_job.kind <> 'make_print_pdf' then
     raise exception '가져간 인쇄 PDF 작업이 아닙니다.';
   end if;
-  select * into v_order from public.orders where id = v_job.order_id;
-  if p_storage_path not like 'orders/' || v_order.customer_id || '/' || v_order.order_number || '/%' then
-    raise exception '이 주문의 파일 경로가 아닙니다.';
+  if jsonb_typeof(p_files) <> 'array' or jsonb_array_length(p_files) <> 2
+     or (select count(distinct x ->> 'variant') from jsonb_array_elements(p_files) x where x ->> 'variant' in ('design', 'print')) <> 2 then
+    raise exception '시안용·인쇄용 파일 2개를 함께 올려 주세요.';
   end if;
-  select coalesce(max(sort_order), 0) + 1 into v_sort from public.order_files where order_id = v_order.id and role = 'print';
-  insert into public.order_files (order_id, customer_id, file_name, file_size, page_count, role, sort_order, storage_path)
-  values (v_order.id, v_order.customer_id, left(p_file_name, 255), p_file_size, nullif(p_pages, 0), 'print', v_sort, p_storage_path)
-  returning id into v_id;
+  select * into v_order from public.orders where id = v_job.order_id;
+
+  for v_item in select * from jsonb_array_elements(p_files) loop
+    v_role := case v_item ->> 'variant' when 'print' then 'print' else 'design' end;
+    v_path := v_item ->> 'storage_path';
+    if v_path is null or v_path not like 'orders/' || v_order.customer_id || '/' || v_order.order_number || '/%' then
+      raise exception '이 주문의 파일 경로가 아닙니다.';
+    end if;
+    if v_role = 'print' and coalesce((v_item ->> 'outlined')::boolean, false) is not true then
+      raise exception '인쇄용 PDF는 글자를 전부 아웃라인으로 바꿔야 합니다.';
+    end if;
+    select coalesce(max(sort_order), 0) + 1 into v_sort from public.order_files where order_id = v_order.id and role = v_role;
+    insert into public.order_files (order_id, customer_id, file_name, file_size, page_count, role, sort_order, storage_path)
+    values (v_order.id, v_order.customer_id, left(v_item ->> 'file_name', 255), nullif(v_item ->> 'file_size', '')::bigint,
+            nullif(coalesce(v_item ->> 'pages', '0')::integer, 0), v_role, v_sort, v_path);
+    v_n := v_n + 1;
+  end loop;
+
   update public.ai_proof_jobs set status = 'done', finished_at = now(), error = null where id = p_job_id;
-  return v_id;
+  return v_n;
 end;
 $$;
 
@@ -557,11 +587,11 @@ $$;
 -- PC 전용 함수는 서비스 키로만
 revoke all on function public.copybox_pc_claim_job(text) from public, anon, authenticated;
 revoke all on function public.copybox_pc_add_previews(uuid, jsonb) from public, anon, authenticated;
-revoke all on function public.copybox_pc_add_print_file(uuid, text, text, bigint, integer) from public, anon, authenticated;
+revoke all on function public.copybox_pc_add_print_files(uuid, jsonb) from public, anon, authenticated;
 revoke all on function public.copybox_pc_fail_job(uuid, text) from public, anon, authenticated;
 grant execute on function public.copybox_pc_claim_job(text) to service_role;
 grant execute on function public.copybox_pc_add_previews(uuid, jsonb) to service_role;
-grant execute on function public.copybox_pc_add_print_file(uuid, text, text, bigint, integer) to service_role;
+grant execute on function public.copybox_pc_add_print_files(uuid, jsonb) to service_role;
 grant execute on function public.copybox_pc_fail_job(uuid, text) to service_role;
 
 -- 10) 시안 알림 메일 기록 (사장님 [고객에게 보내기] 때 Worker가 보낸 뒤 남김) -------------

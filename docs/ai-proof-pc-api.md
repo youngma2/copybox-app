@@ -37,7 +37,7 @@
       "order_id": "uuid",
       "order_number": "CB-261210-123456",
       "product": "card",
-      "card_size": "standard",            // standard 90×50(작업 92×52) / mini 86×52(작업 88×54), 도련 2mm
+      "card_size": "standard",            // standard 90×50(작업 92×52) / mini 86×52(작업 88×54), 재단 여유 사방 1mm
       "card_paper": "snow250",            // snow250 · snow300 · banu250 · arte310 · randevu240
       "card_print": "single4",            // single4 단면 컬러 / double4 양면 컬러
       "card_qty": 200,
@@ -79,13 +79,34 @@
 - 올린 순서대로 1번, 2번 … 이 되고, 새 버전(v1, v2 …)으로 쌓입니다 → 주문은 '사장님 확인 중'.
 - 그사이 고객이 확정했으면 작업은 '취소'되고 `count: 0`.
 
-## 3. 인쇄 PDF 올리기 (확정 뒤)
+## 3. 확정 파일 2개 올리기 (확정 뒤) — 시안·인쇄 파일 공용 기준
 
-1. `POST /pc/jobs/print-upload-url` `{ "jobId", "fileName": "CB-…_인쇄_CMYK.pdf", "size": 바이트 }` → `{ uploadUrl, key }` (100MB까지)
+로컬 AI 시안 공장과 같은 공용 기준(성원애드피아 접수 기준, work-log `03_3060_로컬AI/성원애드피아_작업가이드.md`)입니다.
+확정하면 **파일 2개를 늘 함께** 만들어 올립니다. 둘 다 와야 작업이 '완료'가 됩니다.
+
+| variant | 파일 이름 끝 | 글꼴 | 쓰임 |
+| --- | --- | --- | --- |
+| `design` | `_시안용.pdf` | 살아 있음 (상업 OK 글꼴) | 다시 고칠 때 |
+| `print` | `_인쇄용.pdf` | 글자 예외 없이 전부 아웃라인 | 성원 접수용 |
+
+`make_print_pdf` 작업의 응답에는 `print_spec`(재단 여유·ICC·잉크량·출력 파일 2개)이 같이 옵니다.
+
+1. 파일마다 `POST /pc/jobs/print-upload-url` `{ "jobId", "variant": "design" | "print", "fileName": "CB-…_인쇄용.pdf", "size": 바이트 }` → `{ uploadUrl, key }` (100MB까지, 이름 끝이 위 표와 다르면 거절)
 2. `uploadUrl` 로 `PUT` (본문 = PDF, `Content-Length` 그대로)
-3. `POST /pc/jobs/print-complete` `{ "jobId", "key", "fileName", "pages": 1 }` → 관리자 화면 '인쇄 PDF 받기'에 나옴
+3. 두 파일을 한 번에 `POST /pc/jobs/print-complete`
+   ```json
+   { "jobId": "uuid", "files": [
+     { "variant": "design", "key": "…", "fileName": "CB-…_시안용.pdf", "pages": 1 },
+     { "variant": "print",  "key": "…", "fileName": "CB-…_인쇄용.pdf", "pages": 1, "outlined": true }
+   ] }
+   ```
+   → `{ ok: true, count: 2 }`, 관리자 화면에 '인쇄용 받기'·'시안용 받기'가 나옴.
+   - 인쇄용은 PC가 PDF에 글꼴이 하나도 남지 않았는지 검사한 뒤 `outlined: true`로 보냅니다 (남으면 PC에서 실패 처리).
+   - Worker도 한 번 더 훑어봐서(30MB 이하) 글꼴 흔적(`/Type /Font`, `/FontFile`)이 보이면 거절합니다.
 
-PDF 기준: 작업 사이즈(재단+도련 2mm), CMYK(인쇄 기준 ICC), 300dpi 이상, 검정 글자 K100, 상업 무료 글꼴만.
+PDF 기준(둘 다): 작업 사이즈 = 재단 + 사방 1mm (90×50 → 92×52, 86×52 → 88×54), 배경은 작업 사이즈 끝까지·글자/로고는 재단선 안쪽,
+CMYK ICC Japan Color 2001 Coated, 검정 글자 K100(먹 1도), 총 잉크량 240% 이하, 오버프린트 없음, 300dpi 이상,
+글꼴은 상업 OK(OFL) 목록만. 양면이면 1쪽 앞·2쪽 뒤.
 
 ## 4. 실패 알리기 — `POST /pc/jobs/fail`
 
@@ -98,7 +119,7 @@ PDF 기준: 작업 사이즈(재단+도련 2mm), CMYK(인쇄 기준 ICC), 300dpi
   job = POST /pc/jobs/next
   없으면 쉼
   make_previews  → 시안 만들기 → 흐리게 줄이기 → POST /pc/jobs/previews
-  make_print_pdf → chosen 시안 + 글자로 CMYK PDF → print-upload-url → PUT → print-complete
+  make_print_pdf → chosen 시안 + 글자로 시안용·인쇄용(아웃라인) PDF 2개 → 각각 print-upload-url → PUT → print-complete(2개 함께)
   오류          → POST /pc/jobs/fail
 작업 상황판에 진행·[취소] 표시 (작업 규약 11번)
 ```

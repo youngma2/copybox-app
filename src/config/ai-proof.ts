@@ -6,7 +6,8 @@
  *   ② 매장 PC(로컬 AI)가 1~2분마다 카피박스에 새 작업을 물어 가져감 (PC 쪽 포트는 열지 않음)
  *   ③ PC가 흐린 시안 여러 장을 올림 → '사장님 확인 중'(고객 비공개)
  *   ④ 사장님 [확인 · 고객에게 보내기] → 고객이 한 장 고르고 [확정]
- *   ⑤ PC가 고른 시안으로 CMYK 인쇄 PDF를 만들어 올림 → 관리자 '인쇄 파일'에만 표시 (고객에게는 안 보임)
+ *   ⑤ PC가 고른 시안으로 확정 파일 2개(시안용 = 글꼴 살아 있음 · 인쇄용 = 글자 전부 아웃라인, CMYK)를 만들어 올림
+ *      → 관리자 화면에만 표시 (고객에게는 안 보임)
  *
  * 값을 바꿀 때는 이 파일만 고치면 됩니다.
  */
@@ -100,6 +101,32 @@ export function cleanExtraContacts(value: unknown): ExtraContact[] {
     .slice(0, EXTRA_CONTACT_MAX);
 }
 
+/**
+ * 시안·인쇄 파일 공용 기준 — 로컬 AI(3060) 시안 공장과 늘 같이 맞춥니다 (성원애드피아 접수 기준).
+ * 원본: work-log 03_3060_로컬AI/성원애드피아_작업가이드.md · 기획 총괄 '💬 소통' 12-10
+ */
+export const PROOF_PRINT_SPEC = {
+  /** 재단 여유 — 사방 1mm (작업 사이즈 = 재단 + 2mm) */
+  bleedMm: 1,
+  icc: 'Japan Color 2001 Coated',
+  maxInkPercent: 240,
+  minDpi: 300,
+  blackText: 'K100',
+  overprint: false,
+} as const;
+
+/** 확정하면 PC가 늘 함께 만드는 파일 2개 (사장님만 받음, 고객에게는 주지 않음) */
+export const PROOF_OUTPUT_FILES = [
+  { role: 'print', label: '인쇄용', suffix: '_인쇄용.pdf', note: '성원 접수용 · 글자 전부 아웃라인' },
+  { role: 'design', label: '시안용', suffix: '_시안용.pdf', note: '글꼴 살아 있음 · 다시 고칠 때' },
+] as const;
+
+export type ProofOutputRole = (typeof PROOF_OUTPUT_FILES)[number]['role'];
+
+export function isOwnerOnlyFileRole(role: string): role is ProofOutputRole {
+  return role === 'print' || role === 'design';
+}
+
 /** PC 작업 종류 */
 export type AiProofJobKind = 'make_previews' | 'make_print_pdf';
 /** PC 작업 상태 */
@@ -107,7 +134,7 @@ export type AiProofJobStatus = 'queued' | 'claimed' | 'done' | 'failed' | 'cance
 
 export const AI_JOB_KIND_LABEL: Record<AiProofJobKind, string> = {
   make_previews: '시안 만들기',
-  make_print_pdf: '인쇄 PDF 만들기',
+  make_print_pdf: '확정 파일 만들기 (시안용·인쇄용)',
 };
 
 export const AI_JOB_STATUS_LABEL: Record<AiProofJobStatus, string> = {

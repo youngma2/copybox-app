@@ -13,8 +13,8 @@
  *   ── 매장 PC(로컬 AI) 시안 연동 (schema_batch8.sql · docs/ai-proof-pc-api.md) ──
  *   POST /pc/jobs/next            PC: 새 작업 하나 가져가기 (1~2분마다)
  *   POST /pc/jobs/previews        PC: 흐린 시안 여러 장 올리기 → '사장님 확인 중'
- *   POST /pc/jobs/print-upload-url PC: 인쇄 PDF 올릴 서명 URL
- *   POST /pc/jobs/print-complete  PC: 인쇄 PDF 기록 (사장님만 보임)
+ *   POST /pc/jobs/print-upload-url PC: 확정 파일(시안용·인쇄용) 올릴 서명 URL
+ *   POST /pc/jobs/print-complete  PC: 시안용·인쇄용 2개 함께 기록 (사장님만 보임)
  *   POST /pc/jobs/fail            PC: 실패 알림 (3번까지 다시 시도)
  *   PC는 헤더 `X-PC-Key` 로 인증합니다 (wrangler secret PC_API_KEY). 포트를 열 필요가 없습니다.
  *
@@ -311,7 +311,7 @@ async function handleBackupFiles(request: Request, env: Env): Promise<Response> 
       const orderNumber = row.orders?.order_number ?? 'unknown';
       // 내려받을 때 이름: 주문번호_순서_파일명 (본문 01, 02… / 표지) — 받은 폴더에서 묶는 순서대로 정렬됩니다.
       const seq = String(row.sort_order ?? 1).padStart(2, '0');
-      const label = row.role === 'cover' ? `표지${seq}` : row.role === 'logo' ? `로고${seq}` : row.role === 'sample' ? `기존명함${seq}` : row.role === 'print' ? `인쇄${seq}` : seq;
+      const label = row.role === 'cover' ? `표지${seq}` : row.role === 'logo' ? `로고${seq}` : row.role === 'sample' ? `기존명함${seq}` : row.role === 'print' ? `인쇄용${seq}` : row.role === 'design' ? `시안용${seq}` : seq;
       const downloadName = `${orderNumber}_${label}_${row.file_name}`;
       return {
         id: row.id,
@@ -403,6 +403,30 @@ async function claimedJob(env: Env, jobId: unknown, kind: string): Promise<JobRo
   return job;
 }
 
+type OutputVariant = 'design' | 'print';
+const OUTPUT_SUFFIX: Record<OutputVariant, string> = { design: '_시안용.pdf', print: '_인쇄용.pdf' };
+const OUTPUT_LABEL: Record<OutputVariant, string> = { design: '시안용', print: '인쇄용' };
+/** 이 크기까지만 Worker가 직접 글꼴 흔적을 훑어봄 (메모리 한도) */
+const FONT_SCAN_MAX_BYTES = 30 * 1024 * 1024;
+
+function outputVariant(value: unknown): OutputVariant {
+  if (value === 'design' || value === 'print') return value;
+  throw new HttpError(400, "파일 종류(variant)는 'design'(시안용) 또는 'print'(인쇄용)이어야 해요.");
+}
+
+/** 압축되지 않은 곳에 글꼴 사전·글꼴 파일이 보이면 true */
+export function pdfHasVisibleFont(bytes: Uint8Array): boolean {
+  const pattern = /\/Type\s*\/Font\b|\/FontFile[23]?\b/;
+  const CHUNK = 1 << 13;
+  let tail = '';
+  for (let i = 0; i < bytes.length; i += CHUNK) {
+    const part = tail + String.fromCharCode(...bytes.subarray(i, i + CHUNK));
+    if (pattern.test(part)) return true;
+    tail = part.slice(-32);
+  }
+  return false;
+}
+
 async function handlePc(path: string, request: Request, env: Env): Promise<Response> {
   assertPc(request, env);
   const body = (await request.json().catch(() => ({}))) as Record<string, unknown>;
@@ -437,31 +461,59 @@ async function handlePc(path: string, request: Request, env: Env): Promise<Respo
     return json(request, env, { ok: true, count });
   }
 
+  // 확정 파일은 늘 2개 (공용 기준): 시안용(글꼴 살아 있음) + 인쇄용(글자 전부 아웃라인, 이름 끝 _인쇄용.pdf)
   if (path === '/pc/jobs/print-upload-url') {
     const job = await claimedJob(env, body.jobId, 'make_print_pdf');
+    const variant = outputVariant(body.variant);
     const size = typeof body.size === 'number' ? body.size : 0;
     if (size <= 0 || size > PRINT_MAX_BYTES) throw new HttpError(400, '인쇄 PDF는 100MB까지 올릴 수 있어요.');
-    const fileName = safeName(typeof body.fileName === 'string' ? body.fileName : 'print.pdf');
+    const fileName = safeName(typeof body.fileName === 'string' ? body.fileName : `print${OUTPUT_SUFFIX[variant]}`);
     if (!/\.pdf$/i.test(fileName)) throw new HttpError(400, '인쇄 파일은 PDF만 올릴 수 있어요.');
-    const key = `${orderPrefix(job.orders!)}print-${crypto.randomUUID().slice(0, 8)}-${fileName}`;
+    if (!fileName.endsWith(OUTPUT_SUFFIX[variant])) throw new HttpError(400, `파일 이름은 ${OUTPUT_SUFFIX[variant]}로 끝나야 해요.`);
+    const key = `${orderPrefix(job.orders!)}${variant}-${crypto.randomUUID().slice(0, 8)}-${fileName}`;
     const uploadUrl = await presign(env, key, 'PUT', UPLOAD_URL_SECONDS, { contentLength: size });
     return json(request, env, { uploadUrl, key, expiresIn: UPLOAD_URL_SECONDS });
   }
 
   if (path === '/pc/jobs/print-complete') {
     const job = await claimedJob(env, body.jobId, 'make_print_pdf');
-    const key = typeof body.key === 'string' ? body.key : '';
-    if (!key.startsWith(`${orderPrefix(job.orders!)}print-`)) throw new HttpError(403, '이 주문의 인쇄 파일 경로가 아니에요.');
-    const head = await env.BUCKET.head(key);
-    if (!head) throw new HttpError(400, '올린 인쇄 PDF를 찾지 못했어요.');
-    const fileId = await rpcService<string>(env, 'copybox_pc_add_print_file', {
-      p_job_id: body.jobId,
-      p_storage_path: key,
-      p_file_name: safeName(typeof body.fileName === 'string' ? body.fileName : 'print.pdf'),
-      p_file_size: head.size,
-      p_pages: typeof body.pages === 'number' ? Math.floor(body.pages) : 0,
-    });
-    return json(request, env, { ok: true, fileId });
+    const items = Array.isArray(body.files) ? (body.files as Record<string, unknown>[]) : [];
+    const variants = new Set(items.map((item) => item?.variant));
+    if (items.length !== 2 || !variants.has('design') || !variants.has('print')) {
+      throw new HttpError(400, '시안용·인쇄용 파일 2개를 함께 올려 주세요.');
+    }
+    const files = [];
+    for (const item of items) {
+      const variant = outputVariant(item.variant);
+      const key = typeof item.key === 'string' ? item.key : '';
+      if (!key.startsWith(`${orderPrefix(job.orders!)}${variant}-`)) throw new HttpError(403, '이 주문의 인쇄 파일 경로가 아니에요.');
+      const head = await env.BUCKET.head(key);
+      if (!head) throw new HttpError(400, `올린 ${OUTPUT_LABEL[variant]} PDF를 찾지 못했어요.`);
+      const fileName = safeName(typeof item.fileName === 'string' ? item.fileName : key.split('/').pop() ?? 'print.pdf');
+      if (!fileName.endsWith(OUTPUT_SUFFIX[variant])) throw new HttpError(400, `파일 이름은 ${OUTPUT_SUFFIX[variant]}로 끝나야 해요.`);
+      let outlined = false;
+      if (variant === 'print') {
+        if (item.outlined !== true) throw new HttpError(400, '인쇄용 PDF는 글자를 전부 아웃라인으로 바꾼 뒤 올려 주세요 (outlined: true).');
+        // 한 번 더 확인: 글꼴이 그대로 보이면 거절 (압축된 객체 안은 PC 검사를 믿음)
+        if (head.size <= FONT_SCAN_MAX_BYTES) {
+          const object = await env.BUCKET.get(key);
+          if (object && pdfHasVisibleFont(new Uint8Array(await object.arrayBuffer()))) {
+            throw new HttpError(400, '인쇄용 PDF에 글꼴이 남아 있어요. 글자를 전부 아웃라인으로 바꿔 주세요.');
+          }
+        }
+        outlined = true;
+      }
+      files.push({
+        variant,
+        storage_path: key,
+        file_name: fileName,
+        file_size: head.size,
+        pages: typeof item.pages === 'number' ? Math.floor(item.pages) : 0,
+        outlined,
+      });
+    }
+    const count = await rpcService<number>(env, 'copybox_pc_add_print_files', { p_job_id: body.jobId, p_files: files });
+    return json(request, env, { ok: true, count });
   }
 
   if (path === '/pc/jobs/fail') {

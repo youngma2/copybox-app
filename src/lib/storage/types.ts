@@ -33,8 +33,12 @@ export interface Customer {
   deletedAt: string | null;
 }
 
-/** body·cover = 인쇄할 파일 / logo·sample = AI 시안용 로고·기존 명함 사진 / print = PC가 만든 인쇄 PDF(사장님만) */
-export type OrderFileRole = 'body' | 'cover' | 'logo' | 'sample' | 'print';
+/**
+ * body·cover = 인쇄할 파일 / logo·sample = AI 시안용 로고·기존 명함 사진
+ * print·design = 확정 뒤 PC가 늘 함께 만드는 파일 2개(사장님만):
+ *   print = 인쇄용(성원 접수용, 글자 전부 아웃라인) · design = 시안용(글꼴 살아 있음, 다시 고칠 때)
+ */
+export type OrderFileRole = 'body' | 'cover' | 'logo' | 'sample' | 'print' | 'design';
 
 /** 주문서에서 올린 파일 한 개 (저장소에 넘기는 정보) */
 export interface OrderFileInput {

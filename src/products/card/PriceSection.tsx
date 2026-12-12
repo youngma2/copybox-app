@@ -218,7 +218,7 @@ export default function CardPriceSection() {
             <li>· 규격은 90×50mm(표준) · 86×52mm(카드형) 두 가지만 운영합니다.</li>
             <li>· 규격에 따른 추가 금액은 없습니다(임시 단가).</li>
             <li>· 시안 수정은 최대 {CARD_PROOF.maxRevisions}회까지 가능합니다.</li>
-            <li>· 시안 확정 후 {cardSizeOption('standard').bleedMm}mm 도련 포함 작업 파일로 인쇄합니다.</li>
+            <li>· 시안 확정 후 재단 여유 사방 {cardSizeOption('standard').bleedMm}mm를 더한 작업 파일로 인쇄합니다.</li>
           </ul>
         </div>
       </div>

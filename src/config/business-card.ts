@@ -4,7 +4,8 @@
  * 전문 인쇄소에서 쓰는 대표 규격 2종만 씁니다.
  *   · 90 × 50 mm (표준)      — 작업 92 × 52 mm
  *   · 86 × 52 mm (카드형/미니) — 작업 88 × 54 mm
- * 두 규격 모두 도련 2mm를 더한 작업 사이즈로 인쇄합니다.
+ * 두 규격 모두 재단 사이즈에 사방 1mm(가로·세로 총 2mm) 재단 여유를 더한 작업 사이즈로 인쇄합니다.
+ * (성원애드피아 접수 기준 · 로컬 AI 시안 공장과 같은 공용 기준 — work-log 03_3060_로컬AI/성원애드피아_작업가이드.md)
  *
  * · 지류는 제지사 정식 품명으로 적고, 평량(g/㎡)과 질감은 카피박스가 직접 쓴 설명만 씁니다.
  *   (다른 인쇄소의 문구·사진은 가져오지 않습니다.)
@@ -112,7 +113,7 @@ export interface CardSizeOption {
   /** 재단 가로·세로 (mm) */
   widthMm: number;
   heightMm: number;
-  /** 도련 (mm) — 작업 사이즈는 재단 + 도련×2 */
+  /** 재단 여유 (mm, 한쪽) — 작업 사이즈는 재단 + 여유×2 (사방 1mm) */
   bleedMm: number;
   workWidthMm: number;
   workHeightMm: number;
@@ -134,7 +135,7 @@ export const CARD_SIZE_OPTIONS: CardSizeOption[] = [
     id: 'standard',
     widthMm: 90,
     heightMm: 50,
-    bleedMm: 2,
+    bleedMm: 1,
     workWidthMm: 92,
     workHeightMm: 52,
     short: '90 × 50 mm',
@@ -148,7 +149,7 @@ export const CARD_SIZE_OPTIONS: CardSizeOption[] = [
     id: 'mini',
     widthMm: 86,
     heightMm: 52,
-    bleedMm: 2,
+    bleedMm: 1,
     workWidthMm: 88,
     workHeightMm: 54,
     short: '86 × 52 mm',
