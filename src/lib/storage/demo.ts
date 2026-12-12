@@ -36,6 +36,8 @@ import {
   AI_PROOF,
   cleanExtraContacts,
   isAiProofMode,
+  isOwnerOnlyFileRole,
+  PROOF_OUTPUT_FILES,
   type AiProofMode,
 } from '../../config/ai-proof';
 import { buildDemoPreviewSvg } from '../ai-proof';
@@ -757,8 +759,8 @@ const demoStore: CopyboxStore = {
     ).map((order) => ({
       ...order,
       pickupPhotos: order.pickupPhotos ?? [],
-      // 인쇄 PDF(PC가 만든 것)는 사장님만 — 운영에서는 DB 권한이 막습니다.
-      files: (order.files ?? []).filter((file) => file.role !== 'print'),
+      // 확정 파일(PC가 만든 시안용·인쇄용)은 사장님만 — 운영에서는 DB 권한이 막습니다.
+      files: (order.files ?? []).filter((file) => !isOwnerOnlyFileRole(file.role)),
     }));
   },
 
@@ -1216,20 +1218,23 @@ const demoStore: CopyboxStore = {
         }
         order.proofStatus = 'pending_review';
       } else {
-        const sortOrder = order.files.filter((file) => file.role === 'print').length + 1;
-        order.files.push({
-          id: uid(),
-          orderId: order.id,
-          customerId: order.customerId,
-          fileName: `${order.orderNumber}_인쇄_CMYK.pdf`,
-          fileSize: null,
-          pageCount: order.cardPrint === 'double4' ? 2 : 1,
-          storagePath: `demo/${order.customerId}/print-${String(sortOrder).padStart(2, '0')}-${order.orderNumber}.pdf`,
-          role: 'print',
-          sortOrder,
-          retain: false,
-          createdAt: now,
-        });
+        // 공용 기준: 확정하면 파일 2개를 늘 함께 (시안용 = 글꼴 살아 있음 · 인쇄용 = 글자 전부 아웃라인)
+        for (const output of PROOF_OUTPUT_FILES) {
+          const sortOrder = order.files.filter((file) => file.role === output.role).length + 1;
+          order.files.push({
+            id: uid(),
+            orderId: order.id,
+            customerId: order.customerId,
+            fileName: `${order.orderNumber}${output.suffix}`,
+            fileSize: null,
+            pageCount: order.cardPrint === 'double4' ? 2 : 1,
+            storagePath: `demo/${order.customerId}/${output.role}-${String(sortOrder).padStart(2, '0')}-${order.orderNumber}.pdf`,
+            role: output.role,
+            sortOrder,
+            retain: false,
+            createdAt: now,
+          });
+        }
       }
       job.status = 'done';
       job.finishedAt = now;

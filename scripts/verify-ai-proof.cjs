@@ -3,14 +3,18 @@
 const { chromium } = require('playwright');
 (async () => {
 const BASE = process.argv[2] || 'http://127.0.0.1:4175/copybox-app/';
+const MOBILE = process.argv.includes('--mobile');
 const browser = await chromium.launch();
-const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 }, permissions: ['clipboard-read', 'clipboard-write'] });
+const ctx = await browser.newContext({ viewport: MOBILE ? { width: 390, height: 844 } : { width: 1280, height: 900 }, isMobile: MOBILE, hasTouch: MOBILE, permissions: ['clipboard-read', 'clipboard-write'] });
 const page = await ctx.newPage();
 const errors = [];
 page.on('pageerror', (e) => errors.push(String(e)));
 page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
 const ok = (label, cond) => console.log(`${cond ? 'PASS' : 'FAIL'} ${label}`);
 const t = (sel) => page.locator(sel).first().innerText();
+// 폰에서는 위쪽 탭 대신 모바일 메뉴(mtab-…)를 누릅니다.
+const _click = page.click.bind(page);
+page.click = (sel, opts) => _click(MOBILE ? sel.replace(/data-testid=tab-/g, 'data-testid=mtab-') : sel, opts);
 await page.goto(BASE + '#/card', { waitUntil: 'networkidle' });
 await page.waitForTimeout(1200); const close = page.locator('[data-testid=notice-close]'); if (await close.count()) await close.first().click(); await page.waitForTimeout(300);
 ok('시안 받는 방법 칸', await page.locator('[data-testid=card-ai-proof]').count() === 1);
@@ -99,13 +103,17 @@ await page.waitForSelector('[data-testid=card-proof-confirmed]');
 ok('지난 회차(1차 3번)로 확정', (await t('[data-testid=card-proof-confirmed]')).includes('1차 3번'));
 await page.screenshot({ path: '/tmp/history.png', fullPage: false });
 await page.click('[data-testid=tab-admin]'); await page.waitForSelector(scope);
-ok('인쇄 PDF 작업 대기', (await t('[data-testid=admin-ai-pending]')).includes('인쇄 PDF'));
+ok('확정 파일 작업 대기', (await t('[data-testid=admin-ai-pending]')).includes('확정 파일'));
 await page.click('[data-testid=admin-demo-pc]'); await page.waitForTimeout(600);
-ok('인쇄 PDF 관리자에게', (await t('[data-testid=admin-print-files]')).includes('인쇄 PDF 받기'));
+const outText = await t('[data-testid=admin-print-files]');
+ok('확정 파일 2개 관리자에게 (인쇄용·시안용)', outText.includes('인쇄용 받기') && outText.includes('시안용 받기'));
+ok('인쇄용 이름 _인쇄용.pdf', outText.includes('_인쇄용.pdf') && outText.includes('_시안용.pdf'));
+ok('공용 기준 사방 1mm 표시', outText.includes('사방 1mm'));
 await page.locator(scope).scrollIntoViewIfNeeded();
-await page.locator(scope).screenshot({ path: '/tmp/admin.png' });
+await page.locator(scope).screenshot({ path: MOBILE ? '/tmp/admin-mobile.png' : '/tmp/admin.png' });
 await page.click('[data-testid=tab-history]'); await page.waitForTimeout(500);
-ok('고객 이력에 인쇄 PDF 안 보임', !(await page.locator(`[data-order-number="${no}"]`).innerText()).includes('_인쇄_CMYK'));
+{ const hist = await page.locator(`[data-order-number="${no}"]`).innerText();
+ok('고객 이력에 확정 파일 안 보임', !hist.includes('_인쇄용') && !hist.includes('_시안용')); }
 console.log('errors:', errors.slice(0, 5));
 await browser.close();
 })();

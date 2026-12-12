@@ -7,7 +7,7 @@ export function orderFilePrefix(role: OrderFileRole, sortOrder: number): string 
   return `${role}-${seq}`;
 }
 
-/** 인쇄용으로 한 권에 묶는 파일인지 (본문·표지). 로고·기존 명함 사진·인쇄 PDF는 따로 보여 줍니다. */
+/** 인쇄용으로 한 권에 묶는 파일인지 (본문·표지). 로고·기존 명함 사진·확정 파일(인쇄용·시안용)은 따로 보여 줍니다. */
 export function isBookFile(file: Pick<OrderFile, 'role'>): boolean {
   return file.role === 'body' || file.role === 'cover';
 }
@@ -17,7 +17,8 @@ export const ORDER_FILE_ROLE_LABEL: Record<OrderFileRole, string> = {
   cover: '표지',
   logo: '로고',
   sample: '기존 명함 사진',
-  print: '인쇄 PDF',
+  print: '인쇄용 PDF',
+  design: '시안용 PDF',
 };
 
 /** 화면에 보이는 순서 표시 — "본문 1" / "표지" */
@@ -29,6 +30,6 @@ export function orderFileLabel(file: Pick<OrderFile, 'role' | 'sortOrder'>, cove
 
 /** 표지 먼저, 그다음 본문 순서대로 — 한 권으로 묶는 순서 */
 export function sortOrderFiles<T extends Pick<OrderFile, 'role' | 'sortOrder'>>(files: T[]): T[] {
-  const rank: Record<OrderFileRole, number> = { cover: 0, body: 1, logo: 2, sample: 3, print: 4 };
+  const rank: Record<OrderFileRole, number> = { cover: 0, body: 1, logo: 2, sample: 3, print: 4, design: 5 };
   return [...files].sort((a, b) => (a.role === b.role ? a.sortOrder - b.sortOrder : rank[a.role] - rank[b.role]));
 }

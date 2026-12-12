@@ -31,6 +31,8 @@ import {
   AI_PROOF_MODE_HINT,
   AI_PROOF_MODE_LABEL,
   EXTRA_CONTACT_LABEL,
+  PROOF_OUTPUT_FILES,
+  PROOF_PRINT_SPEC,
   type AiProofMode,
 } from '../config/ai-proof';
 import { aiCreditsLeft, isAiOrder, latestVariants, pcOnline, pendingJob } from '../lib/ai-proof';
@@ -674,7 +676,7 @@ export function CardProofAdmin({
   );
 }
 
-/** 사장님 — AI 시안 (매장 PC가 만든 흐린 시안 확인 → 고객에게 보내기 → 인쇄 PDF) */
+/** 사장님 — AI 시안 (매장 PC가 만든 흐린 시안 확인 → 고객에게 보내기 → 확정 파일: 인쇄용·시안용) */
 function AiProofAdmin({
   order,
   logs,
@@ -698,7 +700,11 @@ function AiProofAdmin({
   const confirmed = order.proofStatus === 'confirmed';
   const reviewing = order.proofStatus === 'pending_review';
   const pending = pendingJob(jobs);
-  const printFiles = order.files.filter((file) => file.role === 'print');
+  const outputFiles = PROOF_OUTPUT_FILES.map((output) => ({
+    ...output,
+    files: order.files.filter((file) => file.role === output.role),
+  }));
+  const outputsReady = outputFiles.every((output) => output.files.length > 0);
   const attachments = order.files.filter((file) => file.role === 'logo' || file.role === 'sample');
   const online = pcOnline(pc.lastSeenAt);
   const lastFailed = [...jobs].reverse().find((job) => job.status === 'failed' || (job.error && job.status === 'queued'));
@@ -755,7 +761,7 @@ function AiProofAdmin({
   async function openPrintFile(fileId: string) {
     const url = await store.getFileDownloadUrl(fileId).catch(() => null);
     if (url) window.open(url, '_blank', 'noopener');
-    else onNotice('데모에서는 인쇄 PDF를 실제로 받지 않아요. 운영(파일 서버 연결)에서는 여기서 바로 내려받아요.');
+    else onNotice('데모에서는 확정 파일을 실제로 받지 않아요. 운영(파일 서버 연결)에서는 여기서 바로 내려받아요.');
   }
 
   return (
@@ -832,21 +838,30 @@ function AiProofAdmin({
               return log?.variant ? ` (v${log.version} · ${log.variant}번)` : '';
             })()}
           </p>
-          <div className="mt-1.5" data-testid="admin-print-files">
-            {printFiles.length === 0 ? (
-              <span className="text-ink-600">인쇄 PDF(CMYK)를 PC가 만드는 중이에요.</span>
-            ) : (
-              printFiles.map((file) => (
-                <button
-                  key={file.id}
-                  type="button"
-                  onClick={() => void openPrintFile(file.id)}
-                  className="mr-1.5 inline-flex items-center gap-1 rounded-lg bg-ink-900 px-2.5 py-1.5 text-[11px] font-bold text-white"
-                >
-                  <IconFile className="h-3.5 w-3.5" /> 인쇄 PDF 받기 · {file.fileName}
-                </button>
-              ))
+          <div className="mt-1.5 space-y-1.5" data-testid="admin-print-files">
+            {!outputsReady && (
+              <p className="text-ink-600">확정 파일 2개(인쇄용·시안용)를 PC가 만드는 중이에요.</p>
             )}
+            {outputFiles.map((output) =>
+              output.files.map((file) => (
+                <div key={file.id} className="flex min-w-0 flex-wrap items-center gap-1.5" data-testid={`admin-output-${output.role}`}>
+                  <button
+                    type="button"
+                    onClick={() => void openPrintFile(file.id)}
+                    className={`inline-flex min-w-0 max-w-full items-center gap-1 rounded-lg px-2.5 py-1.5 text-[11px] font-bold ${
+                      output.role === 'print' ? 'bg-ink-900 text-white' : 'bg-white text-ink-900 ring-1 ring-ink-200'
+                    }`}
+                  >
+                    <IconFile className="h-3.5 w-3.5 shrink-0" />
+                    <span className="truncate">{output.label} 받기 · {file.fileName}</span>
+                  </button>
+                  <span className="text-[10px] text-ink-500">{output.note}</span>
+                </div>
+              )),
+            )}
+            <p className="text-[10px] text-ink-500">
+              공용 기준: 재단 여유 사방 {PROOF_PRINT_SPEC.bleedMm}mm · CMYK {PROOF_PRINT_SPEC.icc} · 검정 글자 {PROOF_PRINT_SPEC.blackText} · 잉크 {PROOF_PRINT_SPEC.maxInkPercent}% 이하 · {PROOF_PRINT_SPEC.minDpi}dpi 이상
+            </p>
           </div>
         </div>
       )}
