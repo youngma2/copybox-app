@@ -51,13 +51,11 @@ export default function Header({ view, onNavigate, user, onLoginClick, onLogout 
               className="flex shrink-0 items-center gap-2.5 text-left"
               aria-label="카피박스 홈"
             >
-              <span className="grid h-9 w-9 place-items-center rounded-[11px] bg-brand-600 text-white">
-                <svg viewBox="0 0 24 24" className="h-[18px] w-[18px]" fill="none" aria-hidden="true">
-                  <path d="M7 3.5h7L18.5 8v12.5h-11z" fill="currentColor" opacity="0.95" />
-                  <path d="M14 3.5V8h4.5" fill="none" stroke="#1E4FD8" strokeWidth="1.4" />
-                  <path d="M9.5 12.5h6M9.5 15.5h4" stroke="#1E4FD8" strokeWidth="1.4" strokeLinecap="round" />
-                </svg>
-              </span>
+              <svg viewBox="0 0 64 64" className="h-9 w-9" aria-hidden="true">
+                <path d="M50 12H22a10 10 0 0 0-10 10v20a10 10 0 0 0 10 10h28" fill="none" stroke="#1E4FD8" strokeWidth="11" strokeLinecap="round" />
+                <path d="M36 25h14l6 6v10H36z" fill="#FFD84D" />
+                <path d="M50 25v6h6z" fill="#E8B800" />
+              </svg>
               <span className="leading-none">
                 <span className="block text-[18px] font-black tracking-tight text-ink-900">카피박스</span>
                 <span className="mt-1 block text-[10px] font-semibold tracking-[0.22em] text-ink-400">COPYBOX</span>
