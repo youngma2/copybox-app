@@ -35,8 +35,8 @@ create index if not exists card_proof_logs_image_idx on public.card_proof_logs (
 
 alter table public.orders add column if not exists pc_ready_at timestamptz;
 alter table public.orders add column if not exists pc_received_at timestamptz;
-comment on column public.orders.pc_ready_at is '3060이 확정 파일(시안용·성원 접수용 PDF)을 3060 안에 다 만든 시각 — 파일은 카피박스에 없음';
-comment on column public.orders.pc_received_at is '영민님이 3060에서 [접수함](성원 접수)을 누른 시각';
+comment on column public.orders.pc_ready_at is '3060이 확정 파일(시안용·인쇄소 접수용 PDF)을 3060 안에 다 만든 시각 — 파일은 카피박스에 없음';
+comment on column public.orders.pc_received_at is '영민님이 3060에서 [접수함](인쇄소 접수)을 누른 시각';
 
 -- 새 주문에서 손님이 3060 시각을 미리 넣지 못하게 비웁니다.
 create or replace function public.copybox_reset_pc_times()
@@ -183,7 +183,7 @@ begin
 
   for v_item in select * from jsonb_array_elements(p_drafts) loop
     v_n := v_n + 1;
-    if coalesce(v_item ->> 'image_key', '') not like v_prefix || '%'
+    if coalesce(v_item ->> 'image_key', '') not like v_prefix || '%' or (v_item ->> 'image_key') like '%..%' or coalesce(v_item ->> 'back_key', '') like '%..%'
        or (v_item ->> 'back_key' is not null and (v_item ->> 'back_key') not like v_prefix || '%') then
       raise exception '이 주문의 시안 그림 경로가 아닙니다.';
     end if;
@@ -221,7 +221,7 @@ begin
   end if;
   select * into v_order from public.orders where id = v_job.order_id for update;
   v_prefix := 'proofs/' || v_order.customer_id || '/' || v_order.order_number || '/';
-  if coalesce(p_item ->> 'image_key', '') not like v_prefix || '%'
+  if coalesce(p_item ->> 'image_key', '') not like v_prefix || '%' or (p_item ->> 'image_key') like '%..%' or coalesce(p_item ->> 'back_key', '') like '%..%'
      or (p_item ->> 'back_key' is not null and (p_item ->> 'back_key') not like v_prefix || '%') then
     raise exception '이 주문의 시안 그림 경로가 아닙니다.';
   end if;
@@ -229,7 +229,7 @@ begin
     (order_id, customer_id, kind, version, variant, body, proof_file_name, proof_file_type, image_key, back_key, meta, actor)
   values
     (v_order.id, v_order.customer_id, 'final', v_job.chosen_version, v_job.chosen_variant,
-     '3060 확정 끝 — 시안용·성원 접수용 PDF는 3060 안에 있음',
+     '확정 시안 준비 끝',
      left(coalesce(p_item ->> 'name', '확정시안'), 120), 'image',
      p_item ->> 'image_key', p_item ->> 'back_key', p_item -> 'meta', 'system');
   update public.orders set pc_ready_at = now() where id = v_order.id;
@@ -257,6 +257,27 @@ begin
   return true;
 end;
 $$;
+
+-- 6-1) 탈퇴하면 기다리던 3060 작업은 취소 (이름·번호 지운 손님 작업이 3060에 가지 않게)
+create or replace function public.copybox_cancel_jobs_on_withdraw()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  if new.deleted_at is not null and old.deleted_at is null then
+    update public.ai_proof_jobs j set status = 'canceled', finished_at = now()
+      from public.orders o
+     where o.id = j.order_id and o.customer_id = new.id and j.status in ('queued', 'claimed');
+  end if;
+  return new;
+end;
+$$;
+drop trigger if exists customers_cancel_jobs_on_withdraw on public.customers;
+create trigger customers_cancel_jobs_on_withdraw after update of deleted_at on public.customers
+  for each row execute function public.copybox_cancel_jobs_on_withdraw();
+revoke all on function public.copybox_cancel_jobs_on_withdraw() from public, anon, authenticated;
 
 -- 7) 14일 정리 — 3060과 같은 규칙 (Worker cron 이 서비스 키로만 부릅니다) -----------------
 create or replace function public.copybox_purge_due_proof_images()

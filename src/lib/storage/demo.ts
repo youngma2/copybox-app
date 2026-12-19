@@ -1224,7 +1224,7 @@ const demoStore: CopyboxStore = {
         }
         order.proofStatus = 'pending_review';
       } else {
-        // 3060: 고른 시안을 진짜 정보로 확정 → 시안용·성원 접수용 PDF는 3060 안에만 두고(카피박스에 안 올림),
+        // 3060: 고른 시안을 진짜 정보로 확정 → 시안용·인쇄소 접수용 PDF는 3060 안에만 두고(카피박스에 안 올림),
         // 확정 그림(워터마크) 한 장만 올림 (type 'ready'). 영민님이 3060에서 [접수함]을 누르면 상태만 옴.
         proofLog(
           db,
@@ -1234,7 +1234,7 @@ const demoStore: CopyboxStore = {
             kind: 'final',
             version: job.chosenVersion,
             variant: job.chosenVariant,
-            body: '3060 확정 끝 — 시안용·성원 접수용 PDF는 3060 안에 있음',
+            body: '확정 시안 준비 끝',
             proofUrl: buildDemoPreviewSvg(order, job.chosenVersion ?? 1, job.chosenVariant ?? 1),
             proofFileName: '확정시안.svg',
             proofFileType: 'image',

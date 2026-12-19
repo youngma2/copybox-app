@@ -79,7 +79,7 @@
 
 - `draft`는 3060이 previews 때 준 번호 그대로. 빈 칸은 `fields`에 없음(= 명함에서 빠짐). 추가 연락처(팩스·두 번째 전화)는 `extra`에 `F 02-… · T 02-…`.
 - 손님이 주문서에서 진짜 정보를 이미 다 넣었으므로 `keep`은 넣은 칸 전부입니다.
-- 3060은 PDF 두 개(시안용·성원 접수용)를 **3060 안에만** 만들고, 확정 그림 한 장을 `type: "ready"`로 올리면 작업이 끝납니다.
+- 3060은 PDF 두 개(시안용·인쇄소 접수용)를 **3060 안에만** 만들고, 확정 그림 한 장을 `type: "ready"`로 올리면 작업이 끝납니다.
 - `redraw`(진짜 정보로 다시 그려 손님에게 먼저 보여 주기)는 아직 카피박스가 보내지 않습니다 → 손님 화면 디자인 때 같이 정함.
 
 ## 2. 그림 올리기 — `POST /pc/jobs/previews`
@@ -106,8 +106,8 @@
 
 ## 4. 접수함 — `POST /pc/jobs/status`
 
-`{"order_number": "…", "status": "received"}` — 영민님이 3060에서 [접수함](성원 접수)을 누를 때.
-손님이 확정한 주문만 받음. 여러 번 보내도 처음 시각만 남김. 관리자 화면에 '성원 접수함 · 시각'.
+`{"order_number": "…", "status": "received"}` — 영민님이 3060에서 [접수함](인쇄소 접수)을 누를 때.
+손님이 확정한 주문만 받음. 여러 번 보내도 처음 시각만 남김. 관리자 화면에 '인쇄소 접수함 · 시각'.
 
 ## 3060 쪽 순서 (예)
 
@@ -116,7 +116,7 @@
   job = POST /pc/jobs/next
   없으면 쉼
   previews → 가짜 정보 시안 → 워터마크 JPG(긴 쪽 800px) → POST /pc/jobs/previews (type previews)
-  confirm  → draft를 fields로 다시 그림 → 시안용·성원 접수용 PDF는 3060 안에 → 확정 그림 → POST /pc/jobs/previews (type ready)
+  confirm  → draft를 fields로 다시 그림 → 시안용·인쇄소 접수용 PDF는 3060 안에 → 확정 그림 → POST /pc/jobs/previews (type ready)
   오류     → POST /pc/jobs/fail
 영민님 [접수함] → POST /pc/jobs/status
 ```

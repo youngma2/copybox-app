@@ -197,7 +197,7 @@ export function buildPcJob(row: ClaimedRow, logoUrl: string | null, files: { rol
     };
   }
 
-  // 손님이 고른 시안을 진짜 정보로 확정 → 3060 안에 시안용·성원 접수용 PDF (카피박스엔 안 올림)
+  // 손님이 고른 시안을 진짜 정보로 확정 → 3060 안에 시안용·인쇄소 접수용 PDF (카피박스엔 안 올림)
   const fields = fieldsOf(info);
   return {
     ...common,
@@ -310,14 +310,15 @@ export function parseUpload(body: Record<string, unknown>): ParsedUpload {
     const label = `${index + 1}번 시안`;
     const draft = str(row.draft, 20);
     if (draft && !/^[\w:.-]+$/.test(draft)) throw new FormatError(`${label} draft 번호 형식이 맞지 않아요.`);
+    const no = typeof row.no === 'number' && Number.isFinite(row.no) ? Math.min(99, Math.max(1, Math.floor(row.no))) : index + 1;
     return {
-      no: typeof row.no === 'number' && Number.isFinite(row.no) ? Math.min(99, Math.max(1, Math.floor(row.no))) : index + 1,
+      no,
       front: decodeDataUrl(row.front, `${label} 앞면`),
       back: row.back ? decodeDataUrl(row.back, `${label} 뒷면`) : null,
       meta: {
         ...shared,
         draft: draft || null,
-        no: row.no ?? index + 1,
+        no,
         layout: str(row.layout, 80),
         safe: row.safe !== false,
         marks: cleanMarks(row.marks),

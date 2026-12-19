@@ -842,20 +842,20 @@ function AiProofAdmin({
           </p>
           <div className="mt-1.5 space-y-1.5" data-testid="admin-print-files">
             {!pcReady ? (
-              <p className="text-ink-600">3060이 고른 시안에 고객 정보를 넣어 확정 파일 2개(시안용·성원 접수용)를 만드는 중이에요.</p>
+              <p className="text-ink-600">3060이 고른 시안에 고객 정보를 넣어 확정 파일 2개(시안용·인쇄소 접수용)를 만드는 중이에요.</p>
             ) : (
               <>
                 {finalLog?.proofUrl && (
                   <img src={finalLog.proofUrl} alt="3060 확정 그림" data-testid="admin-final-image" className="max-h-[160px] w-auto max-w-full rounded-lg border border-ink-100 bg-white object-contain" />
                 )}
                 <p className="text-ink-700" data-testid="admin-pc-ready">
-                  확정 파일 2개(시안용·성원 접수용)는 <strong>3060 '손님 주문'</strong>에서 받아요. 카피박스에는 올리지 않아요.
+                  확정 파일 2개(시안용·인쇄소 접수용)는 <strong>3060 '손님 주문'</strong>에서 받아요. 카피박스에는 올리지 않아요.
                   {order.pcReadyAt ? ` · 만든 시각 ${formatOrderDate(order.pcReadyAt)}` : ''}
                 </p>
               </>
             )}
             <p data-testid="admin-pc-received" className={`font-semibold ${order.pcReceivedAt ? 'text-mint' : 'text-ink-500'}`}>
-              {order.pcReceivedAt ? `성원 접수함 · ${formatOrderDate(order.pcReceivedAt)} (3060에서 누름)` : '성원 접수 전 — 3060에서 [접수함]을 누르면 여기에 표시돼요.'}
+              {order.pcReceivedAt ? `인쇄소 접수함 · ${formatOrderDate(order.pcReceivedAt)} (3060에서 누름)` : '인쇄소 접수 전 — 3060에서 [접수함]을 누르면 여기에 표시돼요.'}
             </p>
             <p className="text-[10px] text-ink-500">
               공용 기준: 재단 여유 사방 {PROOF_PRINT_SPEC.bleedMm}mm · CMYK {PROOF_PRINT_SPEC.icc} · 검정 글자 {PROOF_PRINT_SPEC.blackText} · 잉크 {PROOF_PRINT_SPEC.maxInkPercent}% 이하 · {PROOF_PRINT_SPEC.minDpi}dpi 이상

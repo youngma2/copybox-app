@@ -36,7 +36,7 @@ export interface Customer {
 /**
  * body·cover = 인쇄할 파일 / logo·sample = AI 시안용 로고·기존 명함 사진
  * print·design = 확정 뒤 PC가 늘 함께 만드는 파일 2개(사장님만):
- *   print = 인쇄용(성원 접수용, 글자 전부 아웃라인) · design = 시안용(글꼴 살아 있음, 다시 고칠 때)
+ *   print = 인쇄용(인쇄소 접수용, 글자 전부 아웃라인) · design = 시안용(글꼴 살아 있음, 다시 고칠 때)
  */
 export type OrderFileRole = 'body' | 'cover' | 'logo' | 'sample' | 'print' | 'design';
 
@@ -111,9 +111,9 @@ export interface Order {
   proofConfirmedVersion: number | null;
   /** AI 시안 — 고객이 쓴 시안 횟수 (총 AI_PROOF.credits 회). 사람 시안 주문은 0 */
   aiCreditsUsed: number;
-  /** 3060이 확정 파일(시안용·성원 접수용 PDF)을 3060 안에 다 만든 시각 — 파일은 카피박스에 없음 */
+  /** 3060이 확정 파일(시안용·인쇄소 접수용 PDF)을 3060 안에 다 만든 시각 — 파일은 카피박스에 없음 */
   pcReadyAt?: string | null;
-  /** 영민님이 3060에서 [접수함](성원 접수)을 누른 시각 */
+  /** 영민님이 3060에서 [접수함](인쇄소 접수)을 누른 시각 */
   pcReceivedAt?: string | null;
   pageUnitPrice: number;
   bindingUnitPrice: number;

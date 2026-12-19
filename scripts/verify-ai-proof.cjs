@@ -109,7 +109,7 @@ await page.click('[data-testid=admin-demo-pc]'); await page.waitForTimeout(600);
 const outText = await t('[data-testid=admin-print-files]');
 ok('확정 PDF는 카피박스에 없음 → 3060에서 받기 안내', outText.includes("3060 '손님 주문'") && !outText.includes('받기 ·'));
 ok('3060 확정 그림 표시', (await page.locator('[data-testid=admin-final-image]').count()) === 1);
-ok('성원 접수 전 표시', (await t('[data-testid=admin-pc-received]')).includes('접수 전'));
+ok('인쇄소 접수 전 표시', (await t('[data-testid=admin-pc-received]')).includes('접수 전'));
 ok('공용 기준 사방 1mm 표시', outText.includes('사방 1mm'));
 await page.locator(scope).scrollIntoViewIfNeeded();
 await page.locator(scope).screenshot({ path: MOBILE ? '/tmp/admin-mobile.png' : '/tmp/admin.png' });
