@@ -44,6 +44,14 @@
    `wrangler.toml` 의 `MAIL_FROM`·`SITE_URL` 고치기. 나중에 알림톡으로 바꾸면 `NOTIFY_CHANNEL = "alimtalk"`.
 4. `npx wrangler deploy`
 
+## 3060 연결 형식 맞추기 (9차, 12-19)
+
+1. Supabase SQL Editor 에서 `supabase/schema_batch9.sql` 실행 (8차 다음)
+2. `npx wrangler deploy`
+   - 작업에 손님번호·이름·연락처가 같이 가고, 시안 그림은 R2 `proofs/{손님 id}/{주문번호}/`에 저장(DB엔 주소만)
+   - 확정 PDF는 받지 않음(3060 안에만). 3060 [접수함] → `/pc/jobs/status`
+   - 매일 cron이 14일 지난 '안 고른 시안' 그림과 탈퇴 손님 시안 그림도 지움 (3060 정리 규칙과 같음)
+
 PC가 부르는 주소·주문 형식은 `docs/ai-proof-pc-api.md` 에 있습니다.
 
 ## 백업

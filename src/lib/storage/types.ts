@@ -36,7 +36,7 @@ export interface Customer {
 /**
  * body·cover = 인쇄할 파일 / logo·sample = AI 시안용 로고·기존 명함 사진
  * print·design = 확정 뒤 PC가 늘 함께 만드는 파일 2개(사장님만):
- *   print = 인쇄용(성원 접수용, 글자 전부 아웃라인) · design = 시안용(글꼴 살아 있음, 다시 고칠 때)
+ *   print = 인쇄용(인쇄소 접수용, 글자 전부 아웃라인) · design = 시안용(글꼴 살아 있음, 다시 고칠 때)
  */
 export type OrderFileRole = 'body' | 'cover' | 'logo' | 'sample' | 'print' | 'design';
 
@@ -111,6 +111,10 @@ export interface Order {
   proofConfirmedVersion: number | null;
   /** AI 시안 — 고객이 쓴 시안 횟수 (총 AI_PROOF.credits 회). 사람 시안 주문은 0 */
   aiCreditsUsed: number;
+  /** 3060이 확정 파일(시안용·인쇄소 접수용 PDF)을 3060 안에 다 만든 시각 — 파일은 카피박스에 없음 */
+  pcReadyAt?: string | null;
+  /** 영민님이 3060에서 [접수함](인쇄소 접수)을 누른 시각 */
+  pcReceivedAt?: string | null;
   pageUnitPrice: number;
   bindingUnitPrice: number;
   /** 표지 따로 — none / color / mono */
@@ -169,7 +173,8 @@ export interface OrderMessage {
  *   revision : 고객의 수정 요청 원문 (몇 번째 요청인지는 body와 version으로 남깁니다)
  *   confirm  : 고객이 [시안 확정(OK)]를 누른 시각과 확정한 시안 버전
  */
-export type CardProofLogKind = 'note' | 'request' | 'proof' | 'approve' | 'revision' | 'confirm';
+/** final = 3060이 확정을 끝내고 올린 확정 그림(진짜 정보 · 워터마크). 확정 PDF는 3060 안에만 있음 */
+export type CardProofLogKind = 'note' | 'request' | 'proof' | 'approve' | 'revision' | 'confirm' | 'final';
 
 export interface CardProofLog {
   id: string;
@@ -189,6 +194,10 @@ export interface CardProofLog {
   retain: boolean;
   /** AI 시안 — 같은 버전 안의 몇 번째 시안인지 (1~4). 사람 시안은 null */
   variant: number | null;
+  /** 3060 시안 뒷면 그림 주소 (양면일 때). 운영은 R2 서명 주소(1시간) */
+  backUrl?: string | null;
+  /** 3060 시안 정보 — draft(묶음:시안)·layout·marks(가짜 글자 자리) 등 */
+  meta?: Record<string, unknown> | null;
   actor: 'customer' | 'admin' | 'system';
   createdAt: string;
 }
@@ -231,6 +240,7 @@ export interface CardProofLogInput {
   proofFileName?: string | null;
   proofFileType?: string | null;
   variant?: number | null;
+  meta?: Record<string, unknown> | null;
   actor: 'customer' | 'admin' | 'system';
 }
 
