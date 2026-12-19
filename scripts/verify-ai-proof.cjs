@@ -103,17 +103,20 @@ await page.waitForSelector('[data-testid=card-proof-confirmed]');
 ok('지난 회차(1차 3번)로 확정', (await t('[data-testid=card-proof-confirmed]')).includes('1차 3번'));
 await page.screenshot({ path: '/tmp/history.png', fullPage: false });
 await page.click('[data-testid=tab-admin]'); await page.waitForSelector(scope);
-ok('확정 파일 작업 대기', (await t('[data-testid=admin-ai-pending]')).includes('확정 파일'));
+ok('확정 작업 대기 (3060)', (await t('[data-testid=admin-ai-pending]')).includes('3060'));
+ok('확정 전: 3060이 만드는 중 안내', (await t('[data-testid=admin-print-files]')).includes('만드는 중'));
 await page.click('[data-testid=admin-demo-pc]'); await page.waitForTimeout(600);
 const outText = await t('[data-testid=admin-print-files]');
-ok('확정 파일 2개 관리자에게 (인쇄용·시안용)', outText.includes('인쇄용 받기') && outText.includes('시안용 받기'));
-ok('인쇄용 이름 _인쇄용.pdf', outText.includes('_인쇄용.pdf') && outText.includes('_시안용.pdf'));
+ok('확정 PDF는 카피박스에 없음 → 3060에서 받기 안내', outText.includes("3060 '손님 주문'") && !outText.includes('받기 ·'));
+ok('3060 확정 그림 표시', (await page.locator('[data-testid=admin-final-image]').count()) === 1);
+ok('성원 접수 전 표시', (await t('[data-testid=admin-pc-received]')).includes('접수 전'));
 ok('공용 기준 사방 1mm 표시', outText.includes('사방 1mm'));
 await page.locator(scope).scrollIntoViewIfNeeded();
 await page.locator(scope).screenshot({ path: MOBILE ? '/tmp/admin-mobile.png' : '/tmp/admin.png' });
 await page.click('[data-testid=tab-history]'); await page.waitForTimeout(500);
 { const hist = await page.locator(`[data-order-number="${no}"]`).innerText();
-ok('고객 이력에 확정 파일 안 보임', !hist.includes('_인쇄용') && !hist.includes('_시안용')); }
+ok('고객 이력에 확정 파일 안 보임', !hist.includes('_인쇄용') && !hist.includes('_시안용'));
+ok('고객: 내 정보 넣은 확정 시안 그림', (await page.locator(`[data-order-number="${no}"] [data-testid=card-proof-final]`).count()) === 1); }
 console.log('errors:', errors.slice(0, 5));
 await browser.close();
 })();

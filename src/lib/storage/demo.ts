@@ -37,7 +37,6 @@ import {
   cleanExtraContacts,
   isAiProofMode,
   isOwnerOnlyFileRole,
-  PROOF_OUTPUT_FILES,
   type AiProofMode,
 } from '../../config/ai-proof';
 import { buildDemoPreviewSvg } from '../ai-proof';
@@ -189,6 +188,8 @@ function migrateOrder(raw: Partial<Order> & Record<string, unknown>): Order {
     proofConfirmedAt: (raw.proofConfirmedAt as string | null) ?? null,
     proofConfirmedVersion: (raw.proofConfirmedVersion as number | null) ?? null,
     aiCreditsUsed: typeof raw.aiCreditsUsed === 'number' ? raw.aiCreditsUsed : 0,
+    pcReadyAt: (raw.pcReadyAt as string | null) ?? null,
+    pcReceivedAt: (raw.pcReceivedAt as string | null) ?? null,
     pageUnitPrice: Number(raw.pageUnitPrice ?? 0),
     bindingUnitPrice: Number(raw.bindingUnitPrice ?? bindingOption.price),
     coverColor: (raw.coverColor as Order['coverColor']) ?? 'none',
@@ -350,6 +351,8 @@ function buildOrder(
     proofConfirmedAt: quote.product === 'card' ? null : createdAt,
     proofConfirmedVersion: null,
     aiCreditsUsed: 0,
+    pcReadyAt: null,
+    pcReceivedAt: null,
     pageUnitPrice: quote.unitPrice,
     bindingUnitPrice: quote.binding.price,
     coverColor: quote.coverColor,
@@ -534,6 +537,7 @@ function proofLog(db: DemoDb, orderId: string, input: CardProofLogInput, created
     proofFileType: input.proofFileType ?? null,
     retain: false,
     variant: input.variant ?? null,
+    meta: input.meta ?? null,
     actor: input.actor,
     createdAt,
   };
@@ -1211,6 +1215,8 @@ const demoStore: CopyboxStore = {
               proofUrl: buildDemoPreviewSvg(order, version, variant),
               proofFileName: `AI시안_v${version}-${variant}.svg`,
               proofFileType: 'image',
+              // 3060이 같이 보내는 시안 정보 (draft = 묶음:시안) — 확정 때 그대로 돌려보냄
+              meta: { draft: `${version}:${variant}`, no: variant, layout: '데모', type: 'previews', round: version },
               actor: 'system',
             },
             now,
@@ -1218,23 +1224,26 @@ const demoStore: CopyboxStore = {
         }
         order.proofStatus = 'pending_review';
       } else {
-        // 공용 기준: 확정하면 파일 2개를 늘 함께 (시안용 = 글꼴 살아 있음 · 인쇄용 = 글자 전부 아웃라인)
-        for (const output of PROOF_OUTPUT_FILES) {
-          const sortOrder = order.files.filter((file) => file.role === output.role).length + 1;
-          order.files.push({
-            id: uid(),
+        // 3060: 고른 시안을 진짜 정보로 확정 → 시안용·성원 접수용 PDF는 3060 안에만 두고(카피박스에 안 올림),
+        // 확정 그림(워터마크) 한 장만 올림 (type 'ready'). 영민님이 3060에서 [접수함]을 누르면 상태만 옴.
+        proofLog(
+          db,
+          order.id,
+          {
             orderId: order.id,
-            customerId: order.customerId,
-            fileName: `${order.orderNumber}${output.suffix}`,
-            fileSize: null,
-            pageCount: order.cardPrint === 'double4' ? 2 : 1,
-            storagePath: `demo/${order.customerId}/${output.role}-${String(sortOrder).padStart(2, '0')}-${order.orderNumber}.pdf`,
-            role: output.role,
-            sortOrder,
-            retain: false,
-            createdAt: now,
-          });
-        }
+            kind: 'final',
+            version: job.chosenVersion,
+            variant: job.chosenVariant,
+            body: '3060 확정 끝 — 시안용·성원 접수용 PDF는 3060 안에 있음',
+            proofUrl: buildDemoPreviewSvg(order, job.chosenVersion ?? 1, job.chosenVariant ?? 1),
+            proofFileName: '확정시안.svg',
+            proofFileType: 'image',
+            meta: { type: 'ready', draft: `${job.chosenVersion ?? 1}:${job.chosenVariant ?? 1}` },
+            actor: 'system',
+          },
+          now,
+        );
+        order.pcReadyAt = now;
       }
       job.status = 'done';
       job.finishedAt = now;

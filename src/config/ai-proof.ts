@@ -6,8 +6,9 @@
  *   ② 매장 PC(로컬 AI)가 1~2분마다 카피박스에 새 작업을 물어 가져감 (PC 쪽 포트는 열지 않음)
  *   ③ PC가 흐린 시안 여러 장을 올림 → '사장님 확인 중'(고객 비공개)
  *   ④ 사장님 [확인 · 고객에게 보내기] → 고객이 한 장 고르고 [확정]
- *   ⑤ PC가 고른 시안으로 확정 파일 2개(시안용 = 글꼴 살아 있음 · 인쇄용 = 글자 전부 아웃라인, CMYK)를 만들어 올림
- *      → 관리자 화면에만 표시 (고객에게는 안 보임)
+ *   ⑤ 3060이 고른 시안에 진짜 정보를 넣어 확정 파일 2개(시안용 · 성원 접수용 아웃라인 PDF)를 3060 안에만 만듦
+ *      → 카피박스엔 확정 그림(워터마크) 한 장만 올림. 영민님이 3060에서 [접수함]을 누르면 상태만 옴 (12-18 결정)
+ *   시안 그림은 R2에, DB엔 주소만 (schema_batch9.sql). 형식: worker/src/pc-format.ts · docs/ai-proof-pc-api.md
  *
  * 값을 바꿀 때는 이 파일만 고치면 됩니다.
  */
@@ -115,7 +116,7 @@ export const PROOF_PRINT_SPEC = {
   overprint: false,
 } as const;
 
-/** 확정하면 PC가 늘 함께 만드는 파일 2개 (사장님만 받음, 고객에게는 주지 않음) */
+/** 확정하면 3060이 늘 함께 만드는 파일 2개 — 12-18부터 3060 안에만 둠(카피박스엔 안 올림). 예전 주문 기록 표시용 */
 export const PROOF_OUTPUT_FILES = [
   { role: 'print', label: '인쇄용', suffix: '_인쇄용.pdf', note: '성원 접수용 · 글자 전부 아웃라인' },
   { role: 'design', label: '시안용', suffix: '_시안용.pdf', note: '글꼴 살아 있음 · 다시 고칠 때' },
@@ -134,7 +135,7 @@ export type AiProofJobStatus = 'queued' | 'claimed' | 'done' | 'failed' | 'cance
 
 export const AI_JOB_KIND_LABEL: Record<AiProofJobKind, string> = {
   make_previews: '시안 만들기',
-  make_print_pdf: '확정 파일 만들기 (시안용·인쇄용)',
+  make_print_pdf: '확정 (3060 안에 시안용·성원 접수용 PDF)',
 };
 
 export const AI_JOB_STATUS_LABEL: Record<AiProofJobStatus, string> = {

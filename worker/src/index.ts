@@ -10,11 +10,14 @@
  *   POST /backup/files 사장님: 기간 안 파일 목록 + 내려받기 URL (백업용, 1시간)
  *   cron (매일)        파기 예정일이 지난 PDF를 R2에서 지우고 DB 기록을 '파기됨'으로 바꿉니다.
  *
- *   ── 매장 PC(로컬 AI) 시안 연동 (schema_batch8.sql · docs/ai-proof-pc-api.md) ──
- *   POST /pc/jobs/next            PC: 새 작업 하나 가져가기 (1~2분마다)
- *   POST /pc/jobs/previews        PC: 흐린 시안 여러 장 올리기 → '사장님 확인 중'
- *   POST /pc/jobs/print-upload-url PC: 확정 파일(시안용·인쇄용) 올릴 서명 URL
- *   POST /pc/jobs/print-complete  PC: 시안용·인쇄용 2개 함께 기록 (사장님만 보임)
+ *   POST /proof-images 손님(보이는 시안만)·사장님: 시안 그림 보기 주소 (1시간)
+ *   cron (매일)        14일 지난 '안 고른 시안' 그림·탈퇴 손님 시안 그림을 R2에서 지웁니다.
+ *
+ *   ── 매장 PC(3060 로컬 AI) 시안 연동 (schema_batch8·9.sql · docs/ai-proof-pc-api.md) ──
+ *   POST /pc/jobs/next            PC: 새 작업 하나 가져가기 (영업시간 10초마다) · {"peek":true}면 연결 시험(안 가져감)
+ *   POST /pc/jobs/previews        PC: 워터마크 시안 그림 올리기 → R2 저장, DB엔 주소만 → '사장님 확인 중'
+ *                                 type "ready" = 확정 끝(확정 그림 한 장만, PDF는 3060 안에만)
+ *   POST /pc/jobs/status          PC: 영민님이 3060에서 [접수함] → 상태만 (received)
  *   POST /pc/jobs/fail            PC: 실패 알림 (3번까지 다시 시도)
  *   PC는 헤더 `X-PC-Key` 로 인증합니다 (wrangler secret PC_API_KEY). 포트를 열 필요가 없습니다.
  *
@@ -26,6 +29,7 @@
  */
 
 import { AwsClient } from 'aws4fetch';
+import { buildPcJob, FormatError, parseUpload, pickLogoFile, type ClaimedRow, type ParsedImage, type ParsedUpload } from './pc-format';
 
 export interface Env {
   BUCKET: R2Bucket;
@@ -348,14 +352,12 @@ async function purgeDueFiles(env: Env): Promise<void> {
 }
 
 /* ------------------------------------------------------------------ */
-/* 매장 PC(로컬 AI) 시안 연동                                           */
+/* 매장 PC(로컬 AI · 3060) 시안 연동 — 형식: worker/src/pc-format.ts       */
 /* ------------------------------------------------------------------ */
 
 const PC_FILE_URL_SECONDS = 10 * 60;
-const PREVIEW_MAX_COUNT = 12;
-/** 흐린 시안 한 장 최대 크기 (data URL 글자 수) — DB 함수와 같은 값 */
-const PREVIEW_MAX_CHARS = 600_000;
-const PRINT_MAX_BYTES = 100 * 1024 * 1024;
+/** 시안 그림 보기 주소 유효 시간 (손님·사장님 화면) */
+const PROOF_IMAGE_URL_SECONDS = 60 * 60;
 
 /** 같은 길이로 비교해 시간 차이로 열쇠를 알아내지 못하게 합니다. */
 function safeEqual(a: string, b: string): boolean {
@@ -376,14 +378,6 @@ function rpcService<T>(env: Env, name: string, args: Record<string, unknown>): P
   return db<T>(env, env.SUPABASE_SERVICE_ROLE_KEY, `rpc/${name}`, { method: 'POST', body: JSON.stringify(args) });
 }
 
-interface ClaimedJob {
-  job_id: string;
-  type: 'make_previews' | 'make_print_pdf';
-  order: { order_id: string; order_number: string; customer_id: string } & Record<string, unknown>;
-  files: { id: string; role: string; name: string; storage_path: string }[];
-  [key: string]: unknown;
-}
-
 interface JobRow {
   id: string;
   kind: string;
@@ -391,8 +385,7 @@ interface JobRow {
   orders: { customer_id: string; order_number: string } | null;
 }
 
-async function claimedJob(env: Env, jobId: unknown, kind: string): Promise<JobRow> {
-  if (typeof jobId !== 'string' || !/^[0-9a-f-]{36}$/i.test(jobId)) throw new HttpError(400, '작업 번호가 필요해요.');
+async function claimedJob(env: Env, jobId: string, kind: string): Promise<JobRow> {
   const rows = await db<JobRow[]>(
     env,
     env.SUPABASE_SERVICE_ROLE_KEY,
@@ -403,28 +396,9 @@ async function claimedJob(env: Env, jobId: unknown, kind: string): Promise<JobRo
   return job;
 }
 
-type OutputVariant = 'design' | 'print';
-const OUTPUT_SUFFIX: Record<OutputVariant, string> = { design: '_시안용.pdf', print: '_인쇄용.pdf' };
-const OUTPUT_LABEL: Record<OutputVariant, string> = { design: '시안용', print: '인쇄용' };
-/** 이 크기까지만 Worker가 직접 글꼴 흔적을 훑어봄 (메모리 한도) */
-const FONT_SCAN_MAX_BYTES = 30 * 1024 * 1024;
-
-function outputVariant(value: unknown): OutputVariant {
-  if (value === 'design' || value === 'print') return value;
-  throw new HttpError(400, "파일 종류(variant)는 'design'(시안용) 또는 'print'(인쇄용)이어야 해요.");
-}
-
-/** 압축되지 않은 곳에 글꼴 사전·글꼴 파일이 보이면 true */
-export function pdfHasVisibleFont(bytes: Uint8Array): boolean {
-  const pattern = /\/Type\s*\/Font\b|\/FontFile[23]?\b/;
-  const CHUNK = 1 << 13;
-  let tail = '';
-  for (let i = 0; i < bytes.length; i += CHUNK) {
-    const part = tail + String.fromCharCode(...bytes.subarray(i, i + CHUNK));
-    if (pattern.test(part)) return true;
-    tail = part.slice(-32);
-  }
-  return false;
+/** 시안 그림 저장 경로 — proofs/{손님 id}/{주문번호}/… (DB 함수도 같은 앞부분을 검사) */
+function proofPrefix(order: { customer_id: string; order_number: string }): string {
+  return `proofs/${order.customer_id}/${order.order_number}/`;
 }
 
 async function handlePc(path: string, request: Request, env: Env): Promise<Response> {
@@ -432,100 +406,134 @@ async function handlePc(path: string, request: Request, env: Env): Promise<Respo
   const body = (await request.json().catch(() => ({}))) as Record<string, unknown>;
 
   if (path === '/pc/jobs/next') {
-    const agent = typeof body.agent === 'string' ? body.agent.slice(0, 80) : '';
-    const job = await rpcService<ClaimedJob | null>(env, 'copybox_pc_claim_job', { p_agent: agent });
-    if (!job) return json(request, env, { job: null });
+    const agent = String(body.pc ?? body.agent ?? '').slice(0, 80);
+    // 연결 시험: 가져가지 않고 있는지만
+    if (body.peek === true) {
+      const peek = await rpcService<Record<string, unknown>>(env, 'copybox_pc_claim_job', { p_agent: agent, p_peek: true });
+      const queued = Number(peek?.queued ?? 0);
+      return json(request, env, {
+        job: queued > 0 ? { job_id: peek.job_id, type: peek.type === 'make_print_pdf' ? 'confirm' : 'previews', order_number: peek.order_number } : null,
+        peek: true,
+        queued,
+      });
+    }
+    const row = await rpcService<ClaimedRow | null>(env, 'copybox_pc_claim_job', { p_agent: agent, p_peek: false });
+    if (!row) return json(request, env, { job: null });
     // 로고·기존 명함 사진은 10분짜리 받기 주소로만 넘깁니다 (저장 경로는 숨김).
     const files = await Promise.all(
-      (job.files ?? []).map(async (file) => ({
+      (row.files ?? []).map(async (file) => ({
         role: file.role,
         name: file.name,
         url: await presign(env, file.storage_path, 'GET', PC_FILE_URL_SECONDS, { downloadName: file.name }),
       })),
     );
-    return json(request, env, { job: { ...job, files } });
+    const logo = pickLogoFile(row.files ?? []);
+    const logoUrl = logo ? await presign(env, logo.storage_path, 'GET', PC_FILE_URL_SECONDS, { downloadName: logo.name }) : null;
+    return json(request, env, { job: buildPcJob(row, logoUrl, files) });
   }
 
+  // 시안 그림 올리기 — 그림은 R2에, DB엔 주소만 (③). 확정 끝(ready)도 같은 주소로 그림 한 장만.
   if (path === '/pc/jobs/previews') {
-    await claimedJob(env, body.jobId, 'make_previews');
-    const previews = Array.isArray(body.previews) ? body.previews : [];
-    if (previews.length < 1 || previews.length > PREVIEW_MAX_COUNT) throw new HttpError(400, `시안은 1~${PREVIEW_MAX_COUNT}장만 올릴 수 있어요.`);
-    const cleaned = previews.map((item, index) => {
-      const row = item as { image?: unknown; name?: unknown };
-      const image = typeof row.image === 'string' ? row.image : '';
-      if (!/^data:image\/(png|jpeg|webp);base64,/.test(image)) throw new HttpError(400, `${index + 1}번 시안 형식이 맞지 않아요 (PNG·JPG·WEBP).`);
-      if (image.length > PREVIEW_MAX_CHARS) throw new HttpError(400, `${index + 1}번 시안이 너무 커요. 흐린 미리 보기만 올려 주세요.`);
-      return { image, name: typeof row.name === 'string' ? safeName(row.name) : undefined };
-    });
-    const count = await rpcService<number>(env, 'copybox_pc_add_previews', { p_job_id: body.jobId, p_previews: cleaned });
-    return json(request, env, { ok: true, count });
-  }
-
-  // 확정 파일은 늘 2개 (공용 기준): 시안용(글꼴 살아 있음) + 인쇄용(글자 전부 아웃라인, 이름 끝 _인쇄용.pdf)
-  if (path === '/pc/jobs/print-upload-url') {
-    const job = await claimedJob(env, body.jobId, 'make_print_pdf');
-    const variant = outputVariant(body.variant);
-    const size = typeof body.size === 'number' ? body.size : 0;
-    if (size <= 0 || size > PRINT_MAX_BYTES) throw new HttpError(400, '인쇄 PDF는 100MB까지 올릴 수 있어요.');
-    const fileName = safeName(typeof body.fileName === 'string' ? body.fileName : `print${OUTPUT_SUFFIX[variant]}`);
-    if (!/\.pdf$/i.test(fileName)) throw new HttpError(400, '인쇄 파일은 PDF만 올릴 수 있어요.');
-    if (!fileName.endsWith(OUTPUT_SUFFIX[variant])) throw new HttpError(400, `파일 이름은 ${OUTPUT_SUFFIX[variant]}로 끝나야 해요.`);
-    const key = `${orderPrefix(job.orders!)}${variant}-${crypto.randomUUID().slice(0, 8)}-${fileName}`;
-    const uploadUrl = await presign(env, key, 'PUT', UPLOAD_URL_SECONDS, { contentLength: size });
-    return json(request, env, { uploadUrl, key, expiresIn: UPLOAD_URL_SECONDS });
-  }
-
-  if (path === '/pc/jobs/print-complete') {
-    const job = await claimedJob(env, body.jobId, 'make_print_pdf');
-    const items = Array.isArray(body.files) ? (body.files as Record<string, unknown>[]) : [];
-    const variants = new Set(items.map((item) => item?.variant));
-    if (items.length !== 2 || !variants.has('design') || !variants.has('print')) {
-      throw new HttpError(400, '시안용·인쇄용 파일 2개를 함께 올려 주세요.');
+    let upload: ParsedUpload;
+    try {
+      upload = parseUpload(body);
+    } catch (error) {
+      if (error instanceof FormatError) throw new HttpError(400, error.message);
+      throw error;
     }
-    const files = [];
-    for (const item of items) {
-      const variant = outputVariant(item.variant);
-      const key = typeof item.key === 'string' ? item.key : '';
-      if (!key.startsWith(`${orderPrefix(job.orders!)}${variant}-`)) throw new HttpError(403, '이 주문의 인쇄 파일 경로가 아니에요.');
-      const head = await env.BUCKET.head(key);
-      if (!head) throw new HttpError(400, `올린 ${OUTPUT_LABEL[variant]} PDF를 찾지 못했어요.`);
-      const fileName = safeName(typeof item.fileName === 'string' ? item.fileName : key.split('/').pop() ?? 'print.pdf');
-      if (!fileName.endsWith(OUTPUT_SUFFIX[variant])) throw new HttpError(400, `파일 이름은 ${OUTPUT_SUFFIX[variant]}로 끝나야 해요.`);
-      let outlined = false;
-      if (variant === 'print') {
-        if (item.outlined !== true) throw new HttpError(400, '인쇄용 PDF는 글자를 전부 아웃라인으로 바꾼 뒤 올려 주세요 (outlined: true).');
-        // 한 번 더 확인: 글꼴이 그대로 보이면 거절 (압축된 객체 안은 PC 검사를 믿음)
-        if (head.size <= FONT_SCAN_MAX_BYTES) {
-          const object = await env.BUCKET.get(key);
-          if (object && pdfHasVisibleFont(new Uint8Array(await object.arrayBuffer()))) {
-            throw new HttpError(400, '인쇄용 PDF에 글꼴이 남아 있어요. 글자를 전부 아웃라인으로 바꿔 주세요.');
-          }
-        }
-        outlined = true;
+    if (upload.type === 'redrawn') throw new HttpError(400, "카피박스는 아직 '다시 그리기(redraw)' 작업을 보내지 않아요.");
+    const kind = upload.type === 'ready' ? 'make_print_pdf' : 'make_previews';
+    const job = await claimedJob(env, upload.jobId, kind);
+    const order = job.orders!;
+    if (upload.orderNumber && upload.orderNumber !== order.order_number) throw new HttpError(409, '주문번호가 작업과 맞지 않아요.');
+
+    const stored: string[] = [];
+    const put = async (image: ParsedImage, name: string): Promise<string> => {
+      const key = `${proofPrefix(order)}${upload.type === 'ready' ? 'final' : `r${upload.round}`}-${name}-${crypto.randomUUID().slice(0, 8)}.${image.ext}`;
+      await env.BUCKET.put(key, image.bytes, { httpMetadata: { contentType: image.contentType } });
+      stored.push(key);
+      return key;
+    };
+    try {
+      const items = [];
+      for (const draft of upload.drafts) {
+        const imageKey = await put(draft.front, `${draft.no}-front`);
+        const backKey = draft.back ? await put(draft.back, `${draft.no}-back`) : null;
+        items.push({ image_key: imageKey, back_key: backKey, meta: draft.meta, name: `시안_${upload.round}-${draft.no}.${draft.front.ext}` });
       }
-      files.push({
-        variant,
-        storage_path: key,
-        file_name: fileName,
-        file_size: head.size,
-        pages: typeof item.pages === 'number' ? Math.floor(item.pages) : 0,
-        outlined,
-      });
+      const count =
+        upload.type === 'ready'
+          ? await rpcService<number>(env, 'copybox_pc_add_ready', { p_job_id: upload.jobId, p_item: { ...items[0], name: `확정시안.${upload.drafts[0].front.ext}` } })
+          : await rpcService<number>(env, 'copybox_pc_add_previews', { p_job_id: upload.jobId, p_drafts: items });
+      // 그사이 고객이 확정해 작업이 취소됐으면(count 0) 올린 그림은 지웁니다.
+      if (!count) await Promise.all(stored.map((key) => env.BUCKET.delete(key)));
+      return json(request, env, { ok: true, count });
+    } catch (error) {
+      await Promise.all(stored.map((key) => env.BUCKET.delete(key).catch(() => undefined)));
+      throw error;
     }
-    const count = await rpcService<number>(env, 'copybox_pc_add_print_files', { p_job_id: body.jobId, p_files: files });
-    return json(request, env, { ok: true, count });
+  }
+
+  // ② 확정 PDF는 받지 않음 — 영민님이 3060에서 [접수함]을 누르면 상태만
+  if (path === '/pc/jobs/status') {
+    const orderNumber = typeof body.order_number === 'string' ? body.order_number.slice(0, 40) : '';
+    if (!orderNumber) throw new HttpError(400, '주문번호(order_number)가 필요해요.');
+    if (body.status !== 'received') throw new HttpError(400, "status는 'received'(접수함)만 받아요.");
+    await rpcService<boolean>(env, 'copybox_pc_set_status', { p_order_number: orderNumber, p_status: 'received' });
+    return json(request, env, { ok: true });
   }
 
   if (path === '/pc/jobs/fail') {
-    if (typeof body.jobId !== 'string') throw new HttpError(400, '작업 번호가 필요해요.');
+    const jobId = String(body.job_id ?? body.jobId ?? '');
+    if (!/^[0-9a-f-]{36}$/i.test(jobId)) throw new HttpError(400, '작업 번호(job_id)가 필요해요.');
+    const reason = body.reason ?? body.error;
     await rpcService<void>(env, 'copybox_pc_fail_job', {
-      p_job_id: body.jobId,
-      p_error: typeof body.error === 'string' ? body.error.slice(0, 500) : '알 수 없는 오류',
+      p_job_id: jobId,
+      p_error: typeof reason === 'string' ? reason.slice(0, 500) : '알 수 없는 오류',
     });
     return json(request, env, { ok: true });
   }
 
+  if (path === '/pc/jobs/print-upload-url' || path === '/pc/jobs/print-complete') {
+    throw new HttpError(410, '확정 PDF는 카피박스에 올리지 않아요 (3060 안에만). 확정 그림은 /pc/jobs/previews type "ready", 접수는 /pc/jobs/status.');
+  }
+
   throw new HttpError(404, '없는 주소예요.');
+}
+
+/** 손님·사장님 — 시안 그림 보기 주소 (보이는 시안만: 권한은 DB RLS가 판단) */
+async function handleProofImages(request: Request, env: Env): Promise<Response> {
+  const token = bearer(request);
+  const body = (await request.json()) as { orderId?: string };
+  if (!body.orderId || !/^[0-9a-f-]{36}$/i.test(body.orderId)) throw new HttpError(400, '주문을 골라 주세요.');
+  const rows = await db<{ id: string; image_key: string | null; back_key: string | null }[]>(
+    env,
+    token,
+    `card_proof_logs?select=id,image_key,back_key&order_id=eq.${body.orderId}&image_key=not.is.null&limit=200`,
+  );
+  const images: Record<string, { front: string; back: string | null }> = {};
+  for (const row of rows) {
+    if (!row.image_key) continue;
+    images[row.id] = {
+      front: await presign(env, row.image_key, 'GET', PROOF_IMAGE_URL_SECONDS),
+      back: row.back_key ? await presign(env, row.back_key, 'GET', PROOF_IMAGE_URL_SECONDS) : null,
+    };
+  }
+  return json(request, env, { images, expiresIn: PROOF_IMAGE_URL_SECONDS });
+}
+
+/** 매일 — 14일 지난 '안 고른 시안' 그림과 탈퇴 손님 시안 그림을 R2에서 지웁니다 (3060 정리 규칙과 같음). */
+async function purgeDueProofImages(env: Env): Promise<void> {
+  const service = env.SUPABASE_SERVICE_ROLE_KEY;
+  const due = await db<{ log_id: string; image_key: string; back_key: string | null }[]>(env, service, 'rpc/copybox_purge_due_proof_images', {
+    method: 'POST',
+    body: '{}',
+  });
+  for (const row of due) {
+    await env.BUCKET.delete(row.image_key);
+    if (row.back_key) await env.BUCKET.delete(row.back_key);
+    await db(env, service, 'rpc/copybox_mark_proof_image_purged', { method: 'POST', body: JSON.stringify({ p_log_id: row.log_id }) });
+  }
 }
 
 /* ------------------------------------------------------------------ */
@@ -617,6 +625,7 @@ export default {
       if (path === '/complete') return await handleComplete(request, env);
       if (path === '/download-url') return await handleDownloadUrl(request, env);
       if (path === '/backup/files') return await handleBackupFiles(request, env);
+      if (path === '/proof-images') return await handleProofImages(request, env);
       if (path.startsWith('/pc/')) return await handlePc(path, request, env);
       if (path === '/notify/proof-ready') return await handleNotifyProofReady(request, env);
       return json(request, env, { error: '없는 주소예요.' }, 404);
@@ -628,6 +637,6 @@ export default {
   },
 
   async scheduled(_event: ScheduledEvent, env: Env, ctx: ExecutionContext): Promise<void> {
-    ctx.waitUntil(purgeDueFiles(env));
+    ctx.waitUntil(Promise.all([purgeDueFiles(env), purgeDueProofImages(env)]));
   },
 };

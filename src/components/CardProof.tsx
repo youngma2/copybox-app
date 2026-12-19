@@ -31,7 +31,6 @@ import {
   AI_PROOF_MODE_HINT,
   AI_PROOF_MODE_LABEL,
   EXTRA_CONTACT_LABEL,
-  PROOF_OUTPUT_FILES,
   PROOF_PRINT_SPEC,
   type AiProofMode,
 } from '../config/ai-proof';
@@ -113,7 +112,9 @@ function ProofTimeline({ logs }: { logs: CardProofLog[] }) {
                       ? `시안 v${log.version ?? '?'} 확인 · 고객 링크 발송`
                       : log.kind === 'revision'
                         ? '수정 요청'
-                        : '시안 확정'}
+                        : log.kind === 'final'
+                          ? '확정 시안 준비 끝'
+                          : '시안 확정'}
             </span>
             {log.body ? <span className="ml-1 whitespace-pre-line">{log.body}</span> : null}
             {log.proofFileName ? <span className="ml-1 text-ink-400">({log.proofFileName})</span> : null}
@@ -225,6 +226,8 @@ function AiProofCustomer({
   const pickedRound = pickedLog ? rounds.find((row) => row.version === pickedLog.version)?.round : null;
   const latestRound = rounds[rounds.length - 1]?.round ?? 0;
   const confirmedLog = [...logs].reverse().find((log) => log.kind === 'confirm') ?? null;
+  // 3060이 고른 시안에 내 정보를 넣어 확정한 그림 (있으면 이것을 보여 줌)
+  const finalLog = [...logs].reverse().find((log) => log.kind === 'final' && log.proofUrl) ?? null;
 
   async function run(action: () => Promise<void>) {
     setError(null);
@@ -255,8 +258,16 @@ function AiProofCustomer({
 
       {confirmed ? (
         <div className="mt-2">
-          {confirmedLog?.proofUrl && (
-            <img src={confirmedLog.proofUrl} alt="확정한 시안" className="mx-auto max-h-[220px] w-auto max-w-full rounded-xl border border-ink-100 bg-white object-contain" />
+          {(finalLog ?? confirmedLog)?.proofUrl && (
+            <img
+              src={(finalLog ?? confirmedLog)!.proofUrl!}
+              alt={finalLog ? '내 정보를 넣은 확정 시안' : '확정한 시안'}
+              data-testid={finalLog ? 'card-proof-final' : undefined}
+              className="mx-auto max-h-[220px] w-auto max-w-full rounded-xl border border-ink-100 bg-white object-contain"
+            />
+          )}
+          {finalLog?.backUrl && (
+            <img src={finalLog.backUrl} alt="확정 시안 뒷면" className="mx-auto mt-1.5 max-h-[220px] w-auto max-w-full rounded-xl border border-ink-100 bg-white object-contain" />
           )}
           <p className="mt-2 rounded-lg bg-mint/10 px-2.5 py-2 text-[11px] leading-relaxed text-mint" data-testid="card-proof-confirmed">
             <strong className="font-bold">시안 확정 완료</strong> · {order.proofConfirmedAt ? formatOrderDate(order.proofConfirmedAt) : '-'}
@@ -700,11 +711,8 @@ function AiProofAdmin({
   const confirmed = order.proofStatus === 'confirmed';
   const reviewing = order.proofStatus === 'pending_review';
   const pending = pendingJob(jobs);
-  const outputFiles = PROOF_OUTPUT_FILES.map((output) => ({
-    ...output,
-    files: order.files.filter((file) => file.role === output.role),
-  }));
-  const outputsReady = outputFiles.every((output) => output.files.length > 0);
+  const finalLog = [...logs].reverse().find((log) => log.kind === 'final') ?? null;
+  const pcReady = Boolean(order.pcReadyAt || finalLog);
   const attachments = order.files.filter((file) => file.role === 'logo' || file.role === 'sample');
   const online = pcOnline(pc.lastSeenAt);
   const lastFailed = [...jobs].reverse().find((job) => job.status === 'failed' || (job.error && job.status === 'queued'));
@@ -756,12 +764,6 @@ function AiProofAdmin({
         onNotice(ok ? '고객에게 공개했어요. (데모·메일 미설정) 안내 문구를 복사해 두었으니 문자·카톡으로 보내 주세요.' : '고객에게 공개했어요. 안내 문구 복사는 실패했어요.');
       }
     });
-  }
-
-  async function openPrintFile(fileId: string) {
-    const url = await store.getFileDownloadUrl(fileId).catch(() => null);
-    if (url) window.open(url, '_blank', 'noopener');
-    else onNotice('데모에서는 확정 파일을 실제로 받지 않아요. 운영(파일 서버 연결)에서는 여기서 바로 내려받아요.');
   }
 
   return (
@@ -839,26 +841,22 @@ function AiProofAdmin({
             })()}
           </p>
           <div className="mt-1.5 space-y-1.5" data-testid="admin-print-files">
-            {!outputsReady && (
-              <p className="text-ink-600">확정 파일 2개(인쇄용·시안용)를 PC가 만드는 중이에요.</p>
+            {!pcReady ? (
+              <p className="text-ink-600">3060이 고른 시안에 고객 정보를 넣어 확정 파일 2개(시안용·성원 접수용)를 만드는 중이에요.</p>
+            ) : (
+              <>
+                {finalLog?.proofUrl && (
+                  <img src={finalLog.proofUrl} alt="3060 확정 그림" data-testid="admin-final-image" className="max-h-[160px] w-auto max-w-full rounded-lg border border-ink-100 bg-white object-contain" />
+                )}
+                <p className="text-ink-700" data-testid="admin-pc-ready">
+                  확정 파일 2개(시안용·성원 접수용)는 <strong>3060 '손님 주문'</strong>에서 받아요. 카피박스에는 올리지 않아요.
+                  {order.pcReadyAt ? ` · 만든 시각 ${formatOrderDate(order.pcReadyAt)}` : ''}
+                </p>
+              </>
             )}
-            {outputFiles.map((output) =>
-              output.files.map((file) => (
-                <div key={file.id} className="flex min-w-0 flex-wrap items-center gap-1.5" data-testid={`admin-output-${output.role}`}>
-                  <button
-                    type="button"
-                    onClick={() => void openPrintFile(file.id)}
-                    className={`inline-flex min-w-0 max-w-full items-center gap-1 rounded-lg px-2.5 py-1.5 text-[11px] font-bold ${
-                      output.role === 'print' ? 'bg-ink-900 text-white' : 'bg-white text-ink-900 ring-1 ring-ink-200'
-                    }`}
-                  >
-                    <IconFile className="h-3.5 w-3.5 shrink-0" />
-                    <span className="truncate">{output.label} 받기 · {file.fileName}</span>
-                  </button>
-                  <span className="text-[10px] text-ink-500">{output.note}</span>
-                </div>
-              )),
-            )}
+            <p data-testid="admin-pc-received" className={`font-semibold ${order.pcReceivedAt ? 'text-mint' : 'text-ink-500'}`}>
+              {order.pcReceivedAt ? `성원 접수함 · ${formatOrderDate(order.pcReceivedAt)} (3060에서 누름)` : '성원 접수 전 — 3060에서 [접수함]을 누르면 여기에 표시돼요.'}
+            </p>
             <p className="text-[10px] text-ink-500">
               공용 기준: 재단 여유 사방 {PROOF_PRINT_SPEC.bleedMm}mm · CMYK {PROOF_PRINT_SPEC.icc} · 검정 글자 {PROOF_PRINT_SPEC.blackText} · 잉크 {PROOF_PRINT_SPEC.maxInkPercent}% 이하 · {PROOF_PRINT_SPEC.minDpi}dpi 이상
             </p>

@@ -1,128 +1,134 @@
-# 매장 PC(로컬 AI) ↔ 카피박스 시안 연동 API
+# 3060(로컬 AI) ↔ 카피박스 명함 시안 연결 API
 
-카피박스 쪽 주문 형식과 주소입니다. 로컬 AI(작업홈) 쪽은 이 문서대로 부르면 됩니다.
-흐름 기준: work-log `03_3060_로컬AI/시안_프로세스.md` 2번, `06_카피박스/2026-12-10_시안주문연동_계획.md`.
+카피박스 쪽 주소와 주고받는 모양입니다. 3060이 정한 형식(work-log `03_3060_로컬AI/카피박스_작업형식.md`, 3060 0.16.91)에 맞췄습니다.
+근거: work-log `06_카피박스/2026-12-18_3060연결_질문답변.md`, `03_3060_로컬AI/2026-12-18_카피박스연결_계획.md`.
+코드: `worker/src/index.ts`(주소) · `worker/src/pc-format.ts`(모양 바꾸기) · `supabase/schema_batch8.sql`·`schema_batch9.sql`(DB).
 
-## 정해진 것 (영민님 12-10)
+## 바뀐 점 (12-19, 영민님 "진행")
 
-- 고객은 주문할 때 **[자동 시안]** / **[직접 만들기]** 중 하나를 고름 (`card_info.aiMode` = `auto` / `manual`).
-  직접 만들기는 고객이 원하는 배경·색·배치를 글로 적음 (`card_info.manualRequest`, 작업의 `note`).
-- 시안은 **주문당 총 3회**. 직접이든 자동이든 한 번 받을 때마다 1회. 첫 시안도 1회. 사장님 [다시 만들기]는 차감 없음.
-- PC가 올린 시안은 **흐린 미리 보기**(화면 크기는 같게, 해상도만 낮춤, 워터마크 없음). 사장님 확인 전엔 고객에게 안 보임.
-- 고객이 한 장 골라 확정하면 PC가 **CMYK 인쇄 PDF**를 만들어 올림 → 사장님만 받음. 고객에게는 인쇄 파일 안 줌.
-- PC는 포트를 열지 않음 → **PC가 1~2분마다 물어 가져감.**
+1. 작업에 **손님번호(`customer.id` = customers.id)·주문자 이름·연락처**가 같이 갑니다 → 3060 손님 폴더·장부를 손님번호로 맞춤.
+2. **확정 PDF는 카피박스에 올리지 않습니다** (12-18 결정: 확정 파일은 3060 안에만). 예전 `print-upload-url`·`print-complete`는 없앴습니다(410).
+   확정이 끝나면 확정 그림(워터마크) 한 장만 `type: "ready"`로 올리고, 영민님이 3060에서 [접수함]을 누르면 `/pc/jobs/status`로 상태만 보냅니다.
+3. **시안 그림은 R2에 저장, DB엔 주소만** (예전엔 DB 안에 data URL). 3060은 예전처럼 data URL로 올리면 Worker가 R2에 넣습니다.
+4. **14일 정리** — 3060(0.16.92)과 같은 규칙: 손님이 고르지 않은 시안 그림은 그 주문의 마지막 시안 활동 14일 뒤 R2에서 지움.
+   고른 시안·확정 그림은 남김(다시 주문 원본). 사장님 [보관] 체크한 시안은 안 지움. 탈퇴하면 [보관] 빼고 다 지움.
+
+## 정해진 것 (영민님)
+
+- 고객은 **[자동 시안] / [직접 만들기]** 중 하나(12-10). 직접 만들기는 원하는 배경·색·배치를 글로 적음 → 힌트로 바꿔 보내고 원문은 `note`.
+- 시안은 **주문당 총 3회**, 받을 때마다 1회. 사장님 [다시 만들기]는 차감 없음.
+- PC가 올린 시안은 **사장님 확인 전엔 고객에게 안 보임** → [확인 · 고객에게 보내기] 뒤 공개.
+- **고객에게 인쇄 파일을 주지 않음**(12-18). 고객은 워터마크 그림만 봄.
+- 3060은 포트를 열지 않고 **밖으로만** 부름. 영업시간 10초 간격 추천.
 
 ## 인증
 
-모든 요청: `POST`, `Content-Type: application/json`, 헤더 `X-PC-Key: <PC 전용 열쇠>`.
-열쇠는 Worker 비밀값 `PC_API_KEY`(24자 이상 무작위)와 PC 설정에만 둡니다. 저장소·문서·work-log에 적지 않습니다.
+모든 요청: `POST`, `Content-Type: application/json`, 헤더 `X-PC-Key: <3060 전용 열쇠>`.
+열쇠는 Worker 비밀값 `PC_API_KEY`(24자 이상 무작위)와 3060 설정 칸에만 둡니다(출시 때 영민님이 직접 넣음). 저장소·문서·work-log에 적지 않습니다.
+401 = 열쇠 틀림, 503 = 서버에 열쇠가 아직 없음. 주소 앞부분: 파일 Worker 주소 (예: `https://copybox-files.<계정>.workers.dev`).
 
-주소 앞부분: 파일 Worker 주소 (예: `https://copybox-files.<계정>.workers.dev`).
+| 주소 | 보내는 것 | 받는 것 |
+|---|---|---|
+| `POST /pc/jobs/next` | `{"pc":"3060"}` · 연결 시험은 `{"pc":"3060","peek":true}` | `{"job": {...} 또는 null}` |
+| `POST /pc/jobs/previews` | 아래 '올리는 것' | `{"ok":true,"count":N}` |
+| `POST /pc/jobs/fail` | `{"job_id","order_number","reason"}` | `{"ok":true}` |
+| `POST /pc/jobs/status` | `{"order_number","status":"received"}` | `{"ok":true}` |
 
 ## 1. 새 작업 가져가기 — `POST /pc/jobs/next`
 
-요청: `{ "agent": "작업홈 v0.16.33" }` (관리자 화면에 'PC 연결됨'으로 표시)
+- 작업이 없으면 `{"job": null}`. 가져간 작업은 15분 안에 끝내야 하고, 넘기면 다시 대기(3번 넘기면 '실패'). 같은 작업을 두 번 안 줌(DB 잠금).
+- `peek: true`면 가져가지 않고 `{"job": {"job_id","type","order_number"} 또는 null, "peek": true, "queued": N}`.
+  peek도 관리자 화면 'PC 연결됨' 시각을 갱신합니다.
 
-응답 — 작업이 없으면 `{ "job": null }`, 있으면:
-
-```json
-{
-  "job": {
-    "job_id": "uuid",
-    "type": "make_previews",              // 또는 "make_print_pdf"
-    "mode": "manual",                     // auto / manual (인쇄 PDF 작업은 null)
-    "note": "남색 바탕, 이름 왼쪽 위",       // 직접 만들기 요청 · 다시 받기 메모 · 사장님 메모
-    "attempt": 1,
-    "order": {
-      "order_id": "uuid",
-      "order_number": "CB-261210-123456",
-      "product": "card",
-      "card_size": "standard",            // standard 90×50(작업 92×52) / mini 86×52(작업 88×54), 재단 여유 사방 1mm
-      "card_paper": "snow250",            // snow250 · snow300 · banu250 · arte310 · randevu240
-      "card_print": "single4",            // single4 단면 컬러 / double4 양면 컬러
-      "card_qty": 200,
-      "card_text": "자유 문구 또는 null",
-      "card_info": {
-        "name": "홍길동", "title": "대표", "company": "카피박스", "englishName": "",
-        "industry": "인쇄·복사", "brandDescription": "…", "mood": "깔끔·정돈된 분위기",
-        "phone": "010-…", "email": "…", "address": "…",
-        "extraContacts": [{ "kind": "phone", "value": "02-…" }],   // phone · mobile · fax · email
-        "aiMode": "manual", "manualRequest": "…"
-      }
-    },
-    "files": [
-      { "role": "logo",   "name": "logo.ai",  "url": "10분짜리 받기 주소" },
-      { "role": "sample", "name": "명함.jpg", "url": "10분짜리 받기 주소" }
-    ],
-    "chosen": null                        // 인쇄 PDF 작업일 때만: { "version": 3, "variant": 2, "image": "고른 흐린 시안 data URL" }
-  }
-}
-```
-
-- 명함에 찍을 글자·판형·종이만 옵니다. 주문자 이름·연락처·주소·결제 정보는 오지 않습니다.
-- 가져간 작업은 15분 안에 끝내야 합니다. 넘기면 다시 대기로 돌아가고, 3번 넘기면 '실패'로 멈춥니다.
-- 같은 작업을 두 PC가 가져가지 않습니다(DB 잠금).
-
-## 2. 흐린 시안 올리기 — `POST /pc/jobs/previews`
+### 시안 만들기 (`type: "previews"`)
 
 ```json
-{
-  "jobId": "uuid",
-  "previews": [
-    { "image": "data:image/jpeg;base64,…", "name": "v1-1.jpg" },
-    { "image": "data:image/jpeg;base64,…", "name": "v1-2.jpg" }
-  ]
-}
+{"job": {
+  "job_id": "uuid", "type": "previews", "order_number": "CB-261219-123456",
+  "customer": {"id": "customers.id(uuid)", "name": "주문자 이름", "phone": "01012345678"},
+  "logo_url": "10분짜리 https 주소 또는 null (png/jpg 5MB 이하 로고만)",
+  "hint": {"industry": "cafe|travel|beauty|clinic|food|academy|office|build|''", "industry_text": "손님이 적은 업종(40자)",
+           "moods": ["warm|luxury|clean|cute|trust|nature" 최대 2], "color": "''|brown|blue|green|red|black|yellow",
+           "orient": "landscape|portrait", "sides": 1, "items": ["logo","en","back"], "group": "''|left|center|right",
+           "count": 4, "ai_background": true},
+  "round": 1, "mode": "auto|manual", "note": "직접 만들기 원문·다시 받기 메모 또는 null",
+  "attempt": 1,
+  "card": {"size": "standard|mini", "w": 90, "h": 50, "paper": "snow250", "print": "single4|double4", "qty": 200},
+  "files": [{"role": "logo|sample", "name": "logo.ai", "url": "10분짜리 주소"}]
+}}
 ```
 
-- 1~12장 (기본 4장). PNG·JPG·WEBP data URL, 한 장 600,000자 이하 (긴 변 약 640px, 압축).
-- 올린 순서대로 1번, 2번 … 이 되고, 새 버전(v1, v2 …)으로 쌓입니다 → 주문은 '사장님 확인 중'.
-- 그사이 고객이 확정했으면 작업은 '취소'되고 `count: 0`.
+- 시안 단계엔 **명함에 찍을 진짜 글자(fields)는 안 감** → 3060이 가짜 정보로 그림. `customer`는 폴더·장부용.
+- `hint`는 손님 입력(업종 글·분위기 5종·직접 만들기 원문)에서 카피박스가 골라 채움. 못 고르면 `''`.
+  분위기: 깔끔→clean, 차분·신뢰→trust, 따뜻·친근→warm, 고급·모던→luxury, 화려·개성→cute.
+- `card`·`files`·`mode`·`note`·`attempt`는 덧붙임 칸(3060이 안 읽으면 버려도 됨). `files`엔 ai·pdf 로고, 기존 명함 사진도 있음.
 
-## 3. 확정 파일 2개 올리기 (확정 뒤) — 시안·인쇄 파일 공용 기준
+### 확정 (`type: "confirm"`) — 손님이 고른 시안을 진짜 정보로
 
-로컬 AI 시안 공장과 같은 공용 기준(성원애드피아 접수 기준, work-log `03_3060_로컬AI/성원애드피아_작업가이드.md`)입니다.
-확정하면 **파일 2개를 늘 함께** 만들어 올립니다. 둘 다 와야 작업이 '완료'가 됩니다.
+```json
+{"job": {
+  "job_id": "uuid", "type": "confirm", "order_number": "…",
+  "customer": {"id": "…", "name": "…", "phone": "…"},
+  "draft": "1:3",
+  "chosen": {"version": 1, "variant": 3},
+  "fields": {"name","title","company","phone","mobile","email","address","name_en","title_en","extra"},
+  "keep": ["fields에 넣은 칸 전부"],
+  "attempt": 1, "card": {…}
+}}
+```
 
-| variant | 파일 이름 끝 | 글꼴 | 쓰임 |
-| --- | --- | --- | --- |
-| `design` | `_시안용.pdf` | 살아 있음 (상업 OK 글꼴) | 다시 고칠 때 |
-| `print` | `_인쇄용.pdf` | 글자 예외 없이 전부 아웃라인 | 성원 접수용 |
+- `draft`는 3060이 previews 때 준 번호 그대로. 빈 칸은 `fields`에 없음(= 명함에서 빠짐). 추가 연락처(팩스·두 번째 전화)는 `extra`에 `F 02-… · T 02-…`.
+- 손님이 주문서에서 진짜 정보를 이미 다 넣었으므로 `keep`은 넣은 칸 전부입니다.
+- 3060은 PDF 두 개(시안용·성원 접수용)를 **3060 안에만** 만들고, 확정 그림 한 장을 `type: "ready"`로 올리면 작업이 끝납니다.
+- `redraw`(진짜 정보로 다시 그려 손님에게 먼저 보여 주기)는 아직 카피박스가 보내지 않습니다 → 손님 화면 디자인 때 같이 정함.
 
-`make_print_pdf` 작업의 응답에는 `print_spec`(재단 여유·ICC·잉크량·출력 파일 2개)이 같이 옵니다.
+## 2. 그림 올리기 — `POST /pc/jobs/previews`
 
-1. 파일마다 `POST /pc/jobs/print-upload-url` `{ "jobId", "variant": "design" | "print", "fileName": "CB-…_인쇄용.pdf", "size": 바이트 }` → `{ uploadUrl, key }` (100MB까지, 이름 끝이 위 표와 다르면 거절)
-2. `uploadUrl` 로 `PUT` (본문 = PDF, `Content-Length` 그대로)
-3. 두 파일을 한 번에 `POST /pc/jobs/print-complete`
-   ```json
-   { "jobId": "uuid", "files": [
-     { "variant": "design", "key": "…", "fileName": "CB-…_시안용.pdf", "pages": 1 },
-     { "variant": "print",  "key": "…", "fileName": "CB-…_인쇄용.pdf", "pages": 1, "outlined": true }
-   ] }
-   ```
-   → `{ ok: true, count: 2 }`, 관리자 화면에 '인쇄용 받기'·'시안용 받기'가 나옴.
-   - 인쇄용은 PC가 PDF에 글꼴이 하나도 남지 않았는지 검사한 뒤 `outlined: true`로 보냅니다 (남으면 PC에서 실패 처리).
-   - Worker도 한 번 더 훑어봐서(30MB 이하) 글꼴 흔적(`/Type /Font`, `/FontFile`)이 보이면 거절합니다.
+```json
+{"job_id": "…", "order_number": "…", "type": "previews|ready", "round": 1,
+ "drafts": [{"draft": "1:3", "no": 3, "layout": "가운데 · …", "safe": true,
+             "front": "data:image/jpeg;base64,…", "back": "… 또는 null",
+             "marks": [{"text","x","y","w","h","k"}], "back_marks": […]}],
+ "fake": {"칸": "가짜 글자"}, "labels": {"칸": "한국어 이름"}, "sides": 2, "orient": "landscape", "w": 90, "h": 50,
+ "left": [], "left_labels": []}
+```
 
-PDF 기준(둘 다): 작업 사이즈 = 재단 + 사방 1mm (90×50 → 92×52, 86×52 → 88×54), 배경은 작업 사이즈 끝까지·글자/로고는 재단선 안쪽,
-CMYK ICC Japan Color 2001 Coated, 검정 글자 K100(먹 1도), 총 잉크량 240% 이하, 오버프린트 없음, 300dpi 이상,
-글꼴은 상업 OK(OFL) 목록만. 양면이면 1쪽 앞·2쪽 뒤.
+- `previews`: 1~12장. 그림은 JPG·PNG·WEBP data URL, **한 장 600KB 이하**(긴 쪽 800px·450KB 권장). 워터마크 그림만.
+  → Worker가 R2 `proofs/{손님 id}/{주문번호}/`에 저장, DB엔 주소와 시안 정보(draft·marks·fake·labels 등)만 → 주문은 '사장님 확인 중'.
+  그사이 고객이 확정했으면 작업은 '취소'되고 `count: 0`(올린 그림은 지움).
+- `ready`: 확정 작업 끝. **고른 시안 한 장만**(진짜 정보 넣은 워터마크 그림). `left`가 비어 있어야 함(가짜 칸 남으면 400).
+  → 관리자 화면에 "확정 파일은 3060 '손님 주문'에서 받기", 손님 화면에 확정 그림.
+- `redrawn`은 아직 받지 않음(400). PDF·배경 원본은 어떤 주소로도 받지 않습니다.
 
-## 4. 실패 알리기 — `POST /pc/jobs/fail`
+## 3. 실패 — `POST /pc/jobs/fail`
 
-`{ "jobId": "uuid", "error": "한 줄 사유" }` → 3번까지 다시 대기로, 그 뒤엔 '실패' (관리자 화면에 사유 표시).
+`{"job_id": "…", "order_number": "…", "reason": "한 줄 사유"}` → 3번까지 다시 대기, 그 뒤 '실패'(관리자 화면에 사유).
 
-## PC 쪽 순서 (예)
+## 4. 접수함 — `POST /pc/jobs/status`
+
+`{"order_number": "…", "status": "received"}` — 영민님이 3060에서 [접수함](성원 접수)을 누를 때.
+손님이 확정한 주문만 받음. 여러 번 보내도 처음 시각만 남김. 관리자 화면에 '성원 접수함 · 시각'.
+
+## 3060 쪽 순서 (예)
 
 ```
-1~2분마다:
+영업시간 10초마다 (끊기면 10초→1분→5분):
   job = POST /pc/jobs/next
   없으면 쉼
-  make_previews  → 시안 만들기 → 흐리게 줄이기 → POST /pc/jobs/previews
-  make_print_pdf → chosen 시안 + 글자로 시안용·인쇄용(아웃라인) PDF 2개 → 각각 print-upload-url → PUT → print-complete(2개 함께)
-  오류          → POST /pc/jobs/fail
-작업 상황판에 진행·[취소] 표시 (작업 규약 11번)
+  previews → 가짜 정보 시안 → 워터마크 JPG(긴 쪽 800px) → POST /pc/jobs/previews (type previews)
+  confirm  → draft를 fields로 다시 그림 → 시안용·성원 접수용 PDF는 3060 안에 → 확정 그림 → POST /pc/jobs/previews (type ready)
+  오류     → POST /pc/jobs/fail
+영민님 [접수함] → POST /pc/jobs/status
 ```
+
+## 보관·정리 (카피박스 쪽)
+
+| 무엇 | 어디 | 언제 지움 |
+|---|---|---|
+| 손님·주문·시안 정보(json) | Supabase DB (원본) | 탈퇴 때 개인정보 지움 |
+| 안 고른 시안 그림 | R2 | 그 주문 마지막 시안 활동 14일 뒤 (3060과 같음) |
+| 고른 시안·확정 그림 | R2 | 남김(다시 주문 원본). 탈퇴 때 지움, [보관] 체크면 남김 |
+| 확정 PDF·배경 원본 | 3060·NAS·드롭박스만 | 카피박스엔 없음 |
 
 ## 고객 알림 (카피박스 쪽, PC와 무관)
 

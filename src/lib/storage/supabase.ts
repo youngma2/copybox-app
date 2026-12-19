@@ -244,6 +244,8 @@ interface OrderRow {
   proof_confirmed_at: string | null;
   proof_confirmed_version: number | null;
   ai_credits_used?: number | null;
+  pc_ready_at?: string | null;
+  pc_received_at?: string | null;
   page_unit_price: number;
   binding_unit_price: number;
   cover_color?: string | null;
@@ -317,6 +319,9 @@ interface CardProofLogRow {
   proof_file_type: string | null;
   retain?: boolean | null;
   variant?: number | null;
+  image_key?: string | null;
+  back_key?: string | null;
+  meta?: Record<string, unknown> | null;
   actor: string;
   created_at: string;
 }
@@ -431,6 +436,8 @@ function mapOrder(row: OrderRow): Order {
     proofConfirmedAt: row.proof_confirmed_at,
     proofConfirmedVersion: row.proof_confirmed_version,
     aiCreditsUsed: row.ai_credits_used ?? 0,
+    pcReadyAt: row.pc_ready_at ?? null,
+    pcReceivedAt: row.pc_received_at ?? null,
     pageUnitPrice: row.page_unit_price,
     bindingUnitPrice: row.binding_unit_price,
     coverColor: row.cover_color === 'color' || row.cover_color === 'mono' ? row.cover_color : 'none',
@@ -486,7 +493,7 @@ function mapReview(row: ReviewRow): Review {
 }
 
 function mapCardProofLog(row: CardProofLogRow): CardProofLog {
-  const kinds = ['note', 'request', 'proof', 'approve', 'revision', 'confirm'] as const;
+  const kinds = ['note', 'request', 'proof', 'approve', 'revision', 'confirm', 'final'] as const;
   const kind = kinds.find((value) => value === row.kind) ?? 'note';
   return {
     id: row.id,
@@ -500,6 +507,8 @@ function mapCardProofLog(row: CardProofLogRow): CardProofLog {
     proofFileType: row.proof_file_type,
     retain: Boolean(row.retain),
     variant: row.variant ?? null,
+    backUrl: null,
+    meta: row.meta ?? null,
     actor: row.actor === 'admin' ? 'admin' : row.actor === 'system' ? 'system' : 'customer',
     createdAt: row.created_at,
   };
@@ -576,6 +585,41 @@ async function filesApi<T>(path: string, body: unknown): Promise<T> {
     throw new StoreError(`파일 서버 요청에 실패했습니다 (${response.status}). ${message}`.trim());
   }
   return data as T;
+}
+
+/**
+ * 3060 시안 그림은 R2에 있고 DB엔 주소(image_key)만 있습니다 → 파일 Worker에서 보기 주소(1시간)를 받아 채웁니다.
+ * 확정(confirm) 기록엔 그림이 없으니 고른 시안의 그림을 같이 보여 줍니다.
+ */
+async function withProofImages(rows: CardProofLogRow[]): Promise<CardProofLog[]> {
+  const logs = rows.map(mapCardProofLog);
+  const orderIds = [...new Set(rows.filter((row) => row.image_key).map((row) => row.order_id))];
+  if (filesEnabled && orderIds.length > 0) {
+    const results = await Promise.all(
+      orderIds.map((orderId) =>
+        filesApi<{ images: Record<string, { front: string; back: string | null }> }>('/proof-images', { orderId }).catch(() => ({ images: {} })),
+      ),
+    );
+    const images = Object.assign({}, ...results.map((result) => result.images)) as Record<string, { front: string; back: string | null }>;
+    for (const log of logs) {
+      const image = images[log.id];
+      if (image) {
+        log.proofUrl = image.front;
+        log.backUrl = image.back;
+      }
+    }
+  }
+  for (const log of logs) {
+    if (log.kind !== 'confirm' || log.proofUrl) continue;
+    const chosen = logs.find(
+      (row) => row.kind === 'proof' && row.orderId === log.orderId && row.version === log.version && (row.variant ?? 1) === (log.variant ?? 1),
+    );
+    if (chosen) {
+      log.proofUrl = chosen.proofUrl;
+      log.backUrl = chosen.backUrl;
+    }
+  }
+  return logs;
 }
 
 /** 서명 URL 로 R2 에 올립니다 — 진행률을 보여 주려고 XMLHttpRequest 를 씁니다. */
@@ -1002,7 +1046,7 @@ const supabaseStore: CopyboxStore = {
     if (filter?.orderId) params.push(`order_id=eq.${encodeURIComponent(filter.orderId)}`);
     if (filter?.customerId) params.push(`customer_id=eq.${encodeURIComponent(filter.customerId)}`);
     const rows = await rest<CardProofLogRow[]>(`card_proof_logs?${params.join('&')}`);
-    return rows.map(mapCardProofLog);
+    return withProofImages(rows);
   },
 
   async uploadCardProof(orderId, input: CardProofUploadInput) {
