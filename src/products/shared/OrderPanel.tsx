@@ -3,6 +3,8 @@ import { PROVIDER_LABEL } from '../../lib/auth';
 import { won } from '../../lib/format';
 import { PICKUP_LABEL, type PickupMethod } from '../../config/delivery';
 import { PAYMENT_METHOD_LABEL, PAYMENT_NOTICE, type PaymentMethod } from '../../config/status';
+import { BANK_ACCOUNT, BANK_READY, KAKAOPAY_LINK, KAKAOPAY_READY, bankLine } from '../../config/payment';
+import { copyText } from '../../lib/clipboard';
 import { formatPhone, isValidPhone, type OrderFormValues } from '../../lib/order';
 import { FILE_RETENTION_DETAIL, FILE_RETENTION_LABEL, offersFileRetention } from '../../config/files';
 import type { Customer, Order, StoreMode } from '../../lib/storage/types';
@@ -52,6 +54,7 @@ export default function OrderPanel({
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('bank_transfer');
   const [agree, setAgree] = useState(false);
   const [retainConsent, setRetainConsent] = useState(false);
+  const [copied, setCopied] = useState(false);
   const [extraAgreed, setExtraAgreed] = useState<Record<string, boolean>>({});
   const [touched, setTouched] = useState(false);
   const [step, setStep] = useState<Step>('form');
@@ -494,14 +497,43 @@ export default function OrderPanel({
                   <div className="mt-3 rounded-xl bg-ink-50 px-3 py-2.5 text-[10.5px] leading-relaxed text-ink-600">
                     {paymentMethod === 'bank_transfer' ? (
                       <>
-                        <p className="font-bold text-ink-800">입금 계좌 (시안)</p>
-                        <p className="num mt-0.5">농협 000-0000-0000-00 · 예금주 카피박스</p>
-                        <p className="mt-1">입금자명은 주문자 성함으로 남겨 주세요. 확인 후 인쇄를 시작합니다.</p>
+                        <p className="font-bold text-ink-800">입금 계좌{BANK_READY ? '' : ' (시안)'}</p>
+                        <p className="num mt-0.5 flex flex-wrap items-center gap-1.5" data-testid="bank-line">
+                          {bankLine()}
+                          {BANK_READY && (
+                            <button
+                              type="button"
+                              onClick={() => void copyText(BANK_ACCOUNT.number.replace(/-/g, '')).then((ok) => setCopied(ok))}
+                              className="rounded-md border border-ink-200 bg-white px-1.5 py-0.5 text-[10px] font-bold text-brand-700"
+                            >
+                              {copied ? '복사됨' : '계좌 복사'}
+                            </button>
+                          )}
+                        </p>
+                        <p className="mt-1">
+                          입금 금액 <strong className="num text-ink-900">{won(view.total)}</strong> · 입금자명은{' '}
+                          <strong className="text-ink-900">{name.trim() || '주문자 성함'}</strong>으로 해 주세요. 확인 후 인쇄를 시작합니다.
+                        </p>
                       </>
                     ) : (
                       <>
-                        <p className="font-bold text-ink-800">카카오페이 송금 (시안)</p>
-                        <p className="mt-0.5">사장님 카카오페이 송금 링크·QR은 실제 매장 정보와 함께 연결됩니다.</p>
+                        <p className="font-bold text-ink-800">카카오페이 송금{KAKAOPAY_READY ? '' : ' (시안)'}</p>
+                        {KAKAOPAY_READY ? (
+                          <>
+                            <a
+                              href={KAKAOPAY_LINK}
+                              target="_blank"
+                              rel="noreferrer"
+                              data-testid="kakaopay-link"
+                              className="mt-1.5 inline-flex items-center rounded-lg bg-[#FEE500] px-3 py-1.5 text-[12px] font-bold text-[#191919]"
+                            >
+                              카카오페이로 {won(view.total)} 송금하기
+                            </a>
+                            <p className="mt-1">송금 메모에 주문자 성함을 남겨 주세요. 확인 후 인쇄를 시작합니다.</p>
+                          </>
+                        ) : (
+                          <p className="mt-0.5">사장님 카카오페이 송금 링크는 실제 매장 정보와 함께 연결됩니다.</p>
+                        )}
                       </>
                     )}
                   </div>
