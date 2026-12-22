@@ -14,14 +14,14 @@ bucket_name = "copybox-files"
 [vars]
 R2_BUCKET = "copybox-files"
 # 사이트 주소 (여러 개면 쉼표로)
-ALLOWED_ORIGINS = "https://youngma2.github.io,http://127.0.0.1:5175,http://127.0.0.1:4175"
+ALLOWED_ORIGINS = "https://copybox.newdnp.com,https://youngma2.github.io,http://127.0.0.1:5175,http://127.0.0.1:4175"
 SUPABASE_URL = "https://<프로젝트>.supabase.co"
 SUPABASE_ANON_KEY = "<anon key>"
 
 # 고객 시안 알림 — 사장님이 [고객에게 보내기]를 누를 때만 보냅니다. email(지금) → alimtalk(나중) / off
 NOTIFY_CHANNEL = "email"
 # 알림 링크가 열 사이트 주소 (끝에 / 포함)
-SITE_URL = "https://youngma2.github.io/copybox-app/"
+SITE_URL = "https://copybox.newdnp.com/"
 # 보내는 사람 — 메일 서비스(Resend)에서 인증한 도메인 주소
 MAIL_FROM = "카피박스 <proof@example.com>"
 

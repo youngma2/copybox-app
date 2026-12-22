@@ -45,7 +45,7 @@ export interface Env {
   PC_API_KEY?: string;
   /** 고객 알림 방법 — email(지금) / alimtalk(나중) / off */
   NOTIFY_CHANNEL?: string;
-  /** 시안 확인 화면 주소 앞부분 (예: https://youngma2.github.io/copybox-app/) */
+  /** 시안 확인 화면 주소 앞부분 (예: https://copybox.newdnp.com/) */
   SITE_URL?: string;
   /** 메일 발송 (Resend) — wrangler secret put RESEND_API_KEY */
   RESEND_API_KEY?: string;
