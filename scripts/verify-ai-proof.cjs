@@ -32,6 +32,7 @@ await page.fill('[data-testid=order-phone]', '01012345678');
 await page.fill('[data-testid=order-email]', 'hong@example.com');
 await page.fill('[data-testid=order-address]', '경기도 고양시 일산동구 중앙로 1');
 await page.click('[data-testid=order-agree]');
+await page.click('[data-testid=order-refund-agree]');
 await page.click('[data-testid=submit-order]');
 await page.waitForSelector('[data-testid=payment-step]');
 await page.click('[data-testid=confirm-payment]');

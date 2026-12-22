@@ -140,7 +140,7 @@ export default function NoticePopup({ onEcoQuote, ecoAvailable = true }: NoticeP
           )}
 
           <div className="mt-3 flex items-center justify-between gap-2 border-t border-ink-100 pt-3">
-            <p className="break-words text-[10px] text-ink-400">{STORE.isSample ? '매장 정보는 시안 샘플입니다.' : STORE.name}</p>
+            <p className="break-words text-[10px] text-ink-400">{STORE.name}</p>
             <button
               type="button"
               data-testid="notice-dismiss-today"

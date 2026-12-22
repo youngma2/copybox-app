@@ -121,7 +121,7 @@ export default function AdminOrders({
       <dl className="grid grid-cols-2 gap-2 sm:grid-cols-5">
         {[
           { key: 'total', label: '전체 주문', value: counts.total, tone: 'text-ink-900' },
-          { key: 'awaiting', label: '입금 대기', value: counts.awaiting, tone: 'text-amber-600' },
+          { key: 'awaiting', label: '결제 확인 대기', value: counts.awaiting, tone: 'text-amber-600' },
           { key: 'printing', label: '인쇄중', value: counts.printing, tone: 'text-brand-700' },
           { key: 'shipping', label: '출고 준비·출고', value: counts.shipping, tone: 'text-violet-600' },
           { key: 'delivered', label: '배송 완료', value: counts.delivered, tone: 'text-mint' },
@@ -410,8 +410,8 @@ function AdminOrderCard({
             <p className="text-[11px] font-bold text-ink-800">{PAYMENT_STATUS_LABEL[order.paymentStatus]}</p>
             <p className="num mt-0.5 text-[10px] text-ink-400">
               {order.paymentConfirmedAt
-                ? `입금 확인 ${formatOrderDate(order.paymentConfirmedAt)}`
-                : '입금을 확인하면 눌러 주세요 · 확인 시각이 손님 주문 이력에 함께 저장됩니다.'}
+                ? `결제 확인 ${formatOrderDate(order.paymentConfirmedAt)}`
+                : '결제를 확인하면 눌러 주세요 · 확인 시각이 손님 주문 이력에 함께 저장됩니다.'}
             </p>
           </div>
           <button
@@ -425,7 +425,7 @@ function AdminOrderCard({
                 : 'bg-ink-900 text-white hover:bg-ink-800 disabled:opacity-40'
             }`}
           >
-            {order.paymentStatus === 'confirmed' ? '입금 확인 완료' : '입금 확인 완료로 표시'}
+            {order.paymentStatus === 'confirmed' ? '결제 확인 완료' : '결제 확인 완료로 표시'}
           </button>
         </div>
 
@@ -483,7 +483,7 @@ function AdminOrderCard({
 
         <details className="rounded-lg border border-ink-100 bg-white px-3 py-2">
           <summary className="cursor-pointer text-[11px] font-semibold text-ink-600">
-            상태·입금 변경 이력 {history.length}건
+            상태·결제 변경 이력 {history.length}건
           </summary>
           <ol className="mt-2 space-y-1.5">
             {history.map((entry) => (
@@ -493,9 +493,9 @@ function AdminOrderCard({
                     ? `${ORDER_STATUS_LABEL[entry.fromStatus]} → `
                     : ''}
                   <strong className="font-bold text-ink-800">
-                    {entry.note?.includes('입금') ? entry.note : ORDER_STATUS_LABEL[entry.toStatus]}
+                    {entry.note && /입금|결제 확인/.test(entry.note) ? entry.note : ORDER_STATUS_LABEL[entry.toStatus]}
                   </strong>
-                  {entry.note && !entry.note.includes('입금') ? ` · ${entry.note}` : ''}
+                  {entry.note && !/입금|결제 확인/.test(entry.note) ? ` · ${entry.note}` : ''}
                 </span>
                 <span className="num shrink-0 text-ink-400">{formatOrderDate(entry.createdAt)}</span>
               </li>

@@ -2,7 +2,15 @@ import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { PROVIDER_LABEL } from '../../lib/auth';
 import { won } from '../../lib/format';
 import { PICKUP_LABEL, type PickupMethod } from '../../config/delivery';
-import { PAYMENT_METHOD_LABEL, PAYMENT_NOTICE, type PaymentMethod } from '../../config/status';
+import {
+  MINOR_PAYMENT_NOTICE,
+  PAYMENT_METHOD_LABEL,
+  PAYMENT_METHODS,
+  PAYMENT_NOTICE,
+  REFUND_CONSENT_DETAIL,
+  REFUND_CONSENT_LABEL,
+  type PaymentMethod,
+} from '../../config/status';
 import { formatPhone, isValidPhone, type OrderFormValues } from '../../lib/order';
 import { FILE_RETENTION_DETAIL, FILE_RETENTION_LABEL, offersFileRetention } from '../../config/files';
 import type { Customer, Order, StoreMode } from '../../lib/storage/types';
@@ -49,8 +57,9 @@ export default function OrderPanel({
   const [email, setEmail] = useState('');
   const [address, setAddress] = useState('');
   const [notes, setNotes] = useState('');
-  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('bank_transfer');
+  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('card');
   const [agree, setAgree] = useState(false);
+  const [refundAgree, setRefundAgree] = useState(false);
   const [retainConsent, setRetainConsent] = useState(false);
   const [extraAgreed, setExtraAgreed] = useState<Record<string, boolean>>({});
   const [touched, setTouched] = useState(false);
@@ -91,8 +100,9 @@ export default function OrderPanel({
   const phoneError = !isValidPhone(phone) ? '휴대폰 번호를 정확히 입력해 주세요.' : null;
   const addressError = pickup === 'delivery' && address.trim() === '' ? '배송지 주소를 입력해 주세요.' : null;
   const agreeError = !agree ? '개인정보 수집·이용에 동의해 주세요.' : null;
+  const refundError = !refundAgree ? '주문 제작 취소·환불 기준에 동의해 주세요.' : null;
   const extraAgreeError = missingAgreement ? '아래 확인 사항에 동의해 주세요.' : null;
-  const hasError = Boolean(nameError || phoneError || addressError || agreeError || extraAgreeError);
+  const hasError = Boolean(nameError || phoneError || addressError || agreeError || refundError || extraAgreeError);
   const discountLines = view.lines.filter((line) => line.tone === 'discount');
 
   function goPay(event: FormEvent) {
@@ -117,7 +127,7 @@ export default function OrderPanel({
     setSubmitting(true);
     try {
       await onSubmit({
-        name, phone, email, address, notes, agree, paymentMethod,
+        name, phone, email, address, notes, agree, paymentMethod, refundAgree,
         retainConsent: offersFileRetention(view.product) && retainConsent,
       });
     } catch (error) {
@@ -336,10 +346,31 @@ export default function OrderPanel({
                     />
                     <span>
                       <strong className="font-semibold text-ink-800">[필수]</strong> 개인정보 수집·이용에 동의합니다.
-                      (성함·연락처·배송지 수집 / 주문 확인·이력 조회 / 인쇄 PDF는 출고·배송 완료 14일 뒤 파기(아래 보관에 따로 동의한 파일 제외) / 주민번호·카드번호는 받지 않습니다)
+                      (성함·연락처·배송지 수집 / 주문 확인·이력 조회 / 이메일을 적으면 시안·주문 안내 메일 발송 / 명함에 넣을 글자·로고는 시안 제작을 위해 매장 컴퓨터로만 보냄 / 인쇄 PDF는 출고·배송 완료 14일 뒤 파기(아래 보관에 따로 동의한 파일 제외) / 주민번호·카드번호는 받지 않습니다)
                     </span>
                   </label>
                   {touched && agreeError && <p className="mt-1 text-[11px] font-medium text-rose-600">{agreeError}</p>}
+                </div>
+
+                <div className="mt-3">
+                  <label className="flex cursor-pointer items-start gap-2.5 text-[12px] leading-relaxed text-ink-600">
+                    <input
+                      type="checkbox"
+                      checked={refundAgree}
+                      onChange={(event) => setRefundAgree(event.target.checked)}
+                      data-testid="order-refund-agree"
+                      className="mt-0.5 h-4 w-4 shrink-0 rounded border-ink-200 text-brand-600 focus:ring-brand-500"
+                    />
+                    <span>
+                      <strong className="font-semibold text-ink-800">[필수]</strong> {REFUND_CONSENT_LABEL}
+                      <ul className="mt-1 list-disc space-y-0.5 pl-4 text-[11px] text-ink-500">
+                        {REFUND_CONSENT_DETAIL.map((line) => (
+                          <li key={line}>{line}</li>
+                        ))}
+                      </ul>
+                    </span>
+                  </label>
+                  {touched && refundError && <p className="mt-1 text-[11px] font-medium text-rose-600">{refundError}</p>}
                 </div>
 
                 {agreements.length > 0 && (
@@ -398,7 +429,7 @@ export default function OrderPanel({
                   <IconArrowRight className="h-4 w-4" />
                 </button>
                 <p className="mt-2.5 text-center text-[11px] text-ink-400">
-                  다음 단계에서 결제(입금)를 마치면 주문이 사장님 화면에 올라갑니다.
+                  다음 단계에서 결제를 마치면 주문이 사장님 화면에 올라갑니다.
                 </p>
               </fieldset>
             </form>
@@ -462,7 +493,7 @@ export default function OrderPanel({
                   <p className="mt-1 text-[11px] leading-relaxed text-ink-500">{PAYMENT_NOTICE}</p>
 
                   <div className="mt-3 grid gap-2">
-                    {(['bank_transfer', 'kakaopay'] as PaymentMethod[]).map((method) => {
+                    {PAYMENT_METHODS.map((method) => {
                       const selected = paymentMethod === method;
                       return (
                         <button
@@ -480,7 +511,7 @@ export default function OrderPanel({
                               {PAYMENT_METHOD_LABEL[method]}
                             </span>
                             <span className="block text-[10px] text-ink-400">
-                              {method === 'bank_transfer' ? '입금 후 [결제 완료]를 눌러 주세요' : '송금 링크·QR은 시안 화면입니다'}
+                              {method === 'card' ? '토스페이먼츠 결제창 (연결 전 시안)' : '토스페이먼츠 간편결제 (연결 전 시안)'}
                             </span>
                           </span>
                           <span className={`num shrink-0 text-[12px] font-extrabold ${selected ? 'text-brand-700' : 'text-ink-700'}`}>
@@ -492,18 +523,11 @@ export default function OrderPanel({
                   </div>
 
                   <div className="mt-3 rounded-xl bg-ink-50 px-3 py-2.5 text-[10.5px] leading-relaxed text-ink-600">
-                    {paymentMethod === 'bank_transfer' ? (
-                      <>
-                        <p className="font-bold text-ink-800">입금 계좌 (시안)</p>
-                        <p className="num mt-0.5">농협 000-0000-0000-00 · 예금주 카피박스</p>
-                        <p className="mt-1">입금자명은 주문자 성함으로 남겨 주세요. 확인 후 인쇄를 시작합니다.</p>
-                      </>
-                    ) : (
-                      <>
-                        <p className="font-bold text-ink-800">카카오페이 송금 (시안)</p>
-                        <p className="mt-0.5">사장님 카카오페이 송금 링크·QR은 실제 매장 정보와 함께 연결됩니다.</p>
-                      </>
-                    )}
+                    <p className="font-bold text-ink-800">결제 안내 (시안)</p>
+                    <p className="mt-0.5">
+                      토스페이먼츠 결제창은 가맹 심사 뒤 연결됩니다. 지금은 [결제 완료]를 누르면 주문만 저장돼요.
+                    </p>
+                    <p className="mt-1.5 text-ink-500" data-testid="minor-payment-notice">{MINOR_PAYMENT_NOTICE}</p>
                   </div>
 
                   {submitError && (

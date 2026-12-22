@@ -2,7 +2,7 @@ import { PROVIDER_LABEL } from '../lib/auth';
 import type { Customer } from '../lib/storage';
 import { PRODUCT_MODULES, productMeta } from '../products/registry';
 import { isProductView, type View } from '../lib/routing';
-import { IconPhone, IconUser } from './Icons';
+import { IconUser } from './Icons';
 
 export type { View } from '../lib/routing';
 
@@ -83,13 +83,6 @@ export default function Header({ view, onNavigate, user, onLoginClick, onLogout 
             </nav>
 
             <div className="flex min-w-0 items-center gap-1.5">
-              <a
-                href="tel:031-000-0000"
-                className="hidden items-center gap-1.5 rounded-lg px-2.5 py-2 text-sm font-semibold text-ink-600 transition hover:bg-ink-50 lg:flex"
-              >
-                <IconPhone className="h-4 w-4" />
-                031-000-0000
-              </a>
 
               {user ? (
                 <div className="flex min-w-0 items-center gap-1">

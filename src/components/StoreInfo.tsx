@@ -1,12 +1,10 @@
 import { STORE } from '../config/store';
 import { SHIPPING_NOTE } from '../config/delivery';
-import { IconChat, IconClock, IconPhone, IconPin, IconStore, IconTruck } from './Icons';
+import { IconChat, IconClock, IconFile, IconPin, IconStore, IconTruck } from './Icons';
 
 interface StoreInfoProps {
   onSampleAction: (message: string) => void;
 }
-
-const HOURS = STORE.hours;
 
 export default function StoreInfo({ onSampleAction }: StoreInfoProps) {
   return (
@@ -19,12 +17,14 @@ export default function StoreInfo({ onSampleAction }: StoreInfoProps) {
               매장 안내
             </h2>
             <p className="mt-2 text-sm leading-relaxed text-ink-600">
-              일산에서 가장 가까운 출력실. 파일만 보내고 편하게 찾아가세요.
+              파일만 올려 주세요. 출력·제본해서 택배로 보내 드려요.
             </p>
           </div>
-          <span className="rounded-full border border-amber-200 bg-amber-50 px-3 py-1 text-[11px] font-semibold text-amber-700">
-            아래 정보는 시안용 샘플입니다
-          </span>
+          {STORE.kakaoSample && (
+            <span className="rounded-full border border-amber-200 bg-amber-50 px-3 py-1 text-[11px] font-semibold text-amber-700">
+              카카오톡 채널 주소는 준비 중입니다
+            </span>
+          )}
         </div>
 
         <div className="mt-6 grid gap-4 lg:grid-cols-2">
@@ -53,34 +53,10 @@ export default function StoreInfo({ onSampleAction }: StoreInfoProps) {
               </div>
 
               <div className="flex gap-3">
-                <dt className="mt-0.5 text-ink-400" aria-label="영업시간">
+                <dt className="mt-0.5 text-ink-400" aria-label="접수 시간">
                   <IconClock className="h-[18px] w-[18px]" />
                 </dt>
-                <dd className="w-full">
-                  <span className="text-[13px] font-semibold text-ink-800">영업시간</span>
-                  <ul className="mt-1.5 space-y-1">
-                    {HOURS.map((row) => (
-                      <li key={row.day} className="flex items-center justify-between gap-3 text-[12px]">
-                        <span className="text-ink-600">{row.day}</span>
-                        <span className={`num font-semibold ${row.time === '휴무' ? 'text-ink-400' : 'text-ink-800'}`}>
-                          {row.time}
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
-                </dd>
-              </div>
-
-              <div className="flex gap-3">
-                <dt className="mt-0.5 text-ink-400" aria-label="전화">
-                  <IconPhone className="h-[18px] w-[18px]" />
-                </dt>
-                <dd className="text-[13px] text-ink-800">
-                  <a href={STORE.phoneHref} className="num font-semibold underline decoration-ink-200 underline-offset-4 hover:decoration-brand-500">
-                    {STORE.phone}
-                  </a>
-                  <span className="mt-0.5 block text-[11px] text-ink-400">샘플 번호 · 영업시간 내 연결</span>
-                </dd>
+                <dd className="text-[13px] leading-relaxed text-ink-800">{STORE.hoursNote}</dd>
               </div>
 
               <div className="flex gap-3">
@@ -93,21 +69,17 @@ export default function StoreInfo({ onSampleAction }: StoreInfoProps) {
                 </dd>
               </div>
               <div className="flex gap-3">
-                <dt className="mt-0.5 text-ink-400" aria-label="주차">
-                  <IconTruck className="h-[18px] w-[18px]" />
+                <dt className="mt-0.5 text-ink-400" aria-label="메일">
+                  <IconFile className="h-[18px] w-[18px]" />
                 </dt>
-                <dd className="text-[13px] text-ink-800">
-                  주차 <span className="font-semibold">건물 뒤편 30분 무료</span>
-                  <span className="mt-0.5 block text-[11px] text-ink-400">만차 시 인근 공영주차장 이용 (샘플)</span>
+                <dd className="min-w-0 text-[13px] text-ink-800">
+                  메일 <a href={`mailto:${STORE.email}`} className="break-all font-semibold underline decoration-ink-200 underline-offset-4">{STORE.email}</a>
+                  <span className="mt-0.5 block text-[11px] text-ink-400">세금계산서 · 기관 주문 문의</span>
                 </dd>
               </div>
             </dl>
 
             <div className="mt-5 flex flex-wrap gap-2">
-              <a href={STORE.phoneHref} className="btn-primary !px-4 !py-2.5 !text-[13px]">
-                <IconPhone className="h-4 w-4" />
-                전화하기
-              </a>
               <button
                 type="button"
                 onClick={() => onSampleAction('시안 화면입니다 · 카카오톡 채널 링크를 실제 주소로 연결해 주세요.')}
