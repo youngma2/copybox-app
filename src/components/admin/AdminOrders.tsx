@@ -493,9 +493,9 @@ function AdminOrderCard({
                     ? `${ORDER_STATUS_LABEL[entry.fromStatus]} → `
                     : ''}
                   <strong className="font-bold text-ink-800">
-                    {entry.note?.includes('입금') ? entry.note : ORDER_STATUS_LABEL[entry.toStatus]}
+                    {entry.note && /입금|결제 확인/.test(entry.note) ? entry.note : ORDER_STATUS_LABEL[entry.toStatus]}
                   </strong>
-                  {entry.note && !entry.note.includes('입금') ? ` · ${entry.note}` : ''}
+                  {entry.note && !/입금|결제 확인/.test(entry.note) ? ` · ${entry.note}` : ''}
                 </span>
                 <span className="num shrink-0 text-ink-400">{formatOrderDate(entry.createdAt)}</span>
               </li>

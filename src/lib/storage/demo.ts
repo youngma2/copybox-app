@@ -815,7 +815,7 @@ const demoStore: CopyboxStore = {
       fromStatus: order.status,
       toStatus: order.status,
       changedBy: null,
-      note: '입금 확인 완료',
+      note: '결제 확인 완료',
       createdAt: order.paymentConfirmedAt,
     });
     saveDb(db);
