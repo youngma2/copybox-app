@@ -278,6 +278,8 @@ export interface CreateOrderInput {
   /** 본문 파일(순서대로) + 표지 파일 — 이 순서대로 한 권으로 묶습니다. */
   files: OrderFileInput[];
   paymentMethod: PaymentMethod;
+  /** 주문 제작 취소·환불 제한에 동의한 시각 (ISO) — 주문서 [필수] 체크 */
+  refundConsentAt: string;
   /** (명함만) 파일·시안 보관 동의 — 재주문 양식 보관, 탈퇴 후에도 보관될 수 있음 */
   fileRetentionConsent?: boolean;
   /** 명함 재주문 — '지난번 확정 시안과 같게'를 고른 원래 주문 id */

@@ -340,7 +340,7 @@ export default function HistorySection({
                           </dd>
                           {order.paymentConfirmedAt && (
                             <dd className="num mt-0.5 text-[10px] text-mint">
-                              입금 확인 {formatOrderDate(order.paymentConfirmedAt)}
+                              결제 확인 {formatOrderDate(order.paymentConfirmedAt)}
                             </dd>
                           )}
                         </div>

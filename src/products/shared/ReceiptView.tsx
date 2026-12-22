@@ -64,7 +64,7 @@ export default function ReceiptView({
         </span>
         <h2 className="mt-4 text-[24px] font-extrabold tracking-tight text-ink-900 sm:text-[28px]">주문이 접수됐어요</h2>
         <p className="mt-2 text-[13px] leading-relaxed text-ink-600">
-          {customer?.name ?? '고객'}님, 입금 확인 후 바로 작업을 시작합니다.
+          {customer?.name ?? '고객'}님, 결제 확인 후 바로 작업을 시작합니다.
           <br />
           접수 내용은 <strong className="font-semibold text-ink-800">내 주문 이력</strong>에서 언제든 다시 볼 수 있습니다.
         </p>
@@ -161,7 +161,7 @@ export default function ReceiptView({
               <dd className="font-semibold text-brand-700">{ORDER_STATUS_LABEL[record.status]}</dd>
             </div>
             <div className="flex justify-between gap-4">
-              <dt className="text-ink-400">입금 상태</dt>
+              <dt className="text-ink-400">결제 상태</dt>
               <dd className="font-semibold text-amber-700">
                 {PAYMENT_STATUS_LABEL[record.paymentStatus]} · {PAYMENT_METHOD_LABEL[record.paymentMethod]}
               </dd>
@@ -251,7 +251,7 @@ export default function ReceiptView({
                 (localStorage)에 손님 ID 기준으로 저장됐고, 접수번호와 손님 ID로 과거 이력을 다시 볼 수 있습니다.
               </>
             ) : (
-              <>주문이 Supabase(RLS 보호)에 저장됐습니다. 입금이 확인되면 인쇄를 시작합니다.</>
+              <>주문이 Supabase(RLS 보호)에 저장됐습니다. 결제가 확인되면 인쇄를 시작합니다.</>
             )}
             <br />
             <span className="num">고객 ID: {record.customerId}</span>
@@ -280,7 +280,7 @@ export default function ReceiptView({
         </button>
       </div>
       <p className="mt-3 text-center text-[11px] text-ink-400">
-        문의: {STORE.phone} (샘플) · 평일 09:00–19:00 · 입금 문의는 카카오톡 {STORE.kakaoChannel}
+        문의: 카카오톡 {STORE.kakaoChannel} · 메일 {STORE.email}
       </p>
     </div>
   );

@@ -73,7 +73,7 @@ export default function AdminSection({
           <p className="text-xs font-bold tracking-[0.18em] text-brand-600">ADMIN</p>
           <h1 className="mt-2 text-[26px] font-extrabold tracking-tight text-ink-900 sm:text-[32px]">사장님 관리자</h1>
           <p className="mt-2 max-w-xl text-sm leading-relaxed text-ink-600">
-            결제가 끝난 주문만 모아 봅니다. 주문·입금·보관 사진·메시지·고객 DB·매출을 한곳에서 관리하세요.
+            결제가 끝난 주문만 모아 봅니다. 주문·결제·보관 사진·메시지·고객 DB·매출을 한곳에서 관리하세요.
           </p>
         </div>
         <span className="rounded-full border border-ink-200 bg-white px-3 py-1 text-[11px] font-semibold text-ink-400">

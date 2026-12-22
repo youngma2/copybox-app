@@ -10,7 +10,7 @@
 import { createOrderNumber, phoneDigits } from '../order';
 import { pdfPurgeDate } from '../../config/delivery';
 import { FILES_API_URL, offersFileRetention } from '../../config/files';
-import { asOrderStatus, asPaymentStatus, type OrderStatus, type PaymentMethod } from '../../config/status';
+import { asOrderStatus, asPaymentMethod, asPaymentStatus, type OrderStatus } from '../../config/status';
 import {
   isCardPrintMode,
   isCardPaper,
@@ -451,7 +451,7 @@ function mapOrder(row: OrderRow): Order {
     deliverySpeed: row.delivery_speed === 'eco' ? 'eco' : 'normal',
     dueShipDate: row.due_ship_date ?? '',
     paymentStatus: asPaymentStatus(row.payment_status),
-    paymentMethod: (row.payment_method === 'kakaopay' ? 'kakaopay' : 'bank_transfer') as PaymentMethod,
+    paymentMethod: asPaymentMethod(row.payment_method),
     paymentConfirmedAt: row.payment_confirmed_at,
     customerRequest: row.customer_request,
     pickup: row.pickup === 'delivery' ? 'delivery' : 'store',
@@ -823,6 +823,7 @@ const supabaseStore: CopyboxStore = {
         due_ship_date: quote.dueDate,
         payment_status: 'awaiting_deposit',
         payment_method: input.paymentMethod,
+        refund_consent_at: input.refundConsentAt || null,
         customer_request: input.customerRequest.trim() || null,
         pickup: quote.pickup,
         address: quote.pickup === 'delivery' ? input.address.trim() || null : null,

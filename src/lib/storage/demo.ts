@@ -13,7 +13,7 @@ import { isoDate } from '../format';
 import { DEMO_USER_NAME, DEMO_USER_PHONE, type AccountProvider } from '../auth';
 import { createOrderNumber, phoneDigits } from '../order';
 import { cardDueShipDate, dueShipDate, pdfPurgeDate } from '../../config/delivery';
-import type { OrderStatus, PaymentMethod } from '../../config/status';
+import { asPaymentMethod, type OrderStatus } from '../../config/status';
 import {
   CARD_PROOF,
   EMPTY_CARD_INFO,
@@ -204,7 +204,7 @@ function migrateOrder(raw: Partial<Order> & Record<string, unknown>): Order {
     dueShipDate:
       (raw.dueShipDate as string) ?? isoDate(dueShipDate(createdAt, (raw.deliverySpeed as Order['deliverySpeed']) ?? 'normal')),
     paymentStatus: (raw.paymentStatus as Order['paymentStatus']) ?? 'confirmed',
-    paymentMethod: (raw.paymentMethod as PaymentMethod) ?? 'bank_transfer',
+    paymentMethod: asPaymentMethod(raw.paymentMethod as string | undefined),
     paymentConfirmedAt: (raw.paymentConfirmedAt as string | null) ?? createdAt,
     customerRequest: (raw.customerRequest as string | null) ?? null,
     pickup: (raw.pickup as Order['pickup']) ?? 'store',
@@ -365,7 +365,7 @@ function buildOrder(
     totalPrice: quote.total,
     deliverySpeed: quote.deliverySpeed,
     dueShipDate: isoDate(dueShipDate(createdAt, quote.deliverySpeed)),
-    // 주문 행은 결제(입금 신청) 완료 시점에만 만들어지므로 입금 대기 상태로 시작합니다.
+    // 주문 행은 결제 완료 시점에만 만들어지므로 입금 대기 상태로 시작합니다.
     paymentStatus: 'awaiting_deposit',
     paymentMethod: input.paymentMethod,
     paymentConfirmedAt: null,
@@ -1483,7 +1483,8 @@ const demoStore: CopyboxStore = {
           pickup: seed.quoteInput.pickup,
           address: seed.address ?? '',
           files: seed.file ? [{ ...seed.file, role: 'body' }] : [],
-          paymentMethod: 'bank_transfer',
+          paymentMethod: 'card',
+          refundConsentAt: createdAt,
         },
         createdAt,
       );

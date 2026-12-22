@@ -10,7 +10,7 @@ import NoticePopup from './components/NoticePopup';
 import { PROVIDER_LABEL, type LoginProvider } from './lib/auth';
 import { isValidPhone, phoneDigits, type OrderFormValues } from './lib/order';
 import type { ProductKind } from './config/pricing';
-import { STORE } from './config/store';
+import { STORE, BUSINESS } from './config/store';
 import { hashForView, isProductView, viewFromHash, type View } from './lib/routing';
 import { PRODUCT_MODULES, productMeta } from './products/registry';
 import type { ProductOrderDraft, ReorderSignal } from './products/types';
@@ -266,6 +266,7 @@ export default function App() {
       address: values.address,
       files: draft.files,
       paymentMethod: values.paymentMethod,
+      refundConsentAt: values.refundAgree ? new Date().toISOString() : '',
       fileRetentionConsent: values.retainConsent,
       // 주문서의 성함·연락처가 바뀌어 다른 손님으로 접수되면 지난 시안 연결은 하지 않습니다.
       reorderOf: sameCustomer ? draft.reorderOf ?? null : null,
@@ -275,7 +276,7 @@ export default function App() {
     await refreshHistory(owner.id);
     await refreshPublicReviews();
     showToast(
-      order.uploadWarning ?? `주문이 접수됐어요 (${order.orderNumber}). 입금 확인 후 인쇄를 시작합니다.`,
+      order.uploadWarning ?? `주문이 접수됐어요 (${order.orderNumber}). 결제 확인 후 인쇄를 시작합니다.`,
     );
   }
 
@@ -315,7 +316,7 @@ export default function App() {
       await store.confirmPayment(orderId);
       await refreshAdmin();
       if (customer) await refreshHistory(customer.id);
-      showToast('입금 확인 완료로 표시했어요. 확인 시각이 주문 이력에 저장됩니다.');
+      showToast('결제 확인 완료로 표시했어요. 확인 시각이 주문 이력에 저장됩니다.');
     } catch (error) {
       showToast(errorMessage(error));
     } finally {
@@ -632,19 +633,22 @@ export default function App() {
               <div>
                 <p className="font-bold text-white/80">문의</p>
                 <ul className="mt-2.5 space-y-1.5 text-white/50">
-                  <li className="num">{STORE.phone}</li>
                   <li>카카오톡 {STORE.kakaoChannel}</li>
-                  <li className="break-words">{STORE.address}</li>
+                  <li className="break-all">{STORE.email}</li>
+                  <li className="break-words">{STORE.hoursNote}</li>
                 </ul>
               </div>
             </div>
           </div>
 
           <div className="mt-8 flex flex-col gap-2 border-t border-white/10 pt-5 text-[10px] leading-relaxed text-white/35 sm:flex-row sm:items-center sm:justify-between">
-            <p className="break-words">
-              {STORE.isSample
-                ? '시안용 페이지입니다. 상호·주소·연락처·계좌는 샘플이며 실제 매장 정보로 교체해 주세요.'
-                : '카피박스 · 사업자 정보는 실제 매장 정보로 표시됩니다.'}
+            <p className="break-words" data-testid="business-info">
+              {BUSINESS.brand} (운영: {BUSINESS.company}) · 대표 {BUSINESS.ceo} · 사업자등록번호{' '}
+              <span className="num">{BUSINESS.bizNo}</span> · 통신판매업 신고 {BUSINESS.mailOrderNo}
+              <br />
+              {BUSINESS.address} · 전화 <span className="num">{BUSINESS.phone}</span> · 메일 {BUSINESS.email}
+              <br />
+              결제: 신용·체크카드·간편결제(토스페이먼츠) · 만 14세 미만은 보호자 명의로 주문해 주세요
               <br />
               {STORE_MODE_LABEL[storeMode]} · 인쇄 PDF는 출고·배송 완료 14일 뒤 파기(보관 동의 파일 제외) · 주민번호·카드번호 미수집 ·{' '}
               {activeMeta.navShort} 상품 탭 운영
