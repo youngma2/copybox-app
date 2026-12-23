@@ -376,7 +376,7 @@ export default function HistorySection({
                                 접수됨 → 인쇄중 → 완료 → <strong className="font-bold">출고</strong> → 배송 완료
                               </p>
                               <p className="mt-1">
-                                출고는 택배 접수 완료 또는 방문 수령 준비 완료를 뜻합니다.
+                                출고는 택배 접수 완료를 뜻합니다.
                                 {order.deliverySpeed === 'eco' ? ' (여유특가 · 영업일 4일 이내)' : ' (일반 · 영업일 1~2일)'}
                               </p>
                             </>

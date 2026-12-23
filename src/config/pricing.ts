@@ -15,7 +15,7 @@
  *   장수 = 1부의 종이 장수(본문+표지 쪽수, 양면이면 반으로 올림).
  *   최대 장수를 넘으면 분권: 권수 = 올림(장수 ÷ 최대), 권마다 고르게 나누고 제본비·커버를 권마다 받습니다.
  *
- * ⚠ 금액을 바꾸면 supabase/schema_batch7.sql 의 copybox_validate_new_order() 숫자도 같이 고쳐야 합니다
+ * ⚠ 금액을 바꾸면 supabase/schema_batch11.sql 의 copybox_validate_new_order()·copybox_binding_price() 숫자도 같이 고쳐야 합니다
  *   (DB가 새 주문 금액을 다시 계산해 검증하므로, 둘이 다르면 주문이 거절됩니다).
  */
 
@@ -162,7 +162,7 @@ export const COVER_COLOR_LABEL: Record<CoverColor, string> = { none: '표지 없
  *   · 종이: 지금은 본문과 같은 A4 용지(추가금 0원). 나중에 표지 용지를 고르게 되면
  *     COVER_PAPER_SURCHARGE 에 표지 1쪽당 추가금을 넣으세요.
  *
- * ⚠ 바꾸면 supabase/schema_batch7.sql 의 copybox_validate_new_order() 숫자도 같이 고쳐야 합니다.
+ * ⚠ 바꾸면 supabase/schema_batch11.sql 의 copybox_validate_new_order()·copybox_binding_price() 숫자도 같이 고쳐야 합니다.
  */
 export const COVER_PAPER_SURCHARGE = 0;
 
