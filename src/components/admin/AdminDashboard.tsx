@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { isoDate, won } from '../../lib/format';
-import { revenueOf } from '../../lib/order';
+import { MONTHLY_ORDER_ALERT, monthOrderCount, revenueOf } from '../../lib/order';
 import type { OrderWithCustomer } from '../../lib/storage/types';
 import { describeOrderOptions } from '../../lib/describe';
 
@@ -260,7 +260,8 @@ export default function AdminDashboard({ orders }: { orders: OrderWithCustomer[]
       </div>
 
       <p className="mt-2 text-[10px] leading-relaxed text-ink-400">
-        결제가 끝난 주문만 집계합니다(미결제·작성 중 이탈 제외). 합계는 부가세 포함 금액입니다.
+        이번 달 주문 <span data-testid="month-order-count" className="num font-bold">{monthOrderCount(orders)}건</span>(취소 제외) ·
+        {MONTHLY_ORDER_ALERT}건을 넘으면 관리자 화면과 메일로 알려 드립니다. 결제가 끝난 주문만 집계합니다(미결제·작성 중 이탈 제외). 합계는 부가세 포함 금액입니다.
       </p>
     </div>
   );

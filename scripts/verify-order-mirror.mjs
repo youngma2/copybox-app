@@ -62,12 +62,16 @@ const addOrder = (n, who) =>
 
 /* ---- Supabase REST 흉내: 권한(role)을 실제로 바꿔 부릅니다 ---- */
 let dbDown = false;
+let mailDown = false;
 const mails = [];
+const receivers = [];
 globalThis.fetch = async (input, init = {}) => {
   const url = new URL(String(input));
   if (url.hostname === 'api.resend.com') {
-    mails.push(JSON.parse(init.body).text);
-    return new Response('{}');
+    const mail = JSON.parse(init.body);
+    mails.push(mail.text);
+    receivers.push(...mail.to);
+    return new Response('{}', { status: mailDown ? 500 : 200 });
   }
   if (dbDown) return new Response('down', { status: 503 });
   const token = init.headers.Authorization.replace('Bearer ', '');
@@ -86,8 +90,15 @@ globalThis.fetch = async (input, init = {}) => {
       const text = JSON.parse(out);
       return new Response(JSON.stringify(text === 'true' || text === 't' ? true : text === 'false' || text === 'f' ? false : text));
     }
+    if (init.method === 'POST') {
+      const row = JSON.parse(init.body);
+      sql(`${role} insert into public.${path} (${Object.keys(row)}) values (${Object.values(row).map(quote)});`);
+      return new Response('[]', { status: 201 });
+    }
+    const compare = { eq: '=', neq: '<>', gte: '>=', lt: '<' };
     const where = [...url.searchParams].filter(([key]) => !['select', 'order', 'limit'].includes(key)).map(([key, value]) =>
-      value === 'is.null' ? `${key} is null` : value === 'is.true' ? key : value.startsWith('in.(') ? `${key} in (${value.slice(4, -1).split(',').map(quote)})` : 'false');
+      value === 'is.null' ? `${key} is null` : value === 'is.true' ? key : value.startsWith('in.(') ? `${key} in (${value.slice(4, -1).split(',').map(quote)})`
+        : compare[value.split('.')[0]] ? `${key} ${compare[value.split('.')[0]]} ${quote(value.slice(value.indexOf('.') + 1))}` : 'false');
     const by = url.searchParams.get('order')?.replace('.', ' ');
     return new Response(sql(`${role} select coalesce(json_agg(r), '[]') from (select ${url.searchParams.get('select')} from public.${path}
       ${where.length ? `where ${where.join(' and ')}` : ''} ${by ? `order by ${by}` : ''} ${url.searchParams.get('limit') ? `limit ${url.searchParams.get('limit')}` : ''}) r;`));
@@ -109,9 +120,9 @@ const env = {
   SUPABASE_URL: 'http://db.test', SUPABASE_ANON_KEY: 'anon', SUPABASE_SERVICE_ROLE_KEY: 'service', ALLOWED_ORIGINS: 'http://app.test',
   MIRROR_DB: d1, OWNER_EMAIL: 'owner@example.com', RESEND_API_KEY: 'test', MAIL_FROM: 'test@example.com', BUCKET: { delete: async () => {} },
 };
-async function cron(expression, extra = {}) {
+async function cron(expression, extra = {}, at = Date.now()) {
   const jobs = [];
-  await worker.scheduled({ cron: expression }, { ...env, ...extra }, { waitUntil: (job) => jobs.push(job) });
+  await worker.scheduled({ cron: expression, scheduledTime: at }, { ...env, ...extra }, { waitUntil: (job) => jobs.push(job) });
   const results = await Promise.allSettled(jobs);
   return results.every((result) => result.status === 'fulfilled');
 }
@@ -208,6 +219,36 @@ try {
   check('손님·비회원 권한으로는 사본 함수를 못 부름', Number(sql(`select count(*) from pg_proc p, (values ('anon'), ('authenticated')) r(name) where p.proname like 'copybox_mirror%' and has_function_privilege(r.name, p.oid, 'execute')`)) === 0);
   check('비회원은 보낼 목록을 못 봄', sql(`select has_table_privilege('anon', 'public.order_mirror_queue', 'select')`) === 'f');
   check('사본 저장소를 연결 안 하면 조용히 쉼', await cron('* * * * *', { MIRROR_DB: undefined }));
+
+  /* 7) 월 주문 30건 알림 — 2027년 1월(한국 시간)에 주문을 넣고 새벽 4시 예약을 돌립니다 */
+  const fourAm = (date) => Date.parse(`${date}T04:00:00+09:00`);
+  const daily = async (date) => {
+    mails.length = 0;
+    await cron('0 19 * * *', {}, fourAm(date));
+    return mails.filter((text) => text.includes('택배사'));
+  };
+  const addMany = (count, at, status = 'received', payment = 'confirmed') => sql(`set session_replication_role = replica;
+    insert into public.orders (order_number, customer_id, color_mode, sides, pages, copies, page_unit_price, print_cost, total_price, status, payment_status, created_at)
+    select 'CB-MONTH-' || gen_random_uuid(), '${customer(1)}', 'mono', 'single', 10, 1, 50, 500, 500, '${status}', '${payment}', '${at}' from generate_series(1, ${count});`);
+  addMany(29, '2027-01-10T12:00:00+09:00');
+  addMany(1, '2027-01-01T00:00:00+09:00');
+  addMany(5, '2026-12-31T23:59:59+09:00');
+  addMany(5, '2027-02-01T00:00:00+09:00');
+  addMany(5, '2027-01-10T12:00:00+09:00', 'canceled');
+  addMany(5, '2027-01-10T12:00:00+09:00', 'received', 'unpaid');
+  check('30건까지는 알림 없음(앞뒤 달·취소·미결제는 안 셈)', (await daily('2027-01-20')).length === 0, mails);
+  addMany(1, '2027-01-31T23:59:59+09:00');
+  mailDown = true;
+  await daily('2027-02-01');
+  check('메일이 실패하면 보낸 것으로 적지 않음', sql('select count(*) from public.monthly_order_alerts') === '0');
+  mailDown = false;
+  const busy = await daily('2027-02-01');
+  check('말일에 31건째가 와도 다음 날 새벽에 알림', busy.length === 1 && busy[0].includes('1월 주문이 31건'), mails);
+  check('그달에 한 번만', (await daily('2027-02-01')).length === 0, mails);
+  addMany(26, '2027-02-10T12:00:00+09:00');
+  check('다음 달에 또 넘으면 다시 한 번', (await daily('2027-02-11')).length === 1 && (await daily('2027-02-12')).length === 0, mails);
+  check('메일은 모두 사장님께만', receivers.every((to) => to === env.OWNER_EMAIL), receivers);
+  check('손님·비회원은 알림 기록을 못 봄', sql(`select has_table_privilege('anon', 'public.monthly_order_alerts', 'select') or has_table_privilege('authenticated', 'public.monthly_order_alerts', 'select')`) === 'f');
   console.log(`모두 통과: ${passed}개`);
 } finally {
   await mf.dispose();
