@@ -159,7 +159,7 @@ export default function SummaryPanel({
             </p>
           </div>
 
-          <button type="button" data-testid="goto-order" onClick={onOrder} className="btn-sun mt-4 w-full !py-4 !text-base">
+          <button type="button" data-testid="goto-order" onClick={onOrder} className="btn-sun mt-4 w-full !py-4 !text-base max-lg:hidden">
             이 견적으로 주문 접수
             <IconArrowRight className="h-4 w-4" />
           </button>
@@ -171,7 +171,7 @@ export default function SummaryPanel({
         </div>
       </div>
 
-      <div className="mt-3 flex items-center gap-2 rounded-xl border border-ink-100 bg-white/70 px-3.5 py-2.5 text-[11px] text-ink-600">
+      <div className="mt-3 flex items-center gap-2 rounded-xl border max-lg:hidden border-ink-100 bg-white/70 px-3.5 py-2.5 text-[11px] text-ink-600">
         <IconPrinter className="h-4 w-4 shrink-0 text-ink-400" />
         <p>
           출력 후 <strong className="font-semibold text-ink-800">1부씩 검수</strong>하고, 문제가 있으면 다시 출력해 드려요.

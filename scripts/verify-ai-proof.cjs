@@ -12,20 +12,24 @@ page.on('pageerror', (e) => errors.push(String(e)));
 page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
 const ok = (label, cond) => console.log(`${cond ? 'PASS' : 'FAIL'} ${label}`);
 const t = (sel) => page.locator(sel).first().innerText();
-// 폰에서는 위쪽 탭 대신 모바일 메뉴(mtab-…)를 누릅니다.
+// 폰에서는 위쪽 탭 대신 모바일 메뉴(mtab-…)를 누르고, 주문은 [다음]으로 한 단계씩 넘깁니다.
 const _click = page.click.bind(page);
 page.click = (sel, opts) => _click(MOBILE ? sel.replace(/data-testid=tab-/g, 'data-testid=mtab-') : sel, opts);
 await page.goto(BASE + '#/card', { waitUntil: 'networkidle' });
 await page.waitForTimeout(1200); const close = page.locator('[data-testid=notice-close]'); if (await close.count()) await close.first().click(); await page.waitForTimeout(300);
 ok('시안 받는 방법 칸', await page.locator('[data-testid=card-ai-proof]').count() === 1);
 ok('디자이너 선택지 숨김', await page.locator('[data-testid=card-proof-source-designer]').count() === 0);
+const next = async (n = 1) => { if (MOBILE) for (let i = 0; i < n; i += 1) { await page.click('[data-testid=step-next]'); await page.waitForTimeout(150); } };
+await next();
 await page.fill('[data-testid=card-info-name]', '홍길동');
 await page.fill('[data-testid=card-info-phone]', '010-1111-2222');
 await page.click('[data-testid=card-extra-contact-add]');
 await page.fill('[data-testid=card-extra-contact-0]', '02-333-4444');
+await next();
 await page.click('[data-testid=card-ai-mode-manual]');
 await page.fill('[data-testid=card-ai-manual]', '남색 바탕, 이름 왼쪽 위');
 await page.setInputFiles('[data-testid=card-ai-logo]', { name: 'logo.png', mimeType: 'image/png', buffer: Buffer.from('89504e47', 'hex') });
+await next(2);
 await page.locator('#order').scrollIntoViewIfNeeded();
 await page.fill('[data-testid=order-name]', '홍길동');
 await page.fill('[data-testid=order-phone]', '01012345678');

@@ -2,6 +2,11 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import App from './App';
 import './index.css';
+import { startNav } from './lib/nav';
+import { PRODUCT_MODULES } from './products/registry';
+
+const productRoutes = PRODUCT_MODULES.map((module) => module.meta.route);
+startNav(productRoutes[0], productRoutes);
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

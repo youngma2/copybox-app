@@ -58,7 +58,7 @@ export default function FaqSection({ onKakao }: FaqSectionProps) {
           })}
         </div>
 
-        <div className="card min-w-0 bg-ink-900 p-5 text-white">
+        <div className="card min-w-0 bg-ink-900 p-5 text-white max-lg:hidden">
           <p className="text-[10px] font-bold tracking-[0.2em] text-sun">KAKAO CHANNEL</p>
           <h3 className="mt-2 text-[17px] font-extrabold">카톡으로 바로 물어보세요</h3>
           <p className="mt-2 break-words text-[11.5px] leading-relaxed text-white/70">
