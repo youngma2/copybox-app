@@ -34,7 +34,6 @@ import {
   dueShipDate,
   ORDER_PICKUP_METHODS,
   pickupPackagingOption,
-  shippingFeesFor,
   type DeliverySpeed,
   type PickupMethod,
   type PickupPackaging,
@@ -43,7 +42,7 @@ import { coverUnitPrice } from '../../config/cover';
 import { makeQuote, type Quote } from '../../lib/quote';
 import { formatDateLabel } from '../../lib/describe';
 import type { QuoteView } from '../types';
-import { bindingQuoteLine, bindingSummary, parcelShippingView } from '../shared/quote-parts';
+import { bindingQuoteLine, bindingSummary, parcelChoice, parcelShippingView } from '../shared/quote-parts';
 import { PRINT_NAME, PRINT_ORDER_TITLE } from './config';
 
 /** A4 흑백 출력 화면에서 고르는 값 (다른 상품 옵션은 여기에 없습니다) */
@@ -103,7 +102,8 @@ export function calculatePrintQuote(options: PrintOptions, now: Date = new Date(
   const discountBase = printCost + coverCost + bindingCost;
   const discountRate = isEco ? ECO_DISCOUNT_RATE : 0;
   const discount = Math.round(discountBase * discountRate);
-  const fees = shippingFeesFor('print', options.pickup, options.packaging);
+  const parcel = parcelChoice('print', options.pickup, options.packaging, sheets, copies, binding.id === 'none' ? 0 : plan.volumes);
+  const fees = parcel.fees;
   const due = dueShipDate(now, options.speed);
   const total = printCost + coverCost + bindingCost - discount + fees.total;
   const speed = deliverySpeedOption(options.speed);
@@ -132,7 +132,7 @@ export function calculatePrintQuote(options: PrintOptions, now: Date = new Date(
     shippingFee: fees.shippingFee,
     packagingFee: fees.packagingFee,
     shippingCost: fees.total,
-    pickup: options.pickup,
+    pickup: parcel.pickup,
     pickupPackaging: options.packaging,
     deliverySpeed: options.speed,
     total,
@@ -190,7 +190,7 @@ export function calculatePrintQuote(options: PrintOptions, now: Date = new Date(
       },
     ],
     extras: [],
-    shipping: parcelShippingView(fees, isStore),
+    shipping: parcelShippingView(fees, isStore, parcel),
     pickupOptions: ORDER_PICKUP_METHODS,
     lead: {
       headline: `${speed.emoji} ${speed.short}`,
@@ -203,7 +203,7 @@ export function calculatePrintQuote(options: PrintOptions, now: Date = new Date(
     emailHint: '접수·출고 안내를 메일로도 보내 드립니다. 비워 두시면 주문 이력·연락처로 안내합니다.',
     steps: isEco
       ? ['결제 완료 → 사장님 주문 목록에 표시', '결제 확인 후 여유 일정에 맞춰 출력·제본', '영업일 4일 이내 출고 → 보관 사진 확인']
-      : ['결제 완료 → 사장님 주문 목록에 표시', '결제 확인 후 출력·제본', '출고(택배 접수·수령 준비) → 보관 사진 확인'],
+      : ['결제 완료 → 사장님 주문 목록에 표시', '결제 확인 후 출력·제본', '출고(택배 접수) → 송장 안내'],
     mobileBarTitle: `총 예상 금액 · A4 흑백 ${pages}페이지 × ${copies}부${isEco ? ' (여유특가)' : ''}`,
   };
 

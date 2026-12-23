@@ -371,7 +371,7 @@ function buildOrder(
     paymentConfirmedAt: null,
     customerRequest: input.customerRequest.trim() ? input.customerRequest.trim() : null,
     pickup: quote.pickup,
-    address: quote.pickup === 'delivery' ? input.address.trim() || null : null,
+    address: quote.pickup !== 'store' ? input.address.trim() || null : null,
     pdfPurgeAt: null,
     fileRetentionConsent: offersFileRetention(quote.product) && Boolean(input.fileRetentionConsent),
     reorderOf: (() => {

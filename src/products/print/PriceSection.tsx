@@ -1,11 +1,6 @@
 import { won } from '../../lib/format';
+import ShippingTable from '../shared/ShippingTable';
 import { A4_MONO_PRICE, BINDING_NOTE, BINDING_OPTIONS, bindingTierText } from '../../config/pricing';
-import {
-  SHIPPING_DETAIL,
-  SHIPPING_EXTRA_NOTE,
-  SHIPPING_NOTE,
-  SHIPPING_TOTAL,
-} from '../../config/delivery';
 
 /** A4 흑백 출력 단가표 + 제본 + 택배비 — A4 화면 전용 (흑백 단가만) */
 export default function PrintPriceSection() {
@@ -86,31 +81,7 @@ export default function PrintPriceSection() {
       </div>
 
       <div className="mt-4 grid gap-4 lg:grid-cols-2">
-        <div className="card min-w-0 p-4 sm:p-5" data-testid="shipping-table">
-          <div className="flex items-center justify-between gap-2">
-            <h3 className="text-[14px] font-bold text-ink-900">택배비 (포장 포함)</h3>
-            <span className="rounded-full bg-ink-50 px-2 py-0.5 text-[10px] font-bold text-ink-500">택배로만 보내 드려요</span>
-          </div>
-          <ul className="mt-3 space-y-2 text-[12px]">
-            {SHIPPING_DETAIL.map((row) => (
-              <li key={row.label} className="flex items-center justify-between gap-2">
-                <span className="min-w-0 text-ink-600">
-                  {row.label}
-                  <span className="block text-[10px] text-ink-400">{row.note}</span>
-                </span>
-                <span className="num shrink-0 font-semibold text-ink-900">{won(row.value)}</span>
-              </li>
-            ))}
-            <li className="flex items-center justify-between gap-2 border-t border-dashed border-ink-200 pt-2">
-              <span className="font-bold text-ink-800">합계</span>
-              <span data-testid="shipping-total" className="num text-[15px] font-extrabold text-ink-900">
-                {won(SHIPPING_TOTAL)}
-              </span>
-            </li>
-          </ul>
-          <p className="mt-2.5 break-words text-[10px] leading-relaxed text-ink-400">{SHIPPING_EXTRA_NOTE} 퀵은 착불입니다.</p>
-          <p className="mt-1 break-words text-[10px] leading-relaxed text-ink-400">{SHIPPING_NOTE}</p>
-        </div>
+        <ShippingTable />
 
         <div className="card min-w-0 border-brand-200 bg-brand-50/40 p-4 sm:p-5" data-testid="binding-split-table">
           <div className="flex items-center justify-between gap-2">

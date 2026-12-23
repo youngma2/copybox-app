@@ -99,9 +99,9 @@ export default function ReceiptView({
               <dt className="text-ink-400">수령 방법</dt>
               <dd className="font-semibold text-ink-900">{PICKUP_LABEL[record.pickup]}</dd>
             </div>
-            {record.pickup === 'delivery' && record.address && (
+            {record.pickup !== 'store' && record.address && (
               <div className="flex justify-between gap-4">
-                <dt className="shrink-0 text-ink-400">배송지</dt>
+                <dt className="shrink-0 text-ink-400">{record.pickup === 'gs_half' ? '받을 GS25' : '배송지'}</dt>
                 <dd className="min-w-0 break-words text-right font-medium text-ink-800">{record.address}</dd>
               </div>
             )}
@@ -224,15 +224,13 @@ export default function ReceiptView({
                   <span className="num font-semibold">-{won(record.discount)}</span>
                 </div>
               )}
-              {(record.pickup === 'delivery' || record.packagingFee > 0) && (
+              {(record.pickup !== 'store' || record.packagingFee > 0) && (
                 <div className="flex justify-between gap-3">
                   <span>
                     {isCard
                       ? '배송비 (택배 배송)'
-                      : record.pickup === 'delivery'
-                        ? record.packagingFee > 0
-                          ? '택배비 · 포장재비'
-                          : '택배비 (포장 포함)'
+                      : record.pickup !== 'store'
+                        ? `택배비 (${record.pickup === 'gs_half' ? 'GS25 반값택배' : '우체국'}) + 포장비 ${won(record.packagingFee)}`
                         : '포장재비 (방문 수령 박스)'}
                   </span>
                   <span className="num font-semibold text-ink-800">

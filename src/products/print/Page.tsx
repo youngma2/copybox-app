@@ -1,14 +1,20 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { won } from '../../lib/format';
 import { A4_MONO_PRICE, bindingPlan, sheetsPerCopy } from '../../config/pricing';
-import { SHIPPING_TOTAL, type PickupMethod } from '../../config/delivery';
+import { estimateParcelGrams, shippingFeesFor, type PickupMethod } from '../../config/delivery';
 
 /** 첫 화면 예시 견적 — 24페이지 양면 × 2부 · 크리스탈링 */
 const HERO_PAGES = 24;
 const HERO_COPIES = 2;
 const HERO_PRINT = A4_MONO_PRICE.double * HERO_PAGES * HERO_COPIES;
 const HERO_BINDING = bindingPlan('coil', sheetsPerCopy(HERO_PAGES, 0, 'double'));
-const HERO_TOTAL = HERO_PRINT + HERO_BINDING.unitPrice * HERO_COPIES + SHIPPING_TOTAL;
+const HERO_SHIP = shippingFeesFor(
+  'print',
+  'delivery',
+  'none',
+  estimateParcelGrams(sheetsPerCopy(HERO_PAGES, 0, 'double'), HERO_COPIES, HERO_BINDING.volumes),
+).total;
+const HERO_TOTAL = HERO_PRINT + HERO_BINDING.unitPrice * HERO_COPIES + HERO_SHIP;
 import FileListUploader, { summarizeFiles, sumPages, type ListedFile } from '../../components/FileListUploader';
 import CoverField from '../shared/CoverField';
 import { IconShield } from '../../components/Icons';
@@ -60,8 +66,8 @@ function PrintVisual() {
             <dd className="num font-semibold text-ink-800">{won(HERO_BINDING.unitPrice * HERO_COPIES)}</dd>
           </div>
           <div className="flex justify-between">
-            <dt className="text-ink-600">택배 (포장 포함)</dt>
-            <dd className="num font-semibold text-ink-800">{won(SHIPPING_TOTAL)}</dd>
+            <dt className="text-ink-600">우체국 택배 + 포장비</dt>
+            <dd className="num font-semibold text-ink-800">{won(HERO_SHIP)}</dd>
           </div>
         </dl>
 
@@ -260,7 +266,7 @@ export default function PrintProductPage({
           <div className={`min-w-0 ${steps.only(3)}`}>
             <SummaryPanel
               view={view}
-              pickup={options.pickup}
+              pickup={record.pickup}
               file={file}
               onOrder={() => scrollTo('order')}
               onChangePickup={changePickup}
@@ -273,7 +279,7 @@ export default function PrintProductPage({
       <div className={steps.only(4)}>
         <OrderPanel
           view={view}
-          pickup={options.pickup}
+          pickup={record.pickup}
           pickupExtra={packagingFieldOrder}
           file={file}
           customer={customer}

@@ -44,7 +44,6 @@ import {
   dueShipDate,
   ORDER_PICKUP_METHODS,
   pickupPackagingOption,
-  shippingFeesFor,
   type PickupMethod,
   type PickupPackaging,
 } from '../../config/delivery';
@@ -52,7 +51,7 @@ import { coverUnitPrice } from '../../config/cover';
 import { makeQuote, type Quote } from '../../lib/quote';
 import { formatDateLabel } from '../../lib/describe';
 import type { QuoteView } from '../types';
-import { bindingQuoteLine, bindingSummary, parcelShippingView } from '../shared/quote-parts';
+import { bindingQuoteLine, bindingSummary, parcelChoice, parcelShippingView } from '../shared/quote-parts';
 import { INK_NAME, INK_ORDER_TITLE } from './config';
 
 /** 잉크 방식 화면에서 고르는 값 (A4 흑백 전용 상품 옵션은 여기에 없습니다) */
@@ -137,7 +136,8 @@ export function calculateInkQuote(options: InkOptions, now: Date = new Date()): 
   const sheets = sheetsPerCopy(usesPages, coverPages, options.sides);
   const plan = bindingPlan(binding, sheets);
   const bindingCost = plan.unitPrice * copies;
-  const fees = shippingFeesFor('ink', options.pickup, options.packaging);
+  const parcel = parcelChoice('ink', options.pickup, options.packaging, sheets, copies, binding.id === 'none' ? 0 : plan.volumes);
+  const fees = parcel.fees;
   const due = dueShipDate(now, 'normal');
   const total = printCost + coverCost + bindingCost + fees.total;
   const speed = deliverySpeedOption('normal');
@@ -170,7 +170,7 @@ export function calculateInkQuote(options: InkOptions, now: Date = new Date()): 
     shippingFee: fees.shippingFee,
     packagingFee: fees.packagingFee,
     shippingCost: fees.total,
-    pickup: options.pickup,
+    pickup: parcel.pickup,
     pickupPackaging: options.packaging,
     deliverySpeed: 'normal',
     total,
@@ -227,7 +227,7 @@ export function calculateInkQuote(options: InkOptions, now: Date = new Date()): 
       { label: '출고', value: `${speed.emoji} ${speed.short} · 마감 ${formatDateLabel(isoDate(due))}` },
     ],
     extras: mixed ? [{ label: '혼합 자동 판별', value: INK_MIXED_NOTICE }] : [],
-    shipping: parcelShippingView(fees, isStore),
+    shipping: parcelShippingView(fees, isStore, parcel),
     pickupOptions: ORDER_PICKUP_METHODS,
     lead: {
       headline: `${speed.emoji} ${speed.short}`,
@@ -236,7 +236,7 @@ export function calculateInkQuote(options: InkOptions, now: Date = new Date()): 
     fileHint: `파일을 올리면 페이지 수가 자동으로 채워져요. 지금은 ${counts.total}쪽 기준입니다.`,
     notesPlaceholder: '예: 사진이 많아 컬러로 뽑아 주세요 / 표는 흑백으로 해도 됩니다',
     emailHint: '접수·출고 안내를 메일로도 보내 드립니다. 비워 두시면 주문 이력·연락처로 안내합니다.',
-    steps: ['결제 완료 → 사장님 주문 목록에 표시', '결제 확인 후 안료 잉크로 출력', '출고(택배 접수·수령 준비) → 보관 사진 확인'],
+    steps: ['결제 완료 → 사장님 주문 목록에 표시', '결제 확인 후 안료 잉크로 출력', '출고(택배 접수) → 송장 안내'],
     mobileBarTitle: mixed
       ? `총 예상 금액 · 잉크 방식 혼합 컬러 ${counts.color}쪽·흑백 ${counts.mono}쪽 × ${copies}부`
       : `총 예상 금액 · 잉크 방식 ${colorLabel} ${counts.total}쪽 × ${copies}부`,

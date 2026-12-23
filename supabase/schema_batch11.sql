@@ -1,4 +1,4 @@
--- 카피박스 11차 DB 마이그레이션 — 제본 B안(크리스탈링·와이어링, 장수 구간 + 분권) · 택배만 · 택배비 포장 포함
+-- 카피박스 11차 DB 마이그레이션 — 제본 B안(크리스탈링·와이어링, 장수 구간 + 분권) · 무게별 택배비(우체국·반값택배) + 포장비
 --
 --   영민님 결정(2026-12-23, work-log 06_카피박스/대기목록.md '✅ 확정' · 2026-12-23_도메인_이전_가격_출시순서_피클_상의.md):
 --     제본(PP 커버 앞뒤 포함, 1권):
@@ -6,11 +6,17 @@
 --       와이어링(wire)   ~60장 3,000 · ~110장 3,500 · ~225장 4,500원
 --     장수 = 본문+표지 쪽수 (양면이면 2쪽 = 1장, 올림).
 --     최대 장수를 넘으면 분권: 권수 = 올림(장수 ÷ 최대), 권마다 고르게 나눠(가장 두꺼운 권 = 올림(장수 ÷ 권수)) 권마다 제본비.
---     방문 수령 끔(택배 위주), A4·잉크 택배비 4,000원(포장비 포함, packaging_fee = 0), 명함 3,000원 그대로.
+--     방문 수령 끔. 택배비(영민님 12-23, work-log 06_카피박스/2026-12-23_무게별_택배비.md):
+--       우체국 창구 등기소포(pickup='delivery', 기본) ~3kg 4,000 · ~5kg 4,500 · ~7kg 5,000 · ~10kg 6,000
+--         · ~15kg 7,000 · ~20kg 8,000 · ~25kg 11,000 · ~30kg 13,000 (30kg 넘으면 상자를 고르게 나눠 상자마다)
+--       GS25 반값택배(pickup='gs_half', 선택, 5kg까지) ~500g 1,900 · ~1kg 2,300 · ~5kg 2,700
+--       무게 어림 = A4 1장 5g × 장수 × 부수 + 제본 1권 50g × 권수 × 부수 + 봉투 30g(내용물 2kg 넘으면 박스 250g)
+--       포장비 500원(packaging_fee, A4·잉크) 따로. 명함 3,000원 그대로(포장비 없음). gs_half 면 address = 받을 GS25 편의점.
 --   출력 단가는 그대로(A4 흑백 50/40 · 잉크 흑백 40/35 · 잉크 컬러 100/90).
 --
 -- 적용 순서: schema.sql → batch4 → … → batch10 → 이 파일. 여러 번 실행해도 안전합니다.
--- ⚠ 앱 src/config/pricing.ts (BINDING_OPTIONS · bindingPlan) · delivery.ts 와 숫자를 함께 고치세요.
+-- ⚠ 앱 src/config/pricing.ts (BINDING_OPTIONS · bindingPlan) · delivery.ts (POST_PARCEL_TIERS · GS_HALF_TIERS ·
+--   PACKAGING_FEE · estimateParcelGrams) 와 숫자를 함께 고치세요.
 
 -- 1) 제본 1부 금액 (분권 포함) --------------------------------------------------
 create or replace function public.copybox_binding_price(p_binding text, p_sheets integer)
@@ -49,6 +55,62 @@ $$;
 comment on function public.copybox_binding_price(text, integer) is
   '제본 1부 금액 — 장수 구간별 1권 금액 × 권수(분권). 앱 bindingPlan() 과 같은 계산';
 
+-- 1-2) 1부를 몇 권으로 나누는지 (분권, 제본 없으면 0) -------------------------------
+create or replace function public.copybox_binding_volumes(p_binding text, p_sheets integer)
+returns integer
+language sql
+immutable
+set search_path = public
+as $$
+  select case p_binding
+    when 'coil' then ceil(greatest(1, coalesce(p_sheets, 1))::numeric / 252)::integer
+    when 'wire' then ceil(greatest(1, coalesce(p_sheets, 1))::numeric / 225)::integer
+    else 0 end;
+$$;
+
+-- 1-3) 어림 무게 (g, 포장 포함) — 앱 estimateParcelGrams() 와 같은 계산 --------------------
+create or replace function public.copybox_parcel_grams(p_sheets integer, p_copies integer, p_volumes integer)
+returns integer
+language plpgsql
+immutable
+set search_path = public
+as $$
+declare
+  v_contents integer;
+begin
+  v_contents := greatest(1, coalesce(p_sheets, 1)) * greatest(1, coalesce(p_copies, 1)) * 5
+              + greatest(0, coalesce(p_volumes, 0)) * greatest(1, coalesce(p_copies, 1)) * 50;
+  return v_contents + case when v_contents > 2000 then 250 else 30 end;
+end;
+$$;
+
+-- 1-4) 무게별 택배비 — 앱 parcelFee() 와 같은 계산 (반값택배 5kg 초과는 null) ----------------
+create or replace function public.copybox_parcel_fee(p_method text, p_grams integer)
+returns integer
+language plpgsql
+immutable
+set search_path = public
+as $$
+declare
+  v_w     integer := greatest(1, coalesce(p_grams, 1));
+  v_boxes integer;
+  v_per   integer;
+begin
+  if p_method = 'gs_half' then
+    if v_w > 5000 then return null; end if;
+    return case when v_w <= 500 then 1900 when v_w <= 1000 then 2300 else 2700 end;
+  elsif p_method = 'delivery' then
+    v_boxes := ceil(v_w::numeric / 30000)::integer;
+    v_per := ceil(v_w::numeric / v_boxes)::integer;
+    return v_boxes * case
+      when v_per <= 3000 then 4000 when v_per <= 5000 then 4500 when v_per <= 7000 then 5000
+      when v_per <= 10000 then 6000 when v_per <= 15000 then 7000 when v_per <= 20000 then 8000
+      when v_per <= 25000 then 11000 else 13000 end;
+  end if;
+  return null;
+end;
+$$;
+
 -- 2) 새 주문 검증 (7차 함수를 제본 B안 · 택배만 기준으로 바꿉니다) ------------------
 create or replace function public.copybox_validate_new_order()
 returns trigger
@@ -71,6 +133,7 @@ declare
   v_cover       integer := 0;
   v_cover_paper integer := 0;   -- 표지 용지 추가금(1쪽당) — 앱 COVER_PAPER_SURCHARGE 와 같게
   v_sheets      integer;
+  v_grams       integer;
 begin
   -- 상태 값은 손님이 정할 수 없습니다 (앱이 보낸 값은 무시하고 덮어씁니다).
   new.status := 'received';
@@ -177,16 +240,22 @@ begin
     raise exception '지금은 주문을 받지 않는 상품입니다.';
   end if;
 
-  -- 배송비 — 방문 수령은 2026-12-23부터 받지 않습니다 (택배만)
-  if new.pickup <> 'delivery' then
+  -- 배송비 — 방문 수령은 2026-12-23부터 받지 않습니다. 우체국(delivery) 기본 · GS25 반값택배(gs_half) 선택
+  if new.pickup not in ('delivery', 'gs_half') then
     raise exception '지금은 택배로만 보내 드려요 (매장 방문 수령 없음). 새로고침 후 다시 주문해 주세요.';
   end if;
   if new.product = 'card' then
+    if new.pickup <> 'delivery' then raise exception '명함은 택배 배송만 가능합니다.'; end if;
     v_ship := 3000;
+    v_pack := 0;
   else
-    v_ship := 4000;   -- A4 출력·잉크 방식 택배비 (포장비 포함)
+    v_grams := public.copybox_parcel_grams(v_sheets, new.copies, public.copybox_binding_volumes(new.binding, v_sheets));
+    v_ship := public.copybox_parcel_fee(new.pickup, v_grams);
+    if v_ship is null then
+      raise exception '반값택배는 5kg까지만 보낼 수 있어요 (어림 무게 %g). 우체국 택배로 골라 주세요.', v_grams;
+    end if;
+    v_pack := 500;   -- 포장비 (봉투·박스), 택배비와 따로
   end if;
-  v_pack := 0;
 
   v_total := v_print + v_cover + v_binding * new.copies - v_discount + v_ship + v_pack;
 
@@ -212,5 +281,8 @@ create trigger orders_validate_new_order
 comment on function public.copybox_validate_new_order() is
   '새 주문의 금액(본문·표지·제본·배송)을 단가표로 다시 계산해 검증하고, 결제·시안·주문 상태를 초기값으로 고정합니다 (손님 위조 방지). 11차: 제본 구간·분권, 택배만.';
 
--- 3) 새 주문 기본 수령 방법 = 택배 (예전 'store' 주문 기록은 그대로) -----------------
+-- 3) 수령 방법: 'gs_half'(GS25 반값택배) 추가, 기본 = 택배 (예전 'store' 주문 기록은 그대로) ------
+alter table public.orders drop constraint if exists orders_pickup_check;
+alter table public.orders add constraint orders_pickup_check check (pickup in ('store', 'delivery', 'gs_half'));
 alter table public.orders alter column pickup set default 'delivery';
+comment on column public.orders.pickup is 'delivery = 우체국 택배(집 앞) · gs_half = GS25 반값택배(address 에 받을 GS25 편의점) · store = 예전 방문 수령';

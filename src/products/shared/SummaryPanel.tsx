@@ -1,5 +1,5 @@
 import { won } from '../../lib/format';
-import type { PickupMethod } from '../../config/delivery';
+import { PICKUP_SHORT, type PickupMethod } from '../../config/delivery';
 import type { ReactNode } from 'react';
 import type { UploadedFileMeta } from '../../components/Uploader';
 import type { QuoteView } from '../types';
@@ -22,7 +22,7 @@ export default function SummaryPanel({
   /** 방문 수령일 때 수령 방법 아래에 그릴 상품 전용 입력(포장재 드롭박스) */
   pickupExtra?: ReactNode;
 }) {
-  const isDelivery = pickup === 'delivery';
+  const isDelivery = pickup !== 'store';
   const pickupOptions: PickupMethod[] = view.pickupOptions.length > 0 ? view.pickupOptions : ['store', 'delivery'];
 
   return (
@@ -84,18 +84,21 @@ export default function SummaryPanel({
                 <div className="flex gap-1" role="group" aria-label="수령 방법">
                   {pickupOptions.map((method) => {
                     const selected = pickup === method;
+                    const unavailable = view.shipping.methodFees?.[method] === null;
                     return (
                       <button
                         key={method}
                         type="button"
                         aria-pressed={selected}
+                        disabled={unavailable}
+                        title={unavailable ? view.shipping.methodNotes?.[method] : undefined}
                         data-testid={`summary-pickup-${method}`}
                         onClick={() => onChangePickup(method)}
-                        className={`rounded-lg px-2 py-1 text-[10px] font-bold transition ${
+                        className={`rounded-lg px-2 py-1 text-[10px] font-bold transition disabled:cursor-not-allowed disabled:opacity-40 ${
                           selected ? 'bg-brand-600 text-white' : 'bg-paper text-ink-600 hover:bg-brand-50'
                         }`}
                       >
-                        {method === 'store' ? '방문 수령' : '택배'}
+                        {pickupOptions.length > 1 ? PICKUP_SHORT[method] : method === 'store' ? '방문 수령' : '택배'}
                       </button>
                     );
                   })}

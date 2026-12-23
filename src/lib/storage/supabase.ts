@@ -457,7 +457,7 @@ function mapOrder(row: OrderRow): Order {
     paymentMethod: asPaymentMethod(row.payment_method),
     paymentConfirmedAt: row.payment_confirmed_at,
     customerRequest: row.customer_request,
-    pickup: row.pickup === 'delivery' ? 'delivery' : 'store',
+    pickup: row.pickup === 'delivery' || row.pickup === 'gs_half' ? row.pickup : 'store',
     address: row.address,
     pdfPurgeAt: row.pdf_purge_at,
     fileRetentionConsent: Boolean(row.file_retention_consent),
@@ -849,7 +849,7 @@ const supabaseStore: CopyboxStore = {
         refund_consent_at: input.refundConsentAt || null,
         customer_request: input.customerRequest.trim() || null,
         pickup: quote.pickup,
-        address: quote.pickup === 'delivery' ? input.address.trim() || null : null,
+        address: quote.pickup !== 'store' ? input.address.trim() || null : null,
         file_retention_consent: offersFileRetention(quote.product) && Boolean(input.fileRetentionConsent),
         // 같은 손님·보관된 시안이 아니면 DB 트리거가 비웁니다.
         reorder_of: quote.product === 'card' ? input.reorderOf ?? null : null,

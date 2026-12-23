@@ -19,7 +19,7 @@ import {
   inkUnitPrice,
   type InkColor,
 } from '../../config/inkjet';
-import { SHIPPING_TOTAL } from '../../config/delivery';
+import { PACKAGING_FEE } from '../../config/delivery';
 import { Segmented, Stepper, type SegmentedOption } from '../shared/Fields';
 import type { InkOptions } from './quote';
 
@@ -327,7 +327,7 @@ export default function InkOptionsPanel({
 
         <div className="grid gap-2 text-[11px] leading-relaxed text-ink-600 sm:grid-cols-2">
           <p className="rounded-lg bg-brand-50/60 px-3 py-2 sm:col-span-2">
-            <strong className="font-semibold text-brand-700">택배</strong> · 택배비 {won(SHIPPING_TOTAL)} (박스·포장 포함) · 매장 방문 수령은 받지 않아요
+            <strong className="font-semibold text-brand-700">택배</strong> · 우체국(집 앞, 보통 다음 날)이 기본이고 GS25 반값택배(편의점에서 찾기, 약 4일)도 고를 수 있어요. 택배비는 무게별 실제 요금 + 포장비 {won(PACKAGING_FEE)}
           </p>
         </div>
 

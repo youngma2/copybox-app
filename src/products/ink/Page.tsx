@@ -336,7 +336,7 @@ export default function InkProductPage({
           <div className={`min-w-0 ${steps.only(3)}`}>
             <SummaryPanel
               view={view}
-              pickup={options.pickup}
+              pickup={record.pickup}
               file={file}
               onOrder={() => scrollTo('order')}
               onChangePickup={changePickup}
@@ -349,7 +349,7 @@ export default function InkProductPage({
       <div className={steps.only(4)}>
         <OrderPanel
           view={view}
-          pickup={options.pickup}
+          pickup={record.pickup}
           pickupExtra={packagingFieldOrder}
           file={file}
           customer={customer}

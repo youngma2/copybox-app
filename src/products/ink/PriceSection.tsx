@@ -1,4 +1,5 @@
 import { won } from '../../lib/format';
+import ShippingTable from '../shared/ShippingTable';
 import {
   INK_BINDING_NOTE,
   INK_COLOR_LABEL,
@@ -12,12 +13,6 @@ import {
   inkUnitPrice,
 } from '../../config/inkjet';
 import { BINDING_OPTIONS, bindingTierText } from '../../config/pricing';
-import {
-  SHIPPING_DETAIL,
-  SHIPPING_EXTRA_NOTE,
-  SHIPPING_NOTE,
-  SHIPPING_TOTAL,
-} from '../../config/delivery';
 import type { Sides } from '../../config/pricing';
 
 const PRICE_CELLS: { color: 'color' | 'mono'; sides: Sides; testId: string }[] = [
@@ -139,26 +134,7 @@ export default function InkPriceSection() {
             </ul>
           </div>
 
-          <div className="card min-w-0 p-4 sm:p-5">
-            <h3 className="text-[14px] font-bold text-ink-900">택배비 (포장 포함)</h3>
-            <ul className="mt-3 space-y-2 text-[12px]">
-              {SHIPPING_DETAIL.map((row) => (
-                <li key={row.label} className="flex items-center justify-between gap-2">
-                  <span className="min-w-0 text-ink-600">
-                    {row.label}
-                    <span className="block text-[10px] text-ink-400">{row.note}</span>
-                  </span>
-                  <span className="num shrink-0 font-semibold text-ink-900">{won(row.value)}</span>
-                </li>
-              ))}
-              <li className="flex items-center justify-between gap-2 border-t border-dashed border-ink-200 pt-2">
-                <span className="font-bold text-ink-800">합계</span>
-                <span className="num text-[15px] font-extrabold text-ink-900">{won(SHIPPING_TOTAL)}</span>
-              </li>
-            </ul>
-            <p className="mt-2.5 break-words text-[10px] leading-relaxed text-ink-400">{SHIPPING_EXTRA_NOTE} 퀵은 착불입니다.</p>
-            <p className="mt-1 break-words text-[10px] leading-relaxed text-ink-400">{SHIPPING_NOTE}</p>
-          </div>
+          <ShippingTable />
         </div>
       </div>
 
@@ -167,7 +143,7 @@ export default function InkPriceSection() {
         <strong className="font-semibold text-ink-800">컬러 단면 {won(inkUnitPrice('color', 'single'))} · 양면{' '}
         {won(inkUnitPrice('color', 'double'))} · 흑백 단면 {won(inkUnitPrice('mono', 'single'))} · 양면{' '}
         {won(inkUnitPrice('mono', 'double'))}</strong>
-        를 기준으로 조정합니다. 모든 주문은 택배(포장 포함 {won(SHIPPING_TOTAL)})로 보내 드립니다.
+        를 기준으로 조정합니다. 모든 주문은 택배(우체국 기본 · GS25 반값택배 선택, 무게별 요금 + 포장비)로 보내 드립니다.
       </p>
     </section>
   );

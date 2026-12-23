@@ -116,7 +116,7 @@ export default function StoreInfo({ onKakao, onSampleAction }: StoreInfoProps) {
               <div className="flex items-start gap-2 rounded-lg bg-ink-50/70 p-3">
                 <IconTruck className="mt-0.5 h-4 w-4 shrink-0 text-ink-400" />
                 <p className="break-words text-[11px] leading-relaxed text-ink-600">
-                  <strong className="font-semibold text-ink-800">택배비 (포장 포함)</strong>
+                  <strong className="font-semibold text-ink-800">택배비 · 포장비</strong>
                   <br />
                   {SHIPPING_NOTE}
                 </p>
