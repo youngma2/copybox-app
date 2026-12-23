@@ -390,7 +390,7 @@ function AiProofCustomer({
               data-testid={`ai-round-note-${order.orderNumber}`}
               disabled={left === 0 || working || busy}
               onChange={(event) => setNote(event.target.value)}
-              placeholder={mode === 'manual' ? '예) 남색 바탕에 흰 글씨, 이름은 왼쪽 위에 크게' : '(선택) 예) 조금 더 밝은 분위기로'}
+              placeholder={mode === 'manual' ? '예) 남색, 글자는 가운데 정렬, 세로 명함' : '(선택) 예) 조금 더 밝은 분위기로'}
               className="field mt-2 resize-none !py-2 !text-[11.5px] disabled:bg-ink-50"
             />
             <button

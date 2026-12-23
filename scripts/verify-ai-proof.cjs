@@ -21,7 +21,7 @@ ok('시안 받는 방법 칸', await page.locator('[data-testid=card-ai-proof]')
 ok('디자이너 선택지 숨김', await page.locator('[data-testid=card-proof-source-designer]').count() === 0);
 const cardText = (await page.locator('[data-testid=product-page-card]').textContent()) || '';
 ok("'사람이 만들어 준다'로 읽히는 문구 없음", !/디자이너|시안 제작처|사장님이 시안을 만들|사장님이 시안을 올리|만들어 드립니다/.test(cardText));
-ok("없는 '글자 끌어 옮기기'를 된다고 적지 않음", !cardText.includes('직접 옮길 수 있어요') && cardText.includes('끌어 옮기는 기능은 아직 없어요'));
+ok("없는 '글자 끌어 옮기기'를 된다고 적지 않음", !/직접 옮길 수 있어요|비슷한 배치로 만들어요/.test(cardText) && cardText.includes('끌어 옮기는 기능은 아직 없어요'));
 ok('시안 횟수 안내는 총 3번 하나만', !/수정은? ?최대|2회 초과/.test(cardText) && cardText.includes('총 3번'));
 const next = async (n = 1) => { if (MOBILE) for (let i = 0; i < n; i += 1) { await page.click('[data-testid=step-next]'); await page.waitForTimeout(150); } };
 await next();
