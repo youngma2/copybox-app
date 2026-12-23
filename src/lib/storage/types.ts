@@ -293,6 +293,23 @@ export interface CreatedOrder extends Order {
   uploadWarning?: string;
 }
 
+/** DB 전체 백업 한 번의 기록 (매장 PC 백업 프로그램이 남김) */
+export interface DbBackupRun {
+  at: string;
+  ok: boolean;
+  kind: 'auto' | 'manual';
+  sizeBytes: number | null;
+  orderCount: number | null;
+  detail: string | null;
+}
+
+export interface DbBackupStatus {
+  /** 가장 최근 기록 (성공·실패) */
+  last: DbBackupRun | null;
+  /** 가장 최근 성공 */
+  lastOk: DbBackupRun | null;
+}
+
 /** 사장님 백업용 파일 한 건 */
 export interface BackupFile {
   id: string;
@@ -366,6 +383,8 @@ export interface CopyboxStore {
   setProofRetain(logId: string, retain: boolean): Promise<void>;
   /** 사장님 백업 — 기간(접수일 기준) 안의 보관 파일 목록과 내려받기 주소 */
   listBackupFiles(range: { from?: string; to?: string }): Promise<BackupFile[]>;
+  /** 사장님 — DB 자동 백업이 잘 되고 있는지. 시안 모드는 DB가 없어 null */
+  getDbBackupStatus(): Promise<DbBackupStatus | null>;
   updateOrderStatus(orderId: string, status: OrderStatus): Promise<void>;
   confirmPayment(orderId: string): Promise<void>;
   addPickupPhoto(orderId: string, photoUrl: string, caption?: string): Promise<PickupPhoto[]>;
