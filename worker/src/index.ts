@@ -51,6 +51,8 @@ export interface Env {
   RESEND_API_KEY?: string;
   /** 보내는 사람 (예: 카피박스 <proof@도메인>) */
   MAIL_FROM?: string;
+  /** 사장님 메일 — DB 백업이 밀리면 알림 (wrangler secret put OWNER_EMAIL). 없으면 메일은 안 보냅니다. */
+  OWNER_EMAIL?: string;
 }
 
 /** 한 파일 최대 크기 — 앱(src/config/files.ts)과 같은 값 */
@@ -577,6 +579,39 @@ async function sendProofReady(env: Env, message: ProofReadyMessage): Promise<{ c
   throw new HttpError(501, '고객 알림이 꺼져 있어요.');
 }
 
+/** 매장 PC 백업(새벽 3시 30분) 뒤인 4시에 확인 — 하루 넘게 성공이 없으면 사장님께 메일 (PC가 꺼져 있어도 알 수 있게) */
+const BACKUP_LATE_MS = 24 * 60 * 60 * 1000;
+
+async function alertLateBackup(env: Env): Promise<void> {
+  if (!env.OWNER_EMAIL || !env.RESEND_API_KEY || !env.MAIL_FROM) return;
+  let reason: string;
+  try {
+    const rows = await db<{ created_at: string; ok: boolean }[]>(
+      env,
+      env.SUPABASE_SERVICE_ROLE_KEY,
+      'backup_runs?select=created_at,ok&ok=is.true&order=created_at.desc&limit=1',
+    );
+    const lastOk = rows[0]?.created_at;
+    if (lastOk && Date.now() - Date.parse(lastOk) <= BACKUP_LATE_MS) return;
+    reason = lastOk
+      ? `마지막으로 성공한 백업은 ${new Date(lastOk).toLocaleString('ko-KR', { timeZone: 'Asia/Seoul' })}이에요.`
+      : '성공한 백업 기록이 아직 없어요.';
+  } catch {
+    reason = '백업 기록을 읽지 못했어요. DB가 멈췄을 수도 있어요.';
+  }
+  const response = await fetch('https://api.resend.com/emails', {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${env.RESEND_API_KEY}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      from: env.MAIL_FROM,
+      to: [env.OWNER_EMAIL],
+      subject: '[카피박스] DB 백업을 확인해 주세요',
+      text: `${reason}\n매장 PC와 NAS가 켜져 있는지 보고, PC 바탕화면의 [카피박스 지금 백업]을 더블클릭해 주세요.`,
+    }),
+  });
+  if (!response.ok) console.error(`백업 알림 메일 실패 (${response.status})`);
+}
+
 function escapeHtml(value: string): string {
   return value.replace(/[<>&"']/g, (char) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;', "'": '&#39;' })[char] ?? char);
 }
@@ -637,6 +672,6 @@ export default {
   },
 
   async scheduled(_event: ScheduledEvent, env: Env, ctx: ExecutionContext): Promise<void> {
-    ctx.waitUntil(Promise.all([purgeDueFiles(env), purgeDueProofImages(env)]));
+    ctx.waitUntil(Promise.all([purgeDueFiles(env), purgeDueProofImages(env), alertLateBackup(env)]));
   },
 };

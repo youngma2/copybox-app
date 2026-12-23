@@ -181,6 +181,7 @@ VITE_SUPABASE_ANON_KEY=<anon key>
 - 손님 파일(한 개 최대 **200MB**)은 주문 확정 뒤 브라우저 → R2 로 바로 올라가고(서명 URL), Worker 가 크기를 확인한 뒤
   `order_files` 에 주문자·주문과 연결해 기록합니다. 경로는 `orders/<customer_id>/<order_number>/…` 이고 DB도 이 규칙을 검사합니다.
   `VITE_FILES_API_URL`(파일 Worker 주소)이 없으면 파일 이름·크기·페이지 수만 기록합니다. 설정 방법은 `worker/README.md`.
+- **DB 전체 백업**: 매장 PC가 매일 새벽 NAS에 저장(14일 보관), 더블클릭으로 직접 백업·되살리기 → `tools/db-backup/README.md`.
 - 사장님 **[백업] 탭**: 주문 내역 CSV·JSON, 기간별 손님 파일 일괄 받기.
 - 시안에서는 보관 사진·리뷰 사진을 브라우저에서 축소해 data URL 로 저장합니다(`lib/image.ts`).
 
@@ -206,6 +207,7 @@ VITE_SUPABASE_ANON_KEY=<anon key>
 3. Authentication > Users 에서 사장님 이메일·비밀번호 계정을 만들고 `staff_members` 에 등록 → `#/admin` 에서 그 계정으로 로그인. **MFA(TOTP)** 권장
 4. Cloudflare R2 + 파일 Worker 배포(`worker/README.md`) → `supabase/schema_batch6.sql` 실행 → `VITE_FILES_API_URL` 설정
    (카카오·네이버·구글 로그인은 추후)
+   나머지 `schema_batch8.sql` 부터는 번호 순서대로 모두 실행합니다. `schema_batch12.sql` 은 DB 백업 기록용입니다(`tools/db-backup/README.md`).
 5. 앱 환경변수(`VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, `VITE_FILES_API_URL`) 설정 후 배포. 로그인 토큰을 환경변수로 넣지 마세요(공개 사이트에 그대로 노출됩니다).
 
 ## 시안에서 아직 비어 있는 값 (실제 정보 대기)

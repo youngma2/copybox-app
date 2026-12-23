@@ -756,6 +756,10 @@ const demoStore: CopyboxStore = {
     return [];
   },
 
+  async getDbBackupStatus() {
+    return null;
+  },
+
   async listOrdersByCustomer(customerId) {
     const db = loadDb();
     return clone(
