@@ -6,7 +6,7 @@ import { ORDER_STATUS_LABEL, PAYMENT_METHOD_LABEL, PAYMENT_STATUS_LABEL } from '
 import { STORE } from '../../config/store';
 import { formatOrderDate, formatPhone } from '../../lib/order';
 import { formatDateLabel } from '../../lib/describe';
-import { AI_PROOF, AI_PROOF_MODE_LABEL, EXTRA_CONTACT_LABEL } from '../../config/ai-proof';
+import { AI_CREDIT_NOTICE, AI_PROOF, AI_PROOF_MODE_LABEL, EXTRA_CONTACT_LABEL } from '../../config/ai-proof';
 import type { Customer, Order, StoreMode } from '../../lib/storage/types';
 import { IconCheck } from '../../components/Icons';
 
@@ -266,10 +266,10 @@ export default function ReceiptView({
         <div className="mt-4 rounded-xl border border-amber-200 bg-amber-50/70 px-4 py-3 text-[11px] leading-relaxed text-amber-900">
           <p className="font-bold">명함은 시안 확인 후 인쇄합니다</p>
           <p className="mt-1">
-            사장님이 시안을 올리면 <strong className="font-semibold">내 주문 이력</strong>에서 미리보기로 확인하고{' '}
+            AI가 만든 시안을 매장에서 확인해 보내 드리면 <strong className="font-semibold">내 주문 이력</strong>에서 고르고{' '}
             <strong className="font-semibold">[시안 확정(OK)]</strong>를 눌러 주세요. 확정 후 인쇄가 시작되어 영업일 2~3일 내 출고됩니다.
           </p>
-          <p className="mt-1 font-semibold">{CARD_PROOF.revisionNotice}</p>
+          <p className="mt-1 font-semibold">{record.cardInfo?.proofSource === 'ai' ? `※ ${AI_CREDIT_NOTICE}` : CARD_PROOF.revisionNotice}</p>
           <p className="mt-1">{CARD_PROOF.confirmWarning}</p>
         </div>
       )}

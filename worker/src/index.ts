@@ -55,7 +55,7 @@ export interface Env {
   MAIL_FROM?: string;
   /** 주문·결제 사본 (Cloudflare D1) — 연결하지 않으면 사본 기능만 쉽니다. */
   MIRROR_DB?: D1Database;
-  /** 사장님 메일 — DB 백업이나 주문 사본이 밀리면 알림 (wrangler secret put OWNER_EMAIL). 없으면 메일은 안 보냅니다. */
+  /** 사장님 메일 — DB 백업이나 주문 사본이 밀리거나 한 달 주문이 30건을 넘으면 알림 (wrangler secret put OWNER_EMAIL). 없으면 메일은 안 보냅니다. */
   OWNER_EMAIL?: string;
 }
 
@@ -665,17 +665,55 @@ async function alertLateBackup(env: Env): Promise<void> {
     problems.push('백업 기록을 읽지 못했어요. DB가 멈췄을 수도 있어요.');
   }
   if (problems.length === 0) return;
-  const response = await fetch('https://api.resend.com/emails', {
+  const response = await mailOwner(env, '[카피박스] DB 백업을 확인해 주세요', problems.join('\n'));
+  if (!response.ok) console.error(`백업 알림 메일 실패 (${response.status})`);
+}
+
+/** 사장님께만 보내는 메일 */
+function mailOwner(env: Env, subject: string, text: string): Promise<Response> {
+  return fetch('https://api.resend.com/emails', {
     method: 'POST',
     headers: { Authorization: `Bearer ${env.RESEND_API_KEY}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      from: env.MAIL_FROM,
-      to: [env.OWNER_EMAIL],
-      subject: '[카피박스] DB 백업을 확인해 주세요',
-      text: problems.join('\n'),
-    }),
+    body: JSON.stringify({ from: env.MAIL_FROM, to: [env.OWNER_EMAIL], subject, text }),
   });
-  if (!response.ok) console.error(`백업 알림 메일 실패 (${response.status})`);
+}
+
+/** 한 달 주문이 이 건수를 넘으면 알림 — 앱(src/lib/order.ts)과 같은 값 */
+const MONTHLY_ORDER_ALERT = 30;
+const DAY_MS = 24 * 60 * 60 * 1000;
+const KST_MS = 9 * 60 * 60 * 1000;
+
+/**
+ * 매일 새벽 4시 — 한 달 주문이 30건을 넘으면 사장님께 메일 한 번 (택배사 계약을 알아볼 때).
+ * '어제'가 든 달을 세므로, 말일에 넘어도 다음 달 1일 새벽에 잡힙니다. 메일이 실패하면 적지 않아 다음 날 다시 보냅니다.
+ */
+async function alertBusyMonth(env: Env, now: number): Promise<void> {
+  if (!env.OWNER_EMAIL || !env.RESEND_API_KEY || !env.MAIL_FROM) return;
+  const service = env.SUPABASE_SERVICE_ROLE_KEY;
+  const yesterday = new Date(now - DAY_MS + KST_MS);
+  const [year, monthIndex] = [yesterday.getUTCFullYear(), yesterday.getUTCMonth()];
+  const month = yesterday.toISOString().slice(0, 7);
+  const monthStart = (index: number) => new Date(Date.UTC(year, index, 1) - KST_MS).toISOString();
+  try {
+    const sent = await db<unknown[]>(env, service, `monthly_order_alerts?select=month&month=eq.${month}&limit=1`);
+    if (sent.length > 0) return;
+    const orders = await db<unknown[]>(
+      env,
+      service,
+      `orders?select=id&payment_status=neq.unpaid&status=neq.canceled&created_at=gte.${monthStart(monthIndex)}&created_at=lt.${monthStart(monthIndex + 1)}&limit=1000`,
+    );
+    if (orders.length <= MONTHLY_ORDER_ALERT) return;
+    const response = await mailOwner(
+      env,
+      `[카피박스] ${monthIndex + 1}월 주문이 ${MONTHLY_ORDER_ALERT}건을 넘었어요`,
+      `${monthIndex + 1}월 주문이 ${orders.length}건이에요(취소 제외).\n대한통운 같은 택배사와 계약을 알아볼 때예요.\n이 메일은 한 달에 한 번만 보내요.`,
+    );
+    if (!response.ok) throw new Error(`메일 실패 (${response.status})`);
+    await db(env, service, 'monthly_order_alerts', { method: 'POST', body: JSON.stringify({ month, order_count: orders.length }) });
+  } catch (error) {
+    // 같이 도는 파기·백업 확인을 막지 않게 여기서 끝냅니다.
+    console.error('월 주문 알림 실패', error);
+  }
 }
 
 function escapeHtml(value: string): string {
@@ -748,6 +786,7 @@ export default {
         purgeDueFiles(env),
         purgeDueProofImages(env),
         alertLateBackup(env),
+        alertBusyMonth(env, event.scheduledTime),
         env.MIRROR_DB ? cleanMirror(env.MIRROR_DB, mirrorRpc(env)) : undefined,
       ]),
     );

@@ -57,3 +57,14 @@ export function formatOrderDate(iso: string): string {
 export function revenueOf(order: { status: string; totalPrice: number }): number {
   return order.status === 'canceled' ? 0 : order.totalPrice;
 }
+
+/** 한 달 주문이 이 건수를 넘으면 사장님께 알림 — 파일 Worker(worker/src/index.ts)와 같은 값 */
+export const MONTHLY_ORDER_ALERT = 30;
+
+const seoulMonth = (date: Date) => date.toLocaleDateString('sv-SE', { timeZone: 'Asia/Seoul' }).slice(0, 7);
+
+/** 이번 달(한국 시간) 주문 건수 — 취소 제외 */
+export function monthOrderCount(orders: { status: string; createdAt: string }[], now = new Date()): number {
+  const month = seoulMonth(now);
+  return orders.filter((order) => order.status !== 'canceled' && seoulMonth(new Date(order.createdAt)) === month).length;
+}

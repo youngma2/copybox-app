@@ -26,7 +26,7 @@ import {
 import { CARD_SHIPPING_FEE } from '../../config/delivery';
 import { Segmented, Stepper, type SegmentedOption } from '../shared/Fields';
 import type { CardOptions } from './quote';
-import { EXTRA_CONTACT_LABEL, EXTRA_CONTACT_MAX, type ExtraContact, type ExtraContactKind } from '../../config/ai-proof';
+import { AI_CREDIT_NOTICE, AI_PROOF, EXTRA_CONTACT_LABEL, EXTRA_CONTACT_MAX, type ExtraContact, type ExtraContactKind } from '../../config/ai-proof';
 
 /** 전화·휴대폰·팩스·이메일을 [+ 추가]로 여러 줄 (줄마다 [✕]) */
 function ExtraContactsEditor({ value, onChange }: { value: ExtraContact[]; onChange: (next: ExtraContact[]) => void }) {
@@ -418,7 +418,7 @@ export default function CardOptionsPanel({
             placeholder={'예) 앞면은 이름·연락처, 뒷면은 계좌와 영업시간을 넣고 싶어요.\n로고 파일은 카톡으로 보내 드릴게요.'}
             className="field resize-none text-[13px]"
           />
-          <p className="mt-1 text-[10px] text-ink-400">디자인 파일이 없어도 문구만 주시면 시안을 만들어 드립니다.</p>
+          <p className="mt-1 text-[10px] text-ink-400">디자인 파일이 없어도 문구만 적으면 AI가 시안을 만들어요.</p>
         </div>
 
         <div className="space-y-2 rounded-xl border border-sun/60 bg-sun/10 px-3 py-3 max-lg:hidden text-[11px] leading-relaxed text-ink-700">
@@ -427,7 +427,7 @@ export default function CardOptionsPanel({
             주문 접수 → <strong className="font-semibold">시안 확인 요청</strong> → 고객{' '}
             <strong className="font-semibold">[시안 확정(OK)]</strong> 후 인쇄·재단이 시작됩니다. 시안 확인 전에는 인쇄가 진행되지 않습니다.
           </p>
-          <p className="font-semibold text-amber-800">{CARD_PROOF.revisionNotice}</p>
+          <p className="font-semibold text-amber-800">※ {AI_CREDIT_NOTICE}</p>
         </div>
 
         <div className="grid gap-2 text-[11px] leading-relaxed text-ink-600 max-lg:hidden sm:grid-cols-2">
@@ -436,8 +436,8 @@ export default function CardOptionsPanel({
             배송비만 받습니다 (포장재비 없음)
           </p>
           <p className="rounded-lg bg-mint/5 px-3 py-2">
-            <strong className="font-semibold text-mint">시안 확인</strong> · {CARD_PROOF.leadLabel} · 수정 최대{' '}
-            {CARD_PROOF.maxRevisions}회
+            <strong className="font-semibold text-mint">시안 확인</strong> · {CARD_PROOF.leadLabel} · 시안 총{' '}
+            {AI_PROOF.credits}번
           </p>
         </div>
       </div>

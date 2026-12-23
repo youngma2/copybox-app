@@ -109,7 +109,7 @@ export interface Order {
   proofConfirmedAt: string | null;
   /** 고객이 확정한 시안 버전 (v1, v2 …) */
   proofConfirmedVersion: number | null;
-  /** AI 시안 — 고객이 쓴 시안 횟수 (총 AI_PROOF.credits 회). 사람 시안 주문은 0 */
+  /** AI 시안 — 고객이 쓴 시안 횟수 (총 AI_PROOF.credits 회). 예전 방식 주문은 0 */
   aiCreditsUsed: number;
   /** 3060이 확정 파일(시안용·인쇄소 접수용 PDF)을 3060 안에 다 만든 시각 — 파일은 카피박스에 없음 */
   pcReadyAt?: string | null;
@@ -192,7 +192,7 @@ export interface CardProofLog {
   proofFileType: string | null;
   /** 사장님 [보관] 체크 — 탈퇴해도 시안 파일을 지우지 않음 */
   retain: boolean;
-  /** AI 시안 — 같은 버전 안의 몇 번째 시안인지 (1~4). 사람 시안은 null */
+  /** AI 시안 — 같은 버전 안의 몇 번째 시안인지 (1~4). 예전 방식은 null */
   variant: number | null;
   /** 3060 시안 뒷면 그림 주소 (양면일 때). 운영은 R2 서명 주소(1시간) */
   backUrl?: string | null;
