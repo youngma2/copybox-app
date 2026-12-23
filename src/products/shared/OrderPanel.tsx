@@ -68,7 +68,6 @@ export default function OrderPanel({
   // 결제 단계도 주소에 남겨 뒤로가기로 주문 정보에 돌아옵니다. 주문 정보를 확인한 뒤에만 열립니다.
   const hash = useHash();
   const [checked, setChecked] = useState(false);
-  const step: Step = checked && hashParam('pay', hash) ? 'pay' : 'form';
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
 
@@ -112,6 +111,12 @@ export default function OrderPanel({
   const refundError = !refundAgree ? '주문 제작 취소·환불 기준에 동의해 주세요.' : null;
   const extraAgreeError = missingAgreement ? '아래 확인 사항에 동의해 주세요.' : null;
   const hasError = Boolean(nameError || phoneError || addressError || agreeError || refundError || extraAgreeError);
+  const step: Step = checked && !hasError && hashParam('pay', hash) ? 'pay' : 'form';
+
+  // 결제 단계를 벗어나면 확인을 무효로 해서, 앞으로가기로는 다시 열리지 않고 주문 정보를 다시 확인해야 합니다.
+  useEffect(() => {
+    if (checked && step === 'form') setChecked(false);
+  }, [checked, step]);
   const discountLines = view.lines.filter((line) => line.tone === 'discount');
 
   function goPay(event: FormEvent) {
@@ -119,8 +124,8 @@ export default function OrderPanel({
     setTouched(true);
     setSubmitError(null);
     if (hasError) return;
-    setChecked(true);
     navigate(withParam(hash, 'pay', '1'));
+    setChecked(true);
     window.setTimeout(() => {
       document.getElementById('payment-step')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
     }, 60);
@@ -128,8 +133,9 @@ export default function OrderPanel({
 
   async function confirmPayment() {
     if (submitting) return;
-    if (missingAgreement) {
-      setSubmitError('확인·동의 항목을 체크해야 주문할 수 있습니다.');
+    if (hasError) {
+      setTouched(true);
+      setSubmitError('빈칸과 필수 동의를 확인해야 주문할 수 있습니다.');
       backToForm();
       return;
     }

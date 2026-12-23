@@ -156,6 +156,28 @@ const { chromium } = require('playwright');
     '뒤로가기: 결제 → 주문 정보, 입력 유지',
     (await o.isVisible(T('order-name'))) && (await o.inputValue(T('order-name'))) === '홍길동',
   );
+  // 앞으로가기로 동의·빈칸 확인을 건너뛰고 결제할 수 없어야 합니다.
+  for (const id of ['order-agree', 'order-refund-agree']) {
+    await o.click(T(id));
+    await o.goForward();
+    await o.waitForTimeout(150);
+    ok(`앞으로가기: ${id} 풀면 결제 안 열림`, !(await o.isVisible(T('payment-step'))));
+    await o.click(T('submit-order'));
+    ok(`앞으로가기: ${id} 없이 다시 눌러도 막힘`, !(await o.isVisible(T('payment-step'))));
+    await o.click(T(id));
+    ok(`앞으로가기: ${id} 다시 눌러도 저절로 안 넘어감`, !(await o.isVisible(T('payment-step'))));
+    await o.goBack();
+    await o.waitForTimeout(150);
+  }
+  await o.fill(T('order-name'), '');
+  await o.goForward();
+  await o.waitForTimeout(150);
+  ok('앞으로가기: 빈칸이면 결제 안 열림', !(await o.isVisible(T('payment-step'))));
+  await o.fill(T('order-name'), '홍길동');
+  await o.click(T('submit-order'));
+  ok('앞으로가기: 다시 채우고 누르면 결제 열림', await o.isVisible(T('payment-step')));
+  await o.goBack();
+  await o.waitForTimeout(150);
   await o.goBack();
   await o.waitForTimeout(150);
   ok('뒤로가기: 올린 파일 유지', await o.isVisible(T('body-file-row')));
