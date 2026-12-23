@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { DbBackupCard, type useDbBackupStatus } from './DbBackupStatus';
+import { OrderMirrorCard, type useOrderMirrorStatus } from './OrderMirror';
 import { fileSize, isoDate, won } from '../../lib/format';
 import { describeOrderOptions, formatDateLabel } from '../../lib/describe';
 import { formatOrderDate } from '../../lib/order';
@@ -15,6 +16,7 @@ interface AdminBackupProps {
   reviews: Review[];
   proofLogs: CardProofLog[];
   dbBackup: ReturnType<typeof useDbBackupStatus>;
+  orderMirror: ReturnType<typeof useOrderMirrorStatus>;
   onNotice: (message: string) => void;
 }
 
@@ -74,7 +76,7 @@ function ordersCsv(orders: OrderWithCustomer[]): string {
 
 const wait = (ms: number) => new Promise((resolve) => window.setTimeout(resolve, ms));
 
-export default function AdminBackup({ orders, customers, history, reviews, proofLogs, dbBackup, onNotice }: AdminBackupProps) {
+export default function AdminBackup({ orders, customers, history, reviews, proofLogs, dbBackup, orderMirror, onNotice }: AdminBackupProps) {
   const today = new Date();
   const [from, setFrom] = useState(isoDate(new Date(today.getFullYear(), today.getMonth(), 1)));
   const [to, setTo] = useState(isoDate(today));
@@ -148,6 +150,7 @@ export default function AdminBackup({ orders, customers, history, reviews, proof
   return (
     <div className="space-y-4" data-testid="admin-backup">
       <DbBackupCard loaded={dbBackup} />
+      <OrderMirrorCard loaded={orderMirror} onNotice={onNotice} />
 
       <section className="card p-4">
         <h2 className="text-[15px] font-extrabold text-ink-900">주문 내역 백업</h2>

@@ -29,6 +29,8 @@ import {
   type CardProofLog,
   type BackupFile,
   type DbBackupRun,
+  type OrderMirrorCheck,
+  type OrderMirrorRestore,
   type CardProofUploadInput,
   type CopyboxStore,
   type Customer,
@@ -1257,6 +1259,22 @@ const supabaseStore: CopyboxStore = {
     };
     const [last, lastOk] = await Promise.all([latest(''), latest('&ok=is.true')]);
     return { last, lastOk };
+  },
+
+  async getOrderMirrorStatus() {
+    if (!filesEnabled) return null;
+    const status = await filesApi<{ enabled: boolean; lastSavedAt: string | null }>('/mirror/status', {});
+    if (!status.enabled) return { ...status, waitingSince: null };
+    const rows = await rest<{ queued_at: string }[]>('order_mirror_queue?select=queued_at&order=queued_at.asc&limit=1');
+    return { ...status, waitingSince: rows[0]?.queued_at ?? null };
+  },
+
+  async checkOrderMirror() {
+    return filesApi<OrderMirrorCheck>('/mirror/check', {});
+  },
+
+  async restoreOrderMirror() {
+    return filesApi<OrderMirrorRestore>('/mirror/restore', {});
   },
 };
 

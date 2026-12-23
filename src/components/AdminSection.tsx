@@ -7,6 +7,7 @@ import AdminCustomers from './admin/AdminCustomers';
 import AdminDashboard from './admin/AdminDashboard';
 import AdminBackup from './admin/AdminBackup';
 import { DbBackupAlert, useDbBackupStatus } from './admin/DbBackupStatus';
+import { OrderMirrorAlert, useOrderMirrorStatus } from './admin/OrderMirror';
 import { AdminReviews } from './Reviews';
 import { IconShield } from './Icons';
 
@@ -67,6 +68,7 @@ export default function AdminSection({
 }: AdminSectionProps) {
   const [tab, setTab] = useState<AdminTab>('orders');
   const dbBackup = useDbBackupStatus();
+  const orderMirror = useOrderMirrorStatus();
 
   return (
     <section className="container-page py-10 sm:py-14">
@@ -93,6 +95,7 @@ export default function AdminSection({
       </div>
 
       <DbBackupAlert loaded={dbBackup} />
+      <OrderMirrorAlert loaded={orderMirror} />
 
       <div className="mt-4 flex gap-1 overflow-x-auto border-b border-ink-100 pb-px" role="tablist" aria-label="관리자 메뉴">
         {TABS.map((item) => {
@@ -152,6 +155,7 @@ export default function AdminSection({
             reviews={reviews}
             proofLogs={proofLogs}
             dbBackup={dbBackup}
+            orderMirror={orderMirror}
             onNotice={onNotice}
           />
         )}
