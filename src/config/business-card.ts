@@ -32,7 +32,7 @@ export type CardSize = 'standard' | 'mini';
 /** 시안 확인 상태 — 주문 상태(5단계)와 별도로 관리합니다.
  *
  *   not_requested     시안 준비 중(접수 직후)
- *   design_requested  시안 제작처에 시안 제작을 요청함
+ *   design_requested  (예전 방식) 시안 요청서를 만들어 둠
  *   pending_review    시안을 받아 두고 사장님이 확인하는 중(고객에게는 아직 비공개)
  *   requested         사장님 [확인] 후 고객 시안 확인 링크가 열린 상태
  *   revision_requested 고객 수정 요청 접수
@@ -62,11 +62,11 @@ export interface CardInfo {
   phone: string;
   email: string;
   address: string;
-  /** 시안 방식 — 사람이 직접 만드는 시안(designer) / AI 자동 시안(ai). 없으면 designer (예전 주문) */
+  /** 시안 방식 — 새 주문은 ai. designer 또는 빈 값은 예전 주문(매장이 시안 파일을 올리던 방식) */
   proofSource?: CardProofSource;
   /** 첫 시안을 받는 방법 — 직접 만들기 / 자동 시안 */
   aiMode?: AiProofMode;
-  /** [직접 만들기] — 배경 색·무늬·배치를 고객이 직접 적은 내용 */
+  /** [직접 만들기](손님이 직접) — 배경 색·무늬·배치를 고객이 직접 적은 내용 */
   manualRequest?: string;
   /** [+ 추가]로 넣은 연락처 줄 (전화 2개 등) */
   extraContacts?: ExtraContact[];
@@ -282,7 +282,7 @@ export const CARD_PRINT_OPTIONS: CardPrintOption[] = [
 
 /** 시안 확인 · 출고 기준 */
 export const CARD_PROOF = {
-  /** 시안 수정 가능 횟수 */
+  /** 시안 수정 가능 횟수 — 예전 방식 주문만. 새 주문은 AI_PROOF.credits(총 3회) */
   maxRevisions: 2,
   /** 확정 후 출고까지 영업일 */
   leadBusinessDays: 3,
@@ -292,7 +292,7 @@ export const CARD_PROOF = {
   requiresProof: true,
   revisionNotice: '※ 시안 수정은 최대 2회까지 가능합니다 (2회 초과 수정 불가)',
   confirmWarning:
-    '수정 횟수가 정해져 있으니 오타·연락처·배치를 꼼꼼히 확인하신 뒤 확정 버튼을 눌러 주세요. 시안 확정 후에는 즉시 인쇄가 진행되어 수정·취소·환불이 불가합니다.',
+    '시안 받는 횟수가 정해져 있으니 오타·연락처·배치를 꼼꼼히 확인하신 뒤 확정 버튼을 눌러 주세요. 시안 확정 후에는 즉시 인쇄가 진행되어 수정·취소·환불이 불가합니다.',
   confirmNote: '시안 확정 전에는 인쇄가 시작되지 않습니다. 확정 시각과 확정 시안은 그대로 보관됩니다.',
   mailSubjectPrefix: '[카피박스] 명함 시안 확인 요청',
 } as const;

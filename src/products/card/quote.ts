@@ -75,7 +75,7 @@ export function calculateCardQuote(options: CardOptions, now: Date = new Date())
   const due = cardDueShipDate(now, CARD_PROOF.leadBusinessDays);
   const total = printCost + fees.total;
   const baseInfo: CardInfo = options.english ? options.info : { ...options.info, englishName: '' };
-  // 시안 방식 — AI(직접 만들기/자동 시안) 또는 디자이너. 직접 만들기 요청은 직접 만들기일 때만 보냅니다.
+  // 시안 방식 — 손님이 직접 만들기 / 자동 시안. 직접 만들기 요청은 직접 만들기일 때만 보냅니다.
   const proofSource = AI_PROOF.enabled ? baseInfo.proofSource ?? AI_PROOF.defaultSource : 'designer';
   const aiMode = baseInfo.aiMode ?? 'auto';
   const info: CardInfo = {
@@ -152,7 +152,7 @@ export function calculateCardQuote(options: CardOptions, now: Date = new Date())
         value:
           info.proofSource === 'ai'
             ? `${AI_PROOF_MODE_LABEL[info.aiMode ?? 'auto']} (주문당 시안 ${AI_PROOF.credits}회)`
-            : '디자이너 시안 (수정 2회)',
+            : '매장 등록 시안 (수정 2회)',
       },
       ...(info.manualRequest ? [{ label: '직접 만들기 요청', value: info.manualRequest }] : []),
     ],
@@ -170,14 +170,14 @@ export function calculateCardQuote(options: CardOptions, now: Date = new Date())
     pickupOptions: ['delivery'],
     lead: {
       headline: `${CARD_PROOF.leadShort} · 시안 확인 필수`,
-      body: `시안 확인 요청 → 시안 확정(OK) 후 인쇄·재단을 시작합니다. (수정 최대 ${CARD_PROOF.maxRevisions}회)`,
+      body: `시안 확인 요청 → 시안 확정(OK) 후 인쇄·재단을 시작합니다. (시안 총 ${AI_PROOF.credits}번)`,
     },
-    fileHint: `명함은 문구만 남겨 주셔도 시안을 만들어 드려요. 지금은 ${qty}매 기준입니다.`,
-    notesPlaceholder: '예: 로고 파일이 있는데 카톡으로 보내도 될까요? / 업종에 맞는 색을 추천해 주세요.',
+    fileHint: `명함은 문구만 적으면 AI가 시안을 만들어요. 지금은 ${qty}매 기준입니다.`,
+    notesPlaceholder: '예: 로고 파일이 있는데 카톡으로 보내도 될까요? / 뒷면은 비워 주세요.',
     emailHint: '명함 시안 확인 요청을 메일로도 보내 드립니다. 비워 두시면 주문 이력·연락처로 안내합니다.',
     steps: [
       '결제 완료 → 사장님 주문 목록에 표시',
-      '시안 확인 요청 → 미리보기 확인 (수정 최대 2회)',
+      `시안 확인 요청 → 마음에 드는 시안 고르기 (총 ${AI_PROOF.credits}번까지 받기)`,
       '[시안 확정(OK)] → 인쇄·재단 → 영업일 2~3일 내 출고',
     ],
     mobileBarTitle: `총 예상 금액 · 명함 ${qty}매`,

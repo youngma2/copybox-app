@@ -2,7 +2,7 @@
  * 명함 시안 문구 만들기
  *
  * · [시안 제작 요청] — 고객이 남긴 정보·옵션·분위기를 한 장의 요청서로 묶어 복사합니다.
- *   (앱이 메시지를 대신 보내지 않고, 사장님이 복사해 시안 제작처에 붙여 넣습니다.)
+ *   (앱이 메시지를 대신 보내지 않고, 사장님이 복사해 3060에서 시안을 만들 때 붙여 넣습니다. 예전 방식 주문만)
  * · [고객 안내 문구] · [고객 메일 쓰기] — 사장님이 시안을 확인한 뒤 고객에게 보내는 안내입니다.
  *   메일은 `mailto:` 링크로 작성 창만 열고 절대 자동 발송하지 않습니다.
  */
@@ -15,6 +15,8 @@ import {
   cardSizeOption,
   revisionCounterLabel,
 } from '../config/business-card';
+import { AI_CREDIT_NOTICE } from '../config/ai-proof';
+import { isAiOrder } from './ai-proof';
 import type { CardProofLog } from './storage/types';
 import type { Order, Customer } from './storage/types';
 import { formatOrderDate } from './order';
@@ -43,6 +45,11 @@ export function revisionLogs(logs: CardProofLog[]): CardProofLog[] {
   return logs.filter((log) => log.kind === 'revision');
 }
 
+/** 시안 횟수 안내 — 새 주문은 총 3번, 예전 방식 주문은 수정 2회 */
+function proofCountNotice(order: OrderLike): string {
+  return isAiOrder(order) ? AI_CREDIT_NOTICE : CARD_PROOF.revisionNotice.replace('※ ', '');
+}
+
 function spaceSpec(order: OrderLike) {
   const size = cardSizeOption(order.cardSize);
   return `${size.workWidthMm}×${size.workHeightMm}mm 작업 / ${size.widthMm}×${size.heightMm}mm 재단 / CMYK`;
@@ -59,7 +66,7 @@ export function buildCardProofGuideText(order: OrderLike, logs: CardProofLog[]):
     `▶ 확인 링크: ${proofCheckLink(order.orderNumber)}`,
     '',
     `· 시안 확인은 위 링크의 '내 주문 이력'에서 하실 수 있습니다.`,
-    `· ${CARD_PROOF.revisionNotice.replace('※ ', '')}`,
+    `· ${proofCountNotice(order)}`,
     `· ${CARD_PROOF.confirmWarning}`,
     '',
     `· 주문번호: ${order.orderNumber}`,
@@ -86,9 +93,8 @@ export function buildCardProofMail(order: OrderLike, logs: CardProofLog[]): { to
     '▶ 시안 확인 링크: ' + proofCheckLink(order.orderNumber),
     '',
     "링크에서 '내 주문 이력'을 열면 시안 미리보기와 [시안 확정(OK)] 버튼이 있습니다.",
-    '· 수정 횟수가 정해져 있으니 오타·연락처·배치를 꼼꼼히 확인하신 뒤 확정 버튼을 눌러 주세요.',
-    '· 시안 확정 후에는 즉시 인쇄가 진행되어 수정·취소·환불이 불가합니다.',
-    `· ${CARD_PROOF.revisionNotice.replace('※ ', '')}`,
+    `· ${CARD_PROOF.confirmWarning}`,
+    `· ${proofCountNotice(order)}`,
     '',
     `· 지류: ${cardSheetLabel(order.cardPaper)} · ${order.cardQty}매`,
     `· 인쇄: ${cardPrintOption(order.cardPrint).label}`,
@@ -108,7 +114,7 @@ export function mailtoHref(mail: { to: string; subject: string; body: string }):
 
 /**
  * [시안 제작 요청] — 고객 입력 정보 + 선택 옵션 + 수정 요청 원문 + 인쇄 규격을
- * 한 장의 요청서로 묶어 복사합니다. 사장님이 시안 제작처에 그대로 붙여 넣습니다.
+ * 한 장의 요청서로 묶어 복사합니다. 3060에서 시안을 만들 때 그대로 붙여 넣습니다.
  */
 export function buildCardProofRequestSpec(order: OrderLike, logs: CardProofLog[]): string {
   const info = order.cardInfo;
