@@ -5,7 +5,7 @@
  * 제본비 = 1부 제본비 × 부수
  * 표지(선택) = 표지 장당 단가 × 표지 쪽수 × 부수 — 흑백 표지는 A4 흑백 단가, 컬러 표지는 잉크 컬러 단가 (config/cover.ts)
  * 여유 제작 특가 = (인쇄비 + 표지 + 제본비)의 10% 할인 — 배송비(포장·배송비)는 할인 대상이 아닙니다.
- * 수령 = 방문 수령(배송비 0원 + 고른 박스값) / 택배(4,000원 + 포장 1,000원)
+ * 수령 = 우체국 택배(기본) / GS25 반값택배 — 무게별 실제 요금 + 포장비(안전봉투 800원 · 상자마다 1,000원) / 방문 수령 0원
  * 출고 = 일반 출고 영업일 1~2일 / 여유 제작 특가는 영업일 4일 이내
  */
 
@@ -20,6 +20,8 @@ import {
   SIDES_LABEL,
   a4MonoUnitPrice,
   bindingById,
+  bindingPlan,
+  sheetsPerCopy,
   clamp,
   type BindingId,
   type CoverColor,
@@ -30,8 +32,7 @@ import {
   ECO_DISCOUNT_RATE,
   deliverySpeedOption,
   dueShipDate,
-  pickupPackagingOption,
-  shippingFeesFor,
+  ORDER_PICKUP_METHODS,
   type DeliverySpeed,
   type PickupMethod,
   type PickupPackaging,
@@ -40,7 +41,7 @@ import { coverUnitPrice } from '../../config/cover';
 import { makeQuote, type Quote } from '../../lib/quote';
 import { formatDateLabel } from '../../lib/describe';
 import type { QuoteView } from '../types';
-import { bindingQuoteLine, bindingSummary, parcelShippingView } from '../shared/quote-parts';
+import { bindingQuoteLine, bindingSummary, parcelChoice, parcelShippingView } from '../shared/quote-parts';
 import { PRINT_NAME, PRINT_ORDER_TITLE } from './config';
 
 /** A4 흑백 출력 화면에서 고르는 값 (다른 상품 옵션은 여기에 없습니다) */
@@ -69,8 +70,8 @@ export const DEFAULT_PRINT_OPTIONS: PrintOptions = {
   pages: 1,
   copies: 1,
   binding: 'none',
-  pickup: 'store',
-  packaging: 'box',
+  pickup: 'delivery',
+  packaging: 'none',
   speed: 'normal',
   pagesManual: false,
   cover: 'none',
@@ -92,17 +93,19 @@ export function calculatePrintQuote(options: PrintOptions, now: Date = new Date(
   const coverPages = hasCover ? clamp(options.coverPages, 1, 20) : 0;
   const coverUnit = options.cover === 'none' ? 0 : coverUnitPrice('print', options.cover, options.sides);
   const coverCost = coverUnit * coverPages * copies;
-  const bindingCost = binding.price * copies;
+  const sheets = sheetsPerCopy(pages, coverPages, options.sides);
+  const plan = bindingPlan(binding, sheets);
+  const bindingCost = plan.unitPrice * copies;
   const isEco = options.speed === 'eco';
   // 여유 제작 특가 할인 기준 = 출력비 + 표지 + 제본비 (배송비·포장비 제외)
   const discountBase = printCost + coverCost + bindingCost;
   const discountRate = isEco ? ECO_DISCOUNT_RATE : 0;
   const discount = Math.round(discountBase * discountRate);
-  const fees = shippingFeesFor('print', options.pickup, options.packaging);
+  const parcel = parcelChoice('print', options.pickup, options.packaging, sheets, copies, binding.id === 'none' ? 0 : plan.volumes);
+  const fees = parcel.fees;
   const due = dueShipDate(now, options.speed);
   const total = printCost + coverCost + bindingCost - discount + fees.total;
   const speed = deliverySpeedOption(options.speed);
-  const packaging = pickupPackagingOption(options.packaging);
   const isStore = options.pickup === 'store';
   const dueLabel = formatDateLabel(isoDate(due));
 
@@ -119,22 +122,24 @@ export function calculatePrintQuote(options: PrintOptions, now: Date = new Date(
     coverCost,
     unitPrice,
     printCost,
+    bindingUnitPrice: plan.unitPrice,
+    bindingVolumes: plan.volumes,
     bindingCost,
     discountRate,
     discount,
     shippingFee: fees.shippingFee,
     packagingFee: fees.packagingFee,
     shippingCost: fees.total,
-    pickup: options.pickup,
+    pickup: parcel.pickup,
     pickupPackaging: options.packaging,
     deliverySpeed: options.speed,
     total,
-    sheetsPerCopy: options.sides === 'double' ? Math.ceil(pages / 2) : pages,
+    sheetsPerCopy: sheets,
     dueDate: isoDate(due),
     leadLabel: isEco ? '영업일 4일 이내 출고' : '영업일 1~2일 내 출고',
   });
 
-  const bindingLine = bindingSummary(binding);
+  const bindingLine = bindingSummary(binding, plan);
 
   const view: QuoteView = {
     product: 'print',
@@ -157,7 +162,7 @@ export function calculatePrintQuote(options: PrintOptions, now: Date = new Date(
             },
           ]
         : []),
-      bindingQuoteLine(binding, copies, '사이즈별 금액 추후 확정'),
+      bindingQuoteLine(binding, plan, copies),
       ...(isEco
         ? [
             {
@@ -176,15 +181,14 @@ export function calculatePrintQuote(options: PrintOptions, now: Date = new Date(
       { label: '인쇄', value: `${SIDES_LABEL[options.sides]} · ${pages}페이지 × ${copies}부` },
       ...(hasCover ? [{ label: '표지', value: `${COVER_COLOR_LABEL[options.cover]} · 별도 파일 ${coverPages}쪽` }] : []),
       { label: '제본', value: bindingLine },
-      ...(isStore ? [{ label: '포장재', value: packaging.label }] : []),
       {
         label: '출고',
         value: `${speed.emoji} ${speed.short} · 마감 ${dueLabel}${isEco ? ' · 영업일 4일 이내' : ''}`,
       },
     ],
     extras: [],
-    shipping: parcelShippingView(fees, isStore),
-    pickupOptions: ['store', 'delivery'],
+    shipping: parcelShippingView(fees, isStore, parcel),
+    pickupOptions: ORDER_PICKUP_METHODS,
     lead: {
       headline: `${speed.emoji} ${speed.short}`,
       body: isEco
@@ -192,11 +196,11 @@ export function calculatePrintQuote(options: PrintOptions, now: Date = new Date(
         : `출고 마감 ${dueLabel} · 영업일 1~2일 내 출고를 목표로 합니다.`,
     },
     fileHint: `파일을 올리면 페이지 수가 자동으로 채워져요. 지금은 ${pages}페이지 기준입니다.`,
-    notesPlaceholder: '예: 양면으로 뽑고 스프링으로 묶어 주세요 / 오늘 5시까지 찾으러 갈게요',
+    notesPlaceholder: '예: 양면으로 뽑고 크리스탈링으로 묶어 주세요 / 표지는 맨 앞에 넣어 주세요',
     emailHint: '접수·출고 안내를 메일로도 보내 드립니다. 비워 두시면 주문 이력·연락처로 안내합니다.',
     steps: isEco
       ? ['결제 완료 → 사장님 주문 목록에 표시', '결제 확인 후 여유 일정에 맞춰 출력·제본', '영업일 4일 이내 출고 → 보관 사진 확인']
-      : ['결제 완료 → 사장님 주문 목록에 표시', '결제 확인 후 출력·제본', '출고(택배 접수·수령 준비) → 보관 사진 확인'],
+      : ['결제 완료 → 사장님 주문 목록에 표시', '결제 확인 후 출력·제본', '출고(택배 접수 또는 방문 수령 준비) → 송장·수령 안내'],
     mobileBarTitle: `총 예상 금액 · A4 흑백 ${pages}페이지 × ${copies}부${isEco ? ' (여유특가)' : ''}`,
   };
 

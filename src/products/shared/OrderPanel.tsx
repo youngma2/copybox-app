@@ -3,7 +3,7 @@ import { PROVIDER_LABEL } from '../../lib/auth';
 import { won } from '../../lib/format';
 import { hashParam, withParam } from '../../lib/hash';
 import { navigate, useHash } from '../../lib/nav';
-import { PICKUP_LABEL, type PickupMethod } from '../../config/delivery';
+import { GS_HALF_NOTE, PICKUP_LABEL, PICKUP_SHORT, type PickupMethod } from '../../config/delivery';
 import {
   MINOR_PAYMENT_NOTICE,
   PAYMENT_METHOD_LABEL,
@@ -106,7 +106,12 @@ export default function OrderPanel({
 
   const nameError = name.trim() === '' ? '받으실 분 성함을 입력해 주세요.' : null;
   const phoneError = !isValidPhone(phone) ? '휴대폰 번호를 정확히 입력해 주세요.' : null;
-  const addressError = pickup === 'delivery' && address.trim() === '' ? '배송지 주소를 입력해 주세요.' : null;
+  const addressError =
+    address.trim() !== '' || pickup === 'store'
+      ? null
+      : pickup === 'gs_half'
+        ? '받으실 GS25 편의점을 입력해 주세요.'
+        : '배송지 주소를 입력해 주세요.';
   const agreeError = !agree ? '개인정보 수집·이용에 동의해 주세요.' : null;
   const refundError = !refundAgree ? '주문 제작 취소·환불 기준에 동의해 주세요.' : null;
   const extraAgreeError = missingAgreement ? '아래 확인 사항에 동의해 주세요.' : null;
@@ -278,17 +283,21 @@ export default function OrderPanel({
                   <legend className="mb-1.5 text-[13px] font-bold text-ink-800">
                     수령 방법 <span className="text-brand-600">*</span>
                   </legend>
-                  <div className={`grid gap-2 ${view.pickupOptions.length > 1 ? 'grid-cols-2' : 'grid-cols-1'}`}>
+                  <div className={`grid gap-2 ${view.pickupOptions.length > 2 ? 'grid-cols-1 sm:grid-cols-3' : view.pickupOptions.length > 1 ? 'grid-cols-1 min-[400px]:grid-cols-2' : 'grid-cols-1'}`}>
                     {view.pickupOptions.map((method) => {
                       const selected = pickup === method;
+                      const methodFee = view.shipping.methodFees?.[method];
+                      const unavailable = methodFee === null;
+                      const single = view.pickupOptions.length === 1;
                       return (
                         <button
                           key={method}
                           type="button"
                           aria-pressed={selected}
+                          disabled={unavailable}
                           data-testid={`pickup-${method}`}
                           onClick={() => onPickupChange(method)}
-                          className={`flex min-w-0 items-center gap-2.5 rounded-xl border px-3 py-3 text-left transition ${
+                          className={`flex min-w-0 items-center gap-2.5 rounded-xl border px-3 py-3 text-left transition disabled:cursor-not-allowed disabled:opacity-50 ${
                             selected
                               ? 'border-brand-600 bg-brand-50 ring-1 ring-brand-600'
                               : 'border-ink-100 bg-white hover:border-ink-200 hover:bg-ink-50/60'
@@ -303,10 +312,18 @@ export default function OrderPanel({
                           </span>
                           <span className="min-w-0">
                             <span className={`block truncate text-[13px] font-bold ${selected ? 'text-brand-700' : 'text-ink-900'}`}>
-                              {method === 'store' ? '매장 방문 (배송비 0원)' : '택배 · 퀵'}
+                              {method === 'store'
+                                ? `${PICKUP_SHORT.store} ${won(0)}`
+                                : single
+                                  ? '택배 · 퀵'
+                                  : `${PICKUP_SHORT[method]}${typeof methodFee === 'number' ? ` ${won(methodFee)}` : ''}`}
                             </span>
                             <span className="block truncate text-[10px] text-ink-400">
-                              {method === 'store' ? '박스 선택 시 포장재비 +1,000원' : view.shipping.chip}
+                              {method === 'store'
+                                ? view.shipping.methodNotes?.store ?? '택배비·포장비 없음'
+                                : single
+                                  ? view.shipping.chip
+                                  : view.shipping.methodNotes?.[method] ?? view.shipping.chip}
                             </span>
                           </span>
                         </button>
@@ -315,23 +332,32 @@ export default function OrderPanel({
                   </div>
                   {/* 명함처럼 직배송만 있는 상품은 방문 수령 없이 배송지만 받습니다. */}
                   {pickup === 'store' && pickupExtra}
-                  {pickup === 'delivery' && (
+                  {pickup !== 'store' && (
                     <div className="mt-3">
                       <label htmlFor="order-address" className="mb-1.5 block text-[12px] font-semibold text-ink-800">
-                        배송지 주소 <span className="text-brand-600">*</span>
+                        {pickup === 'gs_half' ? '받으실 GS25 편의점' : '배송지 주소'} <span className="text-brand-600">*</span>
                       </label>
                       <input
                         id="order-address"
                         data-testid="order-address"
                         type="text"
-                        autoComplete="street-address"
+                        autoComplete={pickup === 'gs_half' ? 'off' : 'street-address'}
                         value={address}
                         onChange={(event) => setAddress(event.target.value)}
-                        placeholder="받으실 주소를 입력해 주세요"
+                        placeholder={
+                          pickup === 'gs_half'
+                            ? '예: GS25 일산중산점 (GS25 앱·지도에서 점포 이름을 확인해 주세요)'
+                            : '받으실 주소를 입력해 주세요'
+                        }
                         aria-invalid={Boolean(touched && addressError)}
                         className="field"
                       />
                       {touched && addressError && <p className="mt-1 text-[11px] font-medium text-rose-600">{addressError}</p>}
+                      {pickup === 'gs_half' && (
+                        <p className="mt-1.5 rounded-lg bg-amber-50 px-2.5 py-2 text-[11px] font-medium leading-relaxed text-amber-700" data-testid="gs-half-note">
+                          {GS_HALF_NOTE}
+                        </p>
+                      )}
                       <p className="mt-1.5 text-[11px] leading-relaxed text-ink-400">{view.shipping.deliveryNote}</p>
                     </div>
                   )}
@@ -483,7 +509,7 @@ export default function OrderPanel({
                       <dt className="text-ink-400">수령</dt>
                       <dd className="text-right font-semibold text-ink-800">
                         {PICKUP_LABEL[pickup]}
-                        {pickup === 'delivery'
+                        {pickup !== 'store'
                           ? ` (+${won(view.shipping.total)})`
                           : view.shipping.packagingFee > 0
                             ? ` (+${won(view.shipping.packagingFee)})`

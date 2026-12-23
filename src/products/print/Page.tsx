@@ -1,7 +1,20 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { won } from '../../lib/format';
-import { A4_MONO_PRICE } from '../../config/pricing';
-import type { PickupMethod } from '../../config/delivery';
+import { A4_MONO_PRICE, bindingPlan, sheetsPerCopy } from '../../config/pricing';
+import { STORE_PICKUP_NOTE, estimateParcel, shippingFeesFor, type PickupMethod } from '../../config/delivery';
+
+/** 첫 화면 예시 견적 — 24페이지 양면 × 2부 · 크리스탈링 */
+const HERO_PAGES = 24;
+const HERO_COPIES = 2;
+const HERO_PRINT = A4_MONO_PRICE.double * HERO_PAGES * HERO_COPIES;
+const HERO_BINDING = bindingPlan('coil', sheetsPerCopy(HERO_PAGES, 0, 'double'));
+const HERO_SHIP = shippingFeesFor(
+  'print',
+  'delivery',
+  'none',
+  estimateParcel(sheetsPerCopy(HERO_PAGES, 0, 'double'), HERO_COPIES, HERO_BINDING.volumes),
+).total;
+const HERO_TOTAL = HERO_PRINT + HERO_BINDING.unitPrice * HERO_COPIES + HERO_SHIP;
 import FileListUploader, { summarizeFiles, sumPages, type ListedFile } from '../../components/FileListUploader';
 import CoverField from '../shared/CoverField';
 import { IconShield } from '../../components/Icons';
@@ -10,7 +23,6 @@ import SummaryPanel from '../shared/SummaryPanel';
 import OrderPanel from '../shared/OrderPanel';
 import ReorderHint from '../shared/ReorderHint';
 import { OrderStepBar, OrderStepHeader, useOrderSteps, type OrderStep } from '../shared/OrderSteps';
-import PickupPackagingField from '../shared/PickupPackagingField';
 import type { ProductPageProps } from '../types';
 import type { OrderFormValues } from '../../lib/order';
 import { PRINT_HERO, PRINT_META, PRINT_QUOTE_INTRO } from './config';
@@ -38,25 +50,29 @@ function PrintVisual() {
             <span className="text-ink-600">{won(A4_MONO_PRICE.double)}/페이지</span>
           </div>
           <div className="mt-1.5 flex items-center justify-between text-[13px] text-ink-600">
-            <span>24페이지 × 2부</span>
-            <span className="num font-semibold text-ink-800">1,920원</span>
+            <span>
+              {HERO_PAGES}페이지 × {HERO_COPIES}부
+            </span>
+            <span className="num font-semibold text-ink-800">{won(HERO_PRINT)}</span>
           </div>
         </div>
 
         <dl className="mt-3 space-y-2 text-[13px]">
           <div className="flex justify-between">
-            <dt className="text-ink-600">스프링 제본 (1,500원~) × 2부</dt>
-            <dd className="num font-semibold text-ink-800">3,000원</dd>
+            <dt className="text-ink-600">
+              크리스탈링 제본 {won(HERO_BINDING.pricePerVolume)} × {HERO_COPIES}부
+            </dt>
+            <dd className="num font-semibold text-ink-800">{won(HERO_BINDING.unitPrice * HERO_COPIES)}</dd>
           </div>
           <div className="flex justify-between">
-            <dt className="text-ink-600">방문 수령 · 박스</dt>
-            <dd className="num font-semibold text-ink-800">1,000원</dd>
+            <dt className="text-ink-600">우체국 택배 + 포장비</dt>
+            <dd className="num font-semibold text-ink-800">{won(HERO_SHIP)}</dd>
           </div>
         </dl>
 
         <div className="mt-4 flex items-end justify-between border-t border-dashed border-ink-200 pt-3">
           <span className="text-xs font-semibold text-ink-400">총 예상 금액</span>
-          <span className="num text-xl font-extrabold tracking-tight text-ink-900">5,920원</span>
+          <span className="num text-xl font-extrabold tracking-tight text-ink-900">{won(HERO_TOTAL)}</span>
         </div>
 
         <div className="mt-4 flex items-center gap-2 rounded-lg bg-ink-50 px-2.5 py-2 text-[10px] font-medium text-ink-400">
@@ -137,7 +153,7 @@ export default function PrintProductPage({
       copies: order.copies,
       binding: order.binding,
       pickup: order.pickup,
-      packaging: order.packagingFee > 0 ? 'box' : 'none',
+      packaging: 'none',
       speed: order.deliverySpeed,
       pagesManual: true,
       cover: order.coverColor,
@@ -156,11 +172,12 @@ export default function PrintProductPage({
 
   const changePickup = useCallback((pickup: PickupMethod) => patch({ pickup }), [patch]);
 
-  const packagingField = (
-    <PickupPackagingField scope="summary" hint={false} value={options.packaging} onChange={(packaging) => patch({ packaging })} />
-  );
+  // 방문 수령: 택배비·포장비 0원, 찾으러 오실 시간은 카톡으로 맞춥니다 (포장재 고르기 없음).
+  const packagingField = <p className="pt-0.5 text-[10px] font-semibold leading-relaxed text-brand-700">{STORE_PICKUP_NOTE}</p>;
   const packagingFieldOrder = (
-    <PickupPackagingField scope="order" value={options.packaging} onChange={(packaging) => patch({ packaging })} />
+    <p className="mt-3 rounded-lg bg-brand-50/70 px-3 py-2.5 text-[11px] font-medium leading-relaxed text-brand-700" data-testid="store-pickup-note">
+      {STORE_PICKUP_NOTE}
+    </p>
   );
 
   async function handleSubmit(values: OrderFormValues) {
@@ -248,7 +265,7 @@ export default function PrintProductPage({
           <div className={`min-w-0 ${steps.only(3)}`}>
             <SummaryPanel
               view={view}
-              pickup={options.pickup}
+              pickup={record.pickup}
               file={file}
               onOrder={() => scrollTo('order')}
               onChangePickup={changePickup}
@@ -261,7 +278,7 @@ export default function PrintProductPage({
       <div className={steps.only(4)}>
         <OrderPanel
           view={view}
-          pickup={options.pickup}
+          pickup={record.pickup}
           pickupExtra={packagingFieldOrder}
           file={file}
           customer={customer}

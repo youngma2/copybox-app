@@ -54,6 +54,14 @@ export interface ShippingView {
   summaryNote: string;
   /** 방문 수령 안내 */
   storeNote: string;
+  /** 어림 무게 (g, 포장 포함) — 무게별 택배비 기준 */
+  weightGrams?: number;
+  /** 상자 수 (택배) */
+  boxes?: number;
+  /** 수령 방법별 택배비 (고를 수 없으면 null) — 버튼에 금액 표시 */
+  methodFees?: Partial<Record<PickupMethod, number | null>>;
+  /** 수령 방법별 안내 (예: 반값택배 약 4일) */
+  methodNotes?: Partial<Record<PickupMethod, string>>;
 }
 
 /** 주문 전 반드시 체크해야 하는 동의 (상품이 다르면 다른 동의를 붙입니다) */

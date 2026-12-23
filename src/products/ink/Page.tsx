@@ -1,7 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { PickupMethod } from '../../config/delivery';
+import { STORE_PICKUP_NOTE, type PickupMethod } from '../../config/delivery';
 import { won } from '../../lib/format';
 import { INK_PAGE_PRICE } from '../../config/inkjet';
+import { bindingPlan, sheetsPerCopy } from '../../config/pricing';
+
+/** 첫 화면 예시 견적 — 컬러 4쪽 + 흑백 6쪽 단면 · 크리스탈링 1부 */
+const HERO_PRINT = INK_PAGE_PRICE.color.single * 4 + INK_PAGE_PRICE.mono.single * 6;
+const HERO_BINDING = bindingPlan('coil', sheetsPerCopy(10, 0, 'single')).unitPrice;
 import { scanPdfColors } from '../../lib/pdf';
 import FileListUploader, { summarizeFiles, sumPages, type ListedFile } from '../../components/FileListUploader';
 import CoverField from '../shared/CoverField';
@@ -11,7 +16,6 @@ import SummaryPanel from '../shared/SummaryPanel';
 import OrderPanel from '../shared/OrderPanel';
 import ReorderHint from '../shared/ReorderHint';
 import { OrderStepBar, OrderStepHeader, useOrderSteps, type OrderStep } from '../shared/OrderSteps';
-import PickupPackagingField from '../shared/PickupPackagingField';
 import type { ProductPageProps } from '../types';
 import type { OrderFormValues } from '../../lib/order';
 import { INK_HERO, INK_META, INK_QUOTE_INTRO } from './config';
@@ -47,20 +51,20 @@ function InkVisual() {
           <div className="mt-1.5 flex items-center justify-between text-[13px] text-ink-600">
             <span>컬러 4쪽 · 흑백 6쪽</span>
             <span className="num font-semibold text-ink-800">
-              {won(INK_PAGE_PRICE.color.single * 4 + INK_PAGE_PRICE.mono.single * 6)}
+              {won(HERO_PRINT)}
             </span>
           </div>
         </div>
 
         <div className="mt-3 flex justify-between text-[13px]">
-          <span className="text-ink-600">스프링 제본 (1,500원~)</span>
-          <span className="num font-semibold text-ink-800">1,500원</span>
+          <span className="text-ink-600">크리스탈링 제본 (~60장)</span>
+          <span className="num font-semibold text-ink-800">{won(HERO_BINDING)}</span>
         </div>
 
         <div className="mt-4 flex items-end justify-between border-t border-dashed border-ink-200 pt-3">
           <span className="text-xs font-semibold text-ink-400">총 예상 금액</span>
           <span className="num text-xl font-extrabold tracking-tight text-ink-900">
-            {won(INK_PAGE_PRICE.color.single * 4 + INK_PAGE_PRICE.mono.single * 6 + 1500)}
+            {won(HERO_PRINT + HERO_BINDING)}
           </span>
         </div>
 
@@ -213,7 +217,7 @@ export default function InkProductPage({
       copies: order.copies,
       binding: order.binding,
       pickup: order.pickup,
-      packaging: order.packagingFee > 0 ? 'box' : 'none',
+      packaging: 'none',
       pagesManual: true,
       cover: order.coverColor,
       coverPages: Math.max(1, order.coverPages),
@@ -231,11 +235,12 @@ export default function InkProductPage({
 
   const changePickup = useCallback((pickup: PickupMethod) => patch({ pickup }), [patch]);
 
-  const packagingField = (
-    <PickupPackagingField scope="summary" hint={false} value={options.packaging} onChange={(packaging) => patch({ packaging })} />
-  );
+  // 방문 수령: 택배비·포장비 0원, 찾으러 오실 시간은 카톡으로 맞춥니다 (포장재 고르기 없음).
+  const packagingField = <p className="pt-0.5 text-[10px] font-semibold leading-relaxed text-brand-700">{STORE_PICKUP_NOTE}</p>;
   const packagingFieldOrder = (
-    <PickupPackagingField scope="order" value={options.packaging} onChange={(packaging) => patch({ packaging })} />
+    <p className="mt-3 rounded-lg bg-brand-50/70 px-3 py-2.5 text-[11px] font-medium leading-relaxed text-brand-700" data-testid="store-pickup-note">
+      {STORE_PICKUP_NOTE}
+    </p>
   );
 
   async function handleSubmit(values: OrderFormValues) {
@@ -330,7 +335,7 @@ export default function InkProductPage({
           <div className={`min-w-0 ${steps.only(3)}`}>
             <SummaryPanel
               view={view}
-              pickup={options.pickup}
+              pickup={record.pickup}
               file={file}
               onOrder={() => scrollTo('order')}
               onChangePickup={changePickup}
@@ -343,7 +348,7 @@ export default function InkProductPage({
       <div className={steps.only(4)}>
         <OrderPanel
           view={view}
-          pickup={options.pickup}
+          pickup={record.pickup}
           pickupExtra={packagingFieldOrder}
           file={file}
           customer={customer}

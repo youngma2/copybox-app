@@ -1,13 +1,6 @@
 import { won } from '../../lib/format';
-import { A4_MONO_PRICE, BINDING_NOTE, BINDING_OPTIONS } from '../../config/pricing';
-import {
-  PACKAGING_FEE,
-  PICKUP_PACKAGING_FEE,
-  SHIPPING_DETAIL,
-  SHIPPING_EXTRA_NOTE,
-  SHIPPING_NOTE,
-  SHIPPING_TOTAL,
-} from '../../config/delivery';
+import ShippingTable from '../shared/ShippingTable';
+import { A4_MONO_PRICE, BINDING_NOTE, BINDING_OPTIONS, bindingTierText } from '../../config/pricing';
 
 /** A4 흑백 출력 단가표 + 제본 + 택배비 — A4 화면 전용 (흑백 단가만) */
 export default function PrintPriceSection() {
@@ -67,13 +60,15 @@ export default function PrintPriceSection() {
 
         <div className="card p-4 sm:p-6">
           <h3 className="text-[15px] font-bold tracking-tight text-ink-900">제본</h3>
-          <p className="mt-1 text-[11px] text-ink-400">부수 1부 기준 추가 금액</p>
+          <p className="mt-1 text-[11px] text-ink-400">1권 기준 · PP 커버 앞뒤 포함</p>
           <ul className="mt-3 divide-y divide-ink-100">
             {BINDING_OPTIONS.map((option) => (
               <li key={option.id} className="flex items-center justify-between gap-3 py-2.5">
                 <span className="min-w-0">
                   <span className="block text-[13px] font-semibold text-ink-800">{option.label}</span>
-                  <span className="block text-[10px] text-ink-400">{option.note}</span>
+                  <span className="block text-[10px] text-ink-400">
+                    {option.tiers.length > 0 ? bindingTierText(option) : option.note}
+                  </span>
                 </span>
                 <span className="num shrink-0 text-[13px] font-bold text-ink-900">
                   {option.price === 0 ? '0원' : `${won(option.price)}~`}
@@ -86,62 +81,20 @@ export default function PrintPriceSection() {
       </div>
 
       <div className="mt-4 grid gap-4 lg:grid-cols-2">
-        <div className="card min-w-0 p-4 sm:p-5" data-testid="shipping-table">
-          <div className="flex items-center justify-between gap-2">
-            <h3 className="text-[14px] font-bold text-ink-900">택배비 · 포장비</h3>
-            <span className="rounded-full bg-ink-50 px-2 py-0.5 text-[10px] font-bold text-ink-500">방문 수령 배송비 0원</span>
-          </div>
-          <ul className="mt-3 space-y-2 text-[12px]">
-            {SHIPPING_DETAIL.map((row) => (
-              <li key={row.label} className="flex items-center justify-between gap-2">
-                <span className="min-w-0 text-ink-600">
-                  {row.label}
-                  <span className="block text-[10px] text-ink-400">{row.note}</span>
-                </span>
-                <span className="num shrink-0 font-semibold text-ink-900">{won(row.value)}</span>
-              </li>
-            ))}
-            <li className="flex items-center justify-between gap-2 border-t border-dashed border-ink-200 pt-2">
-              <span className="font-bold text-ink-800">합계</span>
-              <span data-testid="shipping-total" className="num text-[15px] font-extrabold text-ink-900">
-                {won(SHIPPING_TOTAL)}
-              </span>
-            </li>
-          </ul>
-          <p className="mt-2.5 break-words text-[10px] leading-relaxed text-ink-400">{SHIPPING_EXTRA_NOTE} 퀵은 착불입니다.</p>
-          <p className="mt-1 break-words text-[10px] leading-relaxed text-ink-400">{SHIPPING_NOTE}</p>
-        </div>
+        <ShippingTable />
 
-        <div className="card min-w-0 border-brand-200 bg-brand-50/40 p-4 sm:p-5" data-testid="pickup-price-table">
+        <div className="card min-w-0 border-brand-200 bg-brand-50/40 p-4 sm:p-5" data-testid="binding-split-table">
           <div className="flex items-center justify-between gap-2">
-            <h3 className="text-[14px] font-bold text-brand-700">방문 수령 포장재</h3>
-            <span className="rounded-full bg-white px-2 py-0.5 text-[10px] font-bold text-brand-700">
-              박스 {won(PICKUP_PACKAGING_FEE)}
-            </span>
+            <h3 className="text-[14px] font-bold text-brand-700">두꺼운 책은 나눠서 제본</h3>
+            <span className="rounded-full bg-white px-2 py-0.5 text-[10px] font-bold text-brand-700">분권</span>
           </div>
-          <ul className="mt-3 space-y-2 text-[12px]">
-            <li className="flex items-center justify-between gap-2">
-              <span className="min-w-0 text-ink-600">
-                배송비
-                <span className="block text-[10px] text-ink-400">매장에서 직접 받으시면 0원</span>
-              </span>
-              <span className="num shrink-0 font-semibold text-ink-900">{won(0)}</span>
-            </li>
-            <li className="flex items-center justify-between gap-2">
-              <span className="min-w-0 text-ink-600">
-                포장재 (박스 있음)
-                <span className="block text-[10px] text-ink-400">박스 없이 받으시면 0원</span>
-              </span>
-              <span className="num shrink-0 font-semibold text-ink-900">{won(PICKUP_PACKAGING_FEE)}</span>
-            </li>
-            <li className="flex items-center justify-between gap-2 border-t border-dashed border-ink-200 pt-2">
-              <span className="font-bold text-ink-800">박스까지 챙길 때</span>
-              <span className="num text-[15px] font-extrabold text-ink-900">{won(PICKUP_PACKAGING_FEE)}</span>
-            </li>
+          <ul className="mt-3 space-y-2 text-[12px] text-ink-600">
+            <li>· 1권 최대: 크리스탈링 252장 · 와이어링 225장 (양면은 2쪽 = 1장)</li>
+            <li>· 넘으면 권수 = 올림(장수 ÷ 최대 장수)으로 나누고, 권마다 고르게 나눕니다.</li>
+            <li>· 제본비와 PP 커버는 권마다 받습니다.</li>
           </ul>
           <p className="mt-2.5 break-words text-[10px] leading-relaxed text-ink-500">
-            방문 수령 시 포장재 여부를 드롭박스로 고르실 수 있습니다. 박스를 고르면 {won(PICKUP_PACKAGING_FEE)}이 더해지고,
-            박스 없이 받으시면 추가 금액이 없습니다. (택배는 기본 택배비 {won(4000)} + 포장재비 {won(PACKAGING_FEE)})
+            예: 양면 600쪽(300장)을 크리스탈링으로 묶으면 150장씩 2권 → {won(4000)} × 2권 = {won(8000)}
           </p>
         </div>
       </div>
