@@ -13,24 +13,22 @@
  * 값을 바꿀 때는 이 파일만 고치면 됩니다.
  */
 
-/** 명함 시안을 누가 만드는지 — 기존(시안 제작처) / AI(매장 PC) */
+/** 명함 시안 방식 — 새 주문은 모두 'ai'. 우리 쪽에 디자이너는 없음(영민님 확인 12-23).
+ *  'designer'는 예전 주문 기록을 읽을 때만 쓰는 값입니다(매장이 시안 파일을 올리던 방식). */
 export type CardProofSource = 'designer' | 'ai';
 
 export const AI_PROOF = {
-  /** [AI 시안 받기] 선택지를 보일지 (끄면 기존 방식만) */
+  /** [자동 시안]·[직접 만들기]를 보일지 (끄면 매장이 시안 파일을 올리는 예전 방식) */
   enabled: true,
-  /** 예전 '시안 제작처(디자이너)' 방식을 고객 선택지에 보일지.
-   *  영민님 결정(12-10): 고객은 [직접 만들기]와 [자동 시안] 둘 중 하나를 고름 → 디자이너 방식은 숨김(코드는 남겨 둠). */
-  offerDesigner: false,
   /** 기본 선택 */
   defaultSource: 'ai' as CardProofSource,
   /** 주문 하나당 시안 횟수(크레딧) — 직접이든 자동이든 한 번 받을 때마다 1회 (영민님 결정 12-10: 3회).
    *  AI 시안 주문은 기존 '수정 2회' 대신 이 횟수를 씁니다. 사장님 [다시 만들기]는 차감하지 않습니다. */
   credits: 3,
-  /** AI 시안 추가 금액 (원) — 명함 금액에 시안 제작이 포함돼 있어 사람 시안과 같게 0원.
+  /** AI 시안 추가 금액 (원) — 명함 금액에 시안이 포함돼 있어 0원.
    *  바꾸면 DB 금액 검증(copybox_validate_new_order)도 같이 고쳐야 합니다. */
   extraPrice: 0,
-  /** 고객 안내 — 시안 준비 시간은 따로 약속하지 않음 (사람 시안과 같게 '준비되면 알려 드림') */
+  /** 고객 안내 — 시안 준비 시간은 따로 약속하지 않음 */
   readyLabel: '준비되면 알려 드려요',
   /** PC가 한 번에 만드는 시안 장수 */
   previewCount: 4,
@@ -46,15 +44,12 @@ export const AI_PROOF = {
   attachMaxBytes: 30 * 1024 * 1024,
 } as const;
 
-export const CARD_PROOF_SOURCE_LABEL: Record<CardProofSource, string> = {
-  designer: '디자이너 시안',
-  ai: '매장 시안 만들기',
-};
-
 /** 고객 안내 — 시안 횟수 */
 export const AI_CREDIT_NOTICE = `시안은 주문 하나에 총 ${AI_PROOF.credits}번 받을 수 있어요. [직접 만들기]든 [자동 시안]이든 한 번 받을 때마다 1번씩 씁니다.`;
 
-/** 시안 한 번 받을 때 고르는 방법 — 직접 만들기(manual) / 자동 시안(auto) */
+/** 시안 한 번 받을 때 고르는 방법 — 직접 만들기(manual) / 자동 시안(auto)
+ *  직접 만들기 = 우리가 아니라 '손님이' 직접 만듦. 편집 화면이 생기기 전까지는 손님이 글로 정하고 AI가 그립니다.
+ *  편집 화면(글자 끌어 옮기기)을 연결하면 아래 manual 안내 문구도 함께 바꿉니다. */
 export type AiProofMode = 'manual' | 'auto';
 
 export const AI_PROOF_MODE_LABEL: Record<AiProofMode, string> = {
@@ -63,7 +58,7 @@ export const AI_PROOF_MODE_LABEL: Record<AiProofMode, string> = {
 };
 
 export const AI_PROOF_MODE_HINT: Record<AiProofMode, string> = {
-  manual: '배경 색·무늬·배치를 내가 정해서 적어요. 받은 시안에서 글자 위치도 직접 옮길 수 있어요.',
+  manual: '배경 색·무늬·글자 자리를 내가 글로 정하면 AI가 그에 맞춰 그려요. 화면에서 글자를 끌어 옮기는 기능은 아직 없어요.',
   auto: '분위기만 고르면 AI가 배경과 배치를 알아서 여러 장 만들어요.',
 };
 

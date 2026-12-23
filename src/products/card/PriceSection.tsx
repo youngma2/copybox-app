@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { won } from '../../lib/format';
+import { AI_CREDIT_NOTICE, AI_PROOF } from '../../config/ai-proof';
 import {
   CARD_MAX_UNITS,
   CARD_NOTICE,
@@ -70,7 +71,7 @@ function CardProofCard() {
       <ul className="mt-3 space-y-2 text-[11px] leading-relaxed text-ink-700">
         <li className="flex gap-1.5">
           <span aria-hidden="true">①</span>
-          <span>접수 후 사장님이 시안을 만들어 <strong className="font-semibold">시안 확인 요청</strong>을 보냅니다.</span>
+          <span>접수 후 AI가 시안을 만들고, 매장에서 확인한 뒤 <strong className="font-semibold">시안 확인 요청</strong>을 보냅니다.</span>
         </li>
         <li className="flex gap-1.5">
           <span aria-hidden="true">②</span>
@@ -86,7 +87,7 @@ function CardProofCard() {
         </li>
       </ul>
       <p className="mt-2.5 rounded-lg bg-white px-3 py-2 text-[10px] font-semibold leading-relaxed text-amber-800">
-        {CARD_PROOF.revisionNotice}
+        ※ {AI_CREDIT_NOTICE}
       </p>
       <p className="mt-1.5 text-[10px] leading-relaxed text-ink-500">{CARD_PROOF.confirmWarning}</p>
     </div>
@@ -217,7 +218,7 @@ export default function CardPriceSection() {
           <ul className="mt-3 space-y-1.5 text-[11px] leading-relaxed text-ink-600">
             <li>· 규격은 90×50mm(표준) · 86×52mm(카드형) 두 가지만 운영합니다.</li>
             <li>· 규격에 따른 추가 금액은 없습니다(임시 단가).</li>
-            <li>· 시안 수정은 최대 {CARD_PROOF.maxRevisions}회까지 가능합니다.</li>
+            <li>· 시안은 주문 하나에 총 {AI_PROOF.credits}번까지 받을 수 있습니다.</li>
             <li>· 시안 확정 후 재단 여유 사방 {cardSizeOption('standard').bleedMm}mm를 더한 작업 파일로 인쇄합니다.</li>
           </ul>
         </div>

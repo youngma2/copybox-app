@@ -187,10 +187,10 @@ export default function CardProductPage({
                 명함은 시안 확정 후 영업일 2~3일 출고입니다 (시안 확인 필수)
               </p>
               <p className="mt-0.5 break-words text-[11px] leading-relaxed text-ink-600 max-lg:hidden">
-                사장님이 시안을 확인해 링크를 보내면 → 고객 [시안 확정(OK)] → 인쇄·재단. 시안 확인 전에는 인쇄가 시작되지 않습니다.
+                AI가 만든 시안을 매장에서 확인해 링크를 보내면 → 고객 [시안 확정(OK)] → 인쇄·재단. 시안 확인 전에는 인쇄가 시작되지 않습니다.
               </p>
               <p className="mt-1 break-words text-[11px] font-semibold text-amber-800">
-                {proofSource === 'ai' ? `※ ${AI_CREDIT_NOTICE}` : '※ 시안 수정은 최대 2회까지 가능합니다 (2회 초과 수정 불가)'}
+                {proofSource === 'ai' ? `※ ${AI_CREDIT_NOTICE}` : CARD_PROOF.revisionNotice}
               </p>
             </div>
           </div>
@@ -300,7 +300,7 @@ function LastProofChoice({
           </strong>
           <span className="mt-0.5 block text-[11px] text-ink-500">
             매장에 보관된 시안을 이번 주문의 첫 시안으로 올려 드려요. 연락처·직함 등 바뀐 부분은 요청 사항에 적어 주세요.
-            인쇄 전에 시안을 한 번 더 확인(OK)해 주셔야 하고, 수정 횟수는 새로 2회가 주어집니다.
+            인쇄 전에 시안을 한 번 더 확인(OK)해 주셔야 하고, 시안은 새로 {AI_PROOF.credits}번까지 받을 수 있어요.
           </span>
         </span>
       </label>

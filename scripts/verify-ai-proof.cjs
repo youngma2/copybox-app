@@ -19,6 +19,10 @@ await page.goto(BASE + '#/card', { waitUntil: 'networkidle' });
 await page.waitForTimeout(1200); const close = page.locator('[data-testid=notice-close]'); if (await close.count()) await close.first().click(); await page.waitForTimeout(300);
 ok('시안 받는 방법 칸', await page.locator('[data-testid=card-ai-proof]').count() === 1);
 ok('디자이너 선택지 숨김', await page.locator('[data-testid=card-proof-source-designer]').count() === 0);
+const cardText = (await page.locator('[data-testid=product-page-card]').textContent()) || '';
+ok("'사람이 만들어 준다'로 읽히는 문구 없음", !/디자이너|시안 제작처|사장님이 시안을 만들|사장님이 시안을 올리|만들어 드립니다/.test(cardText));
+ok("없는 '글자 끌어 옮기기'를 된다고 적지 않음", !cardText.includes('직접 옮길 수 있어요') && cardText.includes('끌어 옮기는 기능은 아직 없어요'));
+ok('시안 횟수 안내는 총 3번 하나만', !/수정은? ?최대|2회 초과/.test(cardText) && cardText.includes('총 3번'));
 const next = async (n = 1) => { if (MOBILE) for (let i = 0; i < n; i += 1) { await page.click('[data-testid=step-next]'); await page.waitForTimeout(150); } };
 await next();
 await page.fill('[data-testid=card-info-name]', '홍길동');
@@ -46,6 +50,7 @@ const receipt = await t('[data-testid=receipt]');
 ok('접수증 18,000원(추가금 없음)', (await t('[data-testid=receipt-total]')).trim() === '18,000원');
 ok('접수증 시안 방식 직접 만들기', receipt.includes('직접 만들기'));
 ok('접수증 추가 연락처', receipt.includes('02-333-4444'));
+ok('접수증 횟수 안내도 총 3번', receipt.includes('총 3번') && !receipt.includes('2회'));
 // 관리자
 await page.click('[data-testid=tab-admin]');
 const scope = `[data-testid=admin-card-proof-${no}]`;
@@ -67,6 +72,7 @@ await page.click(`[data-testid=admin-approve-proof-${no}]`);
 await page.waitForTimeout(800);
 const clip = await page.evaluate(() => navigator.clipboard.readText()).catch(() => '');
 ok('안내 문구 링크 = 주문 바로가기', clip.includes(`#/history?order=${no}`));
+ok('안내 문구 횟수 = 총 3번', clip.includes('총 3번') && !clip.includes('최대 2회'));
 // 고객 다시 받기 (자동)
 await page.goto(BASE + `#/history?order=${no}`, { waitUntil: 'networkidle' });
 await page.waitForSelector(`[data-testid=ai-variants-${no}] img`);

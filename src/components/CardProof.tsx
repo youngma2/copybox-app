@@ -148,7 +148,7 @@ export function CardProofCustomer({
   if (isAiOrder(order) && onRequestAiRound) {
     return <AiProofCustomer order={order} logs={logs} busy={busy} onConfirm={onConfirm} onRequestAiRound={onRequestAiRound} />;
   }
-  return <DesignerProofCustomer order={order} logs={logs} busy={busy} onRequestRevision={onRequestRevision} onConfirm={onConfirm} />;
+  return <UploadedProofCustomer order={order} logs={logs} busy={busy} onRequestRevision={onRequestRevision} onConfirm={onConfirm} />;
 }
 
 /** 사장님이 [확인]해 보낸 회차만 — 확인 전 시안은 고객에게 보이지 않습니다 (운영은 DB가 한 번 더 막음). */
@@ -420,8 +420,8 @@ function AiProofCustomer({
   );
 }
 
-/** 고객 — 사람(디자이너) 시안 (기존 방식, 수정 2회) */
-function DesignerProofCustomer({
+/** 고객 — 매장이 올린 시안 (예전 주문 기록용, 수정 2회) */
+function UploadedProofCustomer({
   order,
   logs,
   busy,
@@ -504,10 +504,10 @@ function DesignerProofCustomer({
         ) : (
           <p className="mt-1 text-[10px] leading-relaxed text-ink-500" data-testid={`card-proof-waiting-${order.orderNumber}`}>
             {order.proofStatus === 'design_requested'
-              ? '사장님이 시안 제작을 요청해 두었습니다. 시안이 도착하면 확인 후 보내 드립니다.'
+              ? '시안을 준비하고 있습니다. 매장에서 확인한 뒤 보내 드립니다.'
               : order.proofStatus === 'pending_review'
-                ? '시안이 도착해 사장님이 마지막으로 확인하고 있습니다. 확인이 끝나면 알려 드릴게요.'
-                : '사장님이 시안을 만드는 중입니다. 시안 확인 요청이 오면 여기에서 미리보기로 확인하실 수 있어요.'}
+                ? '매장에서 시안을 마지막으로 확인하고 있습니다. 확인이 끝나면 알려 드릴게요.'
+                : '시안을 준비하고 있습니다. 시안 확인 요청이 오면 여기에서 미리보기로 확인하실 수 있어요.'}
           </p>
         )}
       </div>
@@ -674,7 +674,7 @@ export function CardProofAdmin({
     return <AiProofAdmin order={order} logs={logs} onApprove={onApprove} onNotice={onNotice} onRefresh={onRefresh} />;
   }
   return (
-    <DesignerProofAdmin
+    <UploadedProofAdmin
       reuse={reuse}
       order={order}
       logs={logs}
@@ -789,7 +789,7 @@ function AiProofAdmin({
 
       {(info?.manualRequest || (info?.extraContacts?.length ?? 0) > 0 || attachments.length > 0) && (
         <div className="mt-2 rounded-lg bg-white px-2.5 py-2 text-[10.5px] leading-relaxed text-ink-600 ring-1 ring-ink-100">
-          {info?.manualRequest && <p><strong className="text-ink-800">직접 요청</strong> · {info.manualRequest}</p>}
+          {info?.manualRequest && <p><strong className="text-ink-800">손님이 직접 정한 내용</strong> · {info.manualRequest}</p>}
           {(info?.extraContacts ?? []).length > 0 && (
             <p><strong className="text-ink-800">추가 연락처</strong> · {(info?.extraContacts ?? []).map((row) => `${EXTRA_CONTACT_LABEL[row.kind]} ${row.value}`).join(' · ')}</p>
           )}
@@ -933,8 +933,8 @@ function AiProofAdmin({
   );
 }
 
-/** 사장님 — 사람(디자이너) 시안 (기존 방식) */
-function DesignerProofAdmin({
+/** 사장님 — 시안 파일 직접 올리기 (예전 주문 기록용) */
+function UploadedProofAdmin({
   reuse,
   order,
   logs,
@@ -1007,7 +1007,7 @@ function DesignerProofAdmin({
       await onRequestDesign(order.id, spec);
       onNotice(
         ok
-          ? '시안 요청서를 복사하고 상태를 [시안 제작 요청]으로 바꿨어요. 시안 제작처에 붙여 넣어 주세요.'
+          ? '시안 요청서를 복사하고 상태를 [시안 제작 요청]으로 바꿨어요. 3060에서 시안을 만들 때 붙여 넣으세요.'
           : '상태는 [시안 제작 요청]으로 바꿨어요. 요청서 복사는 브라우저 권한 때문에 실패했으니 다시 눌러 주세요.',
       );
     } catch (caught) {
@@ -1050,7 +1050,7 @@ function DesignerProofAdmin({
 
   async function copySpec() {
     const ok = await copyText(buildCardProofRequestSpec(order, logs));
-    onNotice(ok ? '시안 요청서를 복사했어요. 시안 제작처에 그대로 붙여 넣으세요.' : '복사하지 못했어요. 브라우저 권한을 확인해 주세요.');
+    onNotice(ok ? '시안 요청서를 복사했어요. 3060에서 시안을 만들 때 붙여 넣으세요.' : '복사하지 못했어요. 브라우저 권한을 확인해 주세요.');
   }
 
   const mail = buildCardProofMail(order, logs);
@@ -1101,15 +1101,15 @@ function DesignerProofAdmin({
               )}
             </>
           ) : (
-            <p className="text-[10px] text-rose-700">원래 주문의 시안 보관이 풀려 불러올 수 없어요. 새로 시안을 받아 주세요.</p>
+            <p className="text-[10px] text-rose-700">원래 주문의 시안 보관이 풀려 불러올 수 없어요. 새로 시안을 만들어 주세요.</p>
           )}
         </div>
       )}
 
       <ol className="mt-2 space-y-1 rounded-lg bg-white px-2.5 py-2 text-[10px] leading-relaxed text-ink-600 ring-1 ring-ink-100">
         {[
-          '① 시안 제작 요청 — 고객 정보·분위기를 모아 시안 제작처에 보낼 요청서를 만듭니다.',
-          '② 시안 수신 등록 — 받은 시안 파일을 올립니다. (고객에게는 아직 비공개)',
+          '① 시안 제작 요청 — 고객 정보·분위기를 모아 3060에서 시안을 만들 때 쓸 요청서를 만듭니다.',
+          '② 시안 등록 — 만든 시안 파일을 올립니다. (고객에게는 아직 비공개)',
           '③ 확인 · 고객 링크 발송 — 사장님이 [확인]을 눌러야 고객에게 시안 확인 링크가 열립니다.',
         ].map((line, index) => (
           <li key={line} className={index + 1 === stepNo ? 'font-bold text-ink-900' : undefined}>
@@ -1183,7 +1183,7 @@ function DesignerProofAdmin({
           }`}
         >
           <IconFile className="h-3.5 w-3.5" />
-          {uploading ? '올리는 중…' : `시안 수신 등록 (v${proofs.length + 1})`}
+          {uploading ? '올리는 중…' : `시안 등록 (v${proofs.length + 1})`}
           <input
             type="file"
             accept="image/*,application/pdf"

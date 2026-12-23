@@ -1101,7 +1101,7 @@ const demoStore: CopyboxStore = {
     if (chosenVersion && !approved.includes(chosenVersion)) throw new StoreError('사장님이 보내 드린 시안 중에서 골라 주세요.');
     const version = chosenVersion || latestProofVersion(db, orderId);
     if (version === 0) {
-      throw new StoreError('아직 확인하실 시안이 없습니다. 사장님이 시안을 올린 뒤 확정해 주세요.');
+      throw new StoreError('아직 확인하실 시안이 없습니다. 시안 확인 요청이 오면 확정해 주세요.');
     }
     const createdAt = nowIso();
     const candidates = db.cardProofLogs.filter(

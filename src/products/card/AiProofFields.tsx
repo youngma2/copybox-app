@@ -14,7 +14,7 @@ export interface AiAttachment {
   file: File;
 }
 
-/** 명함 시안 받는 방법 — [자동 시안] / [직접 만들기] (영민님 결정 12-10, 주문당 총 3회) */
+/** 명함 시안 받는 방법 — [자동 시안] / [직접 만들기](손님이 직접) (영민님 결정 12-10, 주문당 총 3회) */
 export default function AiProofFields({
   source,
   mode,
@@ -27,7 +27,7 @@ export default function AiProofFields({
   mode: AiProofMode;
   manualRequest: string;
   attachments: AiAttachment[];
-  onChange: (next: { proofSource?: CardProofSource; aiMode?: AiProofMode; manualRequest?: string }) => void;
+  onChange: (next: { aiMode?: AiProofMode; manualRequest?: string }) => void;
   onAttachmentsChange: (next: AiAttachment[]) => void;
 }) {
   const [fileError, setFileError] = useState<string | null>(null);
@@ -55,23 +55,6 @@ export default function AiProofFields({
         </h3>
         <span className="text-[11px] text-ink-400">추가 금액 없음</span>
       </div>
-
-      {AI_PROOF.offerDesigner && (
-        <div className="mt-3 grid grid-cols-2 gap-1.5">
-          {(['ai', 'designer'] as CardProofSource[]).map((value) => (
-            <button
-              key={value}
-              type="button"
-              aria-pressed={source === value}
-              data-testid={`card-proof-source-${value}`}
-              onClick={() => onChange({ proofSource: value })}
-              className={`rounded-lg border px-3 py-2 text-[12px] font-bold ${source === value ? 'border-brand-500 bg-brand-50 text-brand-800' : 'border-ink-200 bg-white text-ink-700'}`}
-            >
-              {value === 'ai' ? '매장에서 시안 만들기' : '디자이너 시안'}
-            </button>
-          ))}
-        </div>
-      )}
 
       {source === 'ai' && (
         <>
@@ -150,7 +133,7 @@ export default function AiProofFields({
 
           {fileError && <p role="alert" className="mt-2 text-[11px] font-semibold text-rose-600">{fileError}</p>}
           <p className="mt-3 rounded-lg bg-brand-50 px-3 py-2 text-[11px] leading-relaxed text-brand-900">
-            {AI_CREDIT_NOTICE} 사장님이 시안을 확인한 뒤 메일로 알려 드리고, 링크를 누르면 시안 고르는 화면으로 바로 들어가요.
+            {AI_CREDIT_NOTICE} 매장에서 시안을 확인한 뒤 메일로 알려 드리고, 링크를 누르면 시안 고르는 화면으로 바로 들어가요.
           </p>
           <p className="mt-1.5 text-[10px] leading-relaxed text-ink-400">
             명함에 넣을 글자·로고는 시안을 만들기 위해 매장 컴퓨터로만 보내고, 다른 곳으로 내보내지 않아요.

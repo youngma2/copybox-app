@@ -62,7 +62,7 @@ export default function FaqSection({ onKakao }: FaqSectionProps) {
           <p className="text-[10px] font-bold tracking-[0.2em] text-sun">KAKAO CHANNEL</p>
           <h3 className="mt-2 text-[17px] font-extrabold">카톡으로 바로 물어보세요</h3>
           <p className="mt-2 break-words text-[11.5px] leading-relaxed text-white/70">
-            파일 전송·급한 주문·시안 요청은 카카오톡 채널 <strong className="font-semibold text-white">{STORE.kakaoChannel}</strong>
+            파일 전송·급한 주문은 카카오톡 채널 <strong className="font-semibold text-white">{STORE.kakaoChannel}</strong>
             에서 가장 빠릅니다. 영업시간 내에 답 드려요.
           </p>
           <button
