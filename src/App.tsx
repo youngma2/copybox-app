@@ -373,7 +373,19 @@ export default function App() {
       await store.addPickupPhoto(orderId, dataUrl);
       await refreshAdmin();
       if (customer) await refreshHistory(customer.id);
-      showToast('보관 사진을 올렸어요. 손님 내 주문 이력에서 바로 보입니다.');
+      showToast('방문 수령 사진을 올렸어요. 손님 내 주문 이력에서 바로 보이고, 손님이 [받았어요]를 누를 수 있어요.');
+    } catch (error) {
+      showToast(errorMessage(error));
+      throw error;
+    }
+  }
+
+  async function handleConfirmPickup(orderId: string) {
+    try {
+      await store.confirmPickup(orderId);
+      if (customer) await refreshHistory(customer.id);
+      await refreshAdmin();
+      showToast('받으신 것으로 기록했어요. 이용해 주셔서 고마워요.');
     } catch (error) {
       showToast(errorMessage(error));
       throw error;
@@ -608,6 +620,7 @@ export default function App() {
             onRequestRevision={handleRequestRevision}
             onConfirmProof={handleConfirmProof}
             onRequestAiRound={handleRequestAiRound}
+            onConfirmPickup={handleConfirmPickup}
             onNotice={showToast}
           />
         )}

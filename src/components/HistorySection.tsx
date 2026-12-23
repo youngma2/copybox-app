@@ -34,6 +34,8 @@ interface HistorySectionProps {
   onRequestRevision: (orderId: string, body: string) => Promise<void>;
   onConfirmProof: (orderId: string, variant?: number | null, version?: number | null) => Promise<void>;
   onRequestAiRound: (orderId: string, mode: AiProofMode, note: string) => Promise<void>;
+  /** 방문 수령 — 물건 사진 보고 [받았어요] */
+  onConfirmPickup: (orderId: string) => Promise<void>;
   onNotice: (message: string) => void;
 }
 
@@ -54,6 +56,7 @@ export default function HistorySection({
   onRequestRevision,
   onConfirmProof,
   onRequestAiRound,
+  onConfirmPickup,
   onNotice,
 }: HistorySectionProps) {
   // 알림 메일·알림톡 링크(#/history?order=접수번호) — 그 주문의 시안 화면으로 바로 이동합니다.
@@ -360,7 +363,16 @@ export default function HistorySection({
                       )}
 
                       <div className="grid gap-2 sm:grid-cols-2">
-                        <PickupPhotos photos={order.pickupPhotos} editable={false} />
+                        {order.pickup === 'store' ? (
+                          <PickupPhotos
+                            photos={order.pickupPhotos}
+                            editable={false}
+                            confirmedAt={order.pickupConfirmedAt}
+                            onConfirm={() => onConfirmPickup(order.id)}
+                          />
+                        ) : (
+                          <span className="hidden sm:block" />
+                        )}
                         <div className="rounded-lg bg-ink-50/70 px-3 py-2 text-[10px] leading-relaxed text-ink-500">
                           <p className="text-[11px] font-semibold text-ink-400">진행 단계</p>
                           {order.product === 'card' ? (
