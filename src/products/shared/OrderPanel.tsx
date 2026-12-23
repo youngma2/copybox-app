@@ -1,6 +1,8 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { PROVIDER_LABEL } from '../../lib/auth';
 import { won } from '../../lib/format';
+import { hashParam, withParam } from '../../lib/hash';
+import { navigate, useHash } from '../../lib/nav';
 import { PICKUP_LABEL, type PickupMethod } from '../../config/delivery';
 import {
   MINOR_PAYMENT_NOTICE,
@@ -63,7 +65,10 @@ export default function OrderPanel({
   const [retainConsent, setRetainConsent] = useState(false);
   const [extraAgreed, setExtraAgreed] = useState<Record<string, boolean>>({});
   const [touched, setTouched] = useState(false);
-  const [step, setStep] = useState<Step>('form');
+  // 결제 단계도 주소에 남겨 뒤로가기로 주문 정보에 돌아옵니다. 주문 정보를 확인한 뒤에만 열립니다.
+  const hash = useHash();
+  const [checked, setChecked] = useState(false);
+  const step: Step = checked && hashParam('pay', hash) ? 'pay' : 'form';
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
 
@@ -84,8 +89,12 @@ export default function OrderPanel({
   }, [receipt]);
 
   useEffect(() => {
-    setStep('form');
+    setChecked(false);
   }, [receipt]);
+
+  function backToForm() {
+    navigate(withParam(hash, 'pay', null));
+  }
 
   const agreements = view.agreements ?? [];
   const missingAgreement = agreements.find((item) => !extraAgreed[item.id]);
@@ -110,7 +119,8 @@ export default function OrderPanel({
     setTouched(true);
     setSubmitError(null);
     if (hasError) return;
-    setStep('pay');
+    setChecked(true);
+    navigate(withParam(hash, 'pay', '1'));
     window.setTimeout(() => {
       document.getElementById('payment-step')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
     }, 60);
@@ -120,7 +130,7 @@ export default function OrderPanel({
     if (submitting) return;
     if (missingAgreement) {
       setSubmitError('확인·동의 항목을 체크해야 주문할 수 있습니다.');
-      setStep('form');
+      backToForm();
       return;
     }
     setSubmitError(null);
@@ -538,7 +548,7 @@ export default function OrderPanel({
                   )}
 
                   <div className="mt-3 flex gap-2">
-                    <button type="button" onClick={() => setStep('form')} className="btn-ghost flex-1 !py-3 !text-[13px]">
+                    <button type="button" onClick={backToForm} className="btn-ghost flex-1 !py-3 !text-[13px]">
                       이전
                     </button>
                     <button

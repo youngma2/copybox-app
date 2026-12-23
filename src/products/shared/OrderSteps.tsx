@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 import { won } from '../../lib/format';
-import { hashParam, hashPath } from '../../lib/hash';
+import { hashParam, hashPath, withParam } from '../../lib/hash';
+import { navigate, useHash } from '../../lib/nav';
 import { IconArrowRight, IconCheck } from '../../components/Icons';
 
 export interface OrderStep {
@@ -16,32 +17,21 @@ export interface OrderStep {
  * 입력값·파일이 사라지지 않도록 다른 단계는 지우지 않고 숨기기만 합니다.
  */
 export function useOrderSteps(route: string, count: number, done: boolean) {
-  const [step, setStep] = useState(1);
-  const shown = useRef(1);
+  const hash = useHash();
+  const here = hashPath(hash) === hashPath(route);
+  const asked = Number(hashParam('step', hash) ?? 1);
+  // 가격표·안내를 보는 동안에는 주소에 단계가 없으므로 마지막 단계를 기억합니다.
+  const last = useRef(1);
+  const step = here ? (Number.isInteger(asked) ? Math.min(count, Math.max(1, asked)) : 1) : last.current;
 
   useEffect(() => {
-    // 새로고침하면 올린 파일이 없어지므로 첫 단계부터 시작합니다.
-    if (hashPath() === hashPath(route) && hashParam('step')) window.history.replaceState(null, '', route);
-
-    const sync = () => {
-      if (hashPath() !== hashPath(route)) return;
-      const next = Number(hashParam('step') ?? 1);
-      setStep(Number.isInteger(next) ? Math.min(count, Math.max(1, next)) : 1);
-    };
-    window.addEventListener('hashchange', sync);
-    return () => window.removeEventListener('hashchange', sync);
-  }, [route, count]);
-
-  useEffect(() => {
-    if (shown.current === step) return;
-    shown.current = step;
+    if (last.current === step) return;
+    last.current = step;
     window.scrollTo({ top: 0, behavior: 'instant' });
   }, [step]);
 
   const go = useCallback(
-    (next: number) => {
-      window.location.hash = next <= 1 ? route : `${route}?step=${next}`;
-    },
+    (next: number) => navigate(next <= 1 ? route : withParam(route, 'step', String(next))),
     [route],
   );
 

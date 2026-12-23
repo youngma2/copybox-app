@@ -81,5 +81,92 @@ const { chromium } = require('playwright');
     p.url().endsWith('#/a4') && (await p.isVisible(T('order-step-bar'))) && !(await p.isVisible(T('total-amount'))),
   );
   ok('가로로 안 밀림', await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+
+  // 뒤로가기 — 새 탭에서 들어와 몇 번 만에 사이트를 나가는지 셉니다.
+  const START = 'data:text/html,start';
+  const visit = async (taps, hash = '') => {
+    const tab = await ctx.newPage();
+    tab.setDefaultTimeout(6000);
+    tab.on('pageerror', (e) => ok(String(e), false));
+    await tab.addInitScript(() => {
+      if (location.protocol !== 'data:') localStorage.setItem('copybox.notice.dismissUntil', String(Date.now() + 9e9));
+    });
+    await tab.goto(START);
+    await tab.goto(U + hash);
+    for (const id of taps) {
+      await tab.click(T(id));
+      await tab.waitForTimeout(120);
+    }
+    return tab;
+  };
+  const backs = async (tab) => {
+    const seen = [];
+    while (tab.url() !== START && seen.length < 20) {
+      await tab.goBack();
+      await tab.waitForTimeout(80);
+      seen.push(tab.url() === START ? '나감' : tab.url().split('#')[1]);
+    }
+    await tab.close();
+    return seen.join(' > ');
+  };
+  const expectBacks = async (label, taps, want, hash) => {
+    const got = await backs(await visit(taps, hash));
+    ok(`뒤로가기: ${label} (${got})`, got === want);
+  };
+  await expectBacks('첫 화면이면 바로 나감', [], '나감');
+  await expectBacks('3단계', ['step-next', 'step-next'], '/a4?step=2 > /a4 > 나감');
+  await expectBacks('[이전]은 쌓이지 않음', ['step-next', 'step-next', 'step-prev', 'step-prev'], '나감');
+  await expectBacks('단계 건너뛰기 뒤 [이전]', ['step-next', 'order-step-4', 'order-step-3'], '/a4?step=2 > /a4 > 나감');
+  await expectBacks('상품을 바꿔도 쌓이지 않음', ['step-next', 'step-next', 'mtab-card', 'mtab-ink'], '나감');
+  await expectBacks(
+    '아래 메뉴를 여러 번',
+    ['mtab-price', 'mtab-guide', 'guide-tab-faq', 'mtab-history', 'mtab-price'],
+    '/a4 > 나감',
+  );
+  await expectBacks('메뉴와 주문을 오가기', ['step-next', 'mtab-price', 'mtab-order', 'mtab-guide', 'mtab-order'], '/a4 > 나감');
+  await expectBacks('가격표에서 다른 상품 주문', ['step-next', 'mtab-price', 'price-tab-card', 'price-order'], '나감');
+  await expectBacks('로그인 창은 닫힘', ['login-open'], '/a4 > 나감');
+  await expectBacks(
+    '메일 링크로 들어와 주문으로',
+    ['mtab-order', 'mtab-price'],
+    '/a4 > /history?order=X > 나감',
+    '#/history?order=X',
+  );
+
+  const r = await visit(['step-next', 'step-next']);
+  await r.reload();
+  await r.waitForTimeout(400);
+  const afterReload = await backs(r);
+  ok(`뒤로가기: 새로고침 뒤 (${afterReload})`, afterReload === '나감');
+
+  const o = await visit([]);
+  await o.setInputFiles(T('body-file-input'), 'scripts/sample-6p.pdf');
+  await o.waitForSelector(T('body-file-row'));
+  await o.click(T('order-step-4'));
+  await o.fill(T('order-name'), '홍길동');
+  await o.fill(T('order-phone'), '01012345678');
+  if (await o.isVisible(T('order-address'))) await o.fill(T('order-address'), '서울');
+  await o.click(T('order-agree'));
+  await o.click(T('order-refund-agree'));
+  await o.click(T('submit-order'));
+  await o.waitForSelector(T('payment-step'));
+  await o.goBack();
+  await o.waitForTimeout(150);
+  ok(
+    '뒤로가기: 결제 → 주문 정보, 입력 유지',
+    (await o.isVisible(T('order-name'))) && (await o.inputValue(T('order-name'))) === '홍길동',
+  );
+  await o.goBack();
+  await o.waitForTimeout(150);
+  ok('뒤로가기: 올린 파일 유지', await o.isVisible(T('body-file-row')));
+  await o.click(T('order-step-4'));
+  await o.click(T('submit-order'));
+  await o.click(T('confirm-payment'));
+  await o.waitForSelector(T('receipt'));
+  await o.waitForTimeout(300);
+  ok('접수증 보임', await o.isVisible(T('receipt')));
+  const afterOrder = await backs(o);
+  ok(`뒤로가기: 접수증에서 (${afterOrder})`, afterOrder === '나감');
+
   await browser.close();
 })();

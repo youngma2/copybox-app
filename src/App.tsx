@@ -14,6 +14,8 @@ import { PROVIDER_LABEL, type LoginProvider } from './lib/auth';
 import { isValidPhone, phoneDigits, type OrderFormValues } from './lib/order';
 import type { ProductKind } from './config/pricing';
 import { STORE, BUSINESS } from './config/store';
+import { hashParam, withParam } from './lib/hash';
+import { navigate, useHash } from './lib/nav';
 import { guideTabFromHash, hashForView, isProductView, priceItemFromHash, viewFromHash, type View } from './lib/routing';
 import { PRODUCT_MODULES, productMeta, productModule } from './products/registry';
 import type { ProductOrderDraft, ReorderSignal } from './products/types';
@@ -35,7 +37,7 @@ function errorMessage(error: unknown): string {
 }
 
 export default function App() {
-  const [hash, setHash] = useState(() => window.location.hash);
+  const hash = useHash();
   const view = viewFromHash(hash);
   /** 마지막으로 본 상품 — 가격표·안내를 보고 와도 올린 파일과 적던 내용이 남도록 화면을 숨겨만 둡니다. */
   const [openProduct, setOpenProduct] = useState<ProductKind | null>(() => (isProductView(view) ? view : null));
@@ -47,7 +49,6 @@ export default function App() {
   const [receipts, setReceipts] = useState<Partial<Record<ProductKind, Order>>>({});
   const [reorder, setReorder] = useState<ReorderSignal | null>(null);
   const [customer, setCustomer] = useState<Customer | null>(null);
-  const [loginOpen, setLoginOpen] = useState(false);
   const [toast, setToast] = useState<{ id: number; message: string } | null>(null);
   const [orders, setOrders] = useState<Order[]>([]);
   const [myReviews, setMyReviews] = useState<Review[]>([]);
@@ -74,16 +75,6 @@ export default function App() {
     const timer = window.setTimeout(() => setToast(null), 4800);
     return () => window.clearTimeout(timer);
   }, [toast]);
-
-  // 해시 라우팅 — 새로고침·뒤로가기·링크 공유가 그대로 동작합니다.
-  useEffect(() => {
-    if (!window.location.hash) {
-      window.history.replaceState(null, '', hashForView(viewFromHash('')));
-    }
-    const onHashChange = () => setHash(window.location.hash);
-    window.addEventListener('hashchange', onHashChange);
-    return () => window.removeEventListener('hashchange', onHashChange);
-  }, []);
 
   const refreshHistory = useCallback(
     async (customerId: string) => {
@@ -164,15 +155,31 @@ export default function App() {
   }, [showToast, refreshPublicReviews]);
 
   useEffect(() => {
-    // 새로 연 상품 화면은 단계 표시를 주소에서 지우므로(useOrderSteps) 지금 주소를 읽습니다.
-    if (isProductView(viewFromHash(hash))) orderHash.current = window.location.hash;
+    if (isProductView(viewFromHash(hash))) orderHash.current = withParam(withParam(hash, 'login', null), 'pay', null);
+  }, [hash]);
+
+  /** 메뉴를 눌러 옮길 때만 맨 위로 올립니다. 뒤로가기는 브라우저가 보던 자리로 돌려놓습니다. */
+  const scrollTop = useRef(false);
+
+  useEffect(() => {
+    if (!scrollTop.current) return;
+    scrollTop.current = false;
+    window.scrollTo({ top: 0, behavior: 'instant' });
   }, [hash]);
 
   function openHash(next: string) {
-    if (window.location.hash !== next) window.location.hash = next;
-    setHash(next);
-    window.scrollTo({ top: 0, behavior: 'instant' });
+    if (next === hash) {
+      window.scrollTo({ top: 0, behavior: 'instant' });
+      return;
+    }
+    scrollTop.current = true;
+    navigate(next);
   }
+
+  /** 로그인 창도 주소에 남겨 뒤로가기로 닫힙니다. */
+  const loginOpen = hashParam('login', hash) !== null;
+  const openLogin = () => navigate(withParam(hash, 'login', '1'));
+  const closeLogin = () => navigate(withParam(hash, 'login', null));
 
   function handleNavigate(next: View) {
     openHash(hashForView(next));
@@ -189,6 +196,7 @@ export default function App() {
     setReceipts({});
     setOrderSession((current) => current + 1);
     orderHash.current = '';
+    if (isProductView(view)) handleNavigate(view);
   }
 
   // 탭이 바뀌면(해시 이동 포함) 그 화면의 데이터를 새로 읽습니다.
@@ -238,7 +246,7 @@ export default function App() {
   async function handleLogin(provider: LoginProvider) {
     const signedIn = await store.signInDemo(provider);
     setCustomer(signedIn);
-    setLoginOpen(false);
+    closeLogin();
     await refreshHistory(signedIn.id);
     showToast(`${signedIn.name}님으로 로그인했어요 (${PROVIDER_LABEL[provider]}). 내 주문 이력에서 지난 주문을 확인하세요.`);
   }
@@ -251,7 +259,7 @@ export default function App() {
     }
     await store.startSession(found.id);
     setCustomer(found);
-    setLoginOpen(false);
+    closeLogin();
     await refreshHistory(found.id);
     showToast(`${found.name}님의 주문 이력을 불러왔어요.`);
   }
@@ -307,6 +315,8 @@ export default function App() {
       onUploadProgress: (ratio) => setUploadProgress(ratio),
     }).finally(() => setUploadProgress(null));
     setReceipts((current) => ({ ...current, [order.product]: order }));
+    // 접수증에서 뒤로가기를 누르면 끝난 주문 단계를 다시 거치지 않고 나갑니다.
+    navigate(hashForView(order.product));
     await refreshHistory(owner.id);
     await refreshPublicReviews();
     showToast(
@@ -538,7 +548,7 @@ export default function App() {
         view={view}
         onNavigate={handleNavigate}
         user={customer}
-        onLoginClick={() => setLoginOpen(true)}
+        onLoginClick={openLogin}
         onLogout={() => void handleLogout()}
       />
 
@@ -551,7 +561,7 @@ export default function App() {
               receipt={receipts[openProduct] ?? null}
               storeMode={storeMode}
               reorder={reorder}
-              onLoginClick={() => setLoginOpen(true)}
+              onLoginClick={openLogin}
               onViewPrice={() => openHash(`#/price?item=${openProduct}`)}
               onNotice={showToast}
               onClearReceipt={() => handleClearReceipt(openProduct)}
@@ -587,7 +597,7 @@ export default function App() {
             reviews={myReviews}
             loading={loading}
             storeMode={storeMode}
-            onLoginClick={() => setLoginOpen(true)}
+            onLoginClick={openLogin}
             onLogout={() => void handleLogout()}
             onReorder={handleReorder}
             onNewOrder={() => handleNavigate(PRODUCT_MODULES[0].meta.id)}
@@ -723,7 +733,7 @@ export default function App() {
       <LoginModal
         open={loginOpen}
         mode={storeMode}
-        onClose={() => setLoginOpen(false)}
+        onClose={closeLogin}
         onLogin={handleLogin}
         onLookup={handleLookup}
       />
