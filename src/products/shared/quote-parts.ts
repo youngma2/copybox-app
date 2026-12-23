@@ -5,7 +5,6 @@
 
 import type { BindingOption, BindingPlan } from '../../config/pricing';
 import {
-  GS_HALF_NOTE,
   PACKAGING_FEE,
   PICKUP_PACKAGING_FEE,
   POST_PARCEL_NOTE,
@@ -91,7 +90,7 @@ export function parcelShippingView(
     packagingFee: fees.packagingFee,
     total: fees.total,
     chip: `택배비 무게별 + 포장비 ${n(PACKAGING_FEE)}원`,
-    deliveryNote: `${isHalf ? GS_HALF_NOTE : POST_PARCEL_NOTE} 택배비는 무게별 실제 요금 그대로${weight} · 포장비 ${n(PACKAGING_FEE)}원 따로 · 제주·도서산간은 별도 안내 · 퀵은 착불`,
+    deliveryNote: `${isHalf ? '' : `${POST_PARCEL_NOTE} `}택배비는 무게별 실제 요금 그대로${weight} · 포장비 ${n(PACKAGING_FEE)}원 따로 · 제주·도서산간은 별도 안내 · 퀵은 착불`,
     summaryNote: `${isHalf ? '반값택배는 접수 후 약 4일, 고르신 GS25에서 찾기' : '우체국 등기소포, 보통 다음 날 도착'}${weight} · 제주·도서산간은 별도 안내`,
     storeNote: `방문 수령은 배송비 0원 · 박스를 고르면 포장재비 ${n(PICKUP_PACKAGING_FEE)}원이 더해집니다`,
     weightGrams: choice?.grams,

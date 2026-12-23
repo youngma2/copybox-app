@@ -283,7 +283,7 @@ export default function OrderPanel({
                   <legend className="mb-1.5 text-[13px] font-bold text-ink-800">
                     수령 방법 <span className="text-brand-600">*</span>
                   </legend>
-                  <div className={`grid gap-2 ${view.pickupOptions.length > 1 ? 'grid-cols-2' : 'grid-cols-1'}`}>
+                  <div className={`grid gap-2 ${view.pickupOptions.length > 1 ? 'grid-cols-1 min-[400px]:grid-cols-2' : 'grid-cols-1'}`}>
                     {view.pickupOptions.map((method) => {
                       const selected = pickup === method;
                       const methodFee = view.shipping.methodFees?.[method];
