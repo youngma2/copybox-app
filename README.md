@@ -1,6 +1,8 @@
 # 카피박스 (COPYBOX) — 자동견적 · PDF 접수 · 손님 이력 · 사장님 관리자
 
-**배포 주소: https://youngma2.github.io/copybox-app/** (GitHub Pages, `main` = 소스 / `gh-pages` = 빌드)
+**배포 주소: https://copybox.newdnp.com/** (Cloudflare Pages로 옮기는 중 · `main`을 자동 빌드: `npm run build` → `dist`)
+옮기는 동안 예전 주소 https://youngma2.github.io/copybox-app/ (GitHub Pages, `gh-pages` = 빌드)도 그대로 열립니다.
+빌드는 상대 주소(`base: './'`)라 두 주소에서 같은 파일을 씁니다. GitHub Pages는 쇼핑몰 용도가 안 되므로 공개 출시는 새 주소에서만 합니다.
 
 일산 복사·출력·제본 매장 **카피박스**의 주문 홈페이지입니다.
 PDF를 끌어다 놓으면 브라우저 안에서 페이지 수를 세고, 옵션을 고르는 즉시 견적이 계산됩니다.
@@ -88,9 +90,9 @@ PDF를 끌어다 놓으면 브라우저 안에서 페이지 수를 세고, 옵�
 export PATH=/workspace/.tools/node/bin:$PATH
 cd /workspace/copybox-app
 npm install
-npm run dev        # 개발 서버 (127.0.0.1:5175/copybox-app/)
+npm run dev        # 개발 서버 (127.0.0.1:5175/)
 npm run build      # tsc --noEmit + vite build
-npm run preview    # 빌드 미리보기 (127.0.0.1:4175/copybox-app/)
+npm run preview    # 빌드 미리보기 (127.0.0.1:4175/)
 ```
 
 검증(Playwright, 모바일 360·390px / 데스크톱 1280px / 콘솔 에러 0):

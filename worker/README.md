@@ -13,7 +13,7 @@
    ```json
    [
      {
-       "AllowedOrigins": ["https://youngma2.github.io"],
+       "AllowedOrigins": ["https://copybox.newdnp.com", "https://youngma2.github.io"],
        "AllowedMethods": ["PUT", "GET"],
        "AllowedHeaders": ["content-type", "content-length"],
        "MaxAgeSeconds": 3600

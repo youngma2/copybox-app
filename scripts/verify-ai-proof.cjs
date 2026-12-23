@@ -2,7 +2,7 @@
 
 const { chromium } = require('playwright');
 (async () => {
-const BASE = process.argv[2] || 'http://127.0.0.1:4175/copybox-app/';
+const BASE = process.argv[2] || 'http://127.0.0.1:4175/';
 const MOBILE = process.argv.includes('--mobile');
 const browser = await chromium.launch();
 const ctx = await browser.newContext({ viewport: MOBILE ? { width: 390, height: 844 } : { width: 1280, height: 900 }, isMobile: MOBILE, hasTouch: MOBILE, permissions: ['clipboard-read', 'clipboard-write'] });
