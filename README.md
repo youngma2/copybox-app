@@ -1,11 +1,22 @@
 # 카피박스 (COPYBOX) — 자동견적 · PDF 접수 · 손님 이력 · 사장님 관리자
 
-**배포 주소: https://youngma2.github.io/copybox-app/** (GitHub Pages, `main` = 소스 / `gh-pages` = 빌드)
+**배포 주소: https://copybox.newdnp.com/** (Cloudflare Pages로 옮기는 중 · `main`을 자동 빌드: `npm run build` → `dist`)
+옮기는 동안 예전 주소 https://youngma2.github.io/copybox-app/ (GitHub Pages, `gh-pages` = 빌드)도 그대로 열립니다.
+빌드는 상대 주소(`base: './'`)라 두 주소에서 같은 파일을 씁니다. GitHub Pages는 쇼핑몰 용도가 안 되므로 공개 출시는 새 주소에서만 합니다.
 
 일산 복사·출력·제본 매장 **카피박스**의 주문 홈페이지입니다.
 PDF를 끌어다 놓으면 브라우저 안에서 페이지 수를 세고, 옵션을 고르는 즉시 견적이 계산됩니다.
 주문은 손님 ID(`customer_id`)에 묶여 저장되어 **내 주문 이력**에서 접수번호·옵션·요청사항·첨부파일·보관 사진·메시지·리뷰까지 다시 볼 수 있고,
 사장님은 **관리자** 화면에서 주문·입금·고객 DB·매출 대시보드를 관리합니다.
+
+## 화면 나누기 (2026-12-23)
+
+- 화면 주소: 상품 `#/a4` `#/card` `#/ink` · 가격표 `#/price?item=card` · 안내 `#/guide?tab=faq`(매장·문의 / 자주 묻는 질문 / 후기) · `#/history` · `#/admin`
+- 폰·태블릿(1024px 미만): 아래 고정 메뉴 [주문·가격표·내 주문·안내] + 주문은 한 단계씩(`#/a4?step=2`). 단계 이름은 각 상품 `Page.tsx`의 `STEPS`
+- 휴대폰 뒤로가기(`src/lib/nav.ts`): 결제 → 주문 단계 → 첫 화면 → 나가기. 메뉴를 여러 번 눌러도 기록이 쌓이지 않음. 화면 이동은 `location.hash`를 직접 바꾸지 말고 `navigate()`를 씀
+- PC: 위쪽 메뉴, 주문은 옵션·견적·주문서를 한 화면에
+- 다른 메뉴를 보고 와도 올린 파일·적던 내용이 남고, 로그아웃하면 비웁니다
+- 확인: `node scripts/verify-mobile-steps.cjs`
 
 ## 2026-11-29 4차 일괄 수정 (1~10번)
 
@@ -88,9 +99,9 @@ PDF를 끌어다 놓으면 브라우저 안에서 페이지 수를 세고, 옵�
 export PATH=/workspace/.tools/node/bin:$PATH
 cd /workspace/copybox-app
 npm install
-npm run dev        # 개발 서버 (127.0.0.1:5175/copybox-app/)
+npm run dev        # 개발 서버 (127.0.0.1:5175/)
 npm run build      # tsc --noEmit + vite build
-npm run preview    # 빌드 미리보기 (127.0.0.1:4175/copybox-app/)
+npm run preview    # 빌드 미리보기 (127.0.0.1:4175/)
 ```
 
 검증(Playwright, 모바일 360·390px / 데스크톱 1280px / 콘솔 에러 0):
@@ -112,7 +123,7 @@ copybox-app/
       registry.ts            #   상품 등록부 — 새 메뉴는 여기에 한 줄 (탭·주소·푸터가 따라옴)
       types.ts               #   ProductMeta · QuoteView · ProductPageProps 계약
       draft-store.ts         #   탭을 오가도 상품별 옵션이 남는 보관소
-      shared/                #   상품과 무관한 공통 부품(견적 요약·주문 폼·접수증·모바일 바)
+      shared/                #   상품과 무관한 공통 부품(견적 요약·주문 폼·접수증·단계 이동)
       print/                 #   A4 흑백 출력·제본: config(설명) · quote(계산기) · OptionsPanel · PriceSection · Page
       card/                  #   명함: config · quote · OptionsPanel(규격 2종·정보 확장) · PriceSection · Page
       ink/                   #   잉크 방식: config · quote · OptionsPanel(혼합 판별) · PriceSection · Page
@@ -135,6 +146,8 @@ copybox-app/
       order.ts / describe.ts / image.ts / auth.ts / format.ts / routing.ts
     components/              # ── 화면층 (상품과 무관한 화면)
       Header                 #   상단 탭 — 상품 등록부 순서를 그대로 따름
+      BottomNav              #   폰·태블릿 아래 메뉴
+      PriceView / GuideView  #   가격표 화면 / 안내 화면(매장·질문·후기)
       Uploader               #   파일 올리기 (print/card 문구만 다름)
       NoticePopup            #   공지 팝업(오늘 하루 보지 않기)
       HistorySection         #   내 주문 이력(보관 사진·메시지·리뷰·탈퇴)
@@ -179,6 +192,8 @@ VITE_SUPABASE_ANON_KEY=<anon key>
 - 손님 파일(한 개 최대 **200MB**)은 주문 확정 뒤 브라우저 → R2 로 바로 올라가고(서명 URL), Worker 가 크기를 확인한 뒤
   `order_files` 에 주문자·주문과 연결해 기록합니다. 경로는 `orders/<customer_id>/<order_number>/…` 이고 DB도 이 규칙을 검사합니다.
   `VITE_FILES_API_URL`(파일 Worker 주소)이 없으면 파일 이름·크기·페이지 수만 기록합니다. 설정 방법은 `worker/README.md`.
+- **DB 전체 백업**: 매장 PC가 매일 새벽 NAS에 저장(14일 보관), 더블클릭으로 직접 백업·되살리기 → `tools/db-backup/README.md`.
+- **주문·결제 사본**: 주문이 생기거나 바뀌면 1분 안에 Cloudflare D1에 하나 더 보관, 백업 뒤에 빠진 주문 되살리기 → `worker/README.md`.
 - 사장님 **[백업] 탭**: 주문 내역 CSV·JSON, 기간별 손님 파일 일괄 받기.
 - 시안에서는 보관 사진·리뷰 사진을 브라우저에서 축소해 data URL 로 저장합니다(`lib/image.ts`).
 
@@ -204,6 +219,7 @@ VITE_SUPABASE_ANON_KEY=<anon key>
 3. Authentication > Users 에서 사장님 이메일·비밀번호 계정을 만들고 `staff_members` 에 등록 → `#/admin` 에서 그 계정으로 로그인. **MFA(TOTP)** 권장
 4. Cloudflare R2 + 파일 Worker 배포(`worker/README.md`) → `supabase/schema_batch6.sql` 실행 → `VITE_FILES_API_URL` 설정
    (카카오·네이버·구글 로그인은 추후)
+   나머지 `schema_batch8.sql` 부터는 번호 순서대로 모두 실행합니다. `schema_batch12.sql` 은 DB 백업 기록용(`tools/db-backup/README.md`), `schema_batch13.sql` 은 주문 사본용(`worker/README.md`)입니다.
 5. 앱 환경변수(`VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, `VITE_FILES_API_URL`) 설정 후 배포. 로그인 토큰을 환경변수로 넣지 마세요(공개 사이트에 그대로 노출됩니다).
 
 ## 시안에서 아직 비어 있는 값 (실제 정보 대기)

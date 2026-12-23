@@ -756,6 +756,22 @@ const demoStore: CopyboxStore = {
     return [];
   },
 
+  async getDbBackupStatus() {
+    return null;
+  },
+
+  async getOrderMirrorStatus() {
+    return null;
+  },
+
+  async checkOrderMirror() {
+    return { gaps: [], withdrawnCount: 0 };
+  },
+
+  async restoreOrderMirror() {
+    return { restored: [], failed: [], remaining: 0, withdrawnCount: 0 };
+  },
+
   async listOrdersByCustomer(customerId) {
     const db = loadDb();
     return clone(

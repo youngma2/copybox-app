@@ -1,4 +1,6 @@
 import { useState } from 'react';
+import { DbBackupCard, type useDbBackupStatus } from './DbBackupStatus';
+import { OrderMirrorCard, type useOrderMirrorStatus } from './OrderMirror';
 import { fileSize, isoDate, won } from '../../lib/format';
 import { describeOrderOptions, formatDateLabel } from '../../lib/describe';
 import { formatOrderDate } from '../../lib/order';
@@ -13,6 +15,8 @@ interface AdminBackupProps {
   history: StatusHistory[];
   reviews: Review[];
   proofLogs: CardProofLog[];
+  dbBackup: ReturnType<typeof useDbBackupStatus>;
+  orderMirror: ReturnType<typeof useOrderMirrorStatus>;
   onNotice: (message: string) => void;
 }
 
@@ -72,7 +76,7 @@ function ordersCsv(orders: OrderWithCustomer[]): string {
 
 const wait = (ms: number) => new Promise((resolve) => window.setTimeout(resolve, ms));
 
-export default function AdminBackup({ orders, customers, history, reviews, proofLogs, onNotice }: AdminBackupProps) {
+export default function AdminBackup({ orders, customers, history, reviews, proofLogs, dbBackup, orderMirror, onNotice }: AdminBackupProps) {
   const today = new Date();
   const [from, setFrom] = useState(isoDate(new Date(today.getFullYear(), today.getMonth(), 1)));
   const [to, setTo] = useState(isoDate(today));
@@ -145,18 +149,22 @@ export default function AdminBackup({ orders, customers, history, reviews, proof
 
   return (
     <div className="space-y-4" data-testid="admin-backup">
+      <DbBackupCard loaded={dbBackup} />
+      <OrderMirrorCard loaded={orderMirror} onNotice={onNotice} />
+
       <section className="card p-4">
         <h2 className="text-[15px] font-extrabold text-ink-900">주문 내역 백업</h2>
         <p className="mt-1 text-[11px] leading-relaxed text-ink-500">
           지금 관리자 화면에 불러온 주문 {orders.length}건·손님 {customers.length}명을 내 컴퓨터에 저장합니다.
           취소된 주문도 이력으로 들어가고, CSV 의 ‘매출 반영 금액’에서는 0원으로 표시됩니다.
+          여기서 받은 파일로는 DB를 되살릴 수 없어요. 되살리기는 위의 DB 전체 백업으로 합니다.
         </p>
         <div className="mt-3 flex flex-wrap gap-2">
           <button type="button" onClick={exportCsv} className="btn-primary !py-2 !text-[12px]" data-testid="backup-csv">
             CSV 받기 (엑셀)
           </button>
           <button type="button" onClick={exportJson} className="btn-ghost !py-2 !text-[12px]" data-testid="backup-json">
-            전체 JSON 받기 (복원용)
+            전체 JSON 받기 (보관용)
           </button>
         </div>
       </section>

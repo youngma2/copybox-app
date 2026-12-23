@@ -252,7 +252,7 @@ export default function Uploader({ file, pages, onFileChange, onPagesChange, onR
               </p>
               <p className="mt-1 text-xs text-ink-400">
                 또는 <span className="font-semibold text-brand-600">클릭해서 파일 선택</span>
-                {isCard ? ' · 없으면 아래에서 문구만 적어 주세요' : ''}
+                {isCard ? ' · 없으면 문구만 적어 주세요' : ''}
               </p>
               <div className="mt-4 flex flex-wrap justify-center gap-1.5">
                 {(isCard ? ['PDF', 'AI', 'JPG · PNG'] : ['PDF', 'HWP', 'DOCX', 'JPG · PNG']).map((label) => (

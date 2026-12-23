@@ -14,16 +14,17 @@ interface HeaderProps {
   onLogout: () => void;
 }
 
-/** 상품 탭은 등록부(PRODUCT_MODULES) 순서를 그대로 따르고, 뒤에 이력·관리자가 붙습니다. */
-const TABS: { id: View; label: string; short: string; testId: string }[] = [
+/** 상품 탭은 등록부(PRODUCT_MODULES) 순서를 그대로 따르고, 뒤에 가격표·안내·이력·관리자가 붙습니다. */
+const TABS: { id: View; label: string; testId: string }[] = [
   ...PRODUCT_MODULES.map((module) => ({
     id: module.meta.id as View,
     label: module.meta.navLabel,
-    short: module.meta.navShort,
     testId: module.meta.id,
   })),
-  { id: 'history', label: '내 주문 이력', short: '주문 이력', testId: 'history' },
-  { id: 'admin', label: '관리자', short: '관리자', testId: 'admin' },
+  { id: 'price', label: '가격표', testId: 'price' },
+  { id: 'guide', label: '안내', testId: 'guide' },
+  { id: 'history', label: '내 주문 이력', testId: 'history' },
+  { id: 'admin', label: '관리자', testId: 'admin' },
 ];
 
 export default function Header({ view, onNavigate, user, onLoginClick, onLogout }: HeaderProps) {
@@ -32,7 +33,7 @@ export default function Header({ view, onNavigate, user, onLoginClick, onLogout 
 
   return (
     <>
-      <div className="bg-ink-900 text-white">
+      <div className="bg-ink-900 text-white max-lg:hidden">
         <div className="container-page flex h-9 items-center justify-between gap-3 overflow-hidden text-[11px] sm:text-xs">
           <p className="min-w-0 truncate text-white/75">
             <span className="mr-1.5 rounded-full bg-sun px-1.5 py-0.5 font-bold text-ink-900">시안</span>
@@ -44,7 +45,7 @@ export default function Header({ view, onNavigate, user, onLoginClick, onLogout 
 
       <header className="sticky top-0 z-40 border-b border-ink-100 bg-white/95 backdrop-blur-md">
         <div className="container-page">
-          <div className="flex h-16 items-center justify-between gap-2">
+          <div className="flex h-14 items-center justify-between gap-2 lg:h-16">
             <button
               type="button"
               onClick={() => onNavigate(productTab)}
@@ -57,12 +58,15 @@ export default function Header({ view, onNavigate, user, onLoginClick, onLogout 
                 <path d="M50 25v6h6z" fill="#E8B800" />
               </svg>
               <span className="leading-none">
-                <span className="block text-[18px] font-black tracking-tight text-ink-900">카피박스</span>
+                <span className="flex items-center gap-1.5 text-[18px] font-black tracking-tight text-ink-900">
+                  카피박스
+                  <span className="rounded-full bg-sun px-1.5 py-0.5 text-[10px] font-bold tracking-normal lg:hidden">시안</span>
+                </span>
                 <span className="mt-1 block text-[10px] font-semibold tracking-[0.22em] text-ink-400">COPYBOX</span>
               </span>
             </button>
 
-            <nav className="hidden items-center gap-1 rounded-2xl bg-paper p-1 md:flex" aria-label="주요 메뉴">
+            <nav className="hidden items-center gap-1 rounded-2xl bg-paper p-1 lg:flex" aria-label="주요 메뉴">
               {TABS.map((tab) => {
                 const active = tab.id === view;
                 return (
@@ -72,7 +76,7 @@ export default function Header({ view, onNavigate, user, onLoginClick, onLogout 
                     data-testid={`tab-${tab.testId}`}
                     aria-current={active ? 'page' : undefined}
                     onClick={() => onNavigate(tab.id)}
-                    className={`rounded-xl px-3 py-2 text-sm font-semibold transition lg:px-3.5 ${
+                    className={`whitespace-nowrap rounded-xl px-2.5 py-2 text-[13px] font-semibold transition xl:px-3.5 xl:text-sm ${
                       active ? 'bg-brand-600 font-bold text-white' : 'text-ink-600 hover:bg-white hover:text-ink-900'
                     }`}
                   >
@@ -124,32 +128,32 @@ export default function Header({ view, onNavigate, user, onLoginClick, onLogout 
               <button
                 type="button"
                 onClick={() => onNavigate(productTab)}
-                className="btn-sun hidden !rounded-xl !px-4 !py-2 !text-[13px] sm:inline-flex"
+                className="btn-sun hidden !rounded-xl !px-4 !py-2 !text-[13px] xl:inline-flex"
               >
                 견적 내기
               </button>
             </div>
           </div>
 
-          <nav className="flex items-center gap-1.5 overflow-x-auto pb-2.5 md:hidden" aria-label="모바일 메뉴">
-            {TABS.map((tab) => {
-              const active = tab.id === view;
-              return (
+          {/* 폰·태블릿 — 주문 화면에서만 상품을 고릅니다. 다른 화면은 아래 메뉴(BottomNav)로 갑니다. */}
+          {isProductView(view) && (
+            <nav className="flex items-center gap-1.5 pb-2.5 lg:hidden" aria-label="상품">
+              {PRODUCT_MODULES.map(({ meta }) => (
                 <button
-                  key={tab.id}
+                  key={meta.id}
                   type="button"
-                  data-testid={`mtab-${tab.testId}`}
-                  aria-current={active ? 'page' : undefined}
-                  onClick={() => onNavigate(tab.id)}
-                  className={`min-w-0 flex-1 whitespace-nowrap rounded-full px-1 py-2 text-center text-[12px] font-semibold transition ${
-                    active ? 'bg-brand-600 font-bold text-white' : 'bg-paper text-ink-600 hover:bg-brand-50'
+                  data-testid={`mtab-${meta.id}`}
+                  aria-current={meta.id === view ? 'page' : undefined}
+                  onClick={() => onNavigate(meta.id)}
+                  className={`min-w-0 flex-1 whitespace-nowrap rounded-full px-1 py-2 text-center text-[13px] font-semibold transition ${
+                    meta.id === view ? 'bg-brand-600 font-bold text-white' : 'bg-paper text-ink-600 hover:bg-brand-50'
                   }`}
                 >
-                  {tab.short}
+                  {meta.navShort}
                 </button>
-              );
-            })}
-          </nav>
+              ))}
+            </nav>
+          )}
         </div>
       </header>
     </>

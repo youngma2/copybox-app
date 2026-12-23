@@ -28,6 +28,9 @@ import {
   type AiProofJob,
   type CardProofLog,
   type BackupFile,
+  type DbBackupRun,
+  type OrderMirrorCheck,
+  type OrderMirrorRestore,
   type CardProofUploadInput,
   type CopyboxStore,
   type Customer,
@@ -546,6 +549,26 @@ async function rest<T>(path: string, init: RequestInit = {}, auth: 'required' | 
   }
   if (response.status === 204) return undefined as T;
   return (await response.json()) as T;
+}
+
+interface DbBackupRunRow {
+  created_at: string;
+  ok: boolean;
+  kind: 'auto' | 'manual';
+  size_bytes: number | null;
+  order_count: number | null;
+  detail: string | null;
+}
+
+function mapDbBackupRun(row: DbBackupRunRow): DbBackupRun {
+  return {
+    at: row.created_at,
+    ok: row.ok,
+    kind: row.kind,
+    sizeBytes: row.size_bytes,
+    orderCount: row.order_count,
+    detail: row.detail,
+  };
 }
 
 const ORDER_SELECT = 'orders?select=*,order_files(*),pickup_photos(*),customers(*)&order=created_at.desc';
@@ -1225,6 +1248,33 @@ const supabaseStore: CopyboxStore = {
     if (!filesEnabled) return [];
     const { files } = await filesApi<{ files: BackupFile[] }>('/backup/files', range);
     return files;
+  },
+
+  async getDbBackupStatus() {
+    const latest = async (filter: string) => {
+      const rows = await rest<DbBackupRunRow[]>(
+        `backup_runs?select=created_at,ok,kind,size_bytes,order_count,detail${filter}&order=created_at.desc&limit=1`,
+      );
+      return rows[0] ? mapDbBackupRun(rows[0]) : null;
+    };
+    const [last, lastOk] = await Promise.all([latest(''), latest('&ok=is.true')]);
+    return { last, lastOk };
+  },
+
+  async getOrderMirrorStatus() {
+    if (!filesEnabled) return null;
+    const status = await filesApi<{ enabled: boolean; lastSavedAt: string | null }>('/mirror/status', {});
+    if (!status.enabled) return { ...status, waitingSince: null };
+    const rows = await rest<{ queued_at: string }[]>('order_mirror_queue?select=queued_at&order=queued_at.asc&limit=1');
+    return { ...status, waitingSince: rows[0]?.queued_at ?? null };
+  },
+
+  async checkOrderMirror() {
+    return filesApi<OrderMirrorCheck>('/mirror/check', {});
+  },
+
+  async restoreOrderMirror() {
+    return filesApi<OrderMirrorRestore>('/mirror/restore', {});
   },
 };
 

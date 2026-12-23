@@ -6,6 +6,8 @@ import AdminOrders from './admin/AdminOrders';
 import AdminCustomers from './admin/AdminCustomers';
 import AdminDashboard from './admin/AdminDashboard';
 import AdminBackup from './admin/AdminBackup';
+import { DbBackupAlert, useDbBackupStatus } from './admin/DbBackupStatus';
+import { OrderMirrorAlert, useOrderMirrorStatus } from './admin/OrderMirror';
 import { AdminReviews } from './Reviews';
 import { IconShield } from './Icons';
 
@@ -65,6 +67,8 @@ export default function AdminSection({
   onNotice,
 }: AdminSectionProps) {
   const [tab, setTab] = useState<AdminTab>('orders');
+  const dbBackup = useDbBackupStatus();
+  const orderMirror = useOrderMirrorStatus();
 
   return (
     <section className="container-page py-10 sm:py-14">
@@ -89,6 +93,9 @@ export default function AdminSection({
           {storeMode === 'demo' ? ' 지금은 시안 모드라 이 브라우저에 저장된 주문만 보입니다.' : ' 사장님 계정으로 로그인된 상태입니다.'}
         </p>
       </div>
+
+      <DbBackupAlert loaded={dbBackup} />
+      <OrderMirrorAlert loaded={orderMirror} />
 
       <div className="mt-4 flex gap-1 overflow-x-auto border-b border-ink-100 pb-px" role="tablist" aria-label="관리자 메뉴">
         {TABS.map((item) => {
@@ -147,6 +154,8 @@ export default function AdminSection({
             history={history}
             reviews={reviews}
             proofLogs={proofLogs}
+            dbBackup={dbBackup}
+            orderMirror={orderMirror}
             onNotice={onNotice}
           />
         )}

@@ -72,7 +72,7 @@ export default function InkOptionsPanel({
 
   return (
     <section className="card" aria-labelledby="ink-options-title">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-ink-100 px-4 py-4 sm:px-5 md:px-6">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-ink-100 px-4 py-4 max-lg:hidden sm:px-5 md:px-6">
         <div className="flex items-center gap-2.5">
           <span className="grid h-8 w-8 place-items-center rounded-lg bg-brand-50 text-brand-600">
             <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
@@ -90,7 +90,7 @@ export default function InkOptionsPanel({
 
       <div className="space-y-5 px-4 py-5 sm:px-5 md:px-6 md:py-6">
         <div className="grid gap-5 sm:grid-cols-2">
-          <div>
+          <div className="max-lg:hidden">
             <div className="mb-2 flex items-center justify-between">
               <span className="text-[13px] font-bold text-ink-800">용지 크기</span>
               <span className="text-[10px] font-medium text-ink-400">규격</span>

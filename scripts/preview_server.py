@@ -1,6 +1,6 @@
 """카피박스 상품 탭 — 미리보기용 정적 서버.
 
-dist 는 vite base('/copybox-app/') 로 빌드되므로, /copybox-app/ 경로를 dist 폴더로 매핑합니다.
+지금 주소(GitHub Pages)처럼 /copybox-app/ 경로를 dist 폴더로 매핑해, 하위 경로에서도 열리는지 시험합니다.
 """
 
 from __future__ import annotations

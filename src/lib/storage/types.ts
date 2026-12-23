@@ -293,6 +293,52 @@ export interface CreatedOrder extends Order {
   uploadWarning?: string;
 }
 
+/** DB 전체 백업 한 번의 기록 (매장 PC 백업 프로그램이 남김) */
+export interface DbBackupRun {
+  at: string;
+  ok: boolean;
+  kind: 'auto' | 'manual';
+  sizeBytes: number | null;
+  orderCount: number | null;
+  detail: string | null;
+}
+
+export interface DbBackupStatus {
+  /** 가장 최근 기록 (성공·실패) */
+  last: DbBackupRun | null;
+  /** 가장 최근 성공 */
+  lastOk: DbBackupRun | null;
+}
+
+/** 주문·결제 사본(Cloudflare) 상태 */
+export interface OrderMirrorStatus {
+  enabled: boolean;
+  lastSavedAt: string | null;
+  /** 아직 안 보낸 주문 중 가장 오래된 것의 시각. 밀린 것이 없으면 null */
+  waitingSince: string | null;
+}
+
+export interface OrderMirrorGap {
+  orderNumber: string;
+  customerName: string;
+  totalPrice: number | null;
+  orderedAt: string;
+  reason: 'missing' | 'older';
+}
+
+export interface OrderMirrorCheck {
+  gaps: OrderMirrorGap[];
+  /** 사본에서는 탈퇴했는데 DB에는 남아 있는 손님 수 */
+  withdrawnCount: number;
+}
+
+export interface OrderMirrorRestore {
+  restored: string[];
+  failed: string[];
+  remaining: number;
+  withdrawnCount: number;
+}
+
 /** 사장님 백업용 파일 한 건 */
 export interface BackupFile {
   id: string;
@@ -366,6 +412,14 @@ export interface CopyboxStore {
   setProofRetain(logId: string, retain: boolean): Promise<void>;
   /** 사장님 백업 — 기간(접수일 기준) 안의 보관 파일 목록과 내려받기 주소 */
   listBackupFiles(range: { from?: string; to?: string }): Promise<BackupFile[]>;
+  /** 사장님 — DB 자동 백업이 잘 되고 있는지. 시안 모드는 DB가 없어 null */
+  getDbBackupStatus(): Promise<DbBackupStatus | null>;
+  /** 사장님 — 주문 사본 상태. 시안 모드이거나 파일 Worker가 없으면 null */
+  getOrderMirrorStatus(): Promise<OrderMirrorStatus | null>;
+  /** 사장님 — 사본에는 있는데 DB에 없거나 옛 내용인 주문 */
+  checkOrderMirror(): Promise<OrderMirrorCheck>;
+  /** 사장님 — 빠진 주문을 사본에서 되살리기 */
+  restoreOrderMirror(): Promise<OrderMirrorRestore>;
   updateOrderStatus(orderId: string, status: OrderStatus): Promise<void>;
   confirmPayment(orderId: string): Promise<void>;
   addPickupPhoto(orderId: string, photoUrl: string, caption?: string): Promise<PickupPhoto[]>;

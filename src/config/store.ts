@@ -5,7 +5,7 @@
  *  - 사업자: 개인사업자 '뉴디앤피 (new d&p)'가 브랜드 '카피박스'를 운영 (상호 변경 없음)
  *  - 전화는 사이트 맨 아래 사업자 정보에만 적고, 문의는 카카오톡 채널·메일로 받습니다.
  *  - 영업시간 없음: 온라인 접수 24시간, 완성·발송 일정은 카톡으로 개별 안내
- * 아직 받을 값: 카카오톡 채널 주소(kakaoChannel·kakaoUrl). 받으면 kakaoSample 을 false 로.
+ *  - 카카오톡 채널: 2026-12-23 영민님이 만든 채널 https://pf.kakao.com/_GRgDX (문의 버튼은 채팅창 /chat 으로 바로 엶)
  */
 
 export const STORE = {
@@ -13,10 +13,10 @@ export const STORE = {
   address: '경기도 고양시 일산동구 탄중로 346, 상가동 비102호 (중산동)',
   addressNote: '온라인 접수 · 택배 발송 위주',
   kakaoChannel: '@카피박스',
-  /** 실제 카카오톡 채널 링크를 받기 전까지 비워 둡니다. 채워지면 버튼이 실제 링크로 바뀝니다. */
-  kakaoUrl: '',
+  /** 카카오톡 채널 1:1 채팅 바로 열기 (채널 홈: https://pf.kakao.com/_GRgDX) */
+  kakaoUrl: 'https://pf.kakao.com/_GRgDX/chat',
   /** 카카오톡 채널 주소가 아직 견본이면 true */
-  kakaoSample: true,
+  kakaoSample: false,
   /** 고객센터 메일 (12-21 메일 체계). '+'를 막는 폼에는 CS_EMAIL_PLAIN */
   email: 'newdnp.cs+copybox@gmail.com',
   hoursNote: '온라인 접수 24시간 · 완성·발송 일정은 카카오톡으로 따로 안내드려요',

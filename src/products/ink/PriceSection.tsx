@@ -128,7 +128,7 @@ export default function InkPriceSection() {
             </p>
           </div>
 
-          <div className="card min-w-0 p-4 sm:p-5" data-testid="ink-price-basis">
+          <div className="card min-w-0 p-4 max-lg:hidden sm:p-5" data-testid="ink-price-basis">
             <h3 className="text-[14px] font-bold text-ink-900">단가를 정한 기준</h3>
             <ul className="mt-2 space-y-1.5 text-[11px] leading-relaxed text-ink-600">
               {INK_PRICE_BASIS.map((line) => (

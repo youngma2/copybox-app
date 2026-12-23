@@ -13,7 +13,7 @@
    ```json
    [
      {
-       "AllowedOrigins": ["https://youngma2.github.io"],
+       "AllowedOrigins": ["https://copybox.newdnp.com", "https://youngma2.github.io"],
        "AllowedMethods": ["PUT", "GET"],
        "AllowedHeaders": ["content-type", "content-length"],
        "MaxAgeSeconds": 3600
@@ -54,8 +54,32 @@
 
 PC가 부르는 주소·주문 형식은 `docs/ai-proof-pc-api.md` 에 있습니다.
 
+## DB 백업 알림 (12차, 12-23)
+
+1. Supabase SQL Editor 에서 `supabase/schema_batch12.sql` 실행
+2. `npx wrangler secret put OWNER_EMAIL` (사장님 메일) → `npx wrangler deploy`
+   - 매일 새벽 4시, DB 백업 성공 기록이 24시간 넘게 없으면 사장님께 메일을 보냅니다. 손님에게는 보내지 않습니다.
+   - 백업 프로그램 설치: `tools/db-backup/README.md`
+
+## 주문 사본 (13차, 12-23)
+
+주문이 생기거나 바뀌면 1분 안에 Cloudflare D1에 사본을 하나 더 남깁니다. 주문 DB(Supabase)와 다른 회사라 한쪽이 멈춰도 다른 쪽이 남습니다.
+Cloudflare가 멈춰도 주문은 막히지 않고, DB의 보낼 목록에 남아 있다가 다시 갑니다.
+
+1. Supabase SQL Editor 에서 `supabase/schema_batch13.sql` 실행
+2. `npx wrangler d1 create copybox-mirror` → 나온 id를 `wrangler.toml` 의 `[[d1_databases]]` 에 넣고 주석 풀기
+3. `npx wrangler d1 execute copybox-mirror --remote --file mirror-schema.sql`
+4. `npx wrangler deploy`
+
+- **되살리기**: DB를 백업으로 되살린 뒤, 주문을 다시 받기 **전에** 관리자 [백업] 탭 → [빠진 주문 찾기] → [되살리기].
+  백업 뒤에 들어온 주문과 바뀐 상태를 넣고, 그 사이 탈퇴한 손님도 다시 탈퇴 처리합니다.
+- **보관 기간**: 손님 정보가 든 사본은 5일 뒤 비웁니다(다시 보내기 2일, D1 되돌리기 7일까지 합쳐 최대 14일). 주문번호·금액·결제 상태만 남은 거래 기록은 5년 뒤 지웁니다.
+  탈퇴한 손님 것은 다음 1분에 비웁니다.
+- 결제 표를 `orders` 밖에 새로 만들면 `copybox_mirror_payload` 에 더해야 합니다.
+- 시험: `node scripts/verify-order-mirror.mjs` (로컬 PostgreSQL 필요)
+
 ## 백업
 
-- 관리자 화면 **[백업] 탭**: 주문 내역 CSV(엑셀)·전체 JSON, 기간별 손님 파일 받기(‘주문번호_파일명’)
+- 관리자 화면 **[백업] 탭**: 주문 내역 CSV(엑셀)·전체 JSON(보관용), 기간별 손님 파일 받기(‘주문번호_파일명’)
 - 버킷 통째로 받으려면 `rclone`(S3 호환)으로 `rclone copy r2:copybox-files ./copybox-backup` 처럼 받을 수 있습니다.
 - 손님에게 ‘출고·배송 완료 14일 뒤 원본 파기’로 안내하고 있으니, 받은 사본도 파기 예정일에 함께 지워 주세요.

@@ -11,23 +11,19 @@ const HERO_BINDING = bindingPlan('coil', sheetsPerCopy(HERO_PAGES, 0, 'double'))
 const HERO_TOTAL = HERO_PRINT + HERO_BINDING.unitPrice * HERO_COPIES + SHIPPING_TOTAL;
 import FileListUploader, { summarizeFiles, sumPages, type ListedFile } from '../../components/FileListUploader';
 import CoverField from '../shared/CoverField';
-import StoreInfo from '../../components/StoreInfo';
-import FaqSection from '../../components/FaqSection';
-import { ReviewSummary } from '../../components/Reviews';
 import { IconShield } from '../../components/Icons';
 import HeroLayout from '../shared/HeroLayout';
 import SummaryPanel from '../shared/SummaryPanel';
 import OrderPanel from '../shared/OrderPanel';
 import ReorderHint from '../shared/ReorderHint';
-import MobileQuoteBar from '../shared/MobileQuoteBar';
+import { OrderStepBar, OrderStepHeader, useOrderSteps, type OrderStep } from '../shared/OrderSteps';
 import PickupPackagingField from '../shared/PickupPackagingField';
 import type { ProductPageProps } from '../types';
 import type { OrderFormValues } from '../../lib/order';
-import { PRINT_HERO, PRINT_QUOTE_INTRO } from './config';
+import { PRINT_HERO, PRINT_META, PRINT_QUOTE_INTRO } from './config';
 import { DEFAULT_PRINT_OPTIONS, calculatePrintQuote, type PrintOptions } from './quote';
 import { readDraft, writeDraft } from '../draft-store';
 import PrintOptionsPanel from './OptionsPanel';
-import PrintPriceSection from './PriceSection';
 
 function PrintVisual() {
   return (
@@ -86,6 +82,14 @@ function PrintVisual() {
   );
 }
 
+/** 폰·태블릿에서 한 단계씩 넘기는 순서 */
+const STEPS: OrderStep[] = [
+  { short: '파일', title: '인쇄할 파일을 올려 주세요' },
+  { short: '옵션', title: '옵션을 골라 주세요' },
+  { short: '금액', title: '금액을 확인해 주세요' },
+  { short: '주문', title: '주문 정보를 적어 주세요' },
+];
+
 function scrollTo(sectionId: string, delay = 40) {
   window.setTimeout(() => {
     document.getElementById(sectionId)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -97,11 +101,9 @@ export default function PrintProductPage({
   customer,
   receipt,
   storeMode,
-  reviews,
   reorder,
   onLoginClick,
-  onKakao,
-  onSampleAction,
+  onViewPrice,
   onClearReceipt,
   onViewHistory,
   onReorderConsumed,
@@ -112,6 +114,7 @@ export default function PrintProductPage({
   const [coverFiles, setCoverFiles] = useState<ListedFile[]>([]);
   const file = useMemo(() => summarizeFiles(bodyFiles, coverFiles), [bodyFiles, coverFiles]);
   const bodyCount = sumPages(bodyFiles);
+  const steps = useOrderSteps(PRINT_META.route, STEPS.length, receipt !== null);
   const [reorderSource, setReorderSource] = useState<string | null>(null);
 
   const { record, view } = useMemo(() => calculatePrintQuote(options), [options]);
@@ -194,19 +197,19 @@ export default function PrintProductPage({
     setCoverFiles([]);
     setOptions(DEFAULT_PRINT_OPTIONS);
     setReorderSource(null);
+    steps.go(1);
     scrollTo('quote', 40);
   }
 
-  const showBar =
-    !receipt &&
-    (file !== null || options.pages > 1 || options.copies > 1 || options.binding !== 'none' || options.speed === 'eco');
-
   return (
     <div data-testid="product-page-print">
-      <HeroLayout product="print" content={PRINT_HERO} visual={<PrintVisual />} onScrollTo={scrollTo} />
+      <div className={steps.only(1)}>
+        <HeroLayout product="print" content={PRINT_HERO} visual={<PrintVisual />} onQuote={() => scrollTo('quote')} onViewPrice={onViewPrice} />
+      </div>
+      {!receipt && <OrderStepHeader steps={STEPS} current={steps.current} onGo={steps.go} />}
 
-      <section id="quote" className="container-page pt-12 sm:pt-16">
-        <div className="flex flex-wrap items-end justify-between gap-3">
+      <section id="quote" className={`container-page pt-3 max-lg:pb-6 lg:pt-16 ${steps.only(1, 2, 3)}`}>
+        <div className="flex flex-wrap items-end justify-between gap-3 max-lg:hidden">
           <div className="min-w-0">
             <p className="text-xs font-bold tracking-[0.18em] text-brand-600">QUOTE</p>
             <h2 className="mt-2 text-[26px] font-extrabold tracking-tight text-ink-900 sm:text-[32px]">
@@ -222,35 +225,39 @@ export default function PrintProductPage({
 
         {reorderSource && <ReorderHint orderNumber={reorderSource} onDismiss={() => setReorderSource(null)} />}
 
-        <div className="mt-6 grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_356px]">
-          <div className="min-w-0 space-y-4">
-            <FileListUploader
-              role="body"
-              title="인쇄할 파일 (본문)"
-              subtitle="여러 파일을 순서대로 한 권으로 묶어 드려요 · PDF는 페이지 수를 자동으로 세요"
-              emptyTitle="한 권으로 만들고 싶은 파일을 올려 주세요"
-              files={bodyFiles}
-              onChange={(next) => {
-                setBodyFiles(next);
-                if (next.length === 0) patch({ pages: 1, pagesManual: false });
-              }}
-            />
-            <CoverField
-              product="print"
-              sides={options.sides}
-              cover={options.cover}
-              files={coverFiles}
-              onCoverChange={(cover) => patch({ cover })}
-              onFilesChange={setCoverFiles}
-            />
-            <PrintOptionsPanel
-              value={options}
-              pagesAuto={bodyFiles.length > 0 && bodyCount.complete}
-              fileName={file?.name ?? null}
-              onChange={patch}
-            />
+        <div className="grid items-start gap-4 max-lg:mt-3 lg:mt-6 lg:grid-cols-[minmax(0,1fr)_356px]">
+          <div className={`flex min-w-0 flex-col gap-4 ${steps.only(1, 2)}`}>
+            <div className={`space-y-4 ${steps.only(1)}`}>
+              <FileListUploader
+                role="body"
+                title="인쇄할 파일 (본문)"
+                subtitle="여러 파일을 순서대로 한 권으로 묶어 드려요 · PDF는 페이지 수를 자동으로 세요"
+                emptyTitle="한 권으로 만들고 싶은 파일을 올려 주세요"
+                files={bodyFiles}
+                onChange={(next) => {
+                  setBodyFiles(next);
+                  if (next.length === 0) patch({ pages: 1, pagesManual: false });
+                }}
+              />
+              <CoverField
+                product="print"
+                sides={options.sides}
+                cover={options.cover}
+                files={coverFiles}
+                onCoverChange={(cover) => patch({ cover })}
+                onFilesChange={setCoverFiles}
+              />
+            </div>
+            <div className={steps.only(2)}>
+              <PrintOptionsPanel
+                value={options}
+                pagesAuto={bodyFiles.length > 0 && bodyCount.complete}
+                fileName={file?.name ?? null}
+                onChange={patch}
+              />
+            </div>
           </div>
-          <div className="min-w-0">
+          <div className={`min-w-0 ${steps.only(3)}`}>
             <SummaryPanel
               view={view}
               pickup={options.pickup}
@@ -263,27 +270,24 @@ export default function PrintProductPage({
         </div>
       </section>
 
-      <PrintPriceSection />
-      <StoreInfo onSampleAction={onSampleAction} />
-      <ReviewSummary reviews={reviews} />
-      <FaqSection onKakao={onKakao} />
+      <div className={steps.only(4)}>
+        <OrderPanel
+          view={view}
+          pickup={options.pickup}
+          pickupExtra={packagingFieldOrder}
+          file={file}
+          customer={customer}
+          receipt={receipt}
+          storeMode={storeMode}
+          onPickupChange={changePickup}
+          onLoginClick={onLoginClick}
+          onSubmit={handleSubmit}
+          onReset={handleReset}
+          onViewHistory={onViewHistory}
+        />
+      </div>
 
-      <OrderPanel
-        view={view}
-        pickup={options.pickup}
-        pickupExtra={packagingFieldOrder}
-        file={file}
-        customer={customer}
-        receipt={receipt}
-        storeMode={storeMode}
-        onPickupChange={changePickup}
-        onLoginClick={onLoginClick}
-        onSubmit={handleSubmit}
-        onReset={handleReset}
-        onViewHistory={onViewHistory}
-      />
-
-      {showBar && <MobileQuoteBar title={view.mobileBarTitle} total={record.total} onOrder={() => scrollTo('order', 0)} />}
+      {!receipt && <OrderStepBar steps={STEPS} current={steps.current} title={view.mobileBarTitle} total={record.total} onGo={steps.go} />}
     </div>
   );
 }

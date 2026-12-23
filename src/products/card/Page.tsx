@@ -4,21 +4,17 @@ import { CARD_DUMMY, CARD_PAPER_OPTIONS, CARD_PROOF, cardPrintOption, cardSizeOp
 import type { OrderFormValues } from '../../lib/order';
 import type { CardProofLog } from '../../lib/storage/types';
 import Uploader, { type UploadedFileMeta } from '../../components/Uploader';
-import StoreInfo from '../../components/StoreInfo';
-import FaqSection from '../../components/FaqSection';
-import { ReviewSummary } from '../../components/Reviews';
 import { IconShield } from '../../components/Icons';
 import HeroLayout from '../shared/HeroLayout';
 import SummaryPanel from '../shared/SummaryPanel';
 import OrderPanel from '../shared/OrderPanel';
 import ReorderHint from '../shared/ReorderHint';
-import MobileQuoteBar from '../shared/MobileQuoteBar';
+import { OrderStepBar, OrderStepHeader, useOrderSteps, type OrderStep } from '../shared/OrderSteps';
 import type { ProductPageProps } from '../types';
-import { CARD_HERO, CARD_QUOTE_INTRO } from './config';
+import { CARD_HERO, CARD_META, CARD_QUOTE_INTRO } from './config';
 import { DEFAULT_CARD_OPTIONS, calculateCardQuote, type CardOptions } from './quote';
 import { readDraft, writeDraft } from '../draft-store';
 import CardOptionsPanel from './OptionsPanel';
-import CardPriceSection from './PriceSection';
 import AiProofFields, { type AiAttachment } from './AiProofFields';
 import { AI_PROOF, AI_CREDIT_NOTICE } from '../../config/ai-proof';
 
@@ -72,6 +68,15 @@ function CardVisual() {
   );
 }
 
+/** 폰·태블릿에서 한 단계씩 넘기는 순서 */
+const STEPS: OrderStep[] = [
+  { short: '종이·수량', title: '종이와 수량을 골라 주세요' },
+  { short: '넣을 내용', title: '명함에 넣을 내용을 적어 주세요' },
+  { short: '시안', title: '시안을 어떻게 만들까요?' },
+  { short: '금액', title: '금액을 확인해 주세요' },
+  { short: '주문', title: '주문 정보를 적어 주세요' },
+];
+
 function scrollTo(sectionId: string, delay = 40) {
   window.setTimeout(() => {
     document.getElementById(sectionId)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -83,11 +88,9 @@ export default function CardProductPage({
   customer,
   receipt,
   storeMode,
-  reviews,
   reorder,
   onLoginClick,
-  onKakao,
-  onSampleAction,
+  onViewPrice,
   onClearReceipt,
   onViewHistory,
   onReorderConsumed,
@@ -95,6 +98,7 @@ export default function CardProductPage({
 }: ProductPageProps) {
   const [options, setOptions] = useState<CardOptions>(() => readDraft('card', DEFAULT_CARD_OPTIONS));
   const [file, setFile] = useState<UploadedFileMeta | null>(null);
+  const steps = useOrderSteps(CARD_META.route, STEPS.length, receipt !== null);
   const [reorderSource, setReorderSource] = useState<string | null>(null);
   // 명함 재주문 — 매장이 보관 중인 지난 시안
   const [reuse, setReuse] = useState<{ orderId: string; orderNumber: string; proof: CardProofLog } | null>(null);
@@ -159,14 +163,18 @@ export default function CardProductPage({
     setOptions(DEFAULT_CARD_OPTIONS);
     setReorderSource(null);
     setReuse(null);
+    steps.go(1);
     scrollTo('quote', 40);
   }
 
   return (
     <div data-testid="product-page-card">
-      <HeroLayout product="card" content={CARD_HERO} visual={<CardVisual />} onScrollTo={scrollTo} />
+      <div className={steps.only(1)}>
+        <HeroLayout product="card" content={CARD_HERO} visual={<CardVisual />} onQuote={() => scrollTo('quote')} onViewPrice={onViewPrice} />
+      </div>
+      {!receipt && <OrderStepHeader steps={STEPS} current={steps.current} onGo={steps.go} />}
 
-      <section className="container-page pt-3">
+      <section className={`container-page pt-3 ${steps.only(3)}`}>
         <div
           data-testid="card-proof-banner"
           className="rounded-2xl border border-amber-200 bg-amber-50/70 px-4 py-4 shadow-card sm:px-5"
@@ -178,7 +186,7 @@ export default function CardProductPage({
               <p className="mt-0.5 break-words text-[14px] font-extrabold leading-snug text-ink-900">
                 명함은 시안 확정 후 영업일 2~3일 출고입니다 (시안 확인 필수)
               </p>
-              <p className="mt-0.5 break-words text-[11px] leading-relaxed text-ink-600">
+              <p className="mt-0.5 break-words text-[11px] leading-relaxed text-ink-600 max-lg:hidden">
                 사장님이 시안을 확인해 링크를 보내면 → 고객 [시안 확정(OK)] → 인쇄·재단. 시안 확인 전에는 인쇄가 시작되지 않습니다.
               </p>
               <p className="mt-1 break-words text-[11px] font-semibold text-amber-800">
@@ -189,8 +197,8 @@ export default function CardProductPage({
         </div>
       </section>
 
-      <section id="quote" className="container-page pt-12 sm:pt-16">
-        <div className="flex flex-wrap items-end justify-between gap-3">
+      <section id="quote" className={`container-page pt-3 max-lg:pb-6 lg:pt-16 ${steps.only(1, 2, 3, 4)}`}>
+        <div className="flex flex-wrap items-end justify-between gap-3 max-lg:hidden">
           <div className="min-w-0">
             <p className="text-xs font-bold tracking-[0.18em] text-brand-600">QUOTE</p>
             <h2 className="mt-2 text-[26px] font-extrabold tracking-tight text-ink-900 sm:text-[32px]">명함 실시간 견적</h2>
@@ -212,47 +220,48 @@ export default function CardProductPage({
           />
         )}
 
-        <div className="mt-6 grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_356px]">
-          <div className="min-w-0 space-y-4">
-            <Uploader variant="card" file={file} pages={options.units} onFileChange={setFile} onPagesChange={() => undefined} />
-            <CardOptionsPanel value={options} onChange={patch} />
-            <AiProofFields
-              source={proofSource}
-              mode={aiMode}
-              manualRequest={options.info.manualRequest ?? ''}
-              attachments={aiFiles}
-              onChange={(next) => patch({ info: { ...options.info, ...next } })}
-              onAttachmentsChange={setAiFiles}
-            />
+        <div className="grid items-start gap-4 max-lg:mt-3 lg:mt-6 lg:grid-cols-[minmax(0,1fr)_356px]">
+          <div className={`flex min-w-0 flex-col gap-4 ${steps.only(1, 2, 3)}`}>
+            <div className={steps.only(3)}>
+              <Uploader variant="card" file={file} pages={options.units} onFileChange={setFile} onPagesChange={() => undefined} />
+            </div>
+            <div className={steps.only(1, 2)}>
+              <CardOptionsPanel value={options} onChange={patch} mobilePart={steps.current === 2 ? 'info' : 'spec'} />
+            </div>
+            <div className={`max-lg:order-first ${steps.only(3)}`}>
+              <AiProofFields
+                source={proofSource}
+                mode={aiMode}
+                manualRequest={options.info.manualRequest ?? ''}
+                attachments={aiFiles}
+                onChange={(next) => patch({ info: { ...options.info, ...next } })}
+                onAttachmentsChange={setAiFiles}
+              />
+            </div>
           </div>
-          <div className="min-w-0">
+          <div className={`min-w-0 ${steps.only(4)}`}>
             <SummaryPanel view={view} pickup="delivery" file={file} onOrder={() => scrollTo('order')} onChangePickup={noopPickup} />
           </div>
         </div>
       </section>
 
-      <CardPriceSection />
-      <StoreInfo onSampleAction={onSampleAction} />
-      <ReviewSummary reviews={reviews} />
-      <FaqSection onKakao={onKakao} />
+      <div className={steps.only(5)}>
+        <OrderPanel
+          view={view}
+          pickup="delivery"
+          file={file}
+          customer={customer}
+          receipt={receipt}
+          storeMode={storeMode}
+          onPickupChange={noopPickup}
+          onLoginClick={onLoginClick}
+          onSubmit={handleSubmit}
+          onReset={handleReset}
+          onViewHistory={onViewHistory}
+        />
+      </div>
 
-      <OrderPanel
-        view={view}
-        pickup="delivery"
-        file={file}
-        customer={customer}
-        receipt={receipt}
-        storeMode={storeMode}
-        onPickupChange={noopPickup}
-        onLoginClick={onLoginClick}
-        onSubmit={handleSubmit}
-        onReset={handleReset}
-        onViewHistory={onViewHistory}
-      />
-
-      {!receipt && (
-        <MobileQuoteBar title={view.mobileBarTitle} total={record.total} onOrder={() => scrollTo('order', 0)} />
-      )}
+      {!receipt && <OrderStepBar steps={STEPS} current={steps.current} title={view.mobileBarTitle} total={record.total} onGo={steps.go} />}
     </div>
   );
 }
