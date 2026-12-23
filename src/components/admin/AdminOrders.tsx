@@ -8,7 +8,7 @@ import { PICKUP_LABEL } from '../../config/delivery';
 import { PAYMENT_METHOD_LABEL, PAYMENT_STATUS_LABEL, ORDER_STATUS_FLOW, ORDER_STATUS_LABEL } from '../../config/status';
 import type { OrderStatus } from '../../config/status';
 import type { CardProofLog, CardProofUploadInput, OrderWithCustomer, StatusHistory } from '../../lib/storage/types';
-import { describeOrderOptions, formatDateLabel } from '../../lib/describe';
+import { describeOrderOptions, formatDateLabel, orderParcelText } from '../../lib/describe';
 import StatusBadge, { PaymentBadge } from '../StatusBadge';
 import PickupPhotos from '../PickupPhotos';
 import { CardProofAdmin, type LastProofReuse } from '../CardProof';
@@ -330,6 +330,11 @@ function AdminOrderCard({
           <span className="rounded-full bg-ink-50 px-2 py-0.5 text-[10px] font-semibold text-ink-500">
             {PICKUP_LABEL[order.pickup]}
           </span>
+          {orderParcelText(order) && (
+            <span className="rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-semibold text-amber-700" data-testid="admin-parcel">
+              📦 {orderParcelText(order)}
+            </span>
+          )}
           <span className="rounded-full bg-ink-50 px-2 py-0.5 text-[10px] font-semibold text-ink-500">
             {PAYMENT_METHOD_LABEL[order.paymentMethod]}
           </span>

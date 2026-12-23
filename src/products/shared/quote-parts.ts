@@ -6,9 +6,9 @@
 import type { BindingOption, BindingPlan } from '../../config/pricing';
 import {
   PACKAGING_FEE,
-  PICKUP_PACKAGING_FEE,
+  STORE_PICKUP_NOTE,
   POST_PARCEL_NOTE,
-  estimateParcelGrams,
+  estimateParcel,
   parcelFee,
   shippingFeesFor,
   type PickupMethod,
@@ -47,10 +47,21 @@ export function gramsLabel(grams: number): string {
   return grams < 1000 ? `${grams}g` : `${(Math.round(grams / 100) / 10).toLocaleString('ko-KR')}kg`;
 }
 
+/** "어림 무게 1.2kg" / "상자 2개 · 상자당 약 7.1kg" */
+export function parcelSizeText(parcel: { boxes: number; grams: number; perBoxGrams: number }): string {
+  return parcel.boxes > 1
+    ? `상자 ${parcel.boxes}개 · 상자당 약 ${gramsLabel(parcel.perBoxGrams)}`
+    : `어림 무게 ${gramsLabel(parcel.grams)}`;
+}
+
 export interface ParcelChoice {
   /** 실제로 적용한 수령 방법 (반값택배를 고를 수 없는 무게면 우체국) */
   pickup: PickupMethod;
   grams: number;
+  /** 상자 수 */
+  boxes: number;
+  /** 상자 1개 어림 무게 (g) */
+  perBoxGrams: number;
   fees: { shippingFee: number; packagingFee: number; total: number };
   methodFees: Partial<Record<PickupMethod, number | null>>;
 }
@@ -64,25 +75,27 @@ export function parcelChoice(
   copies: number,
   bindingVolumes: number,
 ): ParcelChoice {
-  const grams = estimateParcelGrams(sheets, copies, bindingVolumes);
-  const half = parcelFee('gs_half', grams);
-  const pickup: PickupMethod = requested === 'gs_half' && half === null ? 'delivery' : requested === 'store' ? 'delivery' : requested;
+  const parcel = estimateParcel(sheets, copies, bindingVolumes);
+  const half = parcelFee('gs_half', parcel);
+  const pickup: PickupMethod = requested === 'gs_half' && half === null ? 'delivery' : requested;
   return {
     pickup,
-    grams,
-    fees: shippingFeesFor(product, pickup, packaging, grams),
-    methodFees: { delivery: parcelFee('delivery', grams), gs_half: half },
+    grams: parcel.grams,
+    boxes: parcel.boxes,
+    perBoxGrams: parcel.perBoxGrams,
+    fees: shippingFeesFor(product, pickup, packaging, parcel),
+    methodFees: { delivery: parcelFee('delivery', parcel), gs_half: half, store: 0 },
   };
 }
 
-/** 무게별 택배(우체국 기본 · 반값택배 선택) + 포장비 안내 — 방문 수령(예전 기록)은 배송비 0원 + 고른 박스값 */
+/** 무게별 택배(우체국 기본 · 반값택배 선택) + 포장비 안내 — 방문 수령은 택배비·포장비 0원 */
 export function parcelShippingView(
   fees: { shippingFee: number; packagingFee: number; total: number },
   isStore: boolean,
-  choice?: Pick<ParcelChoice, 'pickup' | 'grams' | 'methodFees'>,
+  choice?: Pick<ParcelChoice, 'pickup' | 'grams' | 'boxes' | 'perBoxGrams' | 'methodFees'>,
 ): ShippingView {
   const isHalf = choice?.pickup === 'gs_half';
-  const weight = choice ? ` · 어림 무게 ${gramsLabel(choice.grams)}` : '';
+  const weight = choice ? ` · ${parcelSizeText(choice)}` : '';
   return {
     deliveryLabel: isHalf ? '택배비 (GS25 반값택배)' : '택배비 (우체국)',
     deliveryFee: fees.shippingFee,
@@ -92,12 +105,19 @@ export function parcelShippingView(
     chip: `택배비 무게별 + 포장비 ${n(PACKAGING_FEE)}원`,
     deliveryNote: `${isHalf ? '' : `${POST_PARCEL_NOTE} `}택배비는 무게별 실제 요금 그대로${weight} · 포장비 ${n(PACKAGING_FEE)}원 따로 · 제주·도서산간은 별도 안내 · 퀵은 착불`,
     summaryNote: `${isHalf ? '반값택배는 접수 후 약 4일, 고르신 GS25에서 찾기' : '우체국 등기소포, 보통 다음 날 도착'}${weight} · 제주·도서산간은 별도 안내`,
-    storeNote: `방문 수령은 배송비 0원 · 박스를 고르면 포장재비 ${n(PICKUP_PACKAGING_FEE)}원이 더해집니다`,
+    storeNote: STORE_PICKUP_NOTE,
     weightGrams: choice?.grams,
+    boxes: choice?.boxes,
     methodFees: choice?.methodFees,
     methodNotes: {
       delivery: '집 앞 · 보통 다음 날',
-      gs_half: choice && choice.methodFees.gs_half === null ? `5kg 넘어 고를 수 없어요` : '편의점에서 찾기 · 약 4일',
+      gs_half:
+        choice && choice.methodFees.gs_half === null
+          ? choice.boxes > 1
+            ? '상자가 여러 개라 고를 수 없어요'
+            : '5kg 넘어 고를 수 없어요'
+          : '편의점에서 찾기 · 약 4일',
+      store: '매장에서 찾기 · 시간은 카톡으로',
     },
   };
 }

@@ -3,9 +3,10 @@ import {
   GS_HALF_NOTE,
   GS_HALF_TIERS,
   PACKAGING_FEE,
-  PARCEL_WEIGHT,
+  PARCEL_BASIS,
   POST_PARCEL_TIERS,
   SHIPPING_EXTRA_NOTE,
+  STORE_PICKUP_NOTE,
   type ParcelTier,
 } from '../../config/delivery';
 
@@ -39,9 +40,13 @@ export default function ShippingTable() {
       <p className="mt-3 text-[12px] font-semibold text-ink-800">GS25 반값택배 (선택) · 고르신 GS25에서 찾기 · 5kg까지</p>
       <TierList tiers={GS_HALF_TIERS} testId="gs-half-tiers" />
       <p className="mt-2 break-words text-[10px] leading-relaxed text-amber-700">{GS_HALF_NOTE}</p>
+      <p className="mt-3 text-[12px] font-semibold text-ink-800">
+        매장 방문 수령 (선택) · 택배비·포장비 <span className="num">{won(0)}</span>
+      </p>
+      <p className="mt-1 break-words text-[10px] leading-relaxed text-ink-500">{STORE_PICKUP_NOTE}</p>
       <p className="mt-2.5 break-words text-[10px] leading-relaxed text-ink-400">
-        무게는 주문 내용으로 어림합니다 (A4 1장 {PARCEL_WEIGHT.sheet}g · 제본 1권 {PARCEL_WEIGHT.bindingVolume}g · 봉투·박스 포함).
-        예: A4 190장까지 약 1kg. {SHIPPING_EXTRA_NOTE} 퀵은 착불이고, 매장 방문 수령은 받지 않습니다.
+        무게는 주문 내용으로 어림합니다 (A4 1장 {PARCEL_BASIS.sheetGrams}g · 제본 1권 {PARCEL_BASIS.bindingVolumeGrams}g, {PARCEL_BASIS.marginPercent}% 여유 · 봉투·박스 포함). A4 {PARCEL_BASIS.boxCapacitySheets.toLocaleString("ko-KR")}장(제본한 책은 더 적게)을 넘으면 상자를 나눠 상자마다 받아요.
+        예: A4 약 180장까지 1kg. {SHIPPING_EXTRA_NOTE} 퀵은 착불이에요.
       </p>
     </div>
   );

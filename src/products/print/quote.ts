@@ -5,7 +5,7 @@
  * 제본비 = 1부 제본비 × 부수
  * 표지(선택) = 표지 장당 단가 × 표지 쪽수 × 부수 — 흑백 표지는 A4 흑백 단가, 컬러 표지는 잉크 컬러 단가 (config/cover.ts)
  * 여유 제작 특가 = (인쇄비 + 표지 + 제본비)의 10% 할인 — 배송비(포장·배송비)는 할인 대상이 아닙니다.
- * 수령 = 방문 수령(배송비 0원 + 고른 박스값) / 택배(4,000원 + 포장 1,000원)
+ * 수령 = 우체국 택배(기본) / GS25 반값택배 — 무게별 실제 요금 + 포장비 500원 / 방문 수령 0원
  * 출고 = 일반 출고 영업일 1~2일 / 여유 제작 특가는 영업일 4일 이내
  */
 
@@ -33,7 +33,6 @@ import {
   deliverySpeedOption,
   dueShipDate,
   ORDER_PICKUP_METHODS,
-  pickupPackagingOption,
   type DeliverySpeed,
   type PickupMethod,
   type PickupPackaging,
@@ -107,7 +106,6 @@ export function calculatePrintQuote(options: PrintOptions, now: Date = new Date(
   const due = dueShipDate(now, options.speed);
   const total = printCost + coverCost + bindingCost - discount + fees.total;
   const speed = deliverySpeedOption(options.speed);
-  const packaging = pickupPackagingOption(options.packaging);
   const isStore = options.pickup === 'store';
   const dueLabel = formatDateLabel(isoDate(due));
 
@@ -183,7 +181,6 @@ export function calculatePrintQuote(options: PrintOptions, now: Date = new Date(
       { label: '인쇄', value: `${SIDES_LABEL[options.sides]} · ${pages}페이지 × ${copies}부` },
       ...(hasCover ? [{ label: '표지', value: `${COVER_COLOR_LABEL[options.cover]} · 별도 파일 ${coverPages}쪽` }] : []),
       { label: '제본', value: bindingLine },
-      ...(isStore ? [{ label: '포장재', value: packaging.label }] : []),
       {
         label: '출고',
         value: `${speed.emoji} ${speed.short} · 마감 ${dueLabel}${isEco ? ' · 영업일 4일 이내' : ''}`,
@@ -203,7 +200,7 @@ export function calculatePrintQuote(options: PrintOptions, now: Date = new Date(
     emailHint: '접수·출고 안내를 메일로도 보내 드립니다. 비워 두시면 주문 이력·연락처로 안내합니다.',
     steps: isEco
       ? ['결제 완료 → 사장님 주문 목록에 표시', '결제 확인 후 여유 일정에 맞춰 출력·제본', '영업일 4일 이내 출고 → 보관 사진 확인']
-      : ['결제 완료 → 사장님 주문 목록에 표시', '결제 확인 후 출력·제본', '출고(택배 접수) → 송장 안내'],
+      : ['결제 완료 → 사장님 주문 목록에 표시', '결제 확인 후 출력·제본', '출고(택배 접수 또는 방문 수령 준비) → 송장·수령 안내'],
     mobileBarTitle: `총 예상 금액 · A4 흑백 ${pages}페이지 × ${copies}부${isEco ? ' (여유특가)' : ''}`,
   };
 

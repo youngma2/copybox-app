@@ -100,7 +100,7 @@ export default function NoticePopup({ onEcoQuote, ecoAvailable = true }: NoticeP
                 <p className="text-[13px] font-extrabold text-mint">{ANNOUNCEMENT.ecoTitle}</p>
                 <p className="mt-1 break-words text-[11.5px] leading-relaxed text-ink-600">{ANNOUNCEMENT.ecoBody}</p>
                 <p className="mt-1.5 text-[10px] leading-relaxed text-ink-400">
-                  배송 도착일이 아닌 출고(택배 접수 완료) 기준이며, A4 흑백 출력 안에서 고를 수 있습니다.
+                  배송 도착일이 아닌 출고(택배 접수 완료 · 방문 수령 준비 완료) 기준이며, A4 흑백 출력 안에서 고를 수 있습니다.
                 </p>
               </div>
 

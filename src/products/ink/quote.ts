@@ -10,7 +10,7 @@
  * 인쇄비 = 컬러 단가 × 컬러 쪽수 × 부수 + 흑백 단가 × 흑백 쪽수 × 부수
  * 제본비 = 1부 제본비 × 부수 (A4 흑백 제본비와 같은 금액)
  * 표지(선택) = 본문과 같은 잉크 단가(컬러 또는 흑백) × 표지 쪽수 × 부수
- * 수령 = 방문 수령(배송비 0원 + 고른 박스값) / 택배(4,000원 + 포장 1,000원)
+ * 수령 = 우체국 택배(기본) / GS25 반값택배 — 무게별 실제 요금 + 포장비 500원 / 방문 수령 0원
  * 출고 = 영업일 1~2일
  */
 
@@ -43,7 +43,6 @@ import {
   deliverySpeedOption,
   dueShipDate,
   ORDER_PICKUP_METHODS,
-  pickupPackagingOption,
   type PickupMethod,
   type PickupPackaging,
 } from '../../config/delivery';
@@ -141,7 +140,6 @@ export function calculateInkQuote(options: InkOptions, now: Date = new Date()): 
   const due = dueShipDate(now, 'normal');
   const total = printCost + coverCost + bindingCost + fees.total;
   const speed = deliverySpeedOption('normal');
-  const packaging = pickupPackagingOption(options.packaging);
   const isStore = options.pickup === 'store';
   const mixed = options.color === 'mixed';
   const colorLabel = INK_COLOR_LABEL[options.color];
@@ -223,7 +221,6 @@ export function calculateInkQuote(options: InkOptions, now: Date = new Date()): 
       { label: '인쇄', value: `${SIDES_LABEL[options.sides]} · ${countLine} × ${copies}부` },
       ...(hasCover ? [{ label: '표지', value: `${COVER_COLOR_LABEL[options.cover]} · 별도 파일 ${coverPages}쪽` }] : []),
       { label: '제본', value: bindingLine },
-      ...(isStore ? [{ label: '포장재', value: packaging.label }] : []),
       { label: '출고', value: `${speed.emoji} ${speed.short} · 마감 ${formatDateLabel(isoDate(due))}` },
     ],
     extras: mixed ? [{ label: '혼합 자동 판별', value: INK_MIXED_NOTICE }] : [],
@@ -236,7 +233,7 @@ export function calculateInkQuote(options: InkOptions, now: Date = new Date()): 
     fileHint: `파일을 올리면 페이지 수가 자동으로 채워져요. 지금은 ${counts.total}쪽 기준입니다.`,
     notesPlaceholder: '예: 사진이 많아 컬러로 뽑아 주세요 / 표는 흑백으로 해도 됩니다',
     emailHint: '접수·출고 안내를 메일로도 보내 드립니다. 비워 두시면 주문 이력·연락처로 안내합니다.',
-    steps: ['결제 완료 → 사장님 주문 목록에 표시', '결제 확인 후 안료 잉크로 출력', '출고(택배 접수) → 송장 안내'],
+    steps: ['결제 완료 → 사장님 주문 목록에 표시', '결제 확인 후 안료 잉크로 출력', '출고(택배 접수 또는 방문 수령 준비) → 송장·수령 안내'],
     mobileBarTitle: mixed
       ? `총 예상 금액 · 잉크 방식 혼합 컬러 ${counts.color}쪽·흑백 ${counts.mono}쪽 × ${copies}부`
       : `총 예상 금액 · 잉크 방식 ${colorLabel} ${counts.total}쪽 × ${copies}부`,

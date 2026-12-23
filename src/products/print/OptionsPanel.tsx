@@ -170,7 +170,7 @@ export default function PrintOptionsPanel({
               <>
                 🌿 <strong className="font-semibold text-mint">여유 제작 특가</strong> — 총액에서{' '}
                 <strong className="font-semibold text-ink-800">배송비(포장·배송비)를 뺀 출력·제본 금액의 10%</strong>를
-                깎아 드립니다. 배송비는 할인되지 않고, 영업일 4일 이내 출고(택배 접수 완료 기준)입니다.
+                깎아 드립니다. 배송비는 할인되지 않고, 영업일 4일 이내 출고(택배 접수 또는 방문 수령 준비 완료 기준)입니다.
               </>
             ) : (
               <>일반 출고는 영업일 1~2일 내 출고이며, 여유 제작 특가 할인은 적용되지 않습니다.</>
@@ -242,7 +242,7 @@ export default function PrintOptionsPanel({
 
         <div className="grid gap-2 text-[11px] leading-relaxed text-ink-600 sm:grid-cols-2">
           <p className="rounded-lg bg-brand-50/60 px-3 py-2 sm:col-span-2">
-            <strong className="font-semibold text-brand-700">택배</strong> · 우체국(집 앞, 보통 다음 날)이 기본이고 GS25 반값택배(편의점에서 찾기, 약 4일)도 고를 수 있어요. 택배비는 무게별 실제 요금 + 포장비 {won(PACKAGING_FEE)}
+            <strong className="font-semibold text-brand-700">택배</strong> · 우체국(집 앞, 보통 다음 날)이 기본이고 GS25 반값택배(편의점에서 찾기, 약 4일)도 고를 수 있어요. 택배비는 무게별 실제 요금 + 포장비 {won(PACKAGING_FEE)}. 매장 방문 수령은 택배비·포장비 0원(찾으러 오실 시간은 카톡으로)
           </p>
         </div>
       </div>

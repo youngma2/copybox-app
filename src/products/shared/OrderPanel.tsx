@@ -283,7 +283,7 @@ export default function OrderPanel({
                   <legend className="mb-1.5 text-[13px] font-bold text-ink-800">
                     수령 방법 <span className="text-brand-600">*</span>
                   </legend>
-                  <div className={`grid gap-2 ${view.pickupOptions.length > 1 ? 'grid-cols-1 min-[400px]:grid-cols-2' : 'grid-cols-1'}`}>
+                  <div className={`grid gap-2 ${view.pickupOptions.length > 2 ? 'grid-cols-1 sm:grid-cols-3' : view.pickupOptions.length > 1 ? 'grid-cols-1 min-[400px]:grid-cols-2' : 'grid-cols-1'}`}>
                     {view.pickupOptions.map((method) => {
                       const selected = pickup === method;
                       const methodFee = view.shipping.methodFees?.[method];
@@ -313,14 +313,14 @@ export default function OrderPanel({
                           <span className="min-w-0">
                             <span className={`block truncate text-[13px] font-bold ${selected ? 'text-brand-700' : 'text-ink-900'}`}>
                               {method === 'store'
-                                ? '매장 방문 (배송비 0원)'
+                                ? `${PICKUP_SHORT.store} ${won(0)}`
                                 : single
                                   ? '택배 · 퀵'
                                   : `${PICKUP_SHORT[method]}${typeof methodFee === 'number' ? ` ${won(methodFee)}` : ''}`}
                             </span>
                             <span className="block truncate text-[10px] text-ink-400">
                               {method === 'store'
-                                ? '박스 선택 시 포장재비 +1,000원'
+                                ? view.shipping.methodNotes?.store ?? '택배비·포장비 없음'
                                 : single
                                   ? view.shipping.chip
                                   : view.shipping.methodNotes?.[method] ?? view.shipping.chip}

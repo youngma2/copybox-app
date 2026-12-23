@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { won } from '../../lib/format';
 import { A4_MONO_PRICE, bindingPlan, sheetsPerCopy } from '../../config/pricing';
-import { estimateParcelGrams, shippingFeesFor, type PickupMethod } from '../../config/delivery';
+import { STORE_PICKUP_NOTE, estimateParcel, shippingFeesFor, type PickupMethod } from '../../config/delivery';
 
 /** 첫 화면 예시 견적 — 24페이지 양면 × 2부 · 크리스탈링 */
 const HERO_PAGES = 24;
@@ -12,7 +12,7 @@ const HERO_SHIP = shippingFeesFor(
   'print',
   'delivery',
   'none',
-  estimateParcelGrams(sheetsPerCopy(HERO_PAGES, 0, 'double'), HERO_COPIES, HERO_BINDING.volumes),
+  estimateParcel(sheetsPerCopy(HERO_PAGES, 0, 'double'), HERO_COPIES, HERO_BINDING.volumes),
 ).total;
 const HERO_TOTAL = HERO_PRINT + HERO_BINDING.unitPrice * HERO_COPIES + HERO_SHIP;
 import FileListUploader, { summarizeFiles, sumPages, type ListedFile } from '../../components/FileListUploader';
@@ -23,7 +23,6 @@ import SummaryPanel from '../shared/SummaryPanel';
 import OrderPanel from '../shared/OrderPanel';
 import ReorderHint from '../shared/ReorderHint';
 import { OrderStepBar, OrderStepHeader, useOrderSteps, type OrderStep } from '../shared/OrderSteps';
-import PickupPackagingField from '../shared/PickupPackagingField';
 import type { ProductPageProps } from '../types';
 import type { OrderFormValues } from '../../lib/order';
 import { PRINT_HERO, PRINT_META, PRINT_QUOTE_INTRO } from './config';
@@ -153,8 +152,7 @@ export default function PrintProductPage({
       pages: order.pages,
       copies: order.copies,
       binding: order.binding,
-      // 방문 수령은 2026-12-23부터 받지 않아 예전 주문도 택배로 다시 담습니다.
-      pickup: 'delivery',
+      pickup: order.pickup,
       packaging: 'none',
       speed: order.deliverySpeed,
       pagesManual: true,
@@ -174,11 +172,12 @@ export default function PrintProductPage({
 
   const changePickup = useCallback((pickup: PickupMethod) => patch({ pickup }), [patch]);
 
-  const packagingField = (
-    <PickupPackagingField scope="summary" hint={false} value={options.packaging} onChange={(packaging) => patch({ packaging })} />
-  );
+  // 방문 수령: 택배비·포장비 0원, 찾으러 오실 시간은 카톡으로 맞춥니다 (포장재 고르기 없음).
+  const packagingField = <p className="pt-0.5 text-[10px] font-semibold leading-relaxed text-brand-700">{STORE_PICKUP_NOTE}</p>;
   const packagingFieldOrder = (
-    <PickupPackagingField scope="order" value={options.packaging} onChange={(packaging) => patch({ packaging })} />
+    <p className="mt-3 rounded-lg bg-brand-50/70 px-3 py-2.5 text-[11px] font-medium leading-relaxed text-brand-700" data-testid="store-pickup-note">
+      {STORE_PICKUP_NOTE}
+    </p>
   );
 
   async function handleSubmit(values: OrderFormValues) {
