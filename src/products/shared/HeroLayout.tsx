@@ -29,17 +29,19 @@ export interface HeroContent {
 
 const STEP_ICONS = [<IconFile className="h-5 w-5" />, <IconPrinter className="h-5 w-5" />, <IconStore className="h-5 w-5" />];
 
-/** 상품 소개 첫 화면 — 문구·그림은 상품 모듈이 각자 넘깁니다. */
+/** 상품 소개 첫 화면 — 문구·그림은 상품 모듈이 각자 넘깁니다. 폰·태블릿은 제목과 단가만 짧게 보여 줍니다. */
 export default function HeroLayout({
   product,
   content,
   visual,
-  onScrollTo,
+  onQuote,
+  onViewPrice,
 }: {
   product: ProductKind;
   content: HeroContent;
   visual: ReactNode;
-  onScrollTo: (sectionId: string) => void;
+  onQuote: () => void;
+  onViewPrice: () => void;
 }) {
   return (
     <section id="top" data-testid={`product-hero-${product}`} className="relative">
@@ -50,16 +52,16 @@ export default function HeroLayout({
           }`}
           aria-hidden="true"
         />
-        <div className="container-page relative pb-20 pt-10 sm:pb-24 sm:pt-14 lg:pb-28 lg:pt-16">
+        <div className="container-page relative py-5 lg:pb-28 lg:pt-16">
           <div className="grid items-center gap-12 lg:grid-cols-[minmax(0,1fr)_380px] lg:gap-10">
             <div className="min-w-0">
-              <p className="inline-flex items-center gap-2 rounded-full bg-sun px-3 py-1 text-xs font-bold text-ink-900">
+              <p className="inline-flex items-center gap-2 rounded-full bg-sun max-lg:hidden px-3 py-1 text-xs font-bold text-ink-900">
                 {content.eyebrow}
               </p>
 
               <h1
                 data-testid="product-hero-title"
-                className="mt-5 text-balance text-[32px] font-black leading-[1.15] tracking-[-0.035em] text-white sm:text-[44px] lg:text-[54px]"
+                className="text-balance text-[24px] font-black leading-[1.2] tracking-[-0.035em] text-white lg:mt-5 lg:text-[54px] lg:leading-[1.15]"
               >
                 {content.titleLines.map((line, index) => (
                   <span key={index} className="block">
@@ -74,16 +76,16 @@ export default function HeroLayout({
                 ))}
               </h1>
 
-              <p className="mt-5 max-w-lg text-[15px] leading-relaxed text-brand-100 sm:text-base">{content.description}</p>
+              <p className="mt-5 max-w-lg text-base leading-relaxed text-brand-100 max-lg:hidden">{content.description}</p>
 
-              <div className="mt-7 flex flex-wrap items-center gap-2.5">
-                <button type="button" onClick={() => onScrollTo('quote')} className="btn-sun" data-testid="hero-quote-cta">
+              <div className="mt-7 flex flex-wrap items-center gap-2.5 max-lg:hidden">
+                <button type="button" onClick={onQuote} className="btn-sun" data-testid="hero-quote-cta">
                   바로 견적 내기
                   <IconArrowRight className="h-4 w-4" />
                 </button>
                 <button
                   type="button"
-                  onClick={() => onScrollTo('price')}
+                  onClick={onViewPrice}
                   className="inline-flex items-center justify-center gap-2 rounded-xl bg-white/15 px-5 py-3.5 text-[15px] font-semibold text-white transition hover:bg-white/25 active:scale-[0.99]"
                   data-testid="hero-price-cta"
                 >
@@ -91,7 +93,7 @@ export default function HeroLayout({
                 </button>
               </div>
 
-              <ul className="mt-7 flex flex-wrap gap-x-4 gap-y-2">
+              <ul className="mt-7 flex flex-wrap gap-x-4 gap-y-2 max-lg:hidden">
                 {content.chips.map((chip) => (
                   <li key={chip} className="flex items-center gap-1.5 text-[13px] font-medium text-white/90">
                     <span className="grid h-4 w-4 shrink-0 place-items-center rounded-full bg-white/15 text-sun">
@@ -102,7 +104,7 @@ export default function HeroLayout({
                 ))}
               </ul>
 
-              <dl className="mt-7 grid max-w-md grid-cols-3 gap-2">
+              <dl className="mt-3.5 grid max-w-md grid-cols-3 lg:mt-7 gap-2">
                 {content.priceTags.map((tag) => (
                   <div key={tag.label} className="min-w-0 rounded-xl bg-white/10 px-2.5 py-2 ring-1 ring-inset ring-white/15">
                     <dt className="truncate text-[11px] font-semibold text-brand-100">{tag.label}</dt>
@@ -118,7 +120,7 @@ export default function HeroLayout({
         </div>
       </div>
 
-      <div className="container-page relative -mt-12 pb-10 sm:-mt-14 lg:pb-12">
+      <div className="container-page relative -mt-14 pb-12 max-lg:hidden">
         <div className="grid gap-3 sm:grid-cols-3">
           {content.steps.map((step, index) => (
             <div key={step.no} className="flex items-start gap-3 rounded-2xl bg-white p-4 shadow-lift">

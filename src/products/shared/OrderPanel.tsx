@@ -138,7 +138,7 @@ export default function OrderPanel({
   }
 
   return (
-    <section id="order" className="container-page py-14 sm:py-20">
+    <section id="order" className="container-page py-4 lg:py-20">
       {receipt ? (
         <ReceiptView
           record={receipt}
@@ -149,7 +149,7 @@ export default function OrderPanel({
         />
       ) : (
         <>
-          <div className="flex flex-wrap items-end justify-between gap-4">
+          <div className="flex flex-wrap items-end justify-between gap-4 max-lg:hidden">
             <div>
               <p className="text-xs font-bold tracking-[0.18em] text-brand-600">ORDER</p>
               <h2 className="mt-2 text-[26px] font-extrabold tracking-tight text-ink-900 sm:text-[32px]">{view.orderTitle}</h2>
@@ -162,7 +162,7 @@ export default function OrderPanel({
             </span>
           </div>
 
-          <div className="mt-4 flex items-center gap-2 text-[11px] font-semibold">
+          <div className="mt-4 flex items-center gap-2 text-[11px] font-semibold max-lg:hidden">
             <span className={`rounded-full px-3 py-1 ${step === 'form' ? 'bg-brand-600 text-white' : 'bg-brand-50 text-brand-700'}`}>
               1. 주문 정보
             </span>
@@ -172,8 +172,9 @@ export default function OrderPanel({
             </span>
           </div>
 
-          <div className="mt-4 grid gap-4 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
-            <form onSubmit={goPay} noValidate className="card min-w-0 p-4 sm:p-6">
+          {/* 폰·태블릿은 주문 정보 → 결제를 한 화면씩, PC는 나란히 보여 줍니다. */}
+          <div className="grid gap-4 lg:mt-4 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
+            <form onSubmit={goPay} noValidate className={`card min-w-0 p-4 sm:p-6 ${step === 'form' ? '' : 'max-lg:hidden'}`}>
               {customer ? (
                 <div className="mb-5 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-brand-50/70 px-3.5 py-2.5">
                   <p className="flex min-w-0 items-center gap-2 text-[12px] font-semibold text-brand-700">
@@ -434,7 +435,7 @@ export default function OrderPanel({
               </fieldset>
             </form>
 
-            <div className="min-w-0 space-y-3">
+            <div className={`min-w-0 space-y-3 ${step === 'pay' ? '' : 'max-lg:hidden'}`}>
               <div className="card overflow-hidden">
                 <div className="border-b border-ink-100 px-5 py-3.5">
                   <h3 className="text-[14px] font-bold text-ink-900">접수 내용 요약</h3>
@@ -556,7 +557,7 @@ export default function OrderPanel({
                 </div>
               )}
 
-              <div className="rounded-2xl border border-ink-100 bg-white/70 p-4">
+              <div className="rounded-2xl border border-ink-100 bg-white/70 p-4 max-lg:hidden">
                 <p className="text-[12px] font-bold text-ink-800">이렇게 진행돼요</p>
                 <ol className="mt-2.5 space-y-2 text-[11px] leading-relaxed text-ink-600">
                   {view.steps.map((stepText, index) => (

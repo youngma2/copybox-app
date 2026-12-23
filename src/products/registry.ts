@@ -15,14 +15,17 @@ import type { ProductKind } from '../config/pricing';
 import type { ProductMeta, ProductModule } from './types';
 import PrintProductPage from './print/Page';
 import { PRINT_META } from './print/config';
+import PrintPriceSection from './print/PriceSection';
 import CardProductPage from './card/Page';
 import { CARD_META } from './card/config';
+import CardPriceSection from './card/PriceSection';
 import InkProductPage from './ink/Page';
 import { INK_META } from './ink/config';
+import InkPriceSection from './ink/PriceSection';
 
-export const printModule: ProductModule = { meta: PRINT_META, Page: PrintProductPage };
-export const cardModule: ProductModule = { meta: CARD_META, Page: CardProductPage };
-export const inkModule: ProductModule = { meta: INK_META, Page: InkProductPage };
+export const printModule: ProductModule = { meta: PRINT_META, Page: PrintProductPage, PriceSection: PrintPriceSection };
+export const cardModule: ProductModule = { meta: CARD_META, Page: CardProductPage, PriceSection: CardPriceSection };
+export const inkModule: ProductModule = { meta: INK_META, Page: InkProductPage, PriceSection: InkPriceSection };
 
 /** 탭 노출 순서 = 이 배열 순서 */
 export const PRODUCT_MODULES: ProductModule[] = [printModule, cardModule, inkModule];

@@ -1,7 +1,10 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { AiProofMode } from './config/ai-proof';
 import { reusableProof } from './lib/reorder';
+import BottomNav from './components/BottomNav';
+import GuideView from './components/GuideView';
 import Header from './components/Header';
+import PriceView from './components/PriceView';
 import LoginModal from './components/LoginModal';
 import HistorySection from './components/HistorySection';
 import AdminSection from './components/AdminSection';
@@ -11,8 +14,8 @@ import { PROVIDER_LABEL, type LoginProvider } from './lib/auth';
 import { isValidPhone, phoneDigits, type OrderFormValues } from './lib/order';
 import type { ProductKind } from './config/pricing';
 import { STORE, BUSINESS } from './config/store';
-import { hashForView, isProductView, viewFromHash, type View } from './lib/routing';
-import { PRODUCT_MODULES, productMeta } from './products/registry';
+import { guideTabFromHash, hashForView, isProductView, priceItemFromHash, viewFromHash, type View } from './lib/routing';
+import { PRODUCT_MODULES, productMeta, productModule } from './products/registry';
 import type { ProductOrderDraft, ReorderSignal } from './products/types';
 import {
   STORE_MODE_LABEL,
@@ -32,7 +35,15 @@ function errorMessage(error: unknown): string {
 }
 
 export default function App() {
-  const [view, setView] = useState<View>(() => viewFromHash(window.location.hash));
+  const [hash, setHash] = useState(() => window.location.hash);
+  const view = viewFromHash(hash);
+  /** 마지막으로 본 상품 — 가격표·안내를 보고 와도 올린 파일과 적던 내용이 남도록 화면을 숨겨만 둡니다. */
+  const [openProduct, setOpenProduct] = useState<ProductKind | null>(() => (isProductView(view) ? view : null));
+  if (isProductView(view) && view !== openProduct) setOpenProduct(view);
+  /** 그 상품에서 보던 단계 주소 (#/a4?step=2) */
+  const orderHash = useRef('');
+  /** 로그아웃하면 값이 바뀌어 적던 주문서를 새로 그립니다. */
+  const [orderSession, setOrderSession] = useState(0);
   const [receipts, setReceipts] = useState<Partial<Record<ProductKind, Order>>>({});
   const [reorder, setReorder] = useState<ReorderSignal | null>(null);
   const [customer, setCustomer] = useState<Customer | null>(null);
@@ -69,7 +80,7 @@ export default function App() {
     if (!window.location.hash) {
       window.history.replaceState(null, '', hashForView(viewFromHash('')));
     }
-    const onHashChange = () => setView(viewFromHash(window.location.hash));
+    const onHashChange = () => setHash(window.location.hash);
     window.addEventListener('hashchange', onHashChange);
     return () => window.removeEventListener('hashchange', onHashChange);
   }, []);
@@ -152,11 +163,32 @@ export default function App() {
     };
   }, [showToast, refreshPublicReviews]);
 
+  useEffect(() => {
+    // 새로 연 상품 화면은 단계 표시를 주소에서 지우므로(useOrderSteps) 지금 주소를 읽습니다.
+    if (isProductView(viewFromHash(hash))) orderHash.current = window.location.hash;
+  }, [hash]);
+
+  function openHash(next: string) {
+    if (window.location.hash !== next) window.location.hash = next;
+    setHash(next);
+    window.scrollTo({ top: 0, behavior: 'instant' });
+  }
+
   function handleNavigate(next: View) {
-    setView(next);
-    const hash = hashForView(next);
-    if (window.location.hash !== hash) window.location.hash = hash;
-    window.scrollTo({ top: 0, behavior: 'auto' });
+    openHash(hashForView(next));
+  }
+
+  /** 아래 메뉴 [주문] — 다른 화면에서는 보던 단계로, 주문 화면에서는 첫 단계로 갑니다. */
+  function handleOrderTab() {
+    if (isProductView(view)) handleNavigate(view);
+    else openHash(orderHash.current || hashForView(PRODUCT_MODULES[0].meta.id));
+  }
+
+  /** 다음 사람에게 앞사람의 주문서·파일·접수증이 보이지 않게 비웁니다. */
+  function resetOrderPages() {
+    setReceipts({});
+    setOrderSession((current) => current + 1);
+    orderHash.current = '';
   }
 
   // 탭이 바뀌면(해시 이동 포함) 그 화면의 데이터를 새로 읽습니다.
@@ -183,6 +215,7 @@ export default function App() {
     setCustomer(null);
     setOrders([]);
     setMyReviews([]);
+    resetOrderPages();
     setStaffState('yes');
     await refreshAdmin();
     showToast('사장님 계정으로 로그인했어요.');
@@ -228,6 +261,7 @@ export default function App() {
     setCustomer(null);
     setOrders([]);
     setMyReviews([]);
+    resetOrderPages();
     showToast('로그아웃되었습니다. 비회원으로도 견적을 낼 수 있어요.');
   }
 
@@ -389,6 +423,7 @@ export default function App() {
     setCustomer(null);
     setOrders([]);
     setMyReviews([]);
+    resetOrderPages();
     showToast('탈퇴 처리했어요. 이름·연락처·주소·파일은 파기되고 결제 기록만 비식별로 보관됩니다.');
   }
 
@@ -493,7 +528,9 @@ export default function App() {
     }
   }
 
-  const activeMeta = productMeta(isProductView(view) ? view : PRODUCT_MODULES[0].meta.id);
+  const activeMeta = productMeta(openProduct ?? PRODUCT_MODULES[0].meta.id);
+  const OpenPage = openProduct && productModule(openProduct).Page;
+  const priceProduct = priceItemFromHash(hash) ?? activeMeta.id;
 
   return (
     <div className="flex min-h-screen w-full max-w-full flex-col overflow-x-hidden bg-paper">
@@ -506,29 +543,42 @@ export default function App() {
       />
 
       <main className="min-w-0 flex-1">
-        {isProductView(view) &&
-          (() => {
-            const module = PRODUCT_MODULES.find((row) => row.meta.id === view) ?? PRODUCT_MODULES[0];
-            const Page = module.Page;
-            return (
-              <Page
-                key={module.meta.id}
-                customer={customer}
-                receipt={receipts[module.meta.id] ?? null}
-                storeMode={storeMode}
-                reviews={publicReviews}
-                reorder={reorder}
-                onLoginClick={() => setLoginOpen(true)}
-                onKakao={handleKakao}
-                onSampleAction={showToast}
-                onNotice={showToast}
-                onClearReceipt={() => handleClearReceipt(module.meta.id)}
-                onViewHistory={() => handleNavigate('history')}
-                onReorderConsumed={() => setReorder(null)}
-                onSubmit={handleOrder}
-              />
-            );
-          })()}
+        {OpenPage && openProduct && (
+          <div className={view === openProduct ? '' : 'hidden'}>
+            <OpenPage
+              key={`${openProduct}-${orderSession}`}
+              customer={customer}
+              receipt={receipts[openProduct] ?? null}
+              storeMode={storeMode}
+              reorder={reorder}
+              onLoginClick={() => setLoginOpen(true)}
+              onViewPrice={() => openHash(`#/price?item=${openProduct}`)}
+              onNotice={showToast}
+              onClearReceipt={() => handleClearReceipt(openProduct)}
+              onViewHistory={() => handleNavigate('history')}
+              onReorderConsumed={() => setReorder(null)}
+              onSubmit={handleOrder}
+            />
+          </div>
+        )}
+
+        {view === 'price' && (
+          <PriceView
+            product={priceProduct}
+            onChange={(product) => openHash(`#/price?item=${product}`)}
+            onOrder={(product) => (product === openProduct ? handleOrderTab() : handleNavigate(product))}
+          />
+        )}
+
+        {view === 'guide' && (
+          <GuideView
+            tab={guideTabFromHash(hash)}
+            reviews={publicReviews}
+            onChange={(tab) => openHash(`#/guide?tab=${tab}`)}
+            onKakao={handleKakao}
+            onSampleAction={showToast}
+          />
+        )}
 
         {view === 'history' && (
           <HistorySection
@@ -582,9 +632,9 @@ export default function App() {
         )}
       </main>
 
-      <footer className="mt-auto border-t border-ink-100 bg-ink-900 pb-24 pt-10 text-white lg:pb-10">
+      <footer className={`mt-auto border-t border-ink-100 bg-ink-900 pt-6 text-white lg:pb-10 lg:pt-10 ${isProductView(view) ? 'pb-[calc(9rem+env(safe-area-inset-bottom))]' : 'pb-[calc(5rem+env(safe-area-inset-bottom))]'}`}>
         <div className="container-page">
-          <div className="flex flex-col justify-between gap-8 sm:flex-row">
+          <div className="flex flex-col justify-between gap-8 max-lg:hidden sm:flex-row">
             <div className="min-w-0">
               <div className="flex items-center gap-2.5">
                 <span className="grid h-8 w-8 place-items-center rounded-lg bg-white/10 text-white">
@@ -641,7 +691,7 @@ export default function App() {
             </div>
           </div>
 
-          <div className="mt-8 flex flex-col gap-2 border-t border-white/10 pt-5 text-[10px] leading-relaxed text-white/35 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex flex-col gap-2 text-[10px] leading-relaxed text-white/50 lg:mt-8 lg:flex-row lg:items-center lg:justify-between lg:border-t lg:border-white/10 lg:pt-5 lg:text-white/35">
             <p className="break-words" data-testid="business-info">
               {BUSINESS.brand} (운영: {BUSINESS.company}) · 대표 {BUSINESS.ceo} · 사업자등록번호{' '}
               <span className="num">{BUSINESS.bizNo}</span> · 통신판매업 신고 {BUSINESS.mailOrderNo}
@@ -654,9 +704,19 @@ export default function App() {
               {activeMeta.navShort} 상품 탭 운영
             </p>
             <p className="shrink-0">© 2026 COPYBOX. All rights reserved.</p>
+            <button
+              type="button"
+              data-testid="mtab-admin"
+              onClick={() => handleNavigate('admin')}
+              className="self-start py-1 text-[11px] underline underline-offset-4 lg:hidden"
+            >
+              관리자
+            </button>
           </div>
         </div>
       </footer>
+
+      <BottomNav view={view} onOrder={handleOrderTab} onNavigate={handleNavigate} />
 
       <NoticePopup onEcoQuote={handleEcoQuote} ecoAvailable={view !== 'print'} />
 
@@ -672,7 +732,7 @@ export default function App() {
         <div
           role="status"
           data-testid="upload-progress"
-          className="fixed inset-x-4 bottom-24 z-[70] mx-auto max-w-sm rounded-2xl bg-ink-900 px-4 py-3 text-white shadow-lg lg:bottom-6"
+          className="fixed inset-x-4 bottom-36 z-[70] mx-auto max-w-sm rounded-2xl bg-ink-900 px-4 py-3 text-white shadow-lg lg:bottom-6"
         >
           <p className="text-[12px] font-bold">파일을 매장 보관함에 올리는 중… {Math.round(uploadProgress * 100)}%</p>
           <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-white/20">
@@ -688,7 +748,7 @@ export default function App() {
           role="status"
           aria-live="polite"
           data-testid="toast"
-          className="fixed inset-x-4 bottom-[86px] z-[60] mx-auto max-w-sm animate-fade-up break-words rounded-xl bg-ink-900/95 px-4 py-3 text-center text-[12px] font-medium leading-relaxed text-white shadow-lift lg:bottom-6"
+          className="fixed inset-x-4 bottom-[calc(8.5rem+env(safe-area-inset-bottom))] z-[60] mx-auto max-w-sm animate-fade-up break-words rounded-xl bg-ink-900/95 px-4 py-3 text-center text-[12px] font-medium leading-relaxed text-white shadow-lift lg:bottom-6"
         >
           {toast.message}
         </div>

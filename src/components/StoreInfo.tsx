@@ -3,10 +3,11 @@ import { SHIPPING_NOTE } from '../config/delivery';
 import { IconChat, IconClock, IconFile, IconPin, IconStore, IconTruck } from './Icons';
 
 interface StoreInfoProps {
+  onKakao: () => void;
   onSampleAction: (message: string) => void;
 }
 
-export default function StoreInfo({ onSampleAction }: StoreInfoProps) {
+export default function StoreInfo({ onKakao, onSampleAction }: StoreInfoProps) {
   return (
     <section id="store" className="bg-white/60 py-14 sm:py-20">
       <div className="container-page">
@@ -82,7 +83,7 @@ export default function StoreInfo({ onSampleAction }: StoreInfoProps) {
             <div className="mt-5 flex flex-wrap gap-2">
               <button
                 type="button"
-                onClick={() => onSampleAction('시안 화면입니다 · 카카오톡 채널 링크를 실제 주소로 연결해 주세요.')}
+                onClick={onKakao}
                 className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#FEE500] px-4 py-2.5 text-[13px] font-bold text-[#191919] transition hover:brightness-[0.97]"
               >
                 <IconChat className="h-4 w-4" />
@@ -92,7 +93,7 @@ export default function StoreInfo({ onSampleAction }: StoreInfoProps) {
           </div>
 
           <div className="card flex flex-col overflow-hidden">
-            <div className="relative flex-1 overflow-hidden bg-ink-50 p-5">
+            <div className="relative flex-1 overflow-hidden bg-ink-50 p-5 max-lg:hidden">
               <div className="absolute inset-0 bg-grid opacity-60" aria-hidden="true" />
               <div className="relative flex h-full min-h-[220px] flex-col items-center justify-center rounded-xl border border-dashed border-ink-200 bg-white/70 p-6 text-center">
                 <span className="grid h-11 w-11 place-items-center rounded-full bg-brand-600 text-white shadow-lift">

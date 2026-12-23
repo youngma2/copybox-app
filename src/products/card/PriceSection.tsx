@@ -211,7 +211,7 @@ export default function CardPriceSection() {
           <p className="mt-1 break-words text-[10px] leading-relaxed text-ink-400">{CARD_SHIPPING_NOTE}</p>
         </div>
 
-        <div className="card min-w-0 p-4 sm:p-5">
+        <div className="card min-w-0 p-4 max-lg:hidden sm:p-5">
           <h3 className="text-[14px] font-bold text-ink-900">명함 단가 안내</h3>
           <p className="mt-1 text-[11px] leading-relaxed text-ink-500">{CARD_NOTICE}</p>
           <ul className="mt-3 space-y-1.5 text-[11px] leading-relaxed text-ink-600">

@@ -9,6 +9,14 @@ PDF를 끌어다 놓으면 브라우저 안에서 페이지 수를 세고, 옵�
 주문은 손님 ID(`customer_id`)에 묶여 저장되어 **내 주문 이력**에서 접수번호·옵션·요청사항·첨부파일·보관 사진·메시지·리뷰까지 다시 볼 수 있고,
 사장님은 **관리자** 화면에서 주문·입금·고객 DB·매출 대시보드를 관리합니다.
 
+## 화면 나누기 (2026-12-23)
+
+- 화면 주소: 상품 `#/a4` `#/card` `#/ink` · 가격표 `#/price?item=card` · 안내 `#/guide?tab=faq`(매장·문의 / 자주 묻는 질문 / 후기) · `#/history` · `#/admin`
+- 폰·태블릿(1024px 미만): 아래 고정 메뉴 [주문·가격표·내 주문·안내] + 주문은 한 단계씩(`#/a4?step=2`). 단계 이름은 각 상품 `Page.tsx`의 `STEPS`
+- PC: 위쪽 메뉴, 주문은 옵션·견적·주문서를 한 화면에
+- 다른 메뉴를 보고 와도 올린 파일·적던 내용이 남고, 로그아웃하면 비웁니다
+- 확인: `node scripts/verify-mobile-steps.cjs`
+
 ## 2026-11-29 4차 일괄 수정 (1~10번)
 
 | 항목 | 내용 |
@@ -114,7 +122,7 @@ copybox-app/
       registry.ts            #   상품 등록부 — 새 메뉴는 여기에 한 줄 (탭·주소·푸터가 따라옴)
       types.ts               #   ProductMeta · QuoteView · ProductPageProps 계약
       draft-store.ts         #   탭을 오가도 상품별 옵션이 남는 보관소
-      shared/                #   상품과 무관한 공통 부품(견적 요약·주문 폼·접수증·모바일 바)
+      shared/                #   상품과 무관한 공통 부품(견적 요약·주문 폼·접수증·단계 이동)
       print/                 #   A4 흑백 출력·제본: config(설명) · quote(계산기) · OptionsPanel · PriceSection · Page
       card/                  #   명함: config · quote · OptionsPanel(규격 2종·정보 확장) · PriceSection · Page
       ink/                   #   잉크 방식: config · quote · OptionsPanel(혼합 판별) · PriceSection · Page
@@ -137,6 +145,8 @@ copybox-app/
       order.ts / describe.ts / image.ts / auth.ts / format.ts / routing.ts
     components/              # ── 화면층 (상품과 무관한 화면)
       Header                 #   상단 탭 — 상품 등록부 순서를 그대로 따름
+      BottomNav              #   폰·태블릿 아래 메뉴
+      PriceView / GuideView  #   가격표 화면 / 안내 화면(매장·질문·후기)
       Uploader               #   파일 올리기 (print/card 문구만 다름)
       NoticePopup            #   공지 팝업(오늘 하루 보지 않기)
       HistorySection         #   내 주문 이력(보관 사진·메시지·리뷰·탈퇴)

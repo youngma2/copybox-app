@@ -119,8 +119,11 @@ const CARD_INFO_FIELDS: { key: CardTextField; label: string; placeholder: string
 export default function CardOptionsPanel({
   value,
   onChange,
+  mobilePart,
 }: {
   value: CardOptions;
+  /** 폰·태블릿에서 보여 줄 부분 — 종이·수량 / 명함에 넣을 내용 (PC는 모두) */
+  mobilePart: 'spec' | 'info';
   onChange: (patch: Partial<CardOptions>) => void;
 }) {
   const printOptions: SegmentedOption<CardPrintMode>[] = CARD_PRINT_OPTIONS.map((option) => ({
@@ -141,7 +144,7 @@ export default function CardOptionsPanel({
 
   return (
     <section className="card" aria-labelledby="card-options-title">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-ink-100 px-4 py-4 sm:px-5 md:px-6">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-ink-100 px-4 py-4 max-lg:hidden sm:px-5 md:px-6">
         <div className="flex items-center gap-2.5">
           <span className="grid h-8 w-8 place-items-center rounded-lg bg-sun/20 text-ink-800">
             <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
@@ -156,7 +159,7 @@ export default function CardOptionsPanel({
         <p className="text-[11px] text-ink-400">바꾸는 즉시 견적이 다시 계산돼요</p>
       </div>
 
-      <div className="space-y-5 px-4 py-5 sm:px-5 md:px-6 md:py-6">
+      <div className={`space-y-5 px-4 py-5 sm:px-5 md:px-6 md:py-6 ${mobilePart === 'spec' ? '' : 'max-lg:hidden'}`}>
         {/* 규격 — 대표 2종 */}
         <div>
           <div className="mb-2 flex flex-wrap items-center justify-between gap-1">
@@ -236,7 +239,7 @@ export default function CardOptionsPanel({
             })}
           </div>
           <p className="mt-1.5 text-[10px] leading-relaxed text-ink-400">{CARD_NOTICE}</p>
-          <p className="mt-1 text-[10px] leading-relaxed text-ink-400">
+          <p className="mt-1 text-[10px] leading-relaxed text-ink-400 max-lg:hidden">
             ※ 샘플 사진은 직접 촬영한 실물 사진으로 교체할 자리입니다. (지금은 준비 중)
           </p>
         </div>
@@ -278,6 +281,9 @@ export default function CardOptionsPanel({
           </p>
         </div>
 
+      </div>
+
+      <div className={`space-y-5 px-4 py-5 sm:px-5 md:px-6 md:py-6 lg:pt-0 ${mobilePart === 'info' ? '' : 'max-lg:hidden'}`}>
         <div className="rounded-xl border border-ink-100 bg-ink-50/40 px-3 py-3">
           <div className="flex flex-wrap items-center justify-between gap-1">
             <span className="text-[13px] font-bold text-ink-800">명함에 넣을 정보</span>
@@ -415,7 +421,7 @@ export default function CardOptionsPanel({
           <p className="mt-1 text-[10px] text-ink-400">디자인 파일이 없어도 문구만 주시면 시안을 만들어 드립니다.</p>
         </div>
 
-        <div className="space-y-2 rounded-xl border border-sun/60 bg-sun/10 px-3 py-3 text-[11px] leading-relaxed text-ink-700">
+        <div className="space-y-2 rounded-xl border border-sun/60 bg-sun/10 px-3 py-3 max-lg:hidden text-[11px] leading-relaxed text-ink-700">
           <p className="font-bold text-ink-900">🕒 명함은 {CARD_PROOF.leadLabel}입니다.</p>
           <p>
             주문 접수 → <strong className="font-semibold">시안 확인 요청</strong> → 고객{' '}
@@ -424,7 +430,7 @@ export default function CardOptionsPanel({
           <p className="font-semibold text-amber-800">{CARD_PROOF.revisionNotice}</p>
         </div>
 
-        <div className="grid gap-2 text-[11px] leading-relaxed text-ink-600 sm:grid-cols-2">
+        <div className="grid gap-2 text-[11px] leading-relaxed text-ink-600 max-lg:hidden sm:grid-cols-2">
           <p className="rounded-lg bg-ink-50/80 px-3 py-2">
             <strong className="font-semibold text-ink-800">택배 배송 {won(CARD_SHIPPING_FEE)}</strong> · 방문 수령 없이
             배송비만 받습니다 (포장재비 없음)

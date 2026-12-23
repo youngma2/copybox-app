@@ -13,7 +13,7 @@ import type { ProductKind } from '../config/pricing';
 import type { PickupMethod } from '../config/delivery';
 import type { OrderFormValues } from '../lib/order';
 import type { Quote } from '../lib/quote';
-import type { CardProofLog, Customer, Order, OrderFileInput, Review, StoreMode } from '../lib/storage/types';
+import type { CardProofLog, Customer, Order, OrderFileInput, StoreMode } from '../lib/storage/types';
 
 /** 상단 탭·해시 주소·안내 띠 */
 export interface ProductMeta {
@@ -89,7 +89,7 @@ export interface QuoteView {
   emailHint: string;
   /** '이렇게 진행돼요' 3단계 */
   steps: string[];
-  /** 모바일 하단 고정 바 제목 */
+  /** 폰·태블릿 아래 금액 바 제목 */
   mobileBarTitle: string;
   /** 주문 접수 전 필수 동의 (예: 혼합 자동 판별 기준 인쇄·정산 동의) */
   agreements?: QuoteAgreement[];
@@ -116,11 +116,10 @@ export interface ProductPageProps {
   customer: Customer | null;
   receipt: Order | null;
   storeMode: StoreMode;
-  reviews: Review[];
   reorder: ReorderSignal | null;
   onLoginClick: () => void;
-  onKakao: () => void;
-  onSampleAction: (message: string) => void;
+  /** 가격표 화면에서 이 상품 단가표 열기 */
+  onViewPrice: () => void;
   onNotice: (message: string) => void;
   onClearReceipt: () => void;
   onViewHistory: () => void;
@@ -132,4 +131,6 @@ export interface ProductPageProps {
 export interface ProductModule {
   meta: ProductMeta;
   Page: ComponentType<ProductPageProps>;
+  /** 가격표 화면에 그리는 단가표 */
+  PriceSection: ComponentType;
 }
