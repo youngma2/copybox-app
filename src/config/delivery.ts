@@ -72,8 +72,6 @@ export const GS_HALF_NOTE =
   '반값택배는 접수 후 약 4일 걸리며, 고르신 GS25 편의점에서 찾으셔야 해요. 택배사 사정에 따라 기간이 바뀔 수 있어요.';
 export const POST_PARCEL_NOTE = '우체국 등기소포로 집 앞까지 보내 드려요. 보통 접수 다음 날 도착해요.';
 
-/** 포장비 (원) — A4 출력·잉크 방식, 택배비와 따로 받습니다 (2026-12-23 제안값, 영민님 확인 전) */
-export const PACKAGING_FEE = 500;
 
 /**
  * ── 택배 어림 기준값 (한 곳) ──────────────────────────────────────────────
@@ -98,7 +96,21 @@ export const PARCEL_BASIS = {
   /** 제본한 책 1권 두께 = 올림(장수 × bookFactorPercent / 100) + bookExtraSheets (링·커버 때문에 더 두꺼움; 252장 1권 ≈ 408장분 → 한 상자 6권) */
   bookFactorPercent: 130,
   bookExtraSheets: 80,
+  /** 포장비 (원) — 상자마다 1,000원 (12-23 영민님 "상자 하나에 1,000원씩"). 상자 2개면 2,000원 */
+  packagingBoxFee: 1000,
+  /** 포장비 (원) — 뽁뽁이 안전봉투로 보내는 주문(상자 1개·내용물 2kg 이하) 800원 (12-23 영민님 "800원으로 해봐 일단") */
+  packagingEnvelopeFee: 800,
 } as const;
+
+/** 포장비 (원, 상자 1개) — A4 출력·잉크 방식, 택배비와 따로 받습니다. 상자가 여러 개면 상자마다 */
+export const PACKAGING_FEE = PARCEL_BASIS.packagingBoxFee;
+/** 포장비 (원, 안전봉투) */
+export const ENVELOPE_PACKAGING_FEE = PARCEL_BASIS.packagingEnvelopeFee;
+
+/** 주문의 포장비 = 봉투면 봉투값, 아니면 상자 수 × 상자값 */
+export function packagingFeeFor(parcel: ParcelEstimate): number {
+  return parcel.envelope ? PARCEL_BASIS.packagingEnvelopeFee : PARCEL_BASIS.packagingBoxFee * parcel.boxes;
+}
 
 export interface ParcelEstimate {
   /** 상자 수 (1이면 봉투 또는 상자 1개) */
@@ -107,6 +119,8 @@ export interface ParcelEstimate {
   perBoxGrams: number;
   /** 전체 어림 무게 (g) */
   grams: number;
+  /** 안전봉투로 보냄 (상자 1개 · 내용물 2kg 이하) */
+  envelope: boolean;
 }
 
 /** 주문 1건의 어림 무게·상자 수 — 종이 장수 + 제본(링·커버) + 5% 여유 + 포장 */
@@ -123,11 +137,12 @@ export function estimateParcel(sheetsPerCopy: number, copies: number, bindingVol
       : (Math.ceil((Math.ceil(sheets / volumes) * B.bookFactorPercent) / 100) + B.bookExtraSheets) * volumes * count;
   const boxes = Math.max(1, Math.ceil(units / B.boxCapacitySheets));
   if (boxes === 1) {
-    const grams = padded + (padded > B.boxOverGrams ? B.boxGrams : B.envelopeGrams);
-    return { boxes, perBoxGrams: grams, grams };
+    const envelope = padded <= B.boxOverGrams;
+    const grams = padded + (envelope ? B.envelopeGrams : B.boxGrams);
+    return { boxes, perBoxGrams: grams, grams, envelope };
   }
   const perBoxGrams = Math.ceil(padded / boxes) + B.boxGrams;
-  return { boxes, perBoxGrams, grams: perBoxGrams * boxes };
+  return { boxes, perBoxGrams, grams: perBoxGrams * boxes, envelope: false };
 }
 
 /** 예전 이름 — 전체 어림 무게만 (g) */
@@ -146,7 +161,7 @@ function tierFee(tiers: ParcelTier[], grams: number): number {
  * 반값택배는 상자 1개 · 5kg까지만 (넘으면 null = 고를 수 없음).
  */
 export function parcelFee(method: 'delivery' | 'gs_half', estimate: ParcelEstimate | number): number | null {
-  const parcel = typeof estimate === 'number' ? { boxes: 1, perBoxGrams: estimate, grams: estimate } : estimate;
+  const parcel = typeof estimate === 'number' ? { boxes: 1, perBoxGrams: estimate, grams: estimate, envelope: false } : estimate;
   if (method === 'gs_half') {
     if (parcel.boxes > 1 || parcel.perBoxGrams > GS_HALF_MAX_GRAMS) return null;
     return tierFee(GS_HALF_TIERS, parcel.perBoxGrams);
@@ -163,8 +178,8 @@ export const STORE_PICKUP_NOTE =
 
 /** 가장 가벼운 주문의 우체국 택배비 (안내용) */
 export const SHIPPING_FEE = POST_PARCEL_TIERS[0].fee;
-/** 가장 가벼운 주문의 우체국 택배비 + 포장비 (안내용) */
-export const SHIPPING_TOTAL = SHIPPING_FEE + PACKAGING_FEE;
+/** 가장 가벼운 주문의 우체국 택배비 + 포장비(봉투) (안내용) */
+export const SHIPPING_TOTAL = SHIPPING_FEE + ENVELOPE_PACKAGING_FEE;
 
 /** 방문 수령 포장재(박스) 금액 (원) — 예전 주문 기록용 (지금 방문 수령은 포장비 0원) */
 export const PICKUP_PACKAGING_FEE = 1000;
@@ -191,7 +206,7 @@ export const CARD_SHIPPING_NOTE =
 
 /**
  * 상품별 수령 비용 — 명함은 택배 배송비 3,000원,
- * A4·잉크 방식은 무게별 택배비(우체국/반값택배) + 포장비 500원 / 방문 수령은 택배비·포장비 0원.
+ * A4·잉크 방식은 무게별 택배비(우체국/반값택배) + 포장비(안전봉투 800원 · 상자마다 1,000원) / 방문 수령은 택배비·포장비 0원.
  * 반값택배를 고를 수 없는 무게면 우체국 요금으로 계산합니다(화면에서 반값택배 버튼을 막음).
  */
 export function shippingFeesFor(
@@ -207,12 +222,13 @@ export function shippingFeesFor(
     return { shippingFee: 0, packagingFee: 0, total: 0 };
   }
   const shippingFee = (pickup === 'gs_half' ? parcelFee('gs_half', parcel) : null) ?? (parcelFee('delivery', parcel) as number);
-  return { shippingFee, packagingFee: PACKAGING_FEE, total: shippingFee + PACKAGING_FEE };
+  const packagingFee = typeof parcel === 'number' ? PACKAGING_FEE : packagingFeeFor(parcel);
+  return { shippingFee, packagingFee, total: shippingFee + packagingFee };
 }
 
 const n = (value: number) => value.toLocaleString('ko-KR');
 
-export const SHIPPING_NOTE = `택배비는 무게별 실제 요금 그대로(우체국 3kg까지 ${n(SHIPPING_FEE)}원 · 반값택배 500g까지 ${n(GS_HALF_TIERS[0].fee)}원) + 포장비 ${n(PACKAGING_FEE)}원 · 매장 방문 수령은 0원(시간은 카톡으로) · 제주·도서산간은 별도 안내 · 퀵은 착불`;
+export const SHIPPING_NOTE = `택배비는 무게별 실제 요금 그대로(우체국 3kg까지 ${n(SHIPPING_FEE)}원 · 반값택배 500g까지 ${n(GS_HALF_TIERS[0].fee)}원) + 포장비(안전봉투 ${n(ENVELOPE_PACKAGING_FEE)}원 · 상자마다 ${n(PACKAGING_FEE)}원) · 매장 방문 수령은 0원(시간은 카톡으로) · 제주·도서산간은 별도 안내 · 퀵은 착불`;
 
 /** 무게 구간 안내 한 줄 — "~3kg 4,000원 · ~5kg 4,500원 …" */
 export function parcelTierText(tiers: ParcelTier[]): string {

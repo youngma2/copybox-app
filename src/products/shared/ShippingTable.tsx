@@ -3,6 +3,7 @@ import {
   GS_HALF_NOTE,
   GS_HALF_TIERS,
   PACKAGING_FEE,
+  ENVELOPE_PACKAGING_FEE,
   PARCEL_BASIS,
   POST_PARCEL_TIERS,
   SHIPPING_EXTRA_NOTE,
@@ -32,7 +33,7 @@ export default function ShippingTable() {
       <div className="flex items-center justify-between gap-2">
         <h3 className="text-[14px] font-bold text-ink-900">택배비 (무게별 실제 요금)</h3>
         <span className="rounded-full bg-ink-50 px-2 py-0.5 text-[10px] font-bold text-ink-500">
-          + 포장비 <span data-testid="packaging-fee">{won(PACKAGING_FEE)}</span>
+          + 포장비 안전봉투 {won(ENVELOPE_PACKAGING_FEE)} · 상자마다 <span data-testid="packaging-fee">{won(PACKAGING_FEE)}</span>
         </span>
       </div>
       <p className="mt-3 text-[12px] font-semibold text-ink-800">우체국 택배 (기본) · 집 앞 · 보통 다음 날</p>

@@ -11,7 +11,7 @@
 --         · ~15kg 7,000 · ~20kg 8,000 · ~25kg 11,000 · ~30kg 13,000 (A4 2,500장 = 상자 1개, 넘으면 상자를 나눠 상자마다)
 --       GS25 반값택배(pickup='gs_half', 선택, 5kg까지) ~500g 1,900 · ~1kg 2,300 · ~5kg 2,700
 --       무게·상자 어림은 아래 copybox_parcel() 참고 (A4 1장 5g · 제본 1권 80g · 5% 여유 · 상자 1개 = A4 2,500장분)
---       포장비 500원(packaging_fee, A4·잉크) 따로. 명함 3,000원 그대로(포장비 없음). gs_half 면 address = 받을 GS25 편의점.
+--       포장비(packaging_fee, A4·잉크) 안전봉투 800원 · 상자마다 1,000원 따로 (봉투/상자 기준은 무게 어림과 같음: 상자 1개·내용물 2kg 이하면 봉투). 명함 3,000원 그대로(포장비 없음). gs_half 면 address = 받을 GS25 편의점.
 --       매장 방문 수령(pickup='store', 12-23 영민님 "방문 수령 받자"): 택배비·포장비 0원.
 --   출력 단가는 그대로(A4 흑백 50/40 · 잉크 흑백 40/35 · 잉크 컬러 100/90).
 --
@@ -74,18 +74,21 @@ $$;
 --   상자 = 올림(부피 ÷ 2,500), 부피 = 낱장이면 장수 × 부수, 제본이면 (올림(1권 장수 × 1.3) + 80) × 권수 × 부수
 --   상자 1개면 봉투 30g(2kg 넘으면 박스 250g), 여러 개면 상자당 올림(무게 ÷ 상자 수) + 250g
 -- 택배 어림 기준값 (한 곳) — 앱 src/config/delivery.ts PARCEL_BASIS 와 같은 숫자. 고치면 손님 택배비가 바뀌니 영민님 확인 뒤에만.
+drop function if exists public.copybox_parcel_basis();
 create or replace function public.copybox_parcel_basis(
   out sheet_grams integer, out binding_volume_grams integer, out margin_percent integer,
   out envelope_grams integer, out box_grams integer, out box_over_grams integer,
-  out box_capacity_sheets integer, out book_factor_percent integer, out book_extra_sheets integer)
+  out box_capacity_sheets integer, out book_factor_percent integer, out book_extra_sheets integer,
+  out packaging_box_fee integer, out packaging_envelope_fee integer)
 language sql
 immutable
 set search_path = public
-as $$ select 5, 80, 5, 30, 250, 2000, 2500, 130, 80 $$;
+as $$ select 5, 80, 5, 30, 250, 2000, 2500, 130, 80, 1000, 800 $$;
 
 drop function if exists public.copybox_parcel_grams(integer, integer, integer);
+drop function if exists public.copybox_parcel(integer, integer, integer);
 create or replace function public.copybox_parcel(p_sheets integer, p_copies integer, p_volumes integer,
-  out boxes integer, out per_box_grams integer)
+  out boxes integer, out per_box_grams integer, out envelope boolean)
 language plpgsql
 immutable
 set search_path = public
@@ -109,8 +112,10 @@ begin
   end if;
   boxes := greatest(1, ceil(v_units::numeric / b.box_capacity_sheets)::integer);
   if boxes = 1 then
-    per_box_grams := v_padded + case when v_padded > b.box_over_grams then b.box_grams else b.envelope_grams end;
+    envelope := v_padded <= b.box_over_grams;
+    per_box_grams := v_padded + case when envelope then b.envelope_grams else b.box_grams end;
   else
+    envelope := false;
     per_box_grams := ceil(v_padded::numeric / boxes)::integer + b.box_grams;
   end if;
 end;
@@ -164,6 +169,7 @@ declare
   v_sheets      integer;
   v_grams       integer;
   v_boxes       integer;
+  v_envelope    boolean;
 begin
   -- 상태 값은 손님이 정할 수 없습니다 (앱이 보낸 값은 무시하고 덮어씁니다).
   new.status := 'received';
@@ -282,13 +288,15 @@ begin
     v_ship := 0;
     v_pack := 0;
   else
-    select p.boxes, p.per_box_grams into v_boxes, v_grams
+    select p.boxes, p.per_box_grams, p.envelope into v_boxes, v_grams, v_envelope
       from public.copybox_parcel(v_sheets, new.copies, public.copybox_binding_volumes(new.binding, v_sheets)) p;
     v_ship := public.copybox_parcel_fee(new.pickup, v_boxes, v_grams);
     if v_ship is null then
       raise exception '반값택배는 상자 1개·5kg까지만 보낼 수 있어요 (상자 %개 · 상자당 약 %g). 우체국 택배로 골라 주세요.', v_boxes, v_grams;
     end if;
-    v_pack := 500;   -- 포장비 (봉투·박스), 택배비와 따로
+    -- 포장비 (봉투·박스), 택배비와 따로: 봉투면 봉투값, 아니면 상자마다
+    select case when v_envelope then b.packaging_envelope_fee else b.packaging_box_fee * v_boxes end
+      into v_pack from public.copybox_parcel_basis() b;
   end if;
 
   v_total := v_print + v_cover + v_binding * new.copies - v_discount + v_ship + v_pack;
