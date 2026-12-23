@@ -78,6 +78,13 @@ Cloudflare가 멈춰도 주문은 막히지 않고, DB의 보낼 목록에 남�
 - 결제 표를 `orders` 밖에 새로 만들면 `copybox_mirror_payload` 에 더해야 합니다.
 - 시험: `node scripts/verify-order-mirror.mjs` (로컬 PostgreSQL 필요)
 
+## 월 주문 30건 알림 (14차, 12-23)
+
+1. Supabase SQL Editor 에서 `supabase/schema_batch14.sql` 실행 → `npx wrangler deploy`
+   - 매일 새벽 4시에 세어, 한 달 주문이 30건을 넘으면(31건째부터) 사장님(`OWNER_EMAIL`)께 메일을 그달에 한 번 보냅니다. 손님에게는 보내지 않습니다.
+   - 관리자 화면에 보이는 주문과 같은 기준(미결제 제외)에서 취소를 뺀 건수, 한국 시간 기준 달입니다.
+   - 기준을 바꾸려면 `MONTHLY_ORDER_ALERT` 를 Worker와 `src/lib/order.ts` 두 곳에서 같이 고칩니다.
+
 ## 백업
 
 - 관리자 화면 **[백업] 탭**: 주문 내역 CSV(엑셀)·전체 JSON(보관용), 기간별 손님 파일 받기(‘주문번호_파일명’)
