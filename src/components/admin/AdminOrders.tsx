@@ -477,12 +477,15 @@ function AdminOrderCard({
           />
         )}
 
-        <PickupPhotos
-          photos={order.pickupPhotos}
-          editable
-          onAdd={(dataUrl) => onAddPhoto(order.id, dataUrl)}
-          onRemove={(photoId) => onRemovePhoto(order.id, photoId)}
-        />
+        {order.pickup === 'store' && (
+          <PickupPhotos
+            photos={order.pickupPhotos}
+            editable
+            confirmedAt={order.pickupConfirmedAt}
+            onAdd={(dataUrl) => onAddPhoto(order.id, dataUrl)}
+            onRemove={(photoId) => onRemovePhoto(order.id, photoId)}
+          />
+        )}
 
         <OrderMessages orderId={order.id} role="admin" onNotice={onNotice} />
 

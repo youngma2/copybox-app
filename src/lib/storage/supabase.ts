@@ -268,6 +268,7 @@ interface OrderRow {
   pickup: string | null;
   address: string | null;
   pdf_purge_at: string | null;
+  pickup_confirmed_at?: string | null;
   file_retention_consent?: boolean | null;
   reorder_of?: string | null;
   created_at: string;
@@ -460,6 +461,7 @@ function mapOrder(row: OrderRow): Order {
     pickup: row.pickup === 'delivery' || row.pickup === 'gs_half' ? row.pickup : 'store',
     address: row.address,
     pdfPurgeAt: row.pdf_purge_at,
+    pickupConfirmedAt: row.pickup_confirmed_at ?? null,
     fileRetentionConsent: Boolean(row.file_retention_consent),
     reorderOf: row.reorder_of ?? null,
     createdAt: row.created_at,
@@ -969,6 +971,14 @@ const supabaseStore: CopyboxStore = {
       `pickup_photos?select=*&order_id=eq.${encodeURIComponent(orderId)}&order=created_at.asc`,
     );
     return current.map(mapPhoto);
+  },
+
+  async confirmPickup(orderId) {
+    const at = await rest<string>('rpc/copybox_confirm_pickup', {
+      method: 'POST',
+      body: JSON.stringify({ p_order_id: orderId }),
+    });
+    return at;
   },
 
   async removePickupPhoto(orderId, photoId) {

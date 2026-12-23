@@ -138,6 +138,8 @@ export interface Order {
   address: string | null;
   /** 출고·배송 완료 뒤 14일 뒤 PDF 원본 파기 예정 시각 */
   pdfPurgeAt: string | null;
+  /** 방문 수령: 손님이 건네받은 물건 사진을 보고 [받았어요]를 누른 시각 */
+  pickupConfirmedAt: string | null;
   /** (명함) 손님이 주문 때 고른 파일·시안 보관 동의 */
   fileRetentionConsent: boolean;
   /** 명함 재주문 — 지난 확정 시안을 다시 쓰려는 원래 주문 id (같은 손님·보관된 시안만) */
@@ -424,6 +426,8 @@ export interface CopyboxStore {
   confirmPayment(orderId: string): Promise<void>;
   addPickupPhoto(orderId: string, photoUrl: string, caption?: string): Promise<PickupPhoto[]>;
   removePickupPhoto(orderId: string, photoId: string): Promise<PickupPhoto[]>;
+  /** 손님 — 방문 수령 물건 사진을 보고 [받았어요] (누른 시각을 돌려줌) */
+  confirmPickup(orderId: string): Promise<string>;
   listMessages(orderId: string): Promise<OrderMessage[]>;
   addMessage(input: { orderId: string; author: 'customer' | 'admin'; body: string }): Promise<OrderMessage>;
   listReviews(): Promise<Review[]>;

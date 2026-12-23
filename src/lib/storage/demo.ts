@@ -212,6 +212,7 @@ function migrateOrder(raw: Partial<Order> & Record<string, unknown>): Order {
     pdfPurgeAt:
       (raw.pdfPurgeAt as string | null) ??
       (shippedAt ? pdfPurgeDate(shippedAt.toISOString())?.toISOString() ?? null : null),
+    pickupConfirmedAt: (raw.pickupConfirmedAt as string | null) ?? null,
     createdAt,
     updatedAt: String(raw.updatedAt ?? createdAt),
     fileRetentionConsent: Boolean(raw.fileRetentionConsent),
@@ -373,6 +374,7 @@ function buildOrder(
     pickup: quote.pickup,
     address: quote.pickup !== 'store' ? input.address.trim() || null : null,
     pdfPurgeAt: null,
+    pickupConfirmedAt: null,
     fileRetentionConsent: offersFileRetention(quote.product) && Boolean(input.fileRetentionConsent),
     reorderOf: (() => {
       // DB 트리거와 같은 규칙 — 같은 손님의 명함 주문이고 보관된 시안이 있어야 연결합니다.
@@ -856,6 +858,23 @@ const demoStore: CopyboxStore = {
     order.updatedAt = nowIso();
     saveDb(db);
     return clone(order.pickupPhotos);
+  },
+
+  async confirmPickup(orderId) {
+    // DB copybox_confirm_pickup() 과 같은 규칙
+    const db = loadDb();
+    const order = db.orders.find((row) => row.id === orderId);
+    if (!order) throw new StoreError('주문을 찾을 수 없어요.');
+    if (order.pickup !== 'store') throw new StoreError('방문 수령 주문만 [받았어요]를 누를 수 있어요.');
+    if (order.status === 'canceled') throw new StoreError('취소된 주문이에요.');
+    if ((order.pickupPhotos ?? []).length === 0) throw new StoreError('사장님이 건넨 물건 사진을 올린 뒤에 누를 수 있어요.');
+    if (order.pickupConfirmedAt) return order.pickupConfirmedAt;
+    const at = nowIso();
+    if (order.status === 'done' || order.status === 'shipped') updateDemoStatus(db, orderId, 'delivered');
+    order.pickupConfirmedAt = at;
+    order.updatedAt = at;
+    saveDb(db);
+    return at;
   },
 
   async removePickupPhoto(orderId, photoId) {

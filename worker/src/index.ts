@@ -359,6 +359,11 @@ async function purgeDueFiles(env: Env): Promise<void> {
   }
 }
 
+/** 매일 — 파기 예정일이 지난 주문의 방문 수령 사진(DB에 저장)을 지웁니다. [받았어요] 시각은 남습니다. */
+async function purgeDuePickupPhotos(env: Env): Promise<void> {
+  await db<number>(env, env.SUPABASE_SERVICE_ROLE_KEY, 'rpc/copybox_purge_due_pickup_photos', { method: 'POST', body: '{}' });
+}
+
 /* ------------------------------------------------------------------ */
 /* 매장 PC(로컬 AI · 3060) 시안 연동 — 형식: worker/src/pc-format.ts       */
 /* ------------------------------------------------------------------ */
@@ -785,6 +790,7 @@ export default {
       Promise.all([
         purgeDueFiles(env),
         purgeDueProofImages(env),
+        purgeDuePickupPhotos(env),
         alertLateBackup(env),
         alertBusyMonth(env, event.scheduledTime),
         env.MIRROR_DB ? cleanMirror(env.MIRROR_DB, mirrorRpc(env)) : undefined,
