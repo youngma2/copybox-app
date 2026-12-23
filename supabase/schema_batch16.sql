@@ -40,6 +40,9 @@ begin
   if v_order.product = 'card' or v_order.pickup = 'store' then
     raise exception '택배로 보내는 A4·잉크 주문만 적을 수 있어요.';
   end if;
+  if coalesce(p_actual_boxes, 0) not between 1 and 50 then raise exception '상자·봉투 수는 1~50개로 적어 주세요.'; end if;
+  if coalesce(p_actual_grams, 0) not between 1 and 1500000 then raise exception '무게를 바르게 적어 주세요 (1.5톤까지).'; end if;
+  if coalesce(p_actual_fee, -1) not between 0 and 1000000 then raise exception '낸 택배비를 원 단위로 바르게 적어 주세요.'; end if;
   if p_estimate is null or jsonb_typeof(p_estimate) <> 'object'
      or not (p_estimate ?& array['boxes', 'perBoxGrams', 'grams', 'envelope', 'fee']) then
     raise exception '어림 값이 비어 있어요. 새로고침 후 다시 적어 주세요.';

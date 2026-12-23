@@ -27,9 +27,9 @@ export default function ParcelRecordForm({ order, onSaved, onNotice }: ParcelRec
     const grams = Math.round(Number(kg.replace(',', '.')) * 1000);
     const boxCount = Number(boxes);
     const paid = Number(fee.replace(/[^0-9]/g, ''));
-    if (!Number.isFinite(grams) || grams < 1) return setError('실제 무게를 kg으로 적어 주세요. 예: 1.35');
-    if (!Number.isInteger(boxCount) || boxCount < 1) return setError('상자(봉투) 수를 적어 주세요.');
-    if (!fee.trim() || !Number.isFinite(paid)) return setError('실제 낸 택배비를 적어 주세요.');
+    if (!Number.isFinite(grams) || grams < 1 || grams > 1500000) return setError('실제 무게를 kg으로 적어 주세요. 예: 1.35');
+    if (!Number.isInteger(boxCount) || boxCount < 1 || boxCount > 50) return setError('상자·봉투 수는 1~50개로 적어 주세요.');
+    if (!fee.trim() || !Number.isFinite(paid) || paid > 1000000) return setError('실제 낸 택배비를 원 단위로 적어 주세요.');
     setBusy(true);
     try {
       await store.recordParcel(order.id, {
