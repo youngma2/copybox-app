@@ -170,7 +170,7 @@ def main() -> None:
     cb.time.sleep, real_sleep = calls.append, cb.time.sleep
     fails("DB에 연결이 안 되면 세 번 해 보고 실패", "연결", lambda: cb.command_backup(auto=True))
     cb.time.sleep = real_sleep
-    check("10분씩 두 번 기다림", calls == [600, 600])
+    check("10분씩 두 번 기다림", [seconds for seconds in calls if seconds >= 1] == [600, 600])  # 1초 미만은 파이썬 내부 대기
     check("잠금 파일이 남지 않음", not (Path(HOME.name) / "running.lock").exists())
 
     # 5) 오래 실패해도 마지막 한 벌은 남김

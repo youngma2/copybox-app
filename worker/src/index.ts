@@ -31,6 +31,8 @@
 import { AwsClient } from 'aws4fetch';
 import { buildPcJob, FormatError, parseUpload, pickLogoFile, type ClaimedRow, type ParsedImage, type ParsedUpload } from './pc-format';
 
+import { cleanMirror, findGaps, lastMirroredAt, mirrorOrders, restoreGaps, type Rpc } from './mirror';
+
 export interface Env {
   BUCKET: R2Bucket;
   R2_BUCKET: string;
@@ -51,7 +53,9 @@ export interface Env {
   RESEND_API_KEY?: string;
   /** 보내는 사람 (예: 카피박스 <proof@도메인>) */
   MAIL_FROM?: string;
-  /** 사장님 메일 — DB 백업이 밀리면 알림 (wrangler secret put OWNER_EMAIL). 없으면 메일은 안 보냅니다. */
+  /** 주문·결제 사본 (Cloudflare D1) — 연결하지 않으면 사본 기능만 쉽니다. */
+  MIRROR_DB?: D1Database;
+  /** 사장님 메일 — DB 백업이나 주문 사본이 밀리면 알림 (wrangler secret put OWNER_EMAIL). 없으면 메일은 안 보냅니다. */
   OWNER_EMAIL?: string;
 }
 
@@ -60,6 +64,8 @@ export const MAX_FILE_BYTES = 200 * 1024 * 1024;
 const UPLOAD_URL_SECONDS = 15 * 60;
 const DOWNLOAD_URL_SECONDS = 10 * 60;
 const BACKUP_URL_SECONDS = 60 * 60;
+/** wrangler.toml 의 1분 예약과 같은 값 */
+const MIRROR_CRON = '* * * * *';
 
 class HttpError extends Error {
   constructor(public status: number, message: string) {
@@ -579,12 +585,69 @@ async function sendProofReady(env: Env, message: ProofReadyMessage): Promise<{ c
   throw new HttpError(501, '고객 알림이 꺼져 있어요.');
 }
 
+/* ------------------------------------------------------------------ */
+/* 주문·결제 사본                                                        */
+
+const mirrorRpc = (env: Env): Rpc => (name, args) => rpcService(env, name, args);
+
+async function handleMirror(path: string, request: Request, env: Env): Promise<Response> {
+  const token = bearer(request);
+  const staff = await db<boolean>(env, token, 'rpc/is_copybox_staff', { method: 'POST', body: '{}' });
+  if (!staff) throw new HttpError(403, '사장님 계정만 볼 수 있어요.');
+  const d1 = env.MIRROR_DB;
+  if (path === '/mirror/status') return json(request, env, { enabled: Boolean(d1), lastSavedAt: d1 ? await lastMirroredAt(d1) : null });
+  if (!d1) throw new HttpError(501, '주문 사본 보관이 아직 연결 전이에요.');
+  if (path === '/mirror/check') {
+    const { gaps, withdrawn } = await findGaps(d1, mirrorRpc(env));
+    return json(request, env, {
+      gaps: gaps.map(({ payload: _payload, ...gap }) => gap),
+      withdrawnCount: (await stillActive(env, withdrawn)).length,
+    });
+  }
+  if (path === '/mirror/restore') {
+    // 백업 뒤에 탈퇴한 손님부터 다시 탈퇴 처리합니다.
+    const active = await stillActive(env, (await findGaps(d1, mirrorRpc(env))).withdrawn);
+    for (const id of active.slice(0, 10)) {
+      await db(env, token, 'rpc/copybox_delete_my_data', { method: 'POST', body: JSON.stringify({ p_customer_id: id }) });
+    }
+    const result = await restoreGaps(d1, mirrorRpc(env));
+    return json(request, env, { ...result, withdrawnCount: Math.min(active.length, 10), remaining: result.remaining + Math.max(0, active.length - 10) });
+  }
+  return json(request, env, { error: '없는 주소예요.' }, 404);
+}
+
+/** 사본에서는 탈퇴했는데 DB에는 아직 탈퇴 전으로 있는 손님 */
+async function stillActive(env: Env, ids: string[]): Promise<string[]> {
+  if (ids.length === 0) return [];
+  const rows = await db<{ id: string }[]>(
+    env,
+    env.SUPABASE_SERVICE_ROLE_KEY,
+    `customers?select=id&deleted_at=is.null&id=in.(${ids.slice(0, 200).join(',')})`,
+  );
+  return rows.map((row) => row.id);
+}
+
+/** 주문 사본이 한 시간 넘게 밀렸으면 이유를 돌려줍니다. */
+async function lateMirror(env: Env): Promise<string | null> {
+  if (!env.MIRROR_DB) return null;
+  const rows = await db<{ queued_at: string }[]>(
+    env,
+    env.SUPABASE_SERVICE_ROLE_KEY,
+    'order_mirror_queue?select=queued_at&order=queued_at.asc&limit=1',
+  ).catch(() => null);
+  if (!rows) return '주문 사본 목록을 읽지 못했어요.';
+  const oldest = rows[0]?.queued_at;
+  return oldest && Date.now() - Date.parse(oldest) > 60 * 60 * 1000 ? '주문 사본이 한 시간 넘게 밀려 있어요. Cloudflare 상태를 확인해 주세요.' : null;
+}
+
 /** 매장 PC 백업(새벽 3시 30분) 뒤인 4시에 확인 — 하루 넘게 성공이 없으면 사장님께 메일 (PC가 꺼져 있어도 알 수 있게) */
 const BACKUP_LATE_MS = 24 * 60 * 60 * 1000;
 
 async function alertLateBackup(env: Env): Promise<void> {
   if (!env.OWNER_EMAIL || !env.RESEND_API_KEY || !env.MAIL_FROM) return;
-  let reason: string;
+  const problems: string[] = [];
+  const mirror = await lateMirror(env);
+  if (mirror) problems.push(mirror);
   try {
     const rows = await db<{ created_at: string; ok: boolean }[]>(
       env,
@@ -592,13 +655,16 @@ async function alertLateBackup(env: Env): Promise<void> {
       'backup_runs?select=created_at,ok&ok=is.true&order=created_at.desc&limit=1',
     );
     const lastOk = rows[0]?.created_at;
-    if (lastOk && Date.now() - Date.parse(lastOk) <= BACKUP_LATE_MS) return;
-    reason = lastOk
-      ? `마지막으로 성공한 백업은 ${new Date(lastOk).toLocaleString('ko-KR', { timeZone: 'Asia/Seoul' })}이에요.`
-      : '성공한 백업 기록이 아직 없어요.';
+    if (!lastOk || Date.now() - Date.parse(lastOk) > BACKUP_LATE_MS) {
+      const last = lastOk
+        ? `마지막으로 성공한 DB 백업은 ${new Date(lastOk).toLocaleString('ko-KR', { timeZone: 'Asia/Seoul' })}이에요.`
+        : '성공한 DB 백업 기록이 아직 없어요.';
+      problems.push(`${last} 매장 PC와 NAS가 켜져 있는지 보고, PC 바탕화면의 [카피박스 지금 백업]을 더블클릭해 주세요.`);
+    }
   } catch {
-    reason = '백업 기록을 읽지 못했어요. DB가 멈췄을 수도 있어요.';
+    problems.push('백업 기록을 읽지 못했어요. DB가 멈췄을 수도 있어요.');
   }
+  if (problems.length === 0) return;
   const response = await fetch('https://api.resend.com/emails', {
     method: 'POST',
     headers: { Authorization: `Bearer ${env.RESEND_API_KEY}`, 'Content-Type': 'application/json' },
@@ -606,7 +672,7 @@ async function alertLateBackup(env: Env): Promise<void> {
       from: env.MAIL_FROM,
       to: [env.OWNER_EMAIL],
       subject: '[카피박스] DB 백업을 확인해 주세요',
-      text: `${reason}\n매장 PC와 NAS가 켜져 있는지 보고, PC 바탕화면의 [카피박스 지금 백업]을 더블클릭해 주세요.`,
+      text: problems.join('\n'),
     }),
   });
   if (!response.ok) console.error(`백업 알림 메일 실패 (${response.status})`);
@@ -660,6 +726,7 @@ export default {
       if (path === '/complete') return await handleComplete(request, env);
       if (path === '/download-url') return await handleDownloadUrl(request, env);
       if (path === '/backup/files') return await handleBackupFiles(request, env);
+      if (path.startsWith('/mirror/')) return await handleMirror(path, request, env);
       if (path === '/proof-images') return await handleProofImages(request, env);
       if (path.startsWith('/pc/')) return await handlePc(path, request, env);
       if (path === '/notify/proof-ready') return await handleNotifyProofReady(request, env);
@@ -671,7 +738,18 @@ export default {
     }
   },
 
-  async scheduled(_event: ScheduledEvent, env: Env, ctx: ExecutionContext): Promise<void> {
-    ctx.waitUntil(Promise.all([purgeDueFiles(env), purgeDueProofImages(env), alertLateBackup(env)]));
+  async scheduled(event: ScheduledEvent, env: Env, ctx: ExecutionContext): Promise<void> {
+    if (event.cron === MIRROR_CRON) {
+      if (env.MIRROR_DB) ctx.waitUntil(mirrorOrders(env.MIRROR_DB, mirrorRpc(env)));
+      return;
+    }
+    ctx.waitUntil(
+      Promise.all([
+        purgeDueFiles(env),
+        purgeDueProofImages(env),
+        alertLateBackup(env),
+        env.MIRROR_DB ? cleanMirror(env.MIRROR_DB, mirrorRpc(env)) : undefined,
+      ]),
+    );
   },
 };
