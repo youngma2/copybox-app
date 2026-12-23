@@ -321,17 +321,13 @@ export default function InkOptionsPanel({
             A4 {INK_COLOR_LABEL[value.color]} {SIDES_LABEL[value.sides]} · {mixed ? '컬러·흑백 쪽수 합산' : `${value.pages}페이지`} ×{' '}
             {value.copies}부
             <br />
-            제본비는 부수마다 한 번씩 더해져요
+            제본비는 부수마다 더해지고, 1권 최대 장수를 넘으면 권마다 더해져요
           </p>
         </div>
 
         <div className="grid gap-2 text-[11px] leading-relaxed text-ink-600 sm:grid-cols-2">
-          <p className="rounded-lg bg-ink-50/80 px-3 py-2">
-            <strong className="font-semibold text-ink-800">방문 수령</strong> · 배송비 0원, 박스 선택 시 포장재비 1,000원
-          </p>
-          <p className="rounded-lg bg-brand-50/60 px-3 py-2">
-            <strong className="font-semibold text-brand-700">택배</strong> · 기본 택배비 4,000원 + 포장재비 1,000원 ={' '}
-            {won(SHIPPING_TOTAL)}
+          <p className="rounded-lg bg-brand-50/60 px-3 py-2 sm:col-span-2">
+            <strong className="font-semibold text-brand-700">택배</strong> · 택배비 {won(SHIPPING_TOTAL)} (박스·포장 포함) · 매장 방문 수령은 받지 않아요
           </p>
         </div>
 

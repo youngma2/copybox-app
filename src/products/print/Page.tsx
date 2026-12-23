@@ -1,7 +1,14 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { won } from '../../lib/format';
-import { A4_MONO_PRICE } from '../../config/pricing';
-import type { PickupMethod } from '../../config/delivery';
+import { A4_MONO_PRICE, bindingPlan, sheetsPerCopy } from '../../config/pricing';
+import { SHIPPING_TOTAL, type PickupMethod } from '../../config/delivery';
+
+/** 첫 화면 예시 견적 — 24페이지 양면 × 2부 · 크리스탈링 */
+const HERO_PAGES = 24;
+const HERO_COPIES = 2;
+const HERO_PRINT = A4_MONO_PRICE.double * HERO_PAGES * HERO_COPIES;
+const HERO_BINDING = bindingPlan('coil', sheetsPerCopy(HERO_PAGES, 0, 'double'));
+const HERO_TOTAL = HERO_PRINT + HERO_BINDING.unitPrice * HERO_COPIES + SHIPPING_TOTAL;
 import FileListUploader, { summarizeFiles, sumPages, type ListedFile } from '../../components/FileListUploader';
 import CoverField from '../shared/CoverField';
 import StoreInfo from '../../components/StoreInfo';
@@ -42,25 +49,29 @@ function PrintVisual() {
             <span className="text-ink-600">{won(A4_MONO_PRICE.double)}/페이지</span>
           </div>
           <div className="mt-1.5 flex items-center justify-between text-[13px] text-ink-600">
-            <span>24페이지 × 2부</span>
-            <span className="num font-semibold text-ink-800">1,920원</span>
+            <span>
+              {HERO_PAGES}페이지 × {HERO_COPIES}부
+            </span>
+            <span className="num font-semibold text-ink-800">{won(HERO_PRINT)}</span>
           </div>
         </div>
 
         <dl className="mt-3 space-y-2 text-[13px]">
           <div className="flex justify-between">
-            <dt className="text-ink-600">스프링 제본 (1,500원~) × 2부</dt>
-            <dd className="num font-semibold text-ink-800">3,000원</dd>
+            <dt className="text-ink-600">
+              크리스탈링 제본 {won(HERO_BINDING.pricePerVolume)} × {HERO_COPIES}부
+            </dt>
+            <dd className="num font-semibold text-ink-800">{won(HERO_BINDING.unitPrice * HERO_COPIES)}</dd>
           </div>
           <div className="flex justify-between">
-            <dt className="text-ink-600">방문 수령 · 박스</dt>
-            <dd className="num font-semibold text-ink-800">1,000원</dd>
+            <dt className="text-ink-600">택배 (포장 포함)</dt>
+            <dd className="num font-semibold text-ink-800">{won(SHIPPING_TOTAL)}</dd>
           </div>
         </dl>
 
         <div className="mt-4 flex items-end justify-between border-t border-dashed border-ink-200 pt-3">
           <span className="text-xs font-semibold text-ink-400">총 예상 금액</span>
-          <span className="num text-xl font-extrabold tracking-tight text-ink-900">5,920원</span>
+          <span className="num text-xl font-extrabold tracking-tight text-ink-900">{won(HERO_TOTAL)}</span>
         </div>
 
         <div className="mt-4 flex items-center gap-2 rounded-lg bg-ink-50 px-2.5 py-2 text-[10px] font-medium text-ink-400">
@@ -133,8 +144,9 @@ export default function PrintProductPage({
       pages: order.pages,
       copies: order.copies,
       binding: order.binding,
-      pickup: order.pickup,
-      packaging: order.packagingFee > 0 ? 'box' : 'none',
+      // 방문 수령은 2026-12-23부터 받지 않아 예전 주문도 택배로 다시 담습니다.
+      pickup: 'delivery',
+      packaging: 'none',
       speed: order.deliverySpeed,
       pagesManual: true,
       cover: order.coverColor,

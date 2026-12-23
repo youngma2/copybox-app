@@ -1,5 +1,5 @@
 import { won } from '../../lib/format';
-import { BINDING_OPTIONS, COLOR_LABEL, COVER_COLOR_LABEL, LEGACY_BINDING_OPTIONS, SIDES_LABEL } from '../../config/pricing';
+import { BINDING_OPTIONS, COLOR_LABEL, COVER_COLOR_LABEL, LEGACY_BINDING_OPTIONS, SIDES_LABEL, bindingPlan, sheetsPerCopy } from '../../config/pricing';
 import { CARD_PROOF, CARD_PROOF_STATUS_LABEL, cardPrintOption, cardSheetLabel, cardSizeOption, type CardInfo } from '../../config/business-card';
 import { PICKUP_LABEL, deliverySpeedOption } from '../../config/delivery';
 import { ORDER_STATUS_LABEL, PAYMENT_METHOD_LABEL, PAYMENT_STATUS_LABEL } from '../../config/status';
@@ -41,6 +41,9 @@ export default function ReceiptView({
 }) {
   const binding = [...BINDING_OPTIONS, ...LEGACY_BINDING_OPTIONS].find((option) => option.id === record.binding) ?? BINDING_OPTIONS[0];
   const isCard = record.product === 'card';
+  const bindingVolumes =
+    record.binding === 'none' ? 1 : bindingPlan(binding, sheetsPerCopy(record.pages, record.coverPages, record.sides)).volumes;
+  const bindingText = bindingVolumes > 1 ? `${binding.label} ${bindingVolumes}권 분권` : binding.label;
   const isInk = record.product === 'ink';
   const isEco = record.product === 'eco' || record.deliverySpeed === 'eco';
   const inkMixed = isInk && record.colorMode === 'mixed';
@@ -53,8 +56,8 @@ export default function ReceiptView({
           inkMixed
             ? `혼합 (컬러 ${record.colorPages ?? 0}쪽 · 흑백 ${record.monoPages ?? 0}쪽)`
             : COLOR_LABEL[record.colorMode]
-        } ${SIDES_LABEL[record.sides]} · ${record.pages}페이지 × ${record.copies}부 · ${binding.label}`
-      : `${isEco ? '여유 제작 특가 · ' : ''}A4 흑백 ${SIDES_LABEL[record.sides]} · ${record.pages}페이지 × ${record.copies}부 · ${binding.label}`;
+        } ${SIDES_LABEL[record.sides]} · ${record.pages}페이지 × ${record.copies}부 · ${bindingText}`
+      : `${isEco ? '여유 제작 특가 · ' : ''}A4 흑백 ${SIDES_LABEL[record.sides]} · ${record.pages}페이지 × ${record.copies}부 · ${bindingText}`;
 
   return (
     <div data-testid="receipt" className="mx-auto max-w-[560px] animate-pop">
@@ -207,10 +210,10 @@ export default function ReceiptView({
                   <span className="num font-semibold text-ink-800">{won(record.coverCost)}</span>
                 </div>
               )}
-              {!isCard && binding.price > 0 && (
+              {!isCard && record.bindingUnitPrice > 0 && (
                 <div className="flex justify-between gap-3">
                   <span>
-                    {binding.label} 제본{binding.startingAt ? ' (1,500원~)' : ''} × {record.copies}부
+                    {bindingText} 제본 {won(record.bindingUnitPrice)} × {record.copies}부
                   </span>
                   <span className="num font-semibold text-ink-800">{won(record.bindingUnitPrice * record.copies)}</span>
                 </div>
@@ -227,7 +230,9 @@ export default function ReceiptView({
                     {isCard
                       ? '배송비 (택배 배송)'
                       : record.pickup === 'delivery'
-                        ? '택배비 · 포장재비'
+                        ? record.packagingFee > 0
+                          ? '택배비 · 포장재비'
+                          : '택배비 (포장 포함)'
                         : '포장재비 (방문 수령 박스)'}
                   </span>
                   <span className="num font-semibold text-ink-800">

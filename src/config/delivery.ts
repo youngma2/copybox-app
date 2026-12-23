@@ -1,11 +1,10 @@
 /**
  * 수령 방법 · 택배비 · 포장비 · 출고 속도 설정 (설정·규칙층)
  *
- * 택배비 기준 (2026-11 확정):
- *   기본 택배비 4,000원 + 박스·포장재비 1,000원 = 총 5,000원
+ * 택배비 기준 (2026-12-23 변경 — 방문 수령 없이 택배 위주):
+ *   A4 출력·잉크 방식 택배비 4,000원 (포장비 포함 — 포장비를 따로 받지 않음)
  *   제주(+3,000~4,000원) · 도서산간(+4,000원) · 추가 박스는 별도 안내
- *   방문 수령은 배송비 0원이고, 포장재를 고르면 박스값 1,000원이 붙습니다.
- *   퀵은 착불
+ *   방문 수령은 새 주문에서 받지 않습니다 ('store' 는 예전 주문 기록용). 퀵은 착불
  *
  * 명함은 택배 배송 3,000원 전용입니다(방문 수령 없음).
  *
@@ -25,10 +24,13 @@ export const PICKUP_LABEL: Record<PickupMethod, string> = {
   delivery: '택배 · 퀵',
 };
 
-/** 기본 택배비 (원) — A4 출력 */
+/** 택배비 (원, 포장비 포함) — A4 출력 · 잉크 방식 */
 export const SHIPPING_FEE = 4000;
-/** 박스·포장재비 (원) — A4 출력 */
-export const PACKAGING_FEE = 1000;
+/** 박스·포장재비 (원) — 택배비에 포함되어 따로 받지 않음 */
+export const PACKAGING_FEE = 0;
+
+/** 새 주문에서 고를 수 있는 수령 방법 — 방문 수령은 2026-12-23부터 받지 않습니다 */
+export const ORDER_PICKUP_METHODS: PickupMethod[] = ['delivery'];
 /** 기본 택배비 + 포장비 */
 export const SHIPPING_TOTAL = SHIPPING_FEE + PACKAGING_FEE;
 
@@ -55,7 +57,7 @@ export const CARD_PACKAGING_FEE = 0;
 export const CARD_SHIPPING_NOTE =
   '명함은 택배 배송으로 보내 드려 배송비 3,000원만 받습니다 (포장재비 없음, 방문 수령 없음) · 제주·도서산간은 별도 안내';
 
-/** 상품별 수령 비용 — 명함은 택배 배송비 3,000원, A4·잉크 방식은 택배 4,000원 + 포장 1,000원 / 방문 수령은 고른 박스값만 */
+/** 상품별 수령 비용 — 명함은 택배 배송비 3,000원, A4·잉크 방식은 택배 4,000원(포장비 포함) / 방문 수령(예전 기록)은 고른 박스값만 */
 export function shippingFeesFor(
   product: ProductKind,
   pickup: PickupMethod,
@@ -70,13 +72,9 @@ export function shippingFeesFor(
   return { shippingFee, packagingFee, total: shippingFee + packagingFee };
 }
 
-export const SHIPPING_NOTE =
-  '기본 택배비 4,000원 + 박스·포장재비 1,000원 = 5,000원 · 제주·도서산간 및 추가 박스는 별도 안내 · 방문 수령은 배송비 0원 + 박스 선택 시 1,000원 · 퀵은 착불';
+export const SHIPPING_NOTE = `택배비 ${SHIPPING_TOTAL.toLocaleString('ko-KR')}원 (포장비 포함) · 제주·도서산간 및 추가 박스는 별도 안내 · 매장 방문 수령은 받지 않습니다 · 퀵은 착불`;
 
-export const SHIPPING_DETAIL = [
-  { label: '기본 택배비', value: SHIPPING_FEE, note: '2kg 이하 기준' },
-  { label: '박스 · 포장재비', value: PACKAGING_FEE, note: '박스·완충재 포함' },
-];
+export const SHIPPING_DETAIL = [{ label: '택배비 (포장비 포함)', value: SHIPPING_FEE, note: '2kg 이하 기준 · 박스·완충재 포함' }];
 
 export const SHIPPING_EXTRA_NOTE =
   '제주 +3,000~4,000원 · 도서산간 +4,000원 · 5kg 초과 또는 추가 박스는 별도 안내드립니다.';

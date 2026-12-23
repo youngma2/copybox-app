@@ -33,7 +33,7 @@ export const PRINT_HERO: HeroContent = {
     {
       no: '03',
       title: '접수하고 수령',
-      body: '연락처만 남기면 접수 끝. 매장 방문 또는 택배로 받아요.',
+      body: '연락처와 배송지만 남기면 접수 끝. 택배로 받아요.',
     },
   ],
   priceTags: [

@@ -810,7 +810,7 @@ const supabaseStore: CopyboxStore = {
         card_info: quote.product === 'card' ? quote.cardInfo : null,
         proof_status: quote.product === 'card' ? 'not_requested' : 'confirmed',
         page_unit_price: quote.unitPrice,
-        binding_unit_price: quote.binding.price,
+        binding_unit_price: quote.bindingUnitPrice,
         cover_color: quote.coverColor,
         cover_pages: quote.coverPages,
         cover_cost: quote.coverCost,

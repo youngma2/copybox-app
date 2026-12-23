@@ -1,5 +1,5 @@
 import { cardPrintOption, cardSheetLabel, cardSizeOption } from '../config/business-card';
-import { BINDING_OPTIONS, COLOR_LABEL, COVER_COLOR_LABEL, LEGACY_BINDING_OPTIONS, SIDES_LABEL } from '../config/pricing';
+import { BINDING_OPTIONS, COLOR_LABEL, COVER_COLOR_LABEL, LEGACY_BINDING_OPTIONS, SIDES_LABEL, bindingPlan, sheetsPerCopy } from '../config/pricing';
 import type { Order } from './storage';
 
 type OrderOptionFields = Pick<
@@ -31,7 +31,15 @@ export function bindingLabel(id: OrderOptionFields['binding']): string {
   return [...BINDING_OPTIONS, ...LEGACY_BINDING_OPTIONS].find((option) => option.id === id)?.label ?? '제본 없음';
 }
 
-/** "A4 흑백 · 단면 · 3페이지 × 1부 · 스프링" / "잉크 방식 A4 컬러 단면 · …" / "명함 …" */
+/** 제본 이름 + 분권이면 권수 — "크리스탈링" / "와이어링 2권 분권" */
+function bindingPart(order: OrderOptionFields): string {
+  const label = bindingLabel(order.binding);
+  if (order.binding === 'none') return label;
+  const plan = bindingPlan(order.binding, sheetsPerCopy(order.pages, order.coverPages ?? 0, order.sides));
+  return plan.volumes > 1 ? `${label} ${plan.volumes}권 분권` : label;
+}
+
+/** "A4 흑백 · 단면 · 3페이지 × 1부 · 크리스탈링" / "잉크 방식 A4 컬러 단면 · …" / "명함 …" */
 export function describeOrderOptions(order: OrderOptionFields): string {
   if (order.product === 'card') {
     return `명함 ${cardSheetLabel(order.cardPaper)} · ${cardPrintOption(order.cardPrint).label} · ${
@@ -47,7 +55,7 @@ export function describeOrderOptions(order: OrderOptionFields): string {
       `잉크 방식 A4 ${mode} ${SIDES_LABEL[order.sides]}`,
       `${order.pages}페이지 × ${order.copies}부`,
       ...coverPart(order),
-      ...(order.binding === 'none' ? [] : [bindingLabel(order.binding)]),
+      ...(order.binding === 'none' ? [] : [bindingPart(order)]),
     ].join(' · ');
   }
   if (order.product === 'eco') {
@@ -63,7 +71,7 @@ export function describeOrderOptions(order: OrderOptionFields): string {
     `${SIDES_LABEL[order.sides]}`,
     `${order.pages}페이지 × ${order.copies}부`,
     ...coverPart(order),
-    bindingLabel(order.binding),
+    bindingPart(order),
   ].join(' · ');
 }
 

@@ -41,6 +41,10 @@ export interface Quote {
   unitPrice: number;
   /** 인쇄비 합계 (할인 전) */
   printCost: number;
+  /** 1부 제본비 (1권 제본비 × 권수) */
+  bindingUnitPrice: number;
+  /** 1부를 나눈 권수 (분권 — 제본 없으면 1) */
+  bindingVolumes: number;
   /** 제본비 합계 (부수 × 1부 제본비) */
   bindingCost: number;
   /** 여유 제작 특가 할인율 (A4만) */
@@ -89,13 +93,15 @@ export const QUOTE_FALLBACK: Quote = {
   cardText: '',
   unitPrice: 0,
   printCost: 0,
+  bindingUnitPrice: 0,
+  bindingVolumes: 1,
   bindingCost: 0,
   discountRate: 0,
   discount: 0,
   shippingFee: 0,
   packagingFee: 0,
   shippingCost: 0,
-  pickup: 'store',
+  pickup: 'delivery',
   pickupPackaging: 'none',
   deliverySpeed: 'normal',
   total: 0,

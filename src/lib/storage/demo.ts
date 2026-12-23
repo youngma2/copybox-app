@@ -354,7 +354,7 @@ function buildOrder(
     pcReadyAt: null,
     pcReceivedAt: null,
     pageUnitPrice: quote.unitPrice,
-    bindingUnitPrice: quote.binding.price,
+    bindingUnitPrice: quote.bindingUnitPrice,
     coverColor: quote.coverColor,
     coverPages: quote.coverPages,
     coverCost: quote.coverCost,

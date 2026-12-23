@@ -23,6 +23,8 @@ import {
   MIN_COPIES,
   SIDES_LABEL,
   bindingById,
+  bindingPlan,
+  sheetsPerCopy,
   clamp,
   type BindingId,
   type CoverColor,
@@ -40,6 +42,7 @@ import {
 import {
   deliverySpeedOption,
   dueShipDate,
+  ORDER_PICKUP_METHODS,
   pickupPackagingOption,
   shippingFeesFor,
   type PickupMethod,
@@ -84,8 +87,8 @@ export const DEFAULT_INK_OPTIONS: InkOptions = {
   monoPages: 0,
   copies: 1,
   binding: 'none',
-  pickup: 'store',
-  packaging: 'box',
+  pickup: 'delivery',
+  packaging: 'none',
   pagesManual: false,
   cover: 'none',
   coverPages: 1,
@@ -131,7 +134,9 @@ export function calculateInkQuote(options: InkOptions, now: Date = new Date()): 
       ]
     : [];
   const binding = bindingById(options.binding);
-  const bindingCost = binding.price * copies;
+  const sheets = sheetsPerCopy(usesPages, coverPages, options.sides);
+  const plan = bindingPlan(binding, sheets);
+  const bindingCost = plan.unitPrice * copies;
   const fees = shippingFeesFor('ink', options.pickup, options.packaging);
   const due = dueShipDate(now, 'normal');
   const total = printCost + coverCost + bindingCost + fees.total;
@@ -140,7 +145,7 @@ export function calculateInkQuote(options: InkOptions, now: Date = new Date()): 
   const isStore = options.pickup === 'store';
   const mixed = options.color === 'mixed';
   const colorLabel = INK_COLOR_LABEL[options.color];
-  const bindingLine = bindingSummary(binding);
+  const bindingLine = bindingSummary(binding, plan);
 
   const record = makeQuote({
     product: 'ink',
@@ -157,6 +162,8 @@ export function calculateInkQuote(options: InkOptions, now: Date = new Date()): 
     coverCost,
     unitPrice: mixed ? 0 : options.color === 'color' ? colorUnit : monoUnit,
     printCost,
+    bindingUnitPrice: plan.unitPrice,
+    bindingVolumes: plan.volumes,
     bindingCost,
     discountRate: 0,
     discount: 0,
@@ -167,7 +174,7 @@ export function calculateInkQuote(options: InkOptions, now: Date = new Date()): 
     pickupPackaging: options.packaging,
     deliverySpeed: 'normal',
     total,
-    sheetsPerCopy: options.sides === 'double' ? Math.ceil(usesPages / 2) : usesPages,
+    sheetsPerCopy: sheets,
     dueDate: isoDate(due),
     leadLabel: INK_LEAD_LABEL,
   });
@@ -195,7 +202,7 @@ export function calculateInkQuote(options: InkOptions, now: Date = new Date()): 
             testId: 'ink-mono-cost',
           },
           ...coverLine,
-          bindingQuoteLine(binding, copies, 'A4 흑백 제본과 같은 금액'),
+          bindingQuoteLine(binding, plan, copies),
         ]
       : [
           {
@@ -207,7 +214,7 @@ export function calculateInkQuote(options: InkOptions, now: Date = new Date()): 
             testId: 'print-cost',
           },
           ...coverLine,
-          bindingQuoteLine(binding, copies, 'A4 흑백 제본과 같은 금액'),
+          bindingQuoteLine(binding, plan, copies),
         ],
     total,
     optionRows: [
@@ -221,7 +228,7 @@ export function calculateInkQuote(options: InkOptions, now: Date = new Date()): 
     ],
     extras: mixed ? [{ label: '혼합 자동 판별', value: INK_MIXED_NOTICE }] : [],
     shipping: parcelShippingView(fees, isStore),
-    pickupOptions: ['store', 'delivery'],
+    pickupOptions: ORDER_PICKUP_METHODS,
     lead: {
       headline: `${speed.emoji} ${speed.short}`,
       body: `출고 마감 ${formatDateLabel(isoDate(due))} · 영업일 1~2일 내 출고를 목표로 합니다.`,
