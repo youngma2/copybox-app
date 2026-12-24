@@ -9,6 +9,7 @@
  *   reviews 는 order_id + customer_id 에 함께 묶입니다.
  */
 
+import { FIRST_ORDER, FIRST_ORDER_DEMO_ON, FIRST_ORDER_REJECTED, addressKey } from '../../config/first-order';
 import { isoDate } from '../format';
 import { DEMO_USER_NAME, DEMO_USER_PHONE, type AccountProvider } from '../auth';
 import { createOrderNumber, phoneDigits } from '../order';
@@ -197,6 +198,7 @@ function migrateOrder(raw: Partial<Order> & Record<string, unknown>): Order {
     coverCost: Number(raw.coverCost ?? 0),
     printCost,
     discount: Number(raw.discount ?? 0),
+    firstOrderDiscount: Boolean(raw.firstOrderDiscount),
     shippingFee: Number(raw.shippingFee ?? 0),
     packagingFee: Number(raw.packagingFee ?? 0),
     totalPrice: Number(raw.totalPrice ?? printCost + bindingCost),
@@ -293,6 +295,27 @@ function findCustomerInDb(db: DemoDb, input: { name: string; phone: string }): C
   );
 }
 
+/** 첫 주문 할인이 켜져 있고 자리가 남았는지 — DB copybox_first_order_left() 와 같은 규칙 */
+function firstOrderLeft(db: DemoDb): boolean {
+  const used = db.orders.filter((order) => order.firstOrderDiscount && order.status !== 'canceled').length;
+  return FIRST_ORDER_DEMO_ON && used < FIRST_ORDER.maxFamilies;
+}
+
+/** 손님·연락처·집 배송지가 같은 지난 주문이 없어야 첫 주문 — DB copybox_check_first_order() 와 같은 규칙 */
+function canUseFirstOrder(db: DemoDb, customer: Customer, input: CreateOrderInput): boolean {
+  const address = input.quote.pickup === 'delivery' ? addressKey(input.address) : null;
+  return (
+    firstOrderLeft(db) &&
+    !db.orders.some(
+      (order) =>
+        order.status !== 'canceled' &&
+        (order.customerId === customer.id ||
+          db.customers.find((row) => row.id === order.customerId)?.phone === customer.phone ||
+          (address !== null && order.pickup === 'delivery' && addressKey(order.address) === address)),
+    )
+  );
+}
+
 /** 주문서 파일 목록 → 주문 파일 기록 (본문 1, 2, 3… · 표지 1, 2… 순서) */
 function orderFileRecords(files: OrderFileInput[], customerId: string, createdAt: string): OrderFile[] {
   const counter: Record<string, number> = {};
@@ -362,6 +385,7 @@ function buildOrder(
     coverCost: quote.coverCost,
     printCost: quote.printCost,
     discount: quote.discount,
+    firstOrderDiscount: quote.firstOrderDiscount,
     shippingFee: quote.shippingFee,
     packagingFee: quote.packagingFee,
     totalPrice: quote.total,
@@ -809,10 +833,16 @@ const demoStore: CopyboxStore = {
     return clone(db.customers.filter((customer) => !customer.deletedAt));
   },
 
+  async isFirstOrderOpen() {
+    const db = loadDb();
+    return firstOrderLeft(db) && !db.orders.some((order) => order.customerId === db.sessionCustomerId && order.status !== 'canceled');
+  },
+
   async createOrder(input) {
     const db = loadDb();
     const customer = db.customers.find((row) => row.id === input.customerId && !row.deletedAt);
     if (!customer) throw new StoreError('손님 정보를 찾을 수 없습니다. 다시 로그인해 주세요.');
+    if (input.quote.firstOrderDiscount && !canUseFirstOrder(db, customer, input)) throw new StoreError(FIRST_ORDER_REJECTED);
     const { customerId: _customerId, ...rest } = input;
     void _customerId;
     const order = buildOrder(db, customer, rest, nowIso());

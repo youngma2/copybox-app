@@ -1,0 +1,239 @@
+/**
+ * 첫 주문 할인 DB 시험 — 진짜 앱 저장 코드(supabase.ts)·견적 계산기 + 로컬 PostgreSQL.
+ *   COPYBOX_TEST_PG=postgresql://postgres:비밀번호@127.0.0.1:5432/postgres node scripts/verify-first-order-db.mjs
+ * 시험용 DB 하나를 만들고 지웁니다. 실제 DB 주소를 넣지 마세요.
+ */
+import { spawn, spawnSync } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
+import { mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { build } from 'esbuild';
+
+const root = resolve(import.meta.dirname, '..');
+const admin = new URL(process.env.COPYBOX_TEST_PG ?? 'http://none');
+if (!['127.0.0.1', 'localhost'].includes(admin.hostname)) throw new Error('COPYBOX_TEST_PG 에 로컬 PostgreSQL 주소를 넣어 주세요.');
+const DB = 'copybox_first_order_test';
+const dbUrl = (name) => Object.assign(new URL(admin), { pathname: `/${name}` }).href;
+const PSQL = ['-XqAt', '-v', 'ON_ERROR_STOP=1'];
+
+function psql(name, text) {
+  const run = spawnSync('psql', [dbUrl(name), ...PSQL], { input: text, encoding: 'utf8', maxBuffer: 1 << 28 });
+  if (run.status !== 0) throw new Error(run.stderr.trim());
+  return run.stdout.trim();
+}
+const sql = (text) => psql(DB, text);
+const quote = (value) =>
+  value === null || value === undefined ? 'null' : `'${String(typeof value === 'object' ? JSON.stringify(value) : value).replaceAll("'", "''")}'`;
+
+let failed = 0;
+function check(label, ok, detail = '') {
+  console.log(`${ok ? 'PASS' : 'FAIL'} ${label}${ok ? '' : ` ${JSON.stringify(detail)}`}`);
+  if (!ok) failed += 1;
+}
+const attempt = async (job) => {
+  try {
+    return { value: await job() };
+  } catch (error) {
+    return { error: error.message };
+  }
+};
+
+/* ---- DB 준비: 백업 시험과 같은 Supabase 흉내 ---- */
+const mimic = readFileSync(join(root, 'tools/db-backup/test_backup.py'), 'utf8').match(/SUPABASE = """([\s\S]*?)"""/)[1];
+psql('postgres', `drop database if exists ${DB} with (force);`);
+psql('postgres', `create database ${DB};`);
+sql(mimic);
+const order = (name) => Number(name.replace(/\D/g, '') || 0);
+for (const file of readdirSync(join(root, 'supabase')).filter((name) => /^schema.*\.sql$/.test(name)).sort((a, b) => order(a) - order(b))) {
+  sql(readFileSync(join(root, 'supabase', file), 'utf8'));
+}
+const last = readFileSync(join(root, 'supabase/schema_batch19.sql'), 'utf8');
+
+/* ---- 앱 저장 코드가 부르는 Supabase 흉내: 손님 권한(authenticated)·비로그인(anon)으로 실제로 바꿔 부릅니다 ---- */
+let tamper = (row) => row;
+const asRole = (token) =>
+  token === 'anon-key' ? 'set role anon;' : `set role authenticated; set request.jwt.claim.sub = '${token}';`;
+globalThis.fetch = async (input, init = {}) => {
+  const url = new URL(String(input));
+  const token = init.headers.Authorization.replace('Bearer ', '');
+  if (url.pathname === '/auth/v1/signup') {
+    const id = randomUUID();
+    sql(`insert into auth.users (id) values ('${id}');`);
+    return Response.json({ access_token: id, refresh_token: 'r', expires_in: 3600, user: { id } });
+  }
+  if (url.pathname === '/auth/v1/logout') return new Response(null, { status: 204 });
+  const path = url.pathname.replace('/rest/v1/', '');
+  try {
+    if (path.startsWith('rpc/')) return new Response(sql(`${asRole(token)} select to_json(public.${path.slice(4)}());`));
+    if (init.method === 'POST') {
+      const row = path === 'orders' ? tamper(JSON.parse(init.body)) : JSON.parse(init.body);
+      return new Response(
+        sql(`${asRole(token)} with r as (insert into public.${path} (${Object.keys(row)}) values (${Object.values(row).map(quote)}) returning *) select json_agg(r) from r;`),
+      );
+    }
+    const [key, value] = [...url.searchParams].find(([name]) => name.endsWith('_id') || name === 'id') ?? [];
+    return new Response(
+      sql(`${asRole(token)} select coalesce(json_agg(r), '[]') from public.${path} r ${key ? `where ${key} = ${quote(value.replace('eq.', ''))}` : ''};`),
+    );
+  } catch (error) {
+    return Response.json({ message: error.message }, { status: 400 });
+  }
+};
+
+const folder = mkdtempSync(join(tmpdir(), 'copybox-first-'));
+await build({
+  stdin: {
+    contents: `export { supabaseStore as store } from './src/lib/storage/supabase';
+      export { calculatePrintQuote, DEFAULT_PRINT_OPTIONS } from './src/products/print/quote';
+      export { calculateInkQuote, DEFAULT_INK_OPTIONS } from './src/products/ink/quote';
+      export { calculateCardQuote, DEFAULT_CARD_OPTIONS } from './src/products/card/quote';
+      export { FIRST_ORDER, FIRST_ORDER_REJECTED, addressKey } from './src/config/first-order';`,
+    resolveDir: root,
+    loader: 'ts',
+  },
+  bundle: true,
+  format: 'esm',
+  platform: 'node',
+  outfile: join(folder, 'app.mjs'),
+  define: { 'import.meta.env': JSON.stringify({ VITE_SUPABASE_URL: 'http://db.test', VITE_SUPABASE_ANON_KEY: 'anon-key' }) },
+  logLevel: 'error',
+});
+const app = await import(pathToFileURL(join(folder, 'app.mjs')));
+const { store, FIRST_ORDER_REJECTED: REJECTED } = app;
+
+const books = (patch = {}, open = true) =>
+  app.calculatePrintQuote({ ...app.DEFAULT_PRINT_OPTIONS, pages: 100, copies: 2, sides: 'double', binding: 'coil', ...patch }, undefined, open).record;
+let serial = 0;
+/** 새 손님(새 기기)으로 주문 */
+async function newOrder(record, { phone = `010${String(10000000 + ++serial)}`, address = `시험시 시험로 ${++serial}길 ${serial}동 101호`, same = false } = {}) {
+  if (!same) await store.signOut();
+  const customer = await store.ensureCustomer({ name: '시험손님', phone, provider: 'guest' });
+  const saved = await store.createOrder({
+    customerId: customer.id, quote: record, customerRequest: '', pickup: record.pickup, address, files: [],
+    paymentMethod: 'card', refundConsentAt: new Date().toISOString(),
+  });
+  return { ...saved, phone };
+}
+const rejected = (result) => Boolean(result.error?.includes(REJECTED));
+const cancel = (id) => sql(`update public.orders set status = 'canceled' where id = '${id}';`);
+const reset = () => sql('truncate public.orders cascade;');
+
+try {
+  /* 1) 꺼진 상태 */
+  sql(last);
+  check('기본은 꺼짐, 두 번 실행해도 그대로', sql('select count(*), bool_or(enabled) from public.first_order_promo') === '1|f');
+  check('꺼져 있으면 화면에 안 보임', (await store.isFirstOrderOpen()) === false);
+  check('꺼져 있으면 할인 주문을 보내도 저장 안 됨', rejected(await attempt(() => newOrder(books()))));
+  check('할인 없는 주문은 그대로 접수', !(await attempt(() => newOrder(books({}, false)))).error);
+  check('여유 제작 특가도 그대로 접수', (await attempt(() => newOrder(books({ speed: 'eco' }, false)))).value?.discount === 1300);
+  reset();
+
+  /* 2) 켜기 */
+  sql('update public.first_order_promo set enabled = true;');
+  sql(last);
+  check('다시 실행해도 켜 둔 상태 유지', sql('select enabled from public.first_order_promo') === 't');
+  check('앱·DB 숫자 같음', sql('select amount, min_amount, max_families from public.copybox_first_order_basis()') === Object.values(app.FIRST_ORDER).join('|'));
+  await store.signOut();
+  check('처음 온 손님(로그인 전)에게 보임', (await store.isFirstOrderOpen()) === true);
+  const first = await newOrder(books(), { address: '시험시 시험로 1, 101동 202호' });
+  check('첫 주문 2,000원 할인 저장', first.firstOrderDiscount && first.discount === 2000, first);
+  check('주문한 손님에게는 다시 안 보임', (await store.isFirstOrderOpen()) === false);
+
+  /* 3) 앱 견적과 DB 금액이 같은지 */
+  for (const [label, record] of [
+    ['표지·분권 와이어링', books({ pages: 600, copies: 3, sides: 'single', binding: 'wire', cover: 'color', coverPages: 2 })],
+    ['반값택배', books({ pickup: 'gs_half' })],
+    ['방문 수령', books({ pickup: 'store' })],
+    ['낱장', books({ pages: 200, copies: 1, sides: 'single', binding: 'none' })],
+    ['잉크 혼합', app.calculateInkQuote({ ...app.DEFAULT_INK_OPTIONS, color: 'mixed', colorPages: 80, monoPages: 60, binding: 'coil' }, undefined, true).record],
+  ]) {
+    const result = await attempt(() => newOrder(record));
+    check(`금액 일치 · ${label}`, result.value?.totalPrice === record.total && result.value?.discount === 2000, result);
+  }
+
+  /* 4) 1만 원 기준은 출력비+제본비만 */
+  const exact = books({ pages: 200, copies: 1, sides: 'single', binding: 'none' });
+  check('정확히 10,000원이면 할인', exact.printCost === 10000 && exact.firstOrderDiscount);
+  const under = books({ pages: 199, copies: 1, sides: 'single', binding: 'none' });
+  check('9,950원은 택배비를 더해 넘어도 할인 없음', under.printCost === 9950 && under.total > 10000 && !under.firstOrderDiscount);
+  check('여유 제작 특가와 겹치지 않음', !books({ speed: 'eco' }).firstOrderDiscount && books({ speed: 'eco' }).discount === 1300);
+
+  /* 5) 금액·조건 위조 */
+  const forge = async (label, record, reason, change) => {
+    tamper = change;
+    const result = await attempt(() => newOrder(record));
+    tamper = (row) => row;
+    check(`위조 거절 · ${label}`, Boolean(result.error?.includes(reason)), result);
+  };
+  await forge('할인 5,000원', books(), '매장 단가와 다릅니다', (row) => ({ ...row, discount_amount: 5000, total_price: row.total_price - 3000 }));
+  await forge('기준 미만인데 할인', under, '이상일 때', (row) => ({ ...row, first_order_discount: true, discount_amount: 2000, total_price: row.total_price - 2000 }));
+  await forge('표시 없이 금액만 할인', books({}, false), '매장 단가와 다릅니다', (row) => ({ ...row, discount_amount: 2000, total_price: row.total_price - 2000 }));
+  await forge('여유 특가와 함께', books({ speed: 'eco' }), '여유 제작 특가와 함께', (row) => ({ ...row, first_order_discount: true }));
+  await forge('명함에 할인', app.calculateCardQuote(app.DEFAULT_CARD_OPTIONS).record, '출력·제본 주문만', (row) => ({ ...row, first_order_discount: true, discount_amount: 2000, total_price: row.total_price - 2000 }));
+
+  /* 6) 가족마다 한 번 */
+  check('같은 손님 두 번째 거절', rejected(await attempt(async () => { await newOrder(books({}, false), { phone: '01055550000' }); return newOrder(books(), { phone: '01055550000', same: true }); })));
+  check('다른 기기·같은 연락처 거절', rejected(await attempt(() => newOrder(books(), { phone: first.phone }))));
+  check('다른 연락처·같은 집 주소 거절(띄어쓰기·쉼표 달라도)', rejected(await attempt(() => newOrder(books(), { address: '시험시  시험로1 101동202호' }))));
+  check('같은 동 다른 호는 받음', !(await attempt(() => newOrder(books(), { address: '시험시 시험로 1, 101동 203호' }))).error);
+  await newOrder(books({ pickup: 'gs_half' }), { address: 'GS25 시험중앙점' });
+  check('같은 GS25 편의점은 다른 가족', !(await attempt(() => newOrder(books({ pickup: 'gs_half' }), { address: 'GS25 시험중앙점' }))).error);
+  check('거절된 손님도 할인 없이는 주문됨', !(await attempt(() => newOrder(books({}, false), { phone: first.phone }))).error);
+  reset();
+  const small = await newOrder(books({ pages: 10, copies: 1, binding: 'none' }));
+  check('할인 없는 작은 주문도 첫 주문으로 셈', small.discount === 0 && rejected(await attempt(() => newOrder(books(), { phone: small.phone }))));
+  cancel(small.id);
+  check('취소한 주문은 세지 않음', !(await attempt(() => newOrder(books(), { phone: small.phone }))).error);
+  for (const text of ['시험시 시험로 1, 101동 (202호)', 'ABC 빌딩 3층.', '짧은 집', null]) {
+    check(`주소 비교 규칙 같음 · ${text}`, (sql(`select public.copybox_address_key(${quote(text)})`) || null) === app.addressKey(text));
+  }
+
+  /* 7) 50가족 + 동시 주문 */
+  reset();
+  for (let n = 0; n < 48; n += 1) await newOrder(books({ pickup: 'store' }));
+  let sample;
+  tamper = (row) => (sample = row);
+  const fortyNinth = await newOrder(books({ pickup: 'store' }));
+  tamper = (row) => row;
+  const parallel = (rows) =>
+    Promise.all(rows.map(({ auth, row }) => new Promise((done) => {
+      const child = spawn('psql', [dbUrl(DB), ...PSQL]);
+      child.on('close', (code) => done(code === 0));
+      child.stdin.end(`begin; ${asRole(auth)} insert into public.orders (${Object.keys(row)}) values (${Object.values(row).map(quote)}); select pg_sleep(0.2); commit;`);
+    })));
+  const makeRows = (count, phone) => Array.from({ length: count }, (_, n) => {
+    const auth = randomUUID();
+    const id = randomUUID();
+    sql(`insert into auth.users (id) values ('${auth}'); insert into public.customers (id, auth_user_id, name, phone) values ('${id}', '${auth}', '시험손님', '${phone ?? `0107777${1000 + n}`}');`);
+    return { auth, row: { ...sample, customer_id: id, order_number: `CB-P-${id.slice(0, 8)}` } };
+  });
+  const used = () => Number(sql(`select count(*) from public.orders where first_order_discount and status <> 'canceled'`));
+  const race = await parallel(makeRows(8));
+  check('마지막 한 자리에 8가족이 동시에 와도 한 가족만', race.filter(Boolean).length === 1 && used() === 50, { race, used: used() });
+  await store.signOut();
+  check('50가족이 차면 화면에서 사라짐', (await store.isFirstOrderOpen()) === false);
+  check('51번째 가족 거절', rejected(await attempt(() => newOrder(books()))));
+  cancel(fortyNinth.id);
+  await store.signOut();
+  check('취소되면 한 자리 돌아옴', (await store.isFirstOrderOpen()) === true);
+  reset();
+  const twins = await parallel(makeRows(6, '01088889999'));
+  check('같은 연락처 6건 동시 주문도 한 건만', twins.filter(Boolean).length === 1 && used() === 1, twins);
+
+  /* 8) 권한 */
+  const denied = (role, text) => { try { sql(`set role ${role}; ${text}`); return false; } catch (error) { return /permission denied/.test(error.message); } };
+  for (const role of ['anon', 'authenticated']) {
+    check(`${role} 은 켜기/끄기 표를 읽거나 바꿀 수 없음`, denied(role, 'select * from public.first_order_promo') && denied(role, 'update public.first_order_promo set enabled = true'));
+    check(`${role} 은 안쪽 함수를 부를 수 없음`, denied(role, 'select public.copybox_first_order_left()'));
+  }
+  const mine = sql(`select o.id || '|' || c.auth_user_id from public.orders o join public.customers c on c.id = o.customer_id limit 1`).split('|');
+  sql(`set role authenticated; set request.jwt.claim.sub = '${mine[1]}'; update public.orders set first_order_discount = false where id = '${mine[0]}';`);
+  check('손님이 할인 표시를 나중에 지울 수 없음', used() === 1);
+} finally {
+  rmSync(folder, { recursive: true, force: true });
+  psql('postgres', `drop database if exists ${DB} with (force);`);
+}
+console.log(failed ? `실패 ${failed}건` : '모두 통과');
+process.exit(failed ? 1 : 0);

@@ -21,6 +21,7 @@ import { IconShield } from '../../components/Icons';
 import HeroLayout from '../shared/HeroLayout';
 import SummaryPanel from '../shared/SummaryPanel';
 import OrderPanel from '../shared/OrderPanel';
+import { useFirstOrderOffer } from '../shared/use-first-order';
 import ReorderHint from '../shared/ReorderHint';
 import { OrderStepBar, OrderStepHeader, useOrderSteps, type OrderStep } from '../shared/OrderSteps';
 import type { ProductPageProps } from '../types';
@@ -122,7 +123,11 @@ export default function PrintProductPage({
   const steps = useOrderSteps(PRINT_META.route, STEPS.length, receipt !== null);
   const [reorderSource, setReorderSource] = useState<string | null>(null);
 
-  const { record, view } = useMemo(() => calculatePrintQuote(options), [options]);
+  const firstOrder = useFirstOrderOffer(customer, receipt);
+  const { record, view } = useMemo(
+    () => calculatePrintQuote(options, undefined, firstOrder.open),
+    [options, firstOrder.open],
+  );
 
   // 탭을 오가도 이 상품에서 고른 값이 남도록
   useEffect(() => {
@@ -286,7 +291,7 @@ export default function PrintProductPage({
           storeMode={storeMode}
           onPickupChange={changePickup}
           onLoginClick={onLoginClick}
-          onSubmit={handleSubmit}
+          onSubmit={(values) => firstOrder.guard(() => handleSubmit(values))}
           onReset={handleReset}
           onViewHistory={onViewHistory}
         />
