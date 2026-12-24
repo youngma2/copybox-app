@@ -14,7 +14,7 @@ interface HeaderProps {
   onLogout: () => void;
 }
 
-/** 상품 탭은 등록부(PRODUCT_MODULES) 순서를 그대로 따르고, 뒤에 가격표·안내·이력·관리자가 붙습니다. */
+/** 상품 탭은 등록부(PRODUCT_MODULES) 순서를 그대로 따르고, 뒤에 가격표·안내·이력·문의·관리자가 붙습니다. */
 const TABS: { id: View; label: string; testId: string }[] = [
   ...PRODUCT_MODULES.map((module) => ({
     id: module.meta.id as View,
@@ -24,6 +24,7 @@ const TABS: { id: View; label: string; testId: string }[] = [
   { id: 'price', label: '가격표', testId: 'price' },
   { id: 'guide', label: '안내', testId: 'guide' },
   { id: 'history', label: '내 주문 이력', testId: 'history' },
+  { id: 'ask', label: '문의 게시판', testId: 'ask' },
   { id: 'admin', label: '관리자', testId: 'admin' },
 ];
 
@@ -68,7 +69,7 @@ export default function Header({ view, onNavigate, user, onLoginClick, onLogout 
 
             <nav className="hidden items-center gap-1 rounded-2xl bg-paper p-1 lg:flex" aria-label="주요 메뉴">
               {TABS.map((tab) => {
-                const active = tab.id === view;
+                const active = tab.id === (view === 'order' ? 'history' : view);
                 return (
                   <button
                     key={tab.id}

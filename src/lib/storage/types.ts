@@ -62,7 +62,7 @@ export interface OrderFile {
   role: OrderFileRole;
   /** 한 권으로 묶는 순서 (본문 1, 2, 3… · 표지는 표지끼리 1, 2…) */
   sortOrder: number;
-  /** 사장님 [보관] 체크 — 14일 파기·탈퇴 삭제에서 제외 */
+  /** 사장님 [보관] 체크 — 14일 파기에서 제외, 마지막 주문 1년 뒤·탈퇴 때 지움 */
   retain: boolean;
   createdAt: string;
 }
@@ -207,8 +207,22 @@ export interface Order {
   pickupPhotos: PickupPhoto[];
 }
 
+/** 비회원 조회로 연 주문 하나 — 올린 파일은 들어 있지 않습니다(주문한 브라우저에서만 받음). */
+export interface GuestOrder {
+  order: Order;
+  logs: CardProofLog[];
+}
+
+export const LOOKUP_ERROR: Record<'mismatch' | 'locked' | 'link', string> = {
+  mismatch: '주문번호와 연락처가 맞는 주문을 찾지 못했어요. 주문할 때 적은 것과 같은지 확인해 주세요.',
+  locked: '여러 번 맞지 않아 잠시 잠갔어요. 15분 뒤에 다시 해 주세요.',
+  link: '이 링크로는 주문을 열 수 없어요. 보관 기간이 끝났거나 주소가 잘렸을 수 있어요. 주문번호로 찾아 주세요.',
+};
+
 export interface OrderWithCustomer extends Order {
   customer: Customer | null;
+  /** 아직 답하지 않은 손님 문의가 있는지 */
+  needsReply: boolean;
 }
 
 /** 손님 ↔ 사장님 짧은 메시지 (주문별 보존) */
@@ -219,6 +233,8 @@ export interface OrderMessage {
   author: 'customer' | 'admin';
   body: string;
   createdAt: string;
+  /** 손님 글: 사장님이 답글 없이 [확인함]을 누른 시각 */
+  checkedAt: string | null;
 }
 
 /**
@@ -249,7 +265,7 @@ export interface CardProofLog {
   proofFileName: string | null;
   /** image | pdf */
   proofFileType: string | null;
-  /** 사장님 [보관] 체크 — 탈퇴해도 시안 파일을 지우지 않음 */
+  /** 사장님 [보관] 체크 — 마지막 주문 1년 뒤·탈퇴 때 지움 */
   retain: boolean;
   /** AI 시안 — 같은 버전 안의 몇 번째 시안인지 (1~4). 예전 방식은 null */
   variant: number | null;
@@ -341,7 +357,7 @@ export interface CreateOrderInput {
   refundConsentAt: string;
   /** 파일 저작권 확인에 체크한 시각 (ISO) — 파일이 있으면 [필수], 없으면 빈 값 */
   copyrightConfirmedAt?: string;
-  /** (명함만) 파일·시안 보관 동의 — 재주문 양식 보관, 탈퇴 후에도 보관될 수 있음 */
+  /** (명함만) 파일·시안 보관 동의 — 재주문용, 정보 보관(infoRetentionConsent)에도 동의했을 때만 */
   fileRetentionConsent?: boolean;
   /** (선택) 이름·연락처·주소·주문 내역 보관 동의 */
   infoRetentionConsent?: boolean;
@@ -445,22 +461,39 @@ export class StoreError extends Error {
 export interface CopyboxStore {
   mode: StoreMode;
   getSessionCustomer(): Promise<Customer | null>;
-  findCustomer(input: { name: string; phone: string }): Promise<Customer | null>;
   ensureCustomer(input: {
     name: string;
     phone: string;
     provider: AccountProvider;
-    /** 시안·안내를 받을 이메일 (선택) */
+    /** 주문 접수·시안·문의 답글을 받을 이메일 */
     email?: string | null;
   }): Promise<Customer>;
   startSession(customerId: string): Promise<void>;
+  /**
+   * 시험용 간편 로그인. 업체에서 받은 정보가 없으므로 이름·연락처·이메일을 비워 돌려줍니다(가짜 값을 채우지 않음).
+   * 진짜 로그인을 붙이면 업체가 준 값만 채운 손님을 돌려주면 되고, 주문서가 그 값을 그대로 채웁니다.
+   */
   signInDemo(provider: 'kakao' | 'naver' | 'google'): Promise<Customer>;
+  /** 간편 로그인한 손님이 주문서에 적은 이름·연락처·이메일을 그 계정에 저장 (다음 주문 때 채워짐) */
+  saveLoginProfile(customer: Customer, info: { name: string; phone: string; email: string }): Promise<Customer>;
   signOut(): Promise<void>;
   /** 사장님 로그인 (운영 모드: 이메일·비밀번호 + staff_members 등록 확인). 시안 모드는 바로 통과합니다. */
   signInStaff(email: string, password: string): Promise<void>;
   /** 지금 기기의 로그인이 사장님 계정인지 (시안 모드는 항상 true) */
   isStaff(): Promise<boolean>;
   listOrdersByCustomer(customerId: string): Promise<Order[]>;
+  /** 비회원 조회 — 주문번호 + 연락처가 모두 맞으면 그 주문 하나만 엽니다. 여러 번 틀리면 잠깁니다. */
+  lookupOrder(input: { orderNumber: string; phone: string }): Promise<GuestOrder>;
+  /** 메일·문자로 보낸 주문 링크(#/o?k=열쇠)로 열기 */
+  openOrderLink(key: string): Promise<GuestOrder>;
+  /** 열어 둔 주문을 다시 읽습니다. 하루가 지나 닫혔으면 null */
+  getGuestOrder(orderId: string): Promise<GuestOrder | null>;
+  /** [조회 닫기] — 이 브라우저에 열어 둔 주문을 모두 닫습니다. */
+  closeGuestOrders(): Promise<void>;
+  /** 주문번호를 그 메일로 다시 보내기 — 그 메일로 된 주문이 있는지는 알려 주지 않습니다. */
+  requestOrderNumbers(email: string): Promise<void>;
+  /** 사장님 — 로그인 없이 그 주문만 열리는 주소. 아는 사람은 누구나 열 수 있어 그 손님에게만 보냅니다. */
+  getOrderLink(orderId: string): Promise<string>;
   /** 사장님 화면 — 결제 완료(입금 대기 포함)된 주문만. 미결제 초안은 제외됩니다. */
   listAllOrders(): Promise<OrderWithCustomer[]>;
   listCustomers(): Promise<Customer[]>;
@@ -502,7 +535,11 @@ export interface CopyboxStore {
   /** 손님 — 방문 수령 물건 사진을 보고 [받았어요] (누른 시각을 돌려줌) */
   confirmPickup(orderId: string): Promise<string>;
   listMessages(orderId: string): Promise<OrderMessage[]>;
+  /** 문의 게시판 — 그 손님의 모든 글. 손님을 정하지 않으면 전체(사장님 화면). 오래된 글부터. */
+  listQuestions(customerId?: string): Promise<OrderMessage[]>;
   addMessage(input: { orderId: string; author: 'customer' | 'admin'; body: string }): Promise<OrderMessage>;
+  /** 사장님 [확인함] — 답글이 필요 없는 문의를 until(화면에서 본 마지막 글 시각)까지 확인한 것으로 남깁니다. */
+  checkQuestion(orderId: string, until: string): Promise<void>;
   listReviews(): Promise<Review[]>;
   listReviewsForCustomer(customerId: string): Promise<Review[]>;
   saveReview(input: ReviewInput): Promise<Review>;

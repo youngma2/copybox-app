@@ -1,4 +1,4 @@
-import { won } from '../../lib/format';
+import { vatSplitText, won } from '../../lib/format';
 import { COLOR_LABEL, SIDES_LABEL } from '../../config/pricing';
 import { coverText } from '../../config/cover';
 import { CARD_PROOF, CARD_PROOF_STATUS_LABEL, cardPrintOption, cardSheetLabel, cardSizeOption, type CardInfo } from '../../config/business-card';
@@ -82,6 +82,8 @@ export default function ReceiptView({
           {unpaid ? '주문 내용은 저장했어요. 결제를 마쳐야 작업을 시작합니다.' : '결제 확인 후 바로 작업을 시작합니다.'}
           <br />
           접수 내용은 <strong className="font-semibold text-ink-800">내 주문 이력</strong>에서 언제든 다시 볼 수 있습니다.
+          <br />
+          다른 휴대폰·PC에서는 아래 접수번호와 연락처로 조회하세요.
         </p>
       </div>
 
@@ -264,11 +266,14 @@ export default function ReceiptView({
               )}
             </div>
             <div className="mt-2.5 flex items-end justify-between border-t border-dashed border-ink-200 pt-2.5">
-              <span className="text-[11px] font-semibold text-ink-600">총 결제 금액 (VAT 포함)</span>
+              <span className="text-[11px] font-semibold text-ink-600">총 결제 금액</span>
               <span data-testid="receipt-total" className="num text-xl font-extrabold text-ink-900">
                 {won(record.totalPrice)}
               </span>
             </div>
+            <p data-testid="receipt-vat" className="num mt-1 text-right text-[11px] text-ink-600">
+              {vatSplitText(record.totalPrice)}
+            </p>
           </div>
 
           <p className="mt-4 break-words rounded-lg bg-amber-50 px-3 py-2.5 text-[11px] leading-relaxed text-amber-800">
@@ -307,7 +312,7 @@ export default function ReceiptView({
         </button>
       </div>
       <p className="mt-3 text-center text-[11px] text-ink-400">
-        문의: 카카오톡 {STORE.kakaoChannel} · 메일 {STORE.email}
+        문의: [문의 게시판] · 메일 {STORE.email}
       </p>
     </div>
   );

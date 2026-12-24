@@ -33,6 +33,7 @@ const ok = (label, cond, detail = '') => {
     await p.click(T('order-step-4'));
     await p.fill(T('order-name'), '홍길동');
     await p.fill(T('order-phone'), '01012345678');
+    await p.fill(T('order-email'), 'hong@example.com');
     await p.fill(T('order-address'), '서울');
     await p.click(T('order-agree'));
     await p.click(T('order-refund-agree'));
@@ -188,5 +189,31 @@ const ok = (label, cond, detail = '') => {
   ok('잉크 흑백 양면 미색 6쪽 240원', (await cost(ink, 'print-cost')) === 240);
   await ink.click(T('ink-color-color'));
   ok('잉크 컬러 양면 미색 6쪽 630원', (await cost(ink, 'print-cost')) === 630);
+  const noted = async (p) => (await p.locator(T('color-note')).count()) === 1;
+  ok('컬러면 색 차이 안내', await noted(ink));
+  await ink.click(T('ink-color-mono'));
+  ok('흑백이면 색 차이 안내 없음', !(await noted(ink)));
+  const plain = await open('#/a4');
+  ok('A4 흑백은 색 차이 안내 없음', !(await noted(plain)));
+  await plain.check(T('cover-toggle'));
+  ok('컬러 표지면 색 차이 안내', await noted(plain));
+  const total = await cost(plain, 'total-amount');
+  const [supply, vat] = (await plain.innerText(T('total-vat'))).match(/[\d,]+(?=원)/g).map((text) => Number(text.replace(/,/g, '')));
+  ok('공급가액 + 부가세 = 총액', supply + vat === total && supply === Math.round(total / 1.1), `${supply} + ${vat} = ${total}`);
+  ok('제본마다 그림', (await plain.locator(`${T('binding-coil')} svg, ${T('binding-wire')} svg`).count()) === 2 && (await plain.locator(T('binding-drawing-note')).count()) === 1);
+  const price = await open('#/price');
+  await price.waitForSelector(T('price-binding'));
+  for (const item of ['print', 'ink', 'card']) {
+    await price.click(T(`price-tab-${item}`));
+    const text = await price.innerText('body');
+    ok(`가격표 ${item} · 원가·부가세 문구 없음`, !/원가|시세|임시|단가를 정한|부가세|어림/.test(text));
+  }
+  const first = await browser.newContext({ viewport: { width: 360, height: 640 } }).then((context) => context.newPage());
+  await first.goto(`${U}#/price`);
+  const popup = first.locator(T('notice-popup'));
+  await popup.waitFor();
+  ok('안내 팝업이 작은 폰에서 스크롤 없이 다 보임', await popup.evaluate((el) => el.scrollHeight <= el.clientHeight && el.getBoundingClientRect().top >= 0));
+  await first.click(T('notice-order-cta'));
+  ok('[주문하러 가기]는 주문 화면으로', (await popup.count()) === 0 && first.url().includes('#/a4'), first.url());
   await browser.close();
 })();

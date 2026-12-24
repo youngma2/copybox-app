@@ -180,7 +180,7 @@ export function parcelFee(method: 'delivery' | 'gs_half', estimate: ParcelEstima
 }
 
 /** 받는 방법 옆에 늘 붙이는 한 줄 — 결제 전에 알아야 하는 추가 금액 */
-export const PARCEL_FEE_NOTE = `포장비는 따로예요(안전봉투 ${ENVELOPE_PACKAGING_FEE.toLocaleString('ko-KR')}원, 상자마다 ${PACKAGING_FEE.toLocaleString('ko-KR')}원). 제주·도서산간은 3,000~4,000원 더 들어요.`;
+export const PARCEL_FEE_NOTE = `포장비는 따로예요(안전봉투 ${ENVELOPE_PACKAGING_FEE.toLocaleString('ko-KR')}원, 상자마다 ${PACKAGING_FEE.toLocaleString('ko-KR')}원). 제주·도서산간은 추가 요금을 따로 안내해요.`;
 
 /** 새 주문에서 고를 수 있는 수령 방법 — 우체국 기본, 반값택배·방문 수령 선택 */
 export const ORDER_PICKUP_METHODS: PickupMethod[] = ['delivery', 'gs_half', 'store'];
@@ -196,9 +196,6 @@ export const SHIPPING_TOTAL = SHIPPING_FEE + ENVELOPE_PACKAGING_FEE;
 /** 명함 배송비 (원) — 인쇄소가 바로 보내는 택배 배송이라 포장재비 없이 배송비만 받습니다. */
 export const CARD_SHIPPING_FEE = 3000;
 export const CARD_PACKAGING_FEE = 0;
-
-export const CARD_SHIPPING_NOTE =
-  '명함은 택배 배송으로 보내 드려 배송비 3,000원만 받습니다 (포장재비 없음, 방문 수령 없음) · 제주·도서산간은 별도 안내';
 
 /**
  * 상품별 수령 비용 — 명함은 택배 배송비 3,000원,
@@ -226,22 +223,6 @@ export function shippingFeesFor(
 const n = (value: number) => value.toLocaleString('ko-KR');
 
 export const SHIPPING_NOTE = `택배비는 무게별 실제 요금 그대로(우체국 3kg까지 ${n(SHIPPING_FEE)}원 · 반값택배 500g까지 ${n(GS_HALF_TIERS[0].fee)}원) + 포장비(안전봉투 ${n(ENVELOPE_PACKAGING_FEE)}원 · 상자마다 ${n(PACKAGING_FEE)}원) · 매장 방문 수령은 택배비 0원(포장은 고르실 때만 포장비) · 제주·도서산간은 별도 안내 · 퀵은 착불`;
-
-/** 무게 구간 안내 한 줄 — "~3kg 4,000원 · ~5kg 4,500원 …" */
-export function parcelTierText(tiers: ParcelTier[]): string {
-  return tiers
-    .map((tier) => `~${tier.maxGrams >= 1000 ? `${tier.maxGrams / 1000}kg` : `${tier.maxGrams}g`} ${n(tier.fee)}원`)
-    .join(' · ');
-}
-
-export const SHIPPING_DETAIL = [
-  { label: '우체국 택배 (집 앞, 보통 다음 날)', value: SHIPPING_FEE, note: `무게별 · ${parcelTierText(POST_PARCEL_TIERS.slice(0, 4))} …` },
-  { label: 'GS25 반값택배 (편의점 수령, 약 4일)', value: GS_HALF_TIERS[0].fee, note: `무게별 · ${parcelTierText(GS_HALF_TIERS)} (5kg까지)` },
-  { label: '포장비 (봉투·박스)', value: PACKAGING_FEE, note: '택배비와 따로 받습니다' },
-];
-
-export const SHIPPING_EXTRA_NOTE =
-  '제주 +3,000~4,000원 · 도서산간 +4,000원은 따로 안내드립니다.';
 
 /** 알뜰 출고 할인율 — 출력비 + 제본비에서 10% (배송비·포장비 제외) */
 export const ECO_DISCOUNT_RATE = 0.1;
@@ -274,7 +255,7 @@ export const DELIVERY_SPEED_OPTIONS: DeliverySpeedOption[] = [
     short: '알뜰 출고',
     sub: '영업일 4일 내 출고 · 출력·제본비 10% 할인',
     businessDays: 4,
-    note: '급하지 않은 주문을 모아 정성껏 인쇄합니다. 할인은 배송비(포장·배송비)를 뺀 출력비·제본비에만 적용되고, 작업 일정에 따라 조기 출고될 수 있습니다.',
+    note: '급하지 않은 주문을 모아서 인쇄합니다. 할인은 배송비(포장·배송비)를 뺀 출력비·제본비에만 적용되고, 작업 일정에 따라 조기 출고될 수 있습니다.',
   },
 ];
 

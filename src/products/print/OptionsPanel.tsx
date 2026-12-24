@@ -1,14 +1,11 @@
 import { won } from '../../lib/format';
 import type { Quote } from '../../lib/quote';
 import {
-  BINDING_NOTE,
-  BINDING_OPTIONS,
   MAX_COPIES,
   MIN_COPIES,
   PAPER_NOTE,
   a4MonoUnitPrice,
   SIDES_LABEL,
-  type BindingId,
   type Sides,
 } from '../../config/pricing';
 import { ORDER_PICKUP_METHODS, DELIVERY_SPEED_OPTIONS, type DeliverySpeed } from '../../config/delivery';
@@ -16,6 +13,7 @@ import { Segmented, Stepper, type SegmentedOption } from '../shared/Fields';
 import PagesField from '../shared/PagesField';
 import DeliveryLines from '../shared/DeliveryLines';
 import PaperField from '../shared/PaperField';
+import BindingPicker from '../shared/BindingPicker';
 import BindingSplitField, { type FileRange } from '../shared/BindingSplitField';
 import type { ShippingView } from '../types';
 import type { PrintOptions } from './quote';
@@ -156,33 +154,7 @@ export default function PrintOptionsPanel({
             <span className="text-[13px] font-bold text-ink-800">제본 방식</span>
             <span className="text-[10px] font-medium text-ink-400">3종 · 1부 기준</span>
           </div>
-          <div className="grid grid-cols-3 gap-2">
-            {BINDING_OPTIONS.map((option) => {
-              const selected = option.id === value.binding;
-              return (
-                <button
-                  key={option.id}
-                  type="button"
-                  aria-pressed={selected}
-                  data-testid={`binding-${option.id}`}
-                  onClick={() => onChange({ binding: option.id as BindingId })}
-                  className={`min-w-0 rounded-xl border px-1.5 py-2.5 text-center transition ${
-                    selected
-                      ? 'border-brand-600 bg-brand-50 ring-1 ring-brand-600'
-                      : 'border-ink-100 bg-white hover:border-ink-200 hover:bg-ink-50/60'
-                  }`}
-                >
-                  <span className={`block truncate text-[13px] font-bold ${selected ? 'text-brand-700' : 'text-ink-900'}`}>
-                    {option.label}
-                  </span>
-                  <span className={`mt-0.5 block truncate text-[10px] ${selected ? 'text-brand-600' : 'text-ink-400'}`}>
-                    {option.price === 0 ? '0원' : `${won(option.price)}~`}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-          <p className="mt-1.5 text-[10px] leading-relaxed text-ink-400">{BINDING_NOTE}</p>
+          <BindingPicker value={value.binding} testIdPrefix="binding" onChange={(binding) => onChange({ binding })} />
           <BindingSplitField
             quote={quote}
             value={value}

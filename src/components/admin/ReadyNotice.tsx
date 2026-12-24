@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { copyText } from '../../lib/clipboard';
+import { proofCheckLink } from '../../lib/card-proof';
 import { formatOrderDate } from '../../lib/order';
+import { useOrderLink } from '../../lib/order-link';
 import { readyNoticeText, smsLink } from '../../lib/ready-notice';
 import ReadySms from './ReadySms';
 import type { OrderWithCustomer } from '../../lib/storage/types';
@@ -21,7 +23,8 @@ export default function ReadyNotice({
   const isStore = order.pickup === 'store';
   const ready = order.status === 'done' || order.status === 'shipped' || order.status === 'delivered';
   const phone = order.customer?.phone ?? '';
-  const text = readyNoticeText(order, order.customer?.name ?? '고객', place);
+  const orderLink = useOrderLink(order.id);
+  const text = readyNoticeText(order, order.customer?.name ?? '고객', place, orderLink ?? proofCheckLink(order.orderNumber));
 
   return (
     <div className="rounded-lg bg-ink-50/70 px-3 py-2.5 text-[12px] text-ink-800" data-testid="ready-notice">

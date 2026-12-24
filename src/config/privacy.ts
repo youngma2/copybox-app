@@ -22,7 +22,7 @@ const DB_REGION = '';
 /** 주문 사본 Worker(D1)를 켰을 때 true */
 const ORDER_COPY_ON = false;
 /** Resend 로 손님에게 메일을 보내기 시작할 때 true */
-const MAIL_ON = false;
+export const MAIL_ON = false;
 /** [찾으러 오세요] 문자(NHN Cloud)를 켤 때 true — Worker 의 READY_SMS 와 같이 켭니다. 국내 회사라 국외 이전 표에는 넣지 않습니다 */
 export const SMS_ON = false;
 
@@ -105,7 +105,7 @@ const RECIPIENTS: (OverseasRecipient & { on: boolean })[] = [
     name: 'Plus Five Five, Inc. (Resend)',
     country: '미국',
     contact: 'privacy@resend.com · 2261 Market Street #5039, San Francisco, CA 94114',
-    purpose: '주문 접수·시안·문의 답글·보관 기간 안내 메일 발송',
+    purpose: '주문 접수·주문번호 다시 보내기·시안·문의 답글·보관 기간 안내 메일 발송',
     items: '이메일 주소, 이름, 메일에 담긴 주문 안내 내용',
     when: '안내 메일을 보낼 때 암호화 통신으로 전송',
     period: '발송 뒤 30일 (백업은 7일 더)',

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 
 /**
- * 사장님 전용 [보관] 체크 — 체크한 파일·시안은 14일 자동 파기와 회원 탈퇴 삭제에서 빠집니다.
+ * 사장님 전용 [보관] 체크 — 체크한 파일·시안은 14일 자동 파기에서 빠지고, 마지막 주문 1년 뒤나 탈퇴 때 손님 정보와 함께 지워집니다.
  * 손님이 주문 때 (선택) 보관에 동의한 주문만 켤 수 있습니다(DB도 같은 규칙으로 막습니다).
  */
 export default function RetainToggle({
@@ -24,7 +24,7 @@ export default function RetainToggle({
     setBusy(true);
     try {
       await onChange(next);
-      onNotice(next ? '보관으로 표시했어요. 자동 파기·탈퇴 삭제에서 빠집니다.' : '보관을 풀었어요. 파기 예정일에 함께 지워집니다.');
+      onNotice(next ? '보관으로 표시했어요. 마지막 주문 1년 뒤 손님 정보와 함께 지워집니다.' : '보관을 풀었어요. 파기 예정일에 함께 지워집니다.');
     } catch (error) {
       onNotice(error instanceof Error ? error.message : '보관 여부를 바꾸지 못했어요.');
     } finally {
@@ -37,7 +37,7 @@ export default function RetainToggle({
       className={`ml-1.5 inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-[10px] font-bold ${
         retained ? 'border-brand-300 bg-brand-50 text-brand-700' : 'border-ink-200 bg-white text-ink-500'
       } ${disabled ? 'opacity-60' : 'cursor-pointer'}`}
-      title={consent ? '체크하면 14일 자동 파기·회원 탈퇴 때도 지우지 않습니다.' : '손님이 주문 때 보관에 동의하지 않은 주문입니다.'}
+      title={consent ? '체크하면 마지막 주문 1년 뒤까지 보관합니다. 탈퇴하면 바로 지웁니다.' : '손님이 주문 때 보관에 동의하지 않은 주문입니다.'}
     >
       <input
         type="checkbox"

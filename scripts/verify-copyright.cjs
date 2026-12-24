@@ -26,6 +26,7 @@ const ok = (label, cond) => {
   const fillOrder = async (p) => {
     await p.fill(T('order-name'), '홍길동');
     await p.fill(T('order-phone'), '01012345678');
+    await p.fill(T('order-email'), 'hong@example.com');
     if (await p.isVisible(T('order-address'))) await p.fill(T('order-address'), '서울');
     await p.click(T('order-agree'));
     await p.click(T('order-refund-agree'));
@@ -56,8 +57,8 @@ const ok = (label, cond) => {
     await p.locator(T('order-name')).waitFor();
     await fillOrder(p);
     await p.click(T('submit-order'));
-    ok(`${route} 주문서에서도 막힘`, (await p.isVisible(T('order-file-issue'))) && !(await p.isVisible(T('payment-step'))));
-    await p.click(T('order-file-fix'));
+    ok(`${route} 주문서에서도 막힘`, (await p.isVisible(T('missing-file'))) && !(await p.isVisible(T('payment-step'))));
+    await p.click(T('missing-file'));
     await p.locator(T('copyright-error')).waitFor();
     await p.waitForTimeout(700);
     await p.check(T('copyright-agree'));
@@ -90,8 +91,8 @@ const ok = (label, cond) => {
   await pc.waitForSelector(T('body-file-row'));
   await fillOrder(pc);
   await pc.click(T('submit-order'));
-  ok('PC 주문서에서 막힘', await pc.isVisible(T('order-file-issue')));
-  await pc.click(T('order-file-fix'));
+  ok('PC 주문서에서 막힘', await pc.isVisible(T('missing-file')));
+  await pc.click(T('missing-file'));
   await pc.waitForTimeout(1200);
   ok('PC 체크 칸으로 이동', await pc.locator(T('copyright-agree')).evaluate((el) => { const r = el.getBoundingClientRect(); return r.top > 0 && r.bottom < innerHeight; }));
   await browser.close();

@@ -282,6 +282,7 @@ with sync_playwright() as p:
     scroll_to(page, '#order')
     page.fill('[data-testid=order-name]', '한여유')
     page.fill('[data-testid=order-phone]', '01077778888')
+    page.fill('[data-testid=order-email]', 'hong@example.com')
     page.click('[data-testid=order-agree]')
     page.click('[data-testid=order-refund-agree]')
     page.click('[data-testid=submit-order]')
@@ -360,6 +361,7 @@ with sync_playwright() as p:
     scroll_to(page, '#order')
     page.fill('[data-testid=order-name]', '정혼합')
     page.fill('[data-testid=order-phone]', '01066665555')
+    page.fill('[data-testid=order-email]', 'hong@example.com')
     page.click('[data-testid=order-agree]')
     page.click('[data-testid=order-refund-agree]')
     page.click('[data-testid=submit-order]')
@@ -487,7 +489,7 @@ with sync_playwright() as p:
     page.wait_for_timeout(900)
     check('⑦ [확인] 후 상태 = 시안 확인 요청', '시안 확인 요청' in text(page, admin_scope))
     guide = clipboard(page)
-    check('⑦ 안내 문구에 고객 링크', '#/history' in guide and '확인 링크' in guide)
+    check('⑦ 안내 문구에 고객 링크', '#/o?k=' in guide and '확인 링크' in guide)
 
     page.click('[data-testid=tab-history]')
     page.wait_for_timeout(700)
@@ -512,12 +514,12 @@ with sync_playwright() as p:
     check('① 예전 #/eco 링크는 A4 흑백 화면', count(legacy, '[data-testid=product-page-print]') == 1)
     legacy.goto(BASE + '#/card', wait_until='networkidle')
     legacy.wait_for_timeout(1200)
-    if legacy.locator('[data-testid=notice-eco-cta]').count() > 0:
-        legacy.click('[data-testid=notice-eco-cta]')
+    if legacy.locator('[data-testid=notice-order-cta]').count() > 0:
+        legacy.click('[data-testid=notice-order-cta]')
         legacy.wait_for_timeout(600)
-        check('① 공지 CTA는 A4 흑백 화면으로 안내', count(legacy, '[data-testid=product-page-print]') == 1)
+        check('① 공지 CTA는 보던 상품 화면을 그대로 둠', count(legacy, '[data-testid=product-page-card]') == 1)
     else:
-        check('① 공지 CTA는 A4 흑백 화면으로 안내', False, 'CTA 없음')
+        check('① 공지 CTA는 보던 상품 화면을 그대로 둠', False, 'CTA 없음')
     legacy_ctx.close()
 
     # ==================================================================

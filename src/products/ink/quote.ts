@@ -35,7 +35,6 @@ import {
 import {
   INK_COLOR_LABEL,
   INK_LEAD_LABEL,
-  INK_MIXED_AGREEMENT,
   INK_MIXED_NOTICE,
   inkUnitPrice,
   type InkColor,
@@ -238,24 +237,14 @@ export function calculateInkQuote(options: InkOptions, now: Date = new Date(), f
       headline: `${speed.emoji} ${speed.short}`,
       body: `출고 마감 ${formatDateLabel(isoDate(due))} · 영업일 1~2일 내 출고를 목표로 합니다.`,
     },
+    hasColor: options.color !== 'mono' || options.cover === 'color',
     fileHint: `파일을 올리면 페이지 수가 자동으로 채워져요. 지금은 ${counts.total}쪽 기준입니다.`,
     notesPlaceholder: '예: 사진이 많아 컬러로 뽑아 주세요 / 표는 흑백으로 해도 됩니다',
-    emailHint: '접수·출고 안내를 메일로도 보내 드립니다. 비워 두시면 주문 이력·연락처로 안내합니다.',
+    emailHint: '주문 접수와 문의 답글을 이 메일로 알려 드립니다.',
     steps: ['결제 완료 → 사장님 주문 목록에 표시', '결제 확인 후 안료 잉크로 출력', '출고(택배 접수 또는 방문 수령 준비) → 송장·수령 안내'],
     mobileBarTitle: mixed
       ? `총 예상 금액 · 잉크 방식 혼합 컬러 ${counts.color}쪽·흑백 ${counts.mono}쪽 × ${copies}부`
       : `총 예상 금액 · 잉크 방식 ${colorLabel} ${counts.total}쪽 × ${copies}부`,
-    ...(mixed
-      ? {
-          agreements: [
-            {
-              id: 'mixed-count',
-              label: INK_MIXED_AGREEMENT,
-              testId: 'agree-mixed-count',
-            },
-          ],
-        }
-      : {}),
   };
 
   return { record, view };

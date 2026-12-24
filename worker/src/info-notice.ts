@@ -29,7 +29,7 @@ const escape = (value: string) =>
 function noticeHtml(name: string, until: string, link: string): string {
   return `<div style="font-family:sans-serif;line-height:1.6;color:#222;max-width:560px">
 <p>${escape(name)}님, 주문하실 때 보관에 동의해 주신 정보를 <b>${until}</b>까지 보관하고 그 뒤 지웁니다.</p>
-<p>지우는 것: 이름, 연락처, 이메일, 주소, 지난 주문 내역<br>지운 뒤에는 지난 주문을 다시 보실 수 없습니다.</p>
+<p>지우는 것: 이름, 연락처, 이메일, 주소, 지난 주문 내역, 재주문용으로 보관한 파일과 시안<br>지운 뒤에는 지난 주문을 다시 보실 수 없습니다.</p>
 <p>그대로 지우시려면 하실 일이 없습니다. 그 전에 보관에 동의하고 다시 주문하시면 그날부터 1년 동안 더 보관합니다.</p>
 <p><a href="${escape(link)}" style="display:inline-block;padding:10px 18px;background:#1d4ed8;color:#fff;border-radius:8px;text-decoration:none">내 주문 보기</a></p>
 <p style="color:#666;font-size:12px">주문번호·상품·금액·날짜는 법에 따라 이름·연락처·주소를 뺀 채 5년 보관합니다. 더 일찍 지우시려면 내 주문의 [회원 탈퇴 · 내 정보 삭제]를 누르거나 이 메일에 답장해 주세요.</p>

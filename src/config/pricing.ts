@@ -95,8 +95,7 @@ export const BINDING_OPTIONS: BindingOption[] = [
 /** 예전 주문 기록에만 남아 있는 제본 — 지금은 없음 (와이어링은 2026-12-23부터 다시 받습니다) */
 export const LEGACY_BINDING_OPTIONS: BindingOption[] = [];
 
-export const BINDING_NOTE =
-  `제본비는 1권 기준이며 앞(반투명 백색)·뒤(검정) PP 커버가 포함됩니다. 장수(양면은 2쪽 = 1장)에 따라 ~60장 · ~110장 · 그 이상으로 나뉩니다. 한 권이 ${BINDING_BOOK_MAX}장을 넘으면 두껍고 무거워서 여러 권으로 고르게 나누고 권마다 제본비를 받습니다.`;
+export const BINDING_NOTE = `1권 값이고, 앞(반투명 백색)과 뒤(검정)에 PP 커버가 들어 있어요. 종이가 ${BINDING_BOOK_MAX}장이 넘으면 여러 권으로 나누고 권마다 제본비를 받아요.`;
 
 /** 책 한 부의 본문과 표지 — 장수·무게·분권 계산에 씁니다 */
 export interface Book {

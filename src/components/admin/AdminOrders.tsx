@@ -1,9 +1,11 @@
 import FileLink from '../FileLink';
 import { reusableProof } from '../../lib/reorder';
 import { orderFileLabel, sortOrderFiles } from '../../lib/order-files';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { won } from '../../lib/format';
 import { formatOrderDate, formatPhone } from '../../lib/order';
+import { hashParam } from '../../lib/hash';
+import { useHash } from '../../lib/nav';
 import { pickupText } from '../../config/delivery';
 import { copyText } from '../../lib/clipboard';
 import { PAYMENT_METHOD_LABEL, PAYMENT_STATUS_LABEL, ORDER_STATUS_FLOW, ORDER_STATUS_LABEL } from '../../config/status';
@@ -35,6 +37,7 @@ interface AdminOrdersProps {
   onApproveProof: (orderId: string, guideText: string) => Promise<void>;
   onRefresh: () => void;
   onSeed: () => void;
+  onAnswered: (orderId: string) => void;
   onNotice: (message: string) => void;
 }
 
@@ -66,11 +69,19 @@ export default function AdminOrders({
   onApproveProof,
   onRefresh,
   onSeed,
+  onAnswered,
   onNotice,
 }: AdminOrdersProps) {
   const [selectedCustomerId, setSelectedCustomerId] = useState<string>(ALL);
   const [statusFilter, setStatusFilter] = useState<'all' | OrderStatus>('all');
-  const [query, setQuery] = useState('');
+  const [needsReplyOnly, setNeedsReplyOnly] = useState(false);
+  // 새 주문 알림 메일·문의 게시판 링크(#/admin?order=접수번호) — 그 주문만 보여 줍니다.
+  const hash = useHash();
+  const linkedOrder = hashParam('order', hash);
+  const [query, setQuery] = useState(linkedOrder ?? '');
+  useEffect(() => {
+    if (linkedOrder) setQuery(linkedOrder);
+  }, [linkedOrder]);
 
   const counts = useMemo(
     () => ({
@@ -79,6 +90,7 @@ export default function AdminOrders({
       printing: orders.filter((order) => order.status === 'printing').length,
       shipping: orders.filter((order) => order.status === 'done' || order.status === 'shipped').length,
       delivered: orders.filter((order) => order.status === 'delivered').length,
+      needsReply: orders.filter((order) => order.needsReply).length,
     }),
     [orders],
   );
@@ -100,6 +112,7 @@ export default function AdminOrders({
     return orders.filter((order) => {
       if (selectedCustomerId !== ALL && order.customerId !== selectedCustomerId) return false;
       if (statusFilter !== 'all' && order.status !== statusFilter) return false;
+      if (needsReplyOnly && !order.needsReply) return false;
       if (!needle) return true;
       const name = order.customer?.name?.toLowerCase() ?? '';
       const phone = order.customer?.phone ?? '';
@@ -109,7 +122,7 @@ export default function AdminOrders({
         phone.includes(needle.replace(/[^0-9]/g, ''))
       );
     });
-  }, [orders, selectedCustomerId, statusFilter, query]);
+  }, [orders, selectedCustomerId, statusFilter, needsReplyOnly, query]);
 
   const historyByOrder = useMemo(() => {
     const map = new Map<string, StatusHistory[]>();
@@ -151,6 +164,21 @@ export default function AdminOrders({
           aria-label="주문 검색"
         />
         <div className="flex flex-wrap gap-1">
+          <button
+            type="button"
+            data-testid="admin-needs-reply-filter"
+            aria-pressed={needsReplyOnly}
+            onClick={() => setNeedsReplyOnly((current) => !current)}
+            className={`rounded-full border px-2.5 py-1 text-[11px] font-bold ${
+              needsReplyOnly
+                ? 'border-rose-600 bg-rose-600 text-white'
+                : counts.needsReply > 0
+                  ? 'border-rose-300 bg-rose-50 text-rose-700'
+                  : 'border-ink-200 bg-white text-ink-600'
+            }`}
+          >
+            답변 대기 {counts.needsReply}
+          </button>
           <button
             type="button"
             data-testid="admin-status-filter-all"
@@ -262,6 +290,7 @@ export default function AdminOrders({
               onApproveProof={onApproveProof}
               onNotice={onNotice}
               onRefresh={onRefresh}
+              onAnswered={() => onAnswered(order.id)}
             />
           ))}
         </ul>
@@ -285,8 +314,11 @@ function AdminOrderCard({
   onApproveProof,
   onNotice,
   onRefresh,
+  onAnswered,
   reuse,
 }: {
+  onAnswered: () => void;
+  /** 문의 알림 메일로 들어온 주문 */
   reuse: LastProofReuse | null;
   order: OrderWithCustomer;
   history: StatusHistory[];
@@ -314,6 +346,11 @@ function AdminOrderCard({
           <p className="num mt-0.5 text-[11px] text-ink-400">{formatOrderDate(order.createdAt)}</p>
         </div>
         <div className="flex flex-wrap items-center gap-1.5">
+          {order.needsReply && (
+            <span data-testid="admin-needs-reply" className="rounded-full bg-rose-600 px-2 py-1 text-[10px] font-bold text-white">
+              답변 대기
+            </span>
+          )}
           {isEco && (
             <span
               data-testid="admin-eco-badge"
@@ -338,6 +375,11 @@ function AdminOrderCard({
           <span className="rounded-full bg-ink-50 px-2 py-0.5 text-[10px] font-semibold text-ink-500">
             {pickupText(order)}
           </span>
+          {!order.customer?.email && (
+            <span data-testid="admin-no-email" className="rounded-full bg-rose-50 px-2 py-0.5 text-[10px] font-semibold text-rose-700">
+              메일 없음 · 답글 알림이 안 가요
+            </span>
+          )}
           {orderParcelText(order) && (
             <span className="rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-semibold text-amber-700" data-testid="admin-parcel">
               📦 {orderParcelText(order)}
@@ -404,7 +446,7 @@ function AdminOrderCard({
               <span className="mt-1 block text-[10px] text-ink-400">
                 {order.pdfPurgeAt
                   ? `${formatDateLabel(order.pdfPurgeAt)} PDF 원본 자동 파기 예정`
-                  : '출고·배송 완료 후 14일 뒤 원본을 파기합니다. [보관] 체크한 파일은 제외됩니다.'}
+                  : '출고·배송 완료 후 14일 뒤 원본을 파기합니다. [보관] 체크한 파일은 마지막 주문 1년 뒤에 지웁니다.'}
               </span>
             </dd>
           </div>
@@ -518,7 +560,13 @@ function AdminOrderCard({
           </>
         )}
 
-        <OrderMessages orderId={order.id} role="admin" onNotice={onNotice} />
+        <OrderMessages
+          orderId={order.id}
+          role="admin"
+          needsReply={order.needsReply}
+          onAnswered={onAnswered}
+          onNotice={onNotice}
+        />
 
         <details className="rounded-lg border border-ink-100 bg-white px-3 py-2">
           <summary className="cursor-pointer text-[11px] font-semibold text-ink-600">

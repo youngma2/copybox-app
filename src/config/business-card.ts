@@ -11,7 +11,7 @@
  *   (다른 인쇄소의 문구·사진은 가져오지 않습니다.)
  * · 판매가는 `지류 기준가(단면 4도) + 면·도수 차액`으로 계산합니다. 두 표만 고치면 전체 금액이 바뀝니다.
  * · 직접 촬영한 샘플북 사진은 `public/samples/card-paper/{지류 id}.jpg` 규칙으로 넣으면
- *   해당 지류 카드에 사진이 표시되고, 없으면 준비 중 안내가 나옵니다.
+ *   해당 지류 카드에 사진이 표시되고, 없으면 사진 칸이 숨겨집니다.
  *
  * ⚠ 금액을 바꾸면 supabase/schema_batch24.sql 의 copybox_validate_new_order()·schema_batch11.sql 의 copybox_binding_price() 숫자도 같이 고쳐야 합니다
  *   (DB가 새 주문 금액을 다시 계산해 검증하므로, 둘이 다르면 주문이 거절됩니다).
@@ -188,7 +188,7 @@ export interface CardPaperOption {
   best: string;
   /** 단면 4도(컬러) 200매 기준가 (원) */
   price: number;
-  /** 직접 촬영한 샘플북 사진 경로 — 비어 있으면 '준비 중' 안내 */
+  /** 직접 촬영한 샘플북 사진 경로 — 비어 있으면 사진 칸을 숨김 */
   photoUrl: string | null;
 }
 
@@ -292,7 +292,7 @@ export const CARD_PROOF = {
   requiresProof: true,
   revisionNotice: '※ 시안 수정은 최대 2회까지 가능합니다 (2회 초과 수정 불가)',
   confirmWarning:
-    '시안 받는 횟수가 정해져 있으니 오타·연락처·배치를 꼼꼼히 확인하신 뒤 확정 버튼을 눌러 주세요. 시안 확정 후에는 즉시 인쇄가 진행되어 수정·취소·환불이 불가합니다.',
+    '시안 받는 횟수가 정해져 있으니 오타·연락처·배치를 확인하신 뒤 확정 버튼을 눌러 주세요. 시안 확정 후에는 즉시 인쇄가 진행되어 수정·취소·환불이 불가합니다.',
   confirmNote: '시안 확정 전에는 인쇄가 시작되지 않습니다. 확정 시각과 확정 시안은 그대로 보관됩니다.',
   mailSubjectPrefix: '[카피박스] 명함 시안 확인 요청',
 } as const;
@@ -316,10 +316,7 @@ export const CARD_PROOF_STATUS_TONE: Record<CardProofStatus, string> = {
 };
 
 export const CARD_OPEN_BADGE = '오픈 특가';
-export const CARD_NOTICE =
-  '지류·규격·수량·인쇄 면을 고르면 금액이 바로 계산됩니다. 인쇄는 단면 컬러·양면 컬러 두 가지입니다. 200매 기준 임시 단가이며, 지류·수량에 따라 추후 조정될 수 있습니다.';
-export const CARD_SIZE_NOTICE =
-  '규격은 대표 2종(90×50 표준 · 86×52 카드형)만 제공합니다. 규격에 따른 추가 금액은 없습니다(임시 단가).';
+export const CARD_NOTICE = '금액은 200매 기준이에요. 크기는 두 가지이고 금액은 같아요.';
 
 export function cardPaperOption(id: CardPaper | string | null | undefined): CardPaperOption {
   return CARD_PAPER_OPTIONS.find((option) => option.id === id) ?? CARD_PAPER_OPTIONS[0];

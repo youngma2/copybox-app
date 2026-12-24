@@ -12,7 +12,6 @@ import {
   CARD_PRINT_OPTIONS,
   CARD_PROOF,
   CARD_SHEETS_PER_UNIT,
-  CARD_SIZE_NOTICE,
   CARD_SIZE_OPTIONS,
   cardPaperPhotoUrl,
   cardPrintOption,
@@ -81,24 +80,17 @@ function ExtraContactsEditor({ value, onChange }: { value: ExtraContact[]; onCha
   );
 }
 
-/** 지류 샘플북 사진 슬롯 — 직접 찍은 사진이 없으면 '준비 중'으로 자리를 지킵니다. */
+/** 지류 샘플북 사진 슬롯 — 사진을 넣은 지류에만 보입니다. */
 function PaperSample({ paperId }: { paperId: CardPaper }) {
   const option = CARD_PAPER_OPTIONS.find((row) => row.id === paperId) ?? CARD_PAPER_OPTIONS[0];
   const photo = cardPaperPhotoUrl(option);
+  if (!photo) return null;
   return (
     <span
       data-testid={`paper-sample-${paperId}`}
       className="grid h-12 w-16 shrink-0 place-items-center overflow-hidden rounded-lg border border-ink-100 bg-ink-50/70 text-[8px] font-semibold leading-tight text-ink-400"
     >
-      {photo ? (
-        <img src={photo} alt={`${option.name} 샘플`} className="h-full w-full object-cover" />
-      ) : (
-        <span className="px-1 text-center">
-          샘플
-          <br />
-          준비 중
-        </span>
-      )}
+      <img src={photo} alt={`${option.name} 샘플`} className="h-full w-full object-cover" />
     </span>
   );
 }
@@ -194,7 +186,7 @@ export default function CardOptionsPanel({
             })}
           </div>
           <p className="mt-1.5 break-words text-[10px] leading-relaxed text-ink-400">
-            {size.note} · {CARD_SIZE_NOTICE}
+            {size.note}
           </p>
         </div>
 
@@ -239,9 +231,6 @@ export default function CardOptionsPanel({
             })}
           </div>
           <p className="mt-1.5 text-[10px] leading-relaxed text-ink-400">{CARD_NOTICE}</p>
-          <p className="mt-1 text-[10px] leading-relaxed text-ink-400 max-lg:hidden">
-            ※ 샘플 사진은 직접 촬영한 실물 사진으로 교체할 자리입니다. (지금은 준비 중)
-          </p>
         </div>
 
         <div>
@@ -415,7 +404,7 @@ export default function CardOptionsPanel({
             rows={3}
             value={value.text}
             onChange={(event) => onChange({ text: event.target.value })}
-            placeholder={'예) 앞면은 이름·연락처, 뒷면은 계좌와 영업시간을 넣고 싶어요.\n로고 파일은 카톡으로 보내 드릴게요.'}
+            placeholder={'예) 앞면은 이름·연락처, 뒷면은 계좌와 영업시간을 넣고 싶어요.'}
             className="field resize-none text-[13px]"
           />
           <p className="mt-1 text-[10px] text-ink-400">디자인 파일이 없어도 문구만 적으면 AI가 시안을 만들어요.</p>

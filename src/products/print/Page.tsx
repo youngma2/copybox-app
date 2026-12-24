@@ -202,15 +202,6 @@ export default function PrintProductPage({
 
   const changePickup = useCallback((pickup: PickupMethod) => patch({ pickup }), [patch]);
 
-  const packagingField = (testId: string) => (
-    <PickupPackagingField
-      testId={testId}
-      value={options.packaging}
-      fee={view.shipping.wrapFee ?? 0}
-      onChange={(packaging) => patch({ packaging })}
-    />
-  );
-
   async function handleSubmit(values: OrderFormValues) {
     await onSubmit(record.volumeEnds ? { ...values, notes: withVolumeNote(values.notes, options.volumeNote) } : values, {
       quote: record,
@@ -309,7 +300,13 @@ export default function PrintProductPage({
               file={file}
               onOrder={() => scrollTo('order')}
               onChangePickup={changePickup}
-              pickupExtra={packagingField('summary-packaging')}
+              pickupExtra={
+                <PickupPackagingField
+                  value={options.packaging}
+                  fee={view.shipping.wrapFee ?? 0}
+                  onChange={(packaging) => patch({ packaging })}
+                />
+              }
             />
           </div>
         </div>
@@ -319,12 +316,10 @@ export default function PrintProductPage({
         <OrderPanel
           view={view}
           pickup={record.pickup}
-          pickupExtra={packagingField('packaging')}
           file={file}
           customer={customer}
           receipt={receipt}
           storeMode={storeMode}
-          onPickupChange={changePickup}
           onLoginClick={onLoginClick}
           onSubmit={(values) => firstOrder.guard(() => handleSubmit(values))}
           onReset={handleReset}

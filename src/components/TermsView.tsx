@@ -9,6 +9,9 @@ export default function TermsView({ tab, onChange }: { tab: TermsTab; onChange: 
     <LegalPage tab={tab} title={title} effectiveDate={LEGAL_EFFECTIVE_DATE} intro={intro} onChange={onChange}>
       {articles.map((article, index) => (
         <LegalSection key={article.title} no={index + 1} title={article.title}>
+          {article.notice && (
+            <p className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 font-bold text-amber-900">{article.notice}</p>
+          )}
           {article.table && <LegalTable rows={article.table} />}
           <LegalList items={article.body} />
         </LegalSection>

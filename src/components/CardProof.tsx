@@ -8,10 +8,12 @@ import {
 } from '../config/business-card';
 import type { CardProofLog, CardProofUploadInput, Order, OrderWithCustomer } from '../lib/storage/types';
 import { store } from '../lib/storage';
+import { COLOR_NOTE } from '../config/store';
 import RetainToggle from './admin/RetainToggle';
 import { formatOrderDate } from '../lib/order';
 import { copyText } from '../lib/clipboard';
 import { proofFileToDataUrl } from '../lib/image';
+import { useOrderLink } from '../lib/order-link';
 import {
   buildCardProofGuideText,
   buildCardProofMail,
@@ -344,6 +346,7 @@ function AiProofCustomer({
           {canPick && (<>
           <div className="mt-2.5 rounded-lg border border-rose-200 bg-rose-50/80 px-2.5 py-2 text-[10.5px] leading-relaxed text-rose-800">
             {CARD_PROOF.confirmWarning}
+            <span className="mt-1 block">{COLOR_NOTE}</span>
           </div>
           {confirmOpen && pickedLog ? (
             <div className="mt-2 rounded-lg border border-ink-300 bg-white px-2.5 py-2.5" data-testid="card-proof-confirm-panel">
@@ -580,6 +583,7 @@ function UploadedProofCustomer({
 
           <div className="mt-2.5 rounded-lg border border-rose-200 bg-rose-50/80 px-2.5 py-2 text-[10.5px] leading-relaxed text-rose-800">
             {CARD_PROOF.confirmWarning}
+            <span className="mt-1 block">{COLOR_NOTE}</span>
           </div>
 
           {confirmOpen ? (
@@ -721,6 +725,7 @@ function AiProofAdmin({
   onNotice: (message: string) => void;
   onRefresh: () => void;
 }) {
+  const link = useOrderLink(order.id);
   const [jobs, setJobs] = useState<AiProofJob[]>([]);
   const [pc, setPc] = useState<PcStatus>({ lastSeenAt: null, agent: null });
   const [note, setNote] = useState('');
@@ -769,7 +774,7 @@ function AiProofAdmin({
   // [확인 · 고객에게 보내기] — 고객에게 공개하고, 그다음 알림(메일 → 나중에 알림톡)을 보냅니다. 누를 때만 보냄.
   async function sendToCustomer() {
     await run(async () => {
-      const guide = buildCardProofGuideText(order, logs);
+      const guide = buildCardProofGuideText(order, logs, link);
       await onApprove(order.id, guide);
       let sent: { channel: string } | null = null;
       try {
@@ -1002,6 +1007,7 @@ function UploadedProofAdmin({
   const [uploading, setUploading] = useState(false);
   const [working, setWorking] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const link = useOrderLink(order.id);
   const proof = latestProof(logs);
   const proofs = proofVersions(logs);
   const revisions = revisionLogs(logs);
@@ -1068,7 +1074,7 @@ function UploadedProofAdmin({
     setError(null);
     setWorking(true);
     try {
-      const guide = buildCardProofGuideText(order, logs);
+      const guide = buildCardProofGuideText(order, logs, link);
       const ok = await copyText(guide);
       await onApprove(order.id, guide);
       // 고객 알림(메일 → 나중에 알림톡) — 사장님이 누른 지금만 보냅니다.
@@ -1090,7 +1096,7 @@ function UploadedProofAdmin({
   }
 
   async function copyGuide() {
-    const ok = await copyText(buildCardProofGuideText(order, logs));
+    const ok = await copyText(buildCardProofGuideText(order, logs, link));
     onNotice(ok ? '시안 확인 안내 문구를 복사했어요. 문자·카톡에 붙여 넣으세요.' : '복사하지 못했어요. 브라우저 권한을 확인해 주세요.');
   }
 
@@ -1099,7 +1105,7 @@ function UploadedProofAdmin({
     onNotice(ok ? '시안 요청서를 복사했어요. 3060에서 시안을 만들 때 붙여 넣으세요.' : '복사하지 못했어요. 브라우저 권한을 확인해 주세요.');
   }
 
-  const mail = buildCardProofMail(order, logs);
+  const mail = buildCardProofMail(order, logs, link);
 
   function openMail() {
     window.location.href = mailtoHref(mail);

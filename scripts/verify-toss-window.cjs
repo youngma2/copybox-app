@@ -23,6 +23,7 @@ const { chromium, devices } = require('playwright');
       if (await p.isVisible(T('order-step-4'))) await p.click(T('order-step-4'));
       await p.fill(T('order-name'), '홍길동');
       await p.fill(T('order-phone'), '01012345678');
+      await p.fill(T('order-email'), 'hong@example.com');
       await p.fill(T('order-address'), '서울');
       await p.click(T('order-agree'));
       await p.click(T('order-refund-agree'));
