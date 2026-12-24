@@ -144,6 +144,8 @@ export interface Order {
   coverCost: number;
   printCost: number;
   discount: number;
+  /** 할인 금액이 첫 주문 할인인지 (아니면 여유 제작 특가) */
+  firstOrderDiscount: boolean;
   shippingFee: number;
   packagingFee: number;
   totalPrice: number;
@@ -425,6 +427,8 @@ export interface CopyboxStore {
   listAllOrders(): Promise<OrderWithCustomer[]>;
   listCustomers(): Promise<Customer[]>;
   createOrder(input: CreateOrderInput): Promise<CreatedOrder>;
+  /** 지금 이 손님에게 첫 주문 할인을 보여 줄지 (켜짐·남은 자리·본인 지난 주문). 연락처·배송지는 주문을 저장할 때 확인합니다. */
+  isFirstOrderOpen(): Promise<boolean>;
   /** 손님 파일이 실제로 보관되는지 (운영 모드 + 파일 Worker 연결) */
   readonly filesEnabled: boolean;
   /** 파일 내려받기 주소 (본인 파일 또는 사장님). 보관하지 않는 모드면 null */

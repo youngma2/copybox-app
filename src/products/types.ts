@@ -86,6 +86,8 @@ export interface QuoteView {
   optionRows: { label: string; value: string }[];
   /** 명함 문구·정보처럼 상품에만 있는 추가 내용 */
   extras: { label: string; value: string }[];
+  /** 첫 주문 할인이 열려 있지만 아직 조건이 안 맞을 때의 안내 */
+  firstOrderHint?: string;
   shipping: ShippingView;
   /** 이 상품에서 고를 수 있는 수령 방법 — 명함은 ['delivery'] 하나뿐입니다. */
   pickupOptions: PickupMethod[];

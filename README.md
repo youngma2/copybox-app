@@ -207,13 +207,23 @@ VITE_SUPABASE_ANON_KEY=<anon key>
 - **관리자 인증**: 단순 PIN 대신 사장님 계정 인증 + **MFA(TOTP)** + `staff_members` 권한 검증 + RLS.
   운영 모드에서는 `#/admin` 이 사장님 로그인 화면부터 열립니다(시안 모드는 이 브라우저 데이터만 보이므로 바로 열림).
 
+## 첫 주문 할인 켜기 (지금은 꺼짐)
+
+출력·제본비 10,000원 이상이면 2,000원, 가족마다 첫 주문 한 번, 처음 50가족까지. `schema_batch19.sql` 을 실행해도 꺼진 채로 들어갑니다.
+
+- 켜기: Supabase SQL Editor 에서 `update public.first_order_promo set enabled = true;` (끄기는 `false`). 앱을 다시 배포할 필요 없이 바로 바뀝니다.
+- 켜기 전에: 시험 주문을 지우거나 취소하고(지난 주문·50가족에 셈), 개인정보 처리방침의 이용 목적에 '첫 주문 할인 중복 확인(연락처·배송지)'을 넣습니다.
+- 몇 가족이 썼는지: `select count(*) from public.orders where first_order_discount and status <> 'canceled';`
+- 숫자를 바꾸면 `src/config/first-order.ts` 와 DB `copybox_first_order_basis()` 를 함께 고칩니다.
+- 시험: `scripts/verify-first-order.cjs`(화면), `scripts/verify-first-order-db.mjs`(로컬 PostgreSQL)
+
 ## Supabase 적용 순서
 
 1. 카피박스 전용 Supabase 프로젝트 생성 → SQL Editor 에서 아래 순서로 실행 (여러 번 실행해도 안전)
    `supabase/schema.sql` → `supabase/schema_batch4.sql` → `supabase/schema_batch5.sql` → `supabase/schema_batch6.sql` → `supabase/schema_batch7.sql`
    - `schema_batch5.sql` 은 새 주문 금액을 DB가 단가표로 다시 계산해 검증하고(위조 방지), 결제·시안 상태를 초기값으로 고정합니다.
    - `schema_batch7.sql` 은 여러 파일 한 권(본문 순서)·표지 따로(본문과 같은 장당 단가)·스프링 제본만 받도록 검증을 바꿉니다.
-   - **단가를 바꾸면** `src/config/*` 와 `schema_batch7.sql` 의 `copybox_validate_new_order()` 숫자를 함께 고쳐야 합니다.
+   - **단가를 바꾸면** `src/config/*` 와 `copybox_validate_new_order()`(가장 최근 것은 `schema_batch19.sql`) 숫자를 함께 고쳐야 합니다.
 2. Authentication > Sign In / Providers 에서 **Anonymous sign-ins 켜기** — 비회원 손님은 주문 직전에 익명 계정이 자동으로 만들어집니다
    (같은 기기·브라우저에서 주문 이력이 이어짐). 남용 방지를 위해 Rate limits·CAPTCHA 도 켜 두세요.
 3. Authentication > Users 에서 사장님 이메일·비밀번호 계정을 만들고 `staff_members` 에 등록 → `#/admin` 에서 그 계정으로 로그인. **MFA(TOTP)** 권장

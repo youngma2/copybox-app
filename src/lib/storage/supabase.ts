@@ -257,6 +257,7 @@ interface OrderRow {
   cover_cost?: number | null;
   print_cost: number | null;
   discount_amount: number | null;
+  first_order_discount?: boolean | null;
   shipping_fee: number | null;
   packaging_fee: number | null;
   total_price: number;
@@ -455,6 +456,7 @@ function mapOrder(row: OrderRow): Order {
     coverCost: Number(row.cover_cost ?? 0),
     printCost: row.print_cost ?? row.page_unit_price * row.pages * row.copies,
     discount: row.discount_amount ?? 0,
+    firstOrderDiscount: Boolean(row.first_order_discount),
     shippingFee: row.shipping_fee ?? 0,
     packagingFee: row.packaging_fee ?? 0,
     totalPrice: row.total_price,
@@ -825,6 +827,11 @@ const supabaseStore: CopyboxStore = {
     return rows.map(mapCustomer);
   },
 
+  async isFirstOrderOpen() {
+    // 처음 온 손님은 아직 로그인 세션이 없습니다.
+    return Boolean(await rest<boolean>('rpc/copybox_first_order_open', { method: 'POST', body: '{}' }, 'optional'));
+  },
+
   async createOrder(input) {
     const { quote } = input;
     const orderNumber = createOrderNumber();
@@ -857,6 +864,7 @@ const supabaseStore: CopyboxStore = {
         cover_cost: quote.coverCost,
         print_cost: quote.printCost,
         discount_amount: quote.discount,
+        first_order_discount: quote.firstOrderDiscount,
         shipping_fee: quote.shippingFee,
         packaging_fee: quote.packagingFee,
         total_price: quote.total,

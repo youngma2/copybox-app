@@ -77,6 +77,11 @@ export default function SummaryPanel({
                 </dd>
               </div>
             ))}
+            {view.firstOrderHint && (
+              <p data-testid="first-order-hint" className="text-[11px] font-medium leading-relaxed text-mint">
+                {view.firstOrderHint}
+              </p>
+            )}
 
             <div className="rounded-xl border border-ink-100 bg-white px-3 py-2.5">
               <div className="flex items-center justify-between gap-2">

@@ -401,7 +401,7 @@ function AdminOrderCard({
               <span className="num font-semibold text-ink-800">{won(order.bindingUnitPrice * order.copies)}</span>
             </span>
             <span className="flex justify-between gap-1 sm:flex-col">
-              <span className="text-ink-400">할인</span>
+              <span className="text-ink-400">{order.firstOrderDiscount ? '첫 주문 할인' : '할인'}</span>
               <span className="num font-semibold text-mint">-{won(order.discount)}</span>
             </span>
             <span className="flex justify-between gap-1 sm:flex-col">

@@ -220,7 +220,7 @@ export default function ReceiptView({
               )}
               {record.discount > 0 && (
                 <div className="flex justify-between gap-3 text-mint">
-                  <span>🌿 여유 제작 특가 (출력·제본 10%, 배송비 제외)</span>
+                  <span>{record.firstOrderDiscount ? '첫 주문 할인' : '🌿 여유 제작 특가 (출력·제본 10%, 배송비 제외)'}</span>
                   <span className="num font-semibold">-{won(record.discount)}</span>
                 </div>
               )}
