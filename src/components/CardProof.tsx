@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import {
   CARD_PROOF,
   CARD_PROOF_STATUS_LABEL,
@@ -35,6 +35,7 @@ import {
   type AiProofMode,
 } from '../config/ai-proof';
 import { aiCreditsLeft, isAiOrder, latestVariants, pcOnline, pendingJob } from '../lib/ai-proof';
+import { confirmedProof, proofShortLabel } from '../lib/reorder';
 import type { AiProofJob, PcStatus } from '../lib/storage/types';
 
 function ProofBadge({ order }: { order: Pick<Order, 'proofStatus'> }) {
@@ -651,6 +652,23 @@ export interface LastProofReuse {
   proof: CardProofLog | null;
 }
 
+/** 사장님 화면 — '지난번 확정 시안과 같게' 요청 안내 (시안 방식과 상관없이 같은 모양). children 은 시안이 남아 있을 때만 보입니다. */
+function LastProofRequest({ reuse, children }: { reuse: LastProofReuse; children: ReactNode }) {
+  return (
+    <div data-testid="admin-last-proof" className="mt-2 rounded-lg border border-brand-200 bg-brand-50 px-2.5 py-2 text-[11px] leading-relaxed text-brand-900">
+      <p className="font-bold">
+        손님 요청: 지난번 확정 시안과 같게 (원 주문 <span className="num">{reuse.orderNumber}</span>
+        {reuse.proof ? `, ${proofShortLabel(reuse.proof)}` : ''})
+      </p>
+      {reuse.proof ? (
+        children
+      ) : (
+        <p className="text-[10px] text-rose-700">원래 주문의 시안 보관이 풀려 불러올 수 없어요. 새로 시안을 만들어 주세요.</p>
+      )}
+    </div>
+  );
+}
+
 export function CardProofAdmin({
   reuse,
   order,
@@ -671,7 +689,7 @@ export function CardProofAdmin({
   onNotice: (message: string) => void;
 }) {
   if (isAiOrder(order)) {
-    return <AiProofAdmin order={order} logs={logs} onApprove={onApprove} onNotice={onNotice} onRefresh={onRefresh} />;
+    return <AiProofAdmin reuse={reuse} order={order} logs={logs} onApprove={onApprove} onNotice={onNotice} onRefresh={onRefresh} />;
   }
   return (
     <UploadedProofAdmin
@@ -689,12 +707,14 @@ export function CardProofAdmin({
 
 /** 사장님 — AI 시안 (매장 PC가 만든 흐린 시안 확인 → 고객에게 보내기 → 확정 파일: 인쇄용·시안용) */
 function AiProofAdmin({
+  reuse,
   order,
   logs,
   onApprove,
   onNotice,
   onRefresh,
 }: {
+  reuse?: LastProofReuse | null;
   order: OrderWithCustomer;
   logs: CardProofLog[];
   onApprove: (orderId: string, guideText: string) => Promise<void>;
@@ -711,6 +731,7 @@ function AiProofAdmin({
   const confirmed = order.proofStatus === 'confirmed';
   const reviewing = order.proofStatus === 'pending_review';
   const pending = pendingJob(jobs);
+  const chosen = confirmed ? confirmedProof(order, logs) : null;
   const finalLog = [...logs].reverse().find((log) => log.kind === 'final') ?? null;
   const pcReady = Boolean(order.pcReadyAt || finalLog);
   const attachments = order.files.filter((file) => file.role === 'logo' || file.role === 'sample');
@@ -787,6 +808,19 @@ function AiProofAdmin({
         </div>
       </div>
 
+      {reuse && (
+        <LastProofRequest reuse={reuse}>
+          <p className="text-[10px] text-brand-800">
+            바뀐 부분이 있으면 요청 사항에 적혀 있어요. 이 요청은 아직 3060에 자동으로 가지 않아 새 시안이 만들어져요. 고객에게 보내기 전에 지난 시안과 같은지 꼭 비교해 주세요.
+          </p>
+          {reuse.proof && (
+            <div className="mt-1.5 max-w-[240px]">
+              <ProofPreview log={reuse.proof} testId="admin-last-proof-image" />
+            </div>
+          )}
+        </LastProofRequest>
+      )}
+
       {(info?.manualRequest || (info?.extraContacts?.length ?? 0) > 0 || attachments.length > 0) && (
         <div className="mt-2 rounded-lg bg-white px-2.5 py-2 text-[10.5px] leading-relaxed text-ink-600 ring-1 ring-ink-100">
           {info?.manualRequest && <p><strong className="text-ink-800">손님이 직접 정한 내용</strong> · {info.manualRequest}</p>}
@@ -839,6 +873,18 @@ function AiProofAdmin({
               const log = [...logs].reverse().find((row) => row.kind === 'confirm');
               return log?.variant ? ` (v${log.version} · ${log.variant}번)` : '';
             })()}
+            {chosen && (chosen.proofUrl || chosen.retain) && (
+              <RetainToggle
+                retained={chosen.retain}
+                consent={order.fileRetentionConsent}
+                testId={`proof-retain-${order.orderNumber}`}
+                onNotice={onNotice}
+                onChange={async (retain) => {
+                  await store.setProofRetain(chosen.id, retain);
+                  onRefresh();
+                }}
+              />
+            )}
           </p>
           <div className="mt-1.5 space-y-1.5" data-testid="admin-print-files">
             {!pcReady ? (
@@ -1080,30 +1126,20 @@ function UploadedProofAdmin({
       </div>
 
       {reuse && (
-        <div data-testid="admin-last-proof" className="mt-2 rounded-lg border border-brand-200 bg-brand-50 px-2.5 py-2 text-[11px] leading-relaxed text-brand-900">
-          <p className="font-bold">
-            손님 요청: 지난번 확정 시안과 같게 (원 주문 <span className="num">{reuse.orderNumber}</span>
-            {reuse.proof ? `, v${reuse.proof.version ?? '?'}` : ''})
-          </p>
-          {reuse.proof ? (
-            <>
-              <p className="text-[10px] text-brand-800">바뀐 부분이 있으면 요청 사항에 적혀 있어요. 그대로면 아래 버튼으로 바로 시안을 올리세요.</p>
-              {!proof && (
-                <button
-                  type="button"
-                  disabled={uploading}
-                  onClick={() => void reuseLastProof()}
-                  data-testid={`admin-reuse-proof-${order.orderNumber}`}
-                  className="mt-1.5 rounded-lg bg-brand-600 px-2.5 py-1.5 text-[11px] font-bold text-white disabled:opacity-60"
-                >
-                  {uploading ? '올리는 중…' : '지난 시안을 이번 시안으로 올리기'}
-                </button>
-              )}
-            </>
-          ) : (
-            <p className="text-[10px] text-rose-700">원래 주문의 시안 보관이 풀려 불러올 수 없어요. 새로 시안을 만들어 주세요.</p>
+        <LastProofRequest reuse={reuse}>
+          <p className="text-[10px] text-brand-800">바뀐 부분이 있으면 요청 사항에 적혀 있어요. 그대로면 아래 버튼으로 바로 시안을 올리세요.</p>
+          {!proof && (
+            <button
+              type="button"
+              disabled={uploading}
+              onClick={() => void reuseLastProof()}
+              data-testid={`admin-reuse-proof-${order.orderNumber}`}
+              className="mt-1.5 rounded-lg bg-brand-600 px-2.5 py-1.5 text-[11px] font-bold text-white disabled:opacity-60"
+            >
+              {uploading ? '올리는 중…' : '지난 시안을 이번 시안으로 올리기'}
+            </button>
           )}
-        </div>
+        </LastProofRequest>
       )}
 
       <ol className="mt-2 space-y-1 rounded-lg bg-white px-2.5 py-2 text-[10px] leading-relaxed text-ink-600 ring-1 ring-ink-100">
