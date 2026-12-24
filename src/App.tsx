@@ -14,6 +14,7 @@ import StaffLogin from './components/StaffLogin';
 import NoticePopup from './components/NoticePopup';
 import { PROVIDER_LABEL, type LoginProvider } from './lib/auth';
 import { clearAddresses } from './lib/address-book';
+import { rememberLastLogin } from './lib/last-login';
 import { isValidPhone, phoneDigits, type OrderFormValues } from './lib/order';
 import type { ProductKind } from './config/pricing';
 import { STORE, BUSINESS } from './config/store';
@@ -251,11 +252,16 @@ export default function App() {
   }
 
   async function handleLogin(provider: LoginProvider) {
-    const signedIn = await store.signInDemo(provider);
+    await finishLogin(await store.signInDemo(provider), provider);
+  }
+
+  /** 간편 로그인을 마친 뒤 할 일 — 실제 카카오·네이버·구글 로그인을 연결해도 로그인이 끝난 자리에서 이 함수를 부릅니다. */
+  async function finishLogin(signedIn: Customer, provider: LoginProvider) {
+    rememberLastLogin(provider);
     setCustomer(signedIn);
     closeLogin();
     await refreshHistory(signedIn.id);
-    showToast(`${signedIn.name}님으로 로그인했어요 (${PROVIDER_LABEL[provider]}). 내 주문 이력에서 지난 주문을 확인하세요.`);
+    showToast(`${PROVIDER_LABEL[provider]}로 로그인했어요. ${signedIn.name}님, 반가워요!`);
   }
 
   async function handleLookup(name: string, phone: string) {

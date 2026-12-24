@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { PROVIDER_LABEL, type LoginProvider } from '../lib/auth';
+import { readLastLogin } from '../lib/last-login';
 import { formatPhone, isValidPhone } from '../lib/order';
 import type { StoreMode } from '../lib/storage/types';
 import { IconClose, IconGoogle, IconKakao, IconNaver } from './Icons';
@@ -67,6 +68,8 @@ export default function LoginModal({ open, mode, onClose, onLogin, onLookup }: L
 
   if (!open) return null;
 
+  const lastLogin = readLastLogin();
+
   async function run(action: () => Promise<void>, fallbackMessage: string) {
     setError(null);
     setBusy(true);
@@ -133,18 +136,27 @@ export default function LoginModal({ open, mode, onClose, onLogin, onLookup }: L
 
         <div className="mt-5 space-y-2.5">
           {PROVIDERS.map((provider) => (
-            <button
-              key={provider.id}
-              type="button"
-              data-testid={`login-${provider.id}`}
-              disabled={busy}
-              onClick={() => run(() => onLogin(provider.id), `${PROVIDER_LABEL[provider.id]} 로그인에 실패했습니다.`)}
-              className={`flex h-12 w-full items-center justify-center gap-2.5 rounded-xl text-[15px] font-bold transition active:scale-[0.99] disabled:opacity-60 ${provider.className}`}
-              aria-label={`${PROVIDER_LABEL[provider.id]} 계정으로 로그인`}
-            >
-              {provider.icon}
-              {provider.label}
-            </button>
+            <div key={provider.id}>
+              <button
+                type="button"
+                data-testid={`login-${provider.id}`}
+                disabled={busy}
+                onClick={() => run(() => onLogin(provider.id), `${PROVIDER_LABEL[provider.id]} 로그인에 실패했습니다.`)}
+                className={`flex h-12 w-full items-center justify-center gap-2.5 rounded-xl text-[15px] font-bold transition active:scale-[0.99] disabled:opacity-60 ${provider.className} ${
+                  provider.id === lastLogin ? 'ring-2 ring-brand-600 ring-offset-2' : ''
+                }`}
+                aria-label={`${PROVIDER_LABEL[provider.id]} 계정으로 로그인`}
+                aria-describedby={provider.id === lastLogin ? 'last-login' : undefined}
+              >
+                {provider.icon}
+                {provider.label}
+              </button>
+              {provider.id === lastLogin && (
+                <p id="last-login" data-testid="last-login" className="mt-2 text-center text-[13px] font-bold text-brand-700">
+                  마지막에 {PROVIDER_LABEL[provider.id]}로 로그인했어요
+                </p>
+              )}
+            </div>
           ))}
         </div>
 
