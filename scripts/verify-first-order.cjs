@@ -15,6 +15,7 @@ const { chromium } = require('playwright');
 
   async function visit(base, route = 'print', width = 1280) {
     const context = await browser.newContext({ viewport: { width, height: 900 } });
+    await context.route('https://js.tosspayments.com/**', (route) => route.abort()); // 진짜 결제창이 화면을 덮지 않게
     await context.addInitScript(() => localStorage.setItem('copybox.notice.dismissUntil', String(Date.now() + 9e9)));
     const page = await context.newPage();
     page.setDefaultTimeout(8000);

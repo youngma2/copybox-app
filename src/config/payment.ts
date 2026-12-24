@@ -5,11 +5,15 @@
  * 시크릿 키(test_sk_·live_sk_)는 이 파일이나 VITE_ 환경변수에 넣지 마세요. 공개 사이트에 그대로 노출됩니다.
  */
 
-/** 토스 개발자 문서에 공개된 시험용 클라이언트 키 — 결제창은 뜨지만 돈은 나가지 않습니다. */
-const DOCS_TEST_CLIENT_KEY = 'test_ck_D5GePWvyJnrK0W0k6q8gLzN97Eoq';
+/**
+ * 토스 공식 샘플(github.com/tosspayments/tosspayments-sample)에 공개됐던 시험용 클라이언트 키 — 결제창은 뜨지만 돈은 나가지 않습니다.
+ * 토스가 예고 없이 막을 수 있습니다(같은 샘플의 다른 키는 이미 막힘). 결제창이 안 뜨면
+ * scripts/verify-toss-window.cjs 로 확인하고, 개발자센터에서 받은 우리 시험 키(test_ck_)로 바꾸세요.
+ */
+const SAMPLE_TEST_CLIENT_KEY = 'test_ck_N5OWRapdA8dbwLJy01BVo1zEqZKL';
 
 /** 가맹 계약 뒤에는 상점관리자의 클라이언트 키를 VITE_TOSS_CLIENT_KEY 로 넣습니다. */
-export const TOSS_CLIENT_KEY: string = import.meta.env.VITE_TOSS_CLIENT_KEY || DOCS_TEST_CLIENT_KEY;
+export const TOSS_CLIENT_KEY: string = import.meta.env.VITE_TOSS_CLIENT_KEY || SAMPLE_TEST_CLIENT_KEY;
 
 export const PAYMENT_TEST_MODE = TOSS_CLIENT_KEY.startsWith('test_');
 
