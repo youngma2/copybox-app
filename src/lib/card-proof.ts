@@ -15,7 +15,7 @@ import {
   cardSheetLabel,
   cardSizeOption,
   revisionCounterLabel,
-  CARD_FILE_USE,
+  cardFileUseLabel,
 } from '../config/business-card';
 import { AI_CREDIT_NOTICE } from '../config/ai-proof';
 import { isAiOrder } from './ai-proof';
@@ -142,7 +142,7 @@ export function buildCardProofRequestSpec(order: OrderLike, logs: CardProofLog[]
     `· 이메일: ${info?.email || order.customer?.email || '-'}`,
     `· 주소: ${info?.address || order.address || '-'}`,
     '',
-    ...(info?.fileUse ? [`· 올린 파일: ${CARD_FILE_USE[info.fileUse].label}`, ''] : []),
+    ...(info?.fileUse ? [`· 명함 파일: ${cardFileUseLabel(info)}`, ''] : []),
     '[선택 옵션]',
     `· 용지: ${cardSheetLabel(order.cardPaper)}`,
     `· 인쇄: ${cardPrintOption(order.cardPrint).label}`,
