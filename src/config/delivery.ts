@@ -20,6 +20,7 @@
  */
 
 import type { ProductKind } from './pricing';
+import { INFO_DROP_MONTHS } from './retention';
 
 /** delivery = 우체국 등기소포(집 앞) · gs_half = GS25 반값택배(편의점 수령) · store = 매장 방문 수령 */
 export type PickupMethod = 'store' | 'delivery' | 'gs_half';
@@ -290,15 +291,13 @@ export function cardDueShipDate(from: Date | string, businessDays = 3): Date {
   return addBusinessDays(base, businessDays);
 }
 
-/** 출고·배송 완료 후 PDF 원본을 파기하는 날 (14일 뒤) */
-export const PDF_RETENTION_DAYS = 14;
-
+/** 출고·배송 완료 후 동의하지 않은 주문의 정보·파일·사진을 파기하는 날 (4개월 뒤) */
 export function pdfPurgeDate(baseIso: string | null): Date | null {
   if (!baseIso) return null;
   const base = new Date(baseIso);
   if (Number.isNaN(base.getTime())) return null;
   const purge = new Date(base.getTime());
-  purge.setDate(purge.getDate() + PDF_RETENTION_DAYS);
+  purge.setMonth(purge.getMonth() + INFO_DROP_MONTHS);
   return purge;
 }
 

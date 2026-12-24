@@ -12,7 +12,7 @@
  *
  *   POST /proof-images 손님(보이는 시안만)·사장님: 시안 그림 보기 주소 (1시간)
  *   cron (매일)        보관 기간이 끝난 주문의 이름·연락처·주소 등을 지웁니다.
- *   cron (매일)        1년 보관이 끝나기 30일 전 손님께 메일로 알립니다 (info-notice.ts, AUTO_MAIL = "on" 일 때만).
+ *   cron (매일)        3년 보관이 끝나기 30일 전 손님께 메일로 알립니다 (info-notice.ts, AUTO_MAIL = "on" 일 때만).
  *   cron (매일)        14일 지난 '안 고른 시안' 그림·탈퇴 손님 시안 그림을 R2에서 지웁니다.
  *
  *   ── 매장 PC(3060 로컬 AI) 시안 연동 (schema_batch8·9.sql · docs/ai-proof-pc-api.md) ──
