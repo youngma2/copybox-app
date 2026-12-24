@@ -12,6 +12,12 @@
     "sample-pdf": "node scripts/make-sample-pdf.mjs"
   },
   "dependencies": {
+    "@fontsource/black-han-sans": "^5.3.1",
+    "@fontsource/do-hyeon": "^5.3.1",
+    "@fontsource/gowun-batang": "^5.3.1",
+    "@fontsource/jua": "^5.3.1",
+    "@fontsource/nanum-brush-script": "^5.3.1",
+    "@fontsource/song-myung": "^5.3.2",
     "@tosspayments/tosspayments-sdk": "^2.11.0",
     "pdfjs-dist": "^4.10.38",
     "react": "^18.3.1",

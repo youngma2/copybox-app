@@ -109,6 +109,8 @@ export default function CardProductPage({
   const [useLastProof, setUseLastProof] = useState(true);
   // AI 시안 — 로고·기존 명함 사진 (주문할 때 함께 올림)
   const [aiFiles, setAiFiles] = useState<AiAttachment[]>([]);
+  // 새 주문을 시작하면 만들던 로고도 처음부터
+  const [formNo, setFormNo] = useState(0);
   const proofSource = AI_PROOF.enabled ? options.info.proofSource ?? AI_PROOF.defaultSource : 'designer';
   const aiMode = options.info.aiMode ?? 'auto';
 
@@ -173,6 +175,7 @@ export default function CardProductPage({
     onClearReceipt();
     setFile(null);
     setAiFiles([]);
+    setFormNo((current) => current + 1);
     setOptions(DEFAULT_CARD_OPTIONS);
     setReorderSource(null);
     setReuse(null);
@@ -243,9 +246,12 @@ export default function CardProductPage({
             </div>
             <div className={`max-lg:order-first ${steps.only(3)}`}>
               <AiProofFields
+                key={formNo}
                 source={proofSource}
                 mode={aiMode}
                 manualRequest={options.info.manualRequest ?? ''}
+                businessName={options.info.company || options.info.name}
+                industry={options.info.industry}
                 attachments={aiFiles}
                 onChange={(next) => patch({ info: { ...options.info, ...next } })}
                 onAttachmentsChange={setAiFiles}

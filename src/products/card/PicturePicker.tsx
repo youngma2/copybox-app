@@ -45,6 +45,14 @@ export default function PicturePicker({
   const [error, setError] = useState<string | null>(null);
   const [choosing, setChoosing] = useState(false);
 
+  // [로고 만들기]처럼 다른 곳에서 넣은 파일도 고른 것과 똑같이 보여 줍니다.
+  useEffect(() => {
+    if (!value) return;
+    setChoosing(false);
+    setSkipped(false);
+    setError(null);
+  }, [value]);
+
   async function pick(file: File | undefined) {
     if (!file) return;
     setError(null);

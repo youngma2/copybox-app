@@ -7,6 +7,7 @@ import {
   type CardProofSource,
 } from '../../config/ai-proof';
 import PicturePicker from './PicturePicker';
+import LogoMaker, { useLogoMaker } from './LogoMaker';
 
 export interface AiAttachment {
   role: 'logo' | 'sample';
@@ -18,6 +19,8 @@ export default function AiProofFields({
   source,
   mode,
   manualRequest,
+  businessName,
+  industry,
   attachments,
   onChange,
   onAttachmentsChange,
@@ -25,10 +28,15 @@ export default function AiProofFields({
   source: CardProofSource;
   mode: AiProofMode;
   manualRequest: string;
+  /** [로고 만들기]에 먼저 채워 둘 이름 — 회사·상호, 없으면 이름 */
+  businessName: string;
+  /** 업종 칸 — 로고에 넣을 그림을 고릅니다 */
+  industry: string;
   attachments: AiAttachment[];
   onChange: (next: { aiMode?: AiProofMode; manualRequest?: string }) => void;
   onAttachmentsChange: (next: AiAttachment[]) => void;
 }) {
+  const logoMaker = useLogoMaker();
   if (!AI_PROOF.enabled) return null;
   const fileOf = (role: AiAttachment['role']) => attachments.find((row) => row.role === role)?.file ?? null;
 
@@ -94,6 +102,16 @@ export default function AiProofFields({
               skipLabel="로고 없이 하기"
               value={fileOf('logo')}
               onChange={(file) => setFile('logo', file)}
+              extra={
+                <button
+                  type="button"
+                  data-testid="logo-maker-open"
+                  onClick={logoMaker.show}
+                  className="mt-2 min-h-11 w-full rounded-xl border border-brand-600 bg-white px-3 text-[13px] font-bold text-brand-700"
+                >
+                  로고가 없으면 여기서 로고 만들기
+                </button>
+              }
             />
             <PicturePicker
               testId="card-ai-sample"
@@ -104,6 +122,8 @@ export default function AiProofFields({
               onChange={(file) => setFile('sample', file)}
             />
           </div>
+
+          {logoMaker.open && <LogoMaker maker={logoMaker} businessName={businessName} industry={industry} onDone={(file) => setFile('logo', file)} />}
 
           <p className="mt-3 rounded-lg bg-brand-50 px-3 py-2 text-[11px] leading-relaxed text-brand-900">
             {AI_CREDIT_NOTICE} 매장에서 시안을 확인한 뒤 메일로 알려 드리고, 링크를 누르면 시안 고르는 화면으로 바로 들어가요.
