@@ -22,17 +22,15 @@ ok('시안 받는 방법 칸', await page.locator('[data-testid=card-ai-proof]')
 ok('디자이너 선택지 숨김', await page.locator('[data-testid=card-proof-source-designer]').count() === 0);
 const cardText = (await page.locator('[data-testid=product-page-card]').textContent()) || '';
 ok("'사람이 만들어 준다'로 읽히는 문구 없음", !/디자이너|시안 제작처|사장님이 시안을 만들|사장님이 시안을 올리|만들어 드립니다/.test(cardText));
-ok("없는 '글자 끌어 옮기기'를 된다고 적지 않음", !/직접 옮길 수 있어요|비슷한 배치로 만들어요/.test(cardText) && cardText.includes('끌어 옮기는 기능은 아직 없어요'));
+ok('직접 만들기는 손으로 옮겨 꾸민다고 안내', cardText.includes('손가락으로 옮겨 꾸며요'));
 ok('시안 횟수 안내는 총 3번 하나만', !/수정은? ?최대|2회 초과/.test(cardText) && cardText.includes('총 3번'));
 const next = async (n = 1) => { if (MOBILE) for (let i = 0; i < n; i += 1) { await page.click('[data-testid=step-next]'); await page.waitForTimeout(150); } };
-await page.click('[data-testid=card-ai-mode-manual]');
 await next();
 await page.fill('[data-testid=card-info-name]', '홍길동');
 await page.fill('[data-testid=card-info-phone]', '010-1111-2222');
 await page.click('[data-testid=card-extra-contact-add]');
 await page.fill('[data-testid=card-extra-contact-0]', '02-333-4444');
 await next();
-await page.fill('[data-testid=card-ai-manual]', '남색 바탕, 이름 왼쪽 위');
 await page.setInputFiles('[data-testid=card-ai-logo-album]', { name: 'logo.png', mimeType: 'image/png', buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64') });
 await page.waitForSelector('[data-testid=card-ai-logo-preview]');
 await page.check('[data-testid=copyright-agree]');
@@ -51,7 +49,7 @@ await page.waitForSelector('[data-testid=receipt]');
 const no = (await t('[data-testid=receipt-order-no]')).trim();
 const receipt = await t('[data-testid=receipt]');
 ok('접수증 18,000원(추가금 없음)', (await t('[data-testid=receipt-total]')).trim() === '18,000원');
-ok('접수증 시안 방식 직접 만들기', receipt.includes('직접 만들기'));
+ok('접수증 시안 방식 자동 시안', receipt.includes('자동 시안'));
 ok('접수증 추가 연락처', receipt.includes('02-333-4444'));
 ok('접수증 횟수 안내도 총 3번', receipt.includes('총 3번') && !receipt.includes('2회'));
 // 관리자

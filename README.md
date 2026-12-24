@@ -28,6 +28,29 @@ PDF를 끌어다 놓으면 브라우저 안에서 페이지 수를 세고, 옵�
 - 출시 때: `schema_batch30.sql` 실행 → Worker 배포(이 순서). 메일은 `AUTO_MAIL`·`MAIL_ON` 을 켜야 나갑니다. Supabase 의 Anonymous sign-ins 가 켜져 있어야 합니다.
 - 확인: `node scripts/verify-guest-order.cjs`(화면), `node scripts/verify-guest-order-db.mjs`(로컬 PostgreSQL)
 
+## 명함 로고 파일 넣기 (2026-12-25)
+
+- PDF·AI(PDF로 읽히는 것)·SVG 로고는 손님 기기 안에서 투명 배경 PNG(긴 쪽 2000px, 둘레 여백 뺌)로 바꿔 시안에 넣습니다(`src/lib/artwork.ts`). 바깥으로 보내지 않습니다.
+- 주문에는 바꾼 PNG가 `logo` 1번, 원본이 `logo` 2번으로 올라가고, 관리자 화면에는 "로고"와 "로고 원본"으로 보입니다. 시안 PC는 첫 번째 PNG·JPG를 씁니다.
+- SVG의 스크립트·바깥 주소·`@import`는 지우고, 남은 것도 `<img>`로만 열어 실행되지 않습니다.
+- EPS, PDF 없이 저장한 AI, 비밀번호 걸린 파일, 여러 쪽 PDF는 "사진이나 PNG로 올려 주세요"라고 알립니다.
+- 흐림 안내는 여백을 뺀 로고의 긴 쪽이 `AI_PROOF.logoPrintMm`(30mm) × 300dpi = 약 355px보다 작을 때만 나오고, 막지는 않습니다. 3060이 로고를 더 크게 넣게 되면 이 값을 바꿉니다.
+- 시험: `scripts/verify-logo-file.cjs`
+
+## 명함 직접 만들기 편집 화면
+
+- 화면 `src/products/card/design/`, 틀 `src/lib/card-templates.ts`, 글꼴·색·크기 기준 `src/config/card-design.ts`, 인쇄 PDF `src/lib/card-pdf.ts`
+- 화면과 PDF가 같은 글자 외곽선(`src/lib/card-type.ts`)을 써서 자리와 모양이 같습니다. 저장 형식은 [docs/card-design-format.md](docs/card-design-format.md)
+- 시험: `node scripts/verify-card-design.cjs`
+
+## 명함 [로고 만들기] (2026-12-25)
+
+- 로고가 없는 손님이 명함 주문의 로고 칸에서 바로 만듭니다. 한 번에 3개(글자만 / 첫 글자 / 업종 그림), [다른 로고 보기] 두 번 더, 모두 9개. 남은 횟수는 보여 줍니다(영민님 12-25). 앞에서 본 로고는 그대로 남고, 업종 그림을 바꾸면 '지나간 로고'에 모입니다. 색 바꾸기는 횟수에 안 들어가고, 시안 횟수(3번)도 줄지 않습니다.
+- 손님 브라우저 안에서 그립니다(외부 서비스·비용 없음). 결과는 배경이 투명한 PNG(긴 변 2000px)이고, 올린 로고 파일과 똑같이 저장되어 3060 시안에 들어갑니다.
+- 같은 상호·업종이면 늘 같은 9개, 상호가 다르면 글꼴·모양·배치가 다르게 섞입니다.
+- 횟수·색·업종 낱말과 그림은 `src/config/logo-maker.ts`, 모양 틀은 `src/lib/logo-maker.ts`. 글꼴 목록은 `src/lib/logo-draw.ts` `FACES`: 한글 8가지, 영어만 있는 이름 9가지, 한자가 든 이름 3가지(Pretendard 에는 한자가 없어 Noto Sans/Serif KR·Yuji Syuku). 글꼴(OFL 1.1)·그림(Phosphor Icons, MIT) 고지는 `public/licenses/logo-fonts-icons.txt`
+- 확인: `node scripts/verify-logo-maker.cjs`
+
 ## 2026-11-29 4차 일괄 수정 (1~10번)
 
 | 항목 | 내용 |
