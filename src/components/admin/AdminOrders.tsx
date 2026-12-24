@@ -15,6 +15,7 @@ import { describeOrderOptions, formatDateLabel, orderParcelText } from '../../li
 import StatusBadge, { PaymentBadge } from '../StatusBadge';
 import PickupPhotos from '../PickupPhotos';
 import ReadyNotice from './ReadyNotice';
+import PrintFileBox from './PrintFileBox';
 import ParcelRecordForm from './ParcelRecordForm';
 import { CardProofAdmin, type LastProofReuse } from '../CardProof';
 import OrderMessages from '../OrderMessages';
@@ -419,6 +420,8 @@ function AdminOrderCard({
             </p>
           )}
         </div>
+
+        {order.product === 'ink' && order.colorMode === 'mixed' && <PrintFileBox order={order} />}
 
         <dl className="grid gap-2 text-[11px] sm:grid-cols-2">
           <div className="min-w-0 rounded-lg bg-ink-50/70 px-3 py-2">

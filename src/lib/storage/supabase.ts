@@ -263,6 +263,8 @@ interface OrderRow {
   binding_unit_price: number;
   single_volume?: boolean | null;
   volume_ends?: number[] | null;
+  color_page_list?: number[] | null;
+  gray_page_list?: number[] | null;
   cover_paper?: string | null;
   cover_sides?: string | null;
   body_paper?: string | null;
@@ -448,6 +450,8 @@ function mapOrder(row: OrderRow): Order {
     pages: row.pages,
     colorPages: row.color_pages ?? null,
     monoPages: row.mono_pages ?? null,
+    colorPageList: row.color_page_list ?? null,
+    grayPageList: row.gray_page_list ?? null,
     copies: row.copies,
     binding,
     cardPaper: isCardPaper(row.card_paper) ? (row.card_paper as CardPaper) : null,
@@ -933,6 +937,8 @@ const supabaseStore: CopyboxStore = {
         pages: quote.pages,
         color_pages: quote.colorPages > 0 ? quote.colorPages : null,
         mono_pages: quote.monoPages > 0 ? quote.monoPages : null,
+        color_page_list: quote.colorPageList,
+        gray_page_list: quote.grayPageList,
         copies: quote.copies,
         binding: quote.binding.id,
         card_paper: quote.product === 'card' ? quote.cardPaper : null,
@@ -1422,6 +1428,14 @@ const supabaseStore: CopyboxStore = {
     if (!filesEnabled) return null;
     const { url } = await filesApi<{ url: string }>('/download-url', { fileId });
     return url;
+  },
+
+  async readOrderFile(file) {
+    if (!filesEnabled || !file.storagePath) return null;
+    const { url } = await filesApi<{ url: string }>('/download-url', { fileId: file.id });
+    const response = await fetch(url);
+    if (!response.ok) throw new StoreError('파일을 내려받지 못했어요. 잠시 뒤 다시 눌러 주세요.');
+    return new Uint8Array(await response.arrayBuffer());
   },
 
   async listBackupFiles(range) {

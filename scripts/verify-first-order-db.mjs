@@ -24,8 +24,9 @@ function psql(name, text) {
   return run.stdout.trim();
 }
 const sql = (text) => psql(DB, text);
-const quote = (value) =>
-  value === null || value === undefined ? 'null' : `'${String(typeof value === 'object' ? JSON.stringify(value) : value).replaceAll("'", "''")}'`;
+const quote = (value, key = '') =>
+  // 쪽 번호 목록은 숫자 배열 칸 (PostgREST 가 JSON 배열을 바꿔 넣는 것과 같게)
+  key.endsWith('_page_list') && Array.isArray(value) ? `'{${value.map((page) => page ?? 'null')}}'` : value === null || value === undefined ? 'null' : `'${String(typeof value === 'object' ? JSON.stringify(value) : value).replaceAll("'", "''")}'`;
 
 let failed = 0;
 function check(label, ok, detail = '') {
@@ -49,7 +50,7 @@ const order = (name) => Number(name.replace(/\D/g, '') || 0);
 for (const file of readdirSync(join(root, 'supabase')).filter((name) => /^schema.*\.sql$/.test(name)).sort((a, b) => order(a) - order(b))) {
   sql(readFileSync(join(root, 'supabase', file), 'utf8'));
 }
-const last = ['schema_batch19.sql', 'schema_batch20.sql', 'schema_batch24.sql', 'schema_batch32.sql', 'schema_batch33.sql'].map((name) => readFileSync(join(root, 'supabase', name), 'utf8')).join('\n');
+const last = ['schema_batch19.sql', 'schema_batch20.sql', 'schema_batch24.sql', 'schema_batch32.sql', 'schema_batch33.sql', 'schema_batch35.sql'].map((name) => readFileSync(join(root, 'supabase', name), 'utf8')).join('\n');
 
 /* ---- 앱 저장 코드가 부르는 Supabase 흉내: 손님 권한(authenticated)·비로그인(anon)으로 실제로 바꿔 부릅니다 ---- */
 let tamper = (row) => row;
@@ -70,7 +71,7 @@ globalThis.fetch = async (input, init = {}) => {
     if (init.method === 'POST') {
       const row = path === 'orders' ? tamper(JSON.parse(init.body)) : JSON.parse(init.body);
       return new Response(
-        sql(`${asRole(token)} with r as (insert into public.${path} (${Object.keys(row)}) values (${Object.values(row).map(quote)}) returning *) select json_agg(r) from r;`),
+        sql(`${asRole(token)} with r as (insert into public.${path} (${Object.keys(row)}) values (${Object.entries(row).map(([key, value]) => quote(value, key))}) returning *) select json_agg(r) from r;`),
       );
     }
     const [key, value] = [...url.searchParams].find(([name]) => name.endsWith('_id') || name === 'id') ?? [];
@@ -281,6 +282,27 @@ try {
   await forge('안료 잉크에 미색', ink, '일반 A4 용지만', (row) => ({ ...row, body_paper: 'ivory80' }));
   await forge('안료 잉크 표지에 아트지', ink, '일반 A4 용지만', (row) => ({ ...row, cover_paper: 'art200' }));
   await forge('안료 잉크 흑백만', ink, 'A4 흑백으로 주문', (row) => ({ ...row, color_mode: 'mono' }));
+  const mixed = (gray) => app.calculateInkQuote({ ...app.DEFAULT_INK_OPTIONS, color: 'mixed', colorPages: 4, monoPages: 6, pageColors: { color: [2, 3, 5, 9], gray } }).record;
+  const pages = await attempt(() => newOrder(mixed([3, 9])));
+  check('컬러 쪽·흑백으로 뽑을 쪽 번호 저장', JSON.stringify([pages.value?.colorPageList, pages.value?.grayPageList, pages.value?.colorPages, pages.value?.monoPages]) === '[[2,5],[3,9],2,8]', pages);
+  check('흑백으로 바꾼 쪽만큼 금액이 줄어듦', mixed([]).total - mixed([3, 9]).total === 120);
+  const allColor = await attempt(() => newOrder(mixed([])));
+  check('바꾼 쪽이 없으면 흑백 목록은 비움', allColor.value?.grayPageList === null && allColor.value?.colorPageList?.length === 4, allColor);
+  const typed = await attempt(() => newOrder(app.calculateInkQuote({ ...app.DEFAULT_INK_OPTIONS, color: 'mixed', colorPages: 4, monoPages: 6, pagesManual: true, pageColors: { color: [1], gray: [] } }).record));
+  check('쪽수를 직접 적으면 쪽 번호 없이 저장', typed.value?.colorPageList === null && typed.value?.colorPages === 4, typed);
+  for (const [name, patch, message] of [
+    ['컬러 쪽 번호가 모자람', { color_page_list: [2] }, '컬러 쪽 번호'],
+    ['컬러 쪽 번호 없이 흑백 목록만', { color_page_list: null }, '컬러 쪽 번호'],
+    ['없는 쪽 번호', { color_page_list: [2, 11] }, '컬러 쪽 번호'],
+    ['0쪽', { color_page_list: [0, 2] }, '컬러 쪽 번호'],
+    ['순서가 뒤바뀐 번호', { color_page_list: [5, 2] }, '컬러 쪽 번호'],
+    ['겹친 번호', { color_page_list: [2, 2] }, '컬러 쪽 번호'],
+    ['빈 값이 낀 번호', { color_page_list: [2, null] }, '컬러 쪽 번호'],
+    ['컬러와 흑백에 같은 쪽', { gray_page_list: [2] }, '흑백으로 뽑을 쪽'],
+    ['흑백 쪽수보다 많은 흑백 목록', { gray_page_list: [1, 3, 4, 6, 7, 8, 9, 10, 11] }, '흑백으로 뽑을 쪽'],
+  ]) await forge(name, mixed([3, 9]), message, (row) => ({ ...row, ...patch }));
+  const plain = await attempt(async () => { tamper = (row) => ({ ...row, color_page_list: [1], gray_page_list: [2] }); try { return await newOrder(books({}, false)); } finally { tamper = (row) => row; } });
+  check('A4 흑백 주문에 온 쪽 번호는 버림', plain.value?.colorPageList === null && plain.value?.grayPageList === null, plain);
   await forge('안료 잉크 혼합에 컬러 0쪽', ink, 'A4 흑백으로 주문', (row) => ({ ...row, color_mode: 'mixed', color_pages: 0, mono_pages: 7 }));
   await forge('없는 표지 면', books({ cover: 'color' }, false), '표지 단면', (row) => ({ ...row, cover_sides: 'x' }));
   await forge('없는 표지 용지', books({ cover: 'color' }, false), '표지 용지', (row) => ({ ...row, cover_paper: 'gold' }));
@@ -326,7 +348,7 @@ try {
     Promise.all(rows.map(({ auth, row }) => new Promise((done) => {
       const child = spawn('psql', [dbUrl(DB), ...PSQL]);
       child.on('close', (code) => done(code === 0));
-      child.stdin.end(`begin; ${asRole(auth)} insert into public.orders (${Object.keys(row)}) values (${Object.values(row).map(quote)}); select pg_sleep(0.2); commit;`);
+      child.stdin.end(`begin; ${asRole(auth)} insert into public.orders (${Object.keys(row)}) values (${Object.entries(row).map(([key, value]) => quote(value, key))}); select pg_sleep(0.2); commit;`);
     })));
   const makeRows = (count, phone) => Array.from({ length: count }, (_, n) => {
     const auth = randomUUID();

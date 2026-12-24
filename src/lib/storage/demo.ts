@@ -183,6 +183,8 @@ function migrateOrder(raw: Partial<Order> & Record<string, unknown>): Order {
     pages: Number(raw.pages ?? 1),
     colorPages: (raw.colorPages as number | null) ?? null,
     monoPages: (raw.monoPages as number | null) ?? null,
+    colorPageList: (raw.colorPageList as number[] | null) ?? null,
+    grayPageList: (raw.grayPageList as number[] | null) ?? null,
     copies: Number(raw.copies ?? 1),
     binding,
     cardPaper: product === 'card' ? paper ?? 'snow250' : paper,
@@ -346,13 +348,18 @@ function canUseFirstOrder(db: DemoDb, customer: Customer, input: CreateOrderInpu
 }
 
 /** 주문서 파일 목록 → 주문 파일 기록 (본문 1, 2, 3… · 표지 1, 2… 순서) */
+/** 데모에는 파일 저장소가 없어, 새로 고치기 전까지만 올린 파일을 이 화면이 들고 있습니다. */
+const rawFiles = new Map<string, File>();
+
 function orderFileRecords(files: OrderFileInput[], customerId: string, createdAt: string): OrderFile[] {
   const counter: Record<string, number> = {};
   return files.map((file) => {
     counter[file.role] = (counter[file.role] ?? 0) + 1;
     const sortOrder = counter[file.role];
+    const id = uid();
+    if (file.raw) rawFiles.set(id, file.raw);
     return {
-      id: uid(),
+      id,
       orderId: '',
       customerId,
       fileName: file.name,
@@ -392,6 +399,8 @@ function buildOrder(
     pages: quote.pages,
     colorPages: quote.colorPages > 0 ? quote.colorPages : null,
     monoPages: quote.monoPages > 0 ? quote.monoPages : null,
+    colorPageList: quote.colorPageList,
+    grayPageList: quote.grayPageList,
     copies: quote.copies,
     binding: quote.binding.id,
     cardPaper: quote.product === 'card' ? quote.cardPaper : null,
@@ -843,6 +852,11 @@ const demoStore: CopyboxStore = {
 
   async getFileDownloadUrl() {
     return null;
+  },
+
+  async readOrderFile(file) {
+    const raw = rawFiles.get(file.id);
+    return raw ? new Uint8Array(await raw.arrayBuffer()) : null;
   },
 
   async listBackupFiles() {

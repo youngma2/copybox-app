@@ -1,3 +1,4 @@
+import { pageListText } from '../../lib/page-list';
 /**
  * 안료 잉크 자동 견적 계산기 (이 메뉴 전용)
  *
@@ -34,6 +35,7 @@ import {
 import {
   INK_COLOR_LABEL,
   INK_LEAD_LABEL,
+  INK_GRAY_NOTICE,
   INK_MIXED_NOTICE,
   INK_PAPER_TEXT,
   inkUnitPrice,
@@ -57,6 +59,12 @@ import { DEFAULT_PRINT_OPTIONS, type PrintOptions } from '../print/quote';
 import { INK_NAME, INK_ORDER_TITLE } from './config';
 
 /** 안료 잉크 화면에서 고르는 값 (A4 흑백 전용 상품 옵션은 여기에 없습니다) */
+/** 파일에서 찾은 컬러 쪽 번호와, 그중 손님이 흑백으로 뽑기로 한 쪽 (본문을 이어 붙인 순서, 1부터) */
+export interface PageColors {
+  color: number[];
+  gray: number[];
+}
+
 export interface InkOptions extends SplitOptions {
   size: PaperSize;
   color: InkColor;
@@ -67,6 +75,8 @@ export interface InkOptions extends SplitOptions {
   colorPages: number;
   /** 혼합 — 자동 판별된 흑백 쪽수 */
   monoPages: number;
+  /** 혼합 — 쪽 번호를 아는 파일(PDF)일 때만. 직접 적은 쪽수에는 쓰지 않습니다. */
+  pageColors: PageColors | null;
   copies: number;
   binding: BindingId;
   pickup: PickupMethod;
@@ -90,6 +100,7 @@ export const DEFAULT_INK_OPTIONS: InkOptions = {
   pages: 1,
   colorPages: 0,
   monoPages: 0,
+  pageColors: null,
   copies: 1,
   binding: 'none',
   ...DEFAULT_SPLIT,
@@ -107,11 +118,17 @@ export interface InkQuote {
   view: QuoteView;
 }
 
-/** 색상 메뉴별 실제 쪽수 */
+/** 지금 견적에 쓰는 쪽 번호 — 혼합이고 파일에서 센 쪽수일 때만 */
+export function usedPageColors(options: InkOptions): PageColors | null {
+  return options.color === 'mixed' && !options.pagesManual ? options.pageColors : null;
+}
+
+/** 색상 메뉴별 실제 쪽수 (흑백으로 뽑기로 한 쪽은 흑백으로 셉니다) */
 export function inkPages(options: InkOptions): { color: number; mono: number; total: number } {
   if (options.color === 'mixed') {
-    const color = clamp(options.colorPages, 0, MAX_PAGES);
-    const mono = clamp(options.monoPages, 0, MAX_PAGES);
+    const gray = usedPageColors(options)?.gray.length ?? 0;
+    const color = clamp(options.colorPages - gray, 0, MAX_PAGES);
+    const mono = clamp(options.monoPages + gray, 0, MAX_PAGES);
     return { color, mono, total: color + mono };
   }
   const pages = clamp(options.pages, 1, MAX_PAGES);
@@ -152,6 +169,9 @@ export function calculateInkQuote(options: InkOptions, now: Date = new Date(), f
   const total = printCost + coverCost + bindingCost - firstOrder.amount + fees.total;
   const speed = deliverySpeedOption('normal');
   const mixed = options.color === 'mixed';
+  const pageColors = usedPageColors(options);
+  const colorList = pageColors ? pageColors.color.filter((page) => !pageColors.gray.includes(page)) : null;
+  const grayList = pageColors?.gray.length ? pageColors.gray : null;
   const colorLabel = INK_COLOR_LABEL[options.color];
   const bindingLine = bindingSummary(binding, plan);
 
@@ -164,6 +184,8 @@ export function calculateInkQuote(options: InkOptions, now: Date = new Date(), f
     pages: usesPages,
     colorPages: mixed ? counts.color : 0,
     monoPages: mixed ? counts.mono : 0,
+    colorPageList: colorList,
+    grayPageList: grayList,
     copies,
     binding,
     coverColor: options.cover,
@@ -219,6 +241,8 @@ export function calculateInkQuote(options: InkOptions, now: Date = new Date(), f
     total,
     optionRows: [
       { label: '색상 메뉴', value: mixed ? `혼합 (${countLine})` : colorLabel },
+      ...(colorList?.length ? [{ label: '컬러 쪽', value: `${pageListText(colorList, 12)}쪽` }] : []),
+      ...(grayList ? [{ label: '흑백으로 뽑는 쪽', value: `${pageListText(grayList, 12)}쪽 (색이 있지만 흑백으로 인쇄)` }] : []),
       { label: '인쇄', value: `${SIDES_LABEL[options.sides]} · ${countLine} × ${copies}부` },
       { label: '용지', value: INK_PAPER_TEXT },
       ...(hasCover ? [{ label: '표지', value: `${coverText(options.cover, coverPaper, coverSides)} · 별도 파일 ${coverPages}쪽` }] : []),
@@ -226,7 +250,7 @@ export function calculateInkQuote(options: InkOptions, now: Date = new Date(), f
       ...(volumeEnds ? [{ label: '나눌 곳', value: volumeRangesText(book, volumeEnds) }] : []),
       { label: '출고', value: `${speed.emoji} ${speed.short} · 마감 ${formatDateLabel(isoDate(due))}` },
     ],
-    extras: mixed ? [{ label: '혼합 자동 판별', value: INK_MIXED_NOTICE }] : [],
+    extras: mixed ? [{ label: '혼합 자동 판별', value: grayList ? `${INK_MIXED_NOTICE} ${INK_GRAY_NOTICE}` : INK_MIXED_NOTICE }] : [],
     shipping: parcelShippingView(fees, parcel),
     pickupOptions: ORDER_PICKUP_METHODS,
     lead: {
@@ -250,6 +274,10 @@ export { BINDING_OPTIONS };
 
 /** 본문이 모두 흑백 — A4 흑백으로 안내합니다. 파일을 아직 안 셌으면 false */
 export function isAllMono(options: InkOptions): boolean {
+  if (options.color === 'mixed') {
+    const { color, mono } = inkPages(options);
+    return color === 0 && mono > 0;
+  }
   return options.colorPages === 0 && options.monoPages > 0;
 }
 
@@ -259,6 +287,6 @@ export function toPrintOptions(options: InkOptions): PrintOptions {
   return {
     ...DEFAULT_PRINT_OPTIONS,
     ...{ sides, copies, binding, singleVolume, volumeEnds, volumeNote, pickup, packaging, gsFar, pagesManual, cover, coverSides, coverPages },
-    pages: options.monoPages,
+    pages: inkPages(options).total,
   };
 }

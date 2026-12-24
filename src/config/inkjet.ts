@@ -32,6 +32,9 @@ export const INK_COLOR_RULE = '빨간 점이나 파란 밑줄처럼 색이 조�
 export const INK_MIXED_NOTICE =
   `${INK_COLOR_RULE} 자동으로 센 쪽수가 다르면 [직접 입력]으로 고쳐 주세요. 주문하신 뒤에는 이 쪽수대로 인쇄하고 계산해요.`;
 
+/** 손님이 색이 있는 쪽을 흑백으로 뽑기로 했을 때 — 결제 전에 보입니다 */
+export const INK_GRAY_NOTICE = '흑백으로 뽑기로 고르신 쪽은 색 없이 인쇄해요. 인쇄한 뒤에는 컬러로 바꿔 드릴 수 없어요.';
+
 /** 용지 — 고를 것이 없어 이름만 보여 줍니다. */
 export const INK_PAPER_TEXT = '일반 A4 용지';
 

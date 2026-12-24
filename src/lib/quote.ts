@@ -23,6 +23,9 @@ export interface Quote {
   colorPages: number;
   /** 안료 잉크 혼합일 때 흑백 쪽수 (1부 기준) — 그 외에는 0 */
   monoPages: number;
+  /** 혼합 — 컬러로 뽑는 쪽 번호와, 색이 있지만 손님이 흑백으로 뽑기로 한 쪽 번호 (본문을 이어 붙인 순서). 직접 적은 쪽수면 null */
+  colorPageList: number[] | null;
+  grayPageList: number[] | null;
   binding: BindingOption;
   /** 본문 용지 — 명함은 null */
   bodyPaper: BodyPaper | null;
@@ -93,6 +96,8 @@ export const QUOTE_FALLBACK: Quote = {
   copies: 1,
   colorPages: 0,
   monoPages: 0,
+  colorPageList: null,
+  grayPageList: null,
   binding: BINDING_OPTIONS[0],
   bodyPaper: null,
   coverColor: 'none',

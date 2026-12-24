@@ -1,3 +1,4 @@
+import { pageListText } from './page-list';
 import { cardPrintOption, cardSheetLabel, cardSizeOption } from '../config/business-card';
 import { BINDING_OPTIONS, COLOR_LABEL, LEGACY_BINDING_OPTIONS, SIDES_LABEL, bindingPlan, sheetsPerCopy } from '../config/pricing';
 import { coverText } from '../config/cover';
@@ -24,7 +25,7 @@ type OrderOptionFields = Pick<
   | 'cardSize'
   | 'cardQty'
 > &
-  Partial<Pick<Order, 'bodyPaper' | 'coverColor' | 'coverPaper' | 'coverSides' | 'coverPages' | 'singleVolume' | 'volumeEnds'>>;
+  Partial<Pick<Order, 'bodyPaper' | 'coverColor' | 'coverPaper' | 'coverSides' | 'coverPages' | 'singleVolume' | 'volumeEnds' | 'colorPageList' | 'grayPageList'>>;
 
 /** "미색 80g/㎡" — 용지를 고르기 전의 옛 주문은 빈 배열 */
 function paperPart(order: OrderOptionFields): string[] {
@@ -51,6 +52,12 @@ export function bindingPart(order: OrderOptionFields): string {
   return plan.volumes > 1 ? `${label} ${plan.volumes}권 분권${order.volumeEnds ? `(${volumeRangesText(book, order.volumeEnds)})` : ''}` : label;
 }
 
+/** "컬러 7쪽(3, 5, 8…) · 흑백 43쪽" — 쪽 번호를 모르는 주문은 쪽수만 */
+export function mixedPagesText(order: OrderOptionFields, max = 6): string {
+  const list = order.colorPageList?.length ? `(${pageListText(order.colorPageList, max)})` : '';
+  return `컬러 ${order.colorPages ?? 0}쪽${list} · 흑백 ${order.monoPages ?? 0}쪽`;
+}
+
 /** "A4 흑백 · 단면 · 3페이지 × 1부 · 크리스탈링" / "안료 잉크 A4 컬러 단면 · …" / "명함 …" */
 export function describeOrderOptions(order: OrderOptionFields): string {
   if (order.product === 'card') {
@@ -61,7 +68,7 @@ export function describeOrderOptions(order: OrderOptionFields): string {
   if (order.product === 'ink') {
     const mode =
       order.colorMode === 'mixed'
-        ? `혼합(컬러 ${order.colorPages ?? 0}쪽 · 흑백 ${order.monoPages ?? 0}쪽)`
+        ? `혼합(${mixedPagesText(order)})`
         : COLOR_LABEL[order.colorMode];
     return [
       `안료 잉크 A4 ${mode} ${SIDES_LABEL[order.sides]}`,
