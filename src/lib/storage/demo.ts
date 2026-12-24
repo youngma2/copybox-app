@@ -48,6 +48,7 @@ import {
   isOwnerOnlyFileRole,
   type AiProofMode,
 } from '../../config/ai-proof';
+import { cardBackLabel, isCardBack } from '../../config/card-back';
 import { buildDemoPreviewSvg } from '../ai-proof';
 import {
   LOOKUP_ERROR,
@@ -557,6 +558,7 @@ function normalizeCardInfo(info: CardInfo | null | undefined): CardInfo | null {
     trimmed.aiMode = isAiProofMode(info.aiMode) ? info.aiMode : 'auto';
     if (trimmed.aiMode === 'manual' && info.manualRequest?.trim()) trimmed.manualRequest = info.manualRequest.trim().slice(0, 500);
   }
+  if (isCardBack(info.backDesign)) trimmed.backDesign = info.backDesign;
   const extra = cleanExtraContacts(info.extraContacts);
   if (extra.length > 0) trimmed.extraContacts = extra;
   return trimmed;
@@ -577,6 +579,7 @@ function formatCardInfo(info: CardInfo): string {
     info.address ? `주소 ${info.address}` : null,
     ...(info.extraContacts ?? []).map((row) => `${row.kind} ${row.value}`),
     info.proofSource === 'ai' ? `시안 방식 ${info.aiMode === 'manual' ? '직접 만들기' : '자동 시안'}` : null,
+    info.backDesign ? `추천 뒷면 ${cardBackLabel(info.backDesign)}` : null,
     info.manualRequest ? `직접 요청 ${info.manualRequest}` : null,
     info.fileUse ? `올린 파일 ${CARD_FILE_USE[info.fileUse].label}` : null,
     info.photoBase ? `명함 사진 바탕 ${CARD_PHOTO_BASE_LABEL[info.photoBase]}` : null,

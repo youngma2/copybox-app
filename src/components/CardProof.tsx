@@ -763,7 +763,7 @@ function AiProofAdmin({
   const chosen = confirmed ? confirmedProof(order, logs) : null;
   const finalLog = [...logs].reverse().find((log) => log.kind === 'final') ?? null;
   const pcReady = Boolean(order.pcReadyAt || finalLog);
-  const attachments = order.files.filter((file) => file.role === 'logo' || file.role === 'sample');
+  const attachments = order.files.filter((file) => file.role === 'logo' || file.role === 'sample' || file.role === 'back');
   const online = pcOnline(pc.lastSeenAt);
   const lastFailed = [...jobs].reverse().find((job) => job.status === 'failed' || (job.error && job.status === 'queued'));
 

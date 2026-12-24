@@ -391,7 +391,7 @@ function mapAiJob(row: AiProofJobRow): AiProofJob {
   };
 }
 
-const FILE_ROLES: OrderFileRole[] = ['body', 'cover', 'logo', 'sample', 'print', 'design'];
+const FILE_ROLES: OrderFileRole[] = ['body', 'cover', 'logo', 'sample', 'back', 'print', 'design'];
 
 function mapCustomer(row: CustomerRow): Customer {
   return {

@@ -15,12 +15,15 @@ import { CARD_HERO, CARD_META, CARD_QUOTE_INTRO } from './config';
 import { DEFAULT_CARD_OPTIONS, calculateCardQuote, cardOrderOptions, type CardOptions } from './quote';
 import { readDraft, writeDraft } from '../draft-store';
 import CardOptionsPanel from './OptionsPanel';
+import CardBackPicker from './CardBackPicker';
 import AiProofFields, { type AiAttachment } from './AiProofFields';
 import MakeChoice from './MakeChoice';
 import OwnFileFields, { FILE_USE_ERROR } from './OwnFileFields';
 import { proofShortLabel } from '../../lib/reorder';
+import { cardBackFile, loadBackLogo } from '../../lib/card-back';
+import { cardBackPrice } from '../../config/card-back';
 import { useCopyrightCheck } from '../shared/copyright-check';
-import { AI_PROOF, AI_CREDIT_NOTICE } from '../../config/ai-proof';
+import { AI_PROOF, AI_CREDIT_NOTICE, type AiProofMode } from '../../config/ai-proof';
 
 function CardVisual() {
   const paper = CARD_PAPER_OPTIONS[0];
@@ -173,7 +176,8 @@ export default function CardProductPage({
       units: Math.max(1, Math.round((order.cardQty ?? 200) / 200)),
       text: order.cardText ?? '',
       // 파일은 다시 올려야 하므로 지난 주문의 파일 쓰임·사진 답은 가져오지 않습니다.
-      info: { ...DEFAULT_CARD_OPTIONS.info, ...(order.cardInfo ?? {}), proofSource: undefined, fileUse: undefined, photoBase: undefined },
+      // 추천 뒷면은 그때 로고로 그린 것이라 이어 쓰지 않습니다(지난번 시안에 이미 들어 있음).
+      info: { ...DEFAULT_CARD_OPTIONS.info, ...(order.cardInfo ?? {}), proofSource: undefined, fileUse: undefined, photoBase: undefined, backDesign: undefined },
       english: Boolean(order.cardInfo?.englishName?.trim()),
     });
     pickFile(null);
@@ -191,6 +195,32 @@ export default function CardProductPage({
   // 명함은 인쇄소 직배송만 가능합니다 (방문 수령 없음).
   const noopPickup = useCallback(() => undefined, []);
 
+  // 추천 뒷면 — 넣으면 양면, 빼면 단면. 인쇄 면을 손으로 바꾸면 추천 뒷면은 빠집니다.
+  const back = aiMode === 'auto' && !ownFile && options.print === 'double4' ? options.info.backDesign ?? null : null;
+  const logoFile = aiFiles.find((row) => row.role === 'logo')?.file ?? null;
+  const backShape = { size: cardSizeOption(options.size), portrait: false };
+  const patchOptions = useCallback((next: Partial<CardOptions>) => {
+    setOptions((current) => ({
+      ...current,
+      ...next,
+      ...(next.print ? { info: { ...current.info, ...next.info, backDesign: undefined } } : {}),
+    }));
+  }, []);
+
+  // 추천 뒷면은 [자동 시안]에만 있습니다. 다른 방식으로 바꾸면 더해진 금액도 같이 되돌립니다.
+  function changeMode(next: AiProofMode) {
+    const drop = next !== 'auto' && back !== null;
+    patch({ ...(drop ? { print: 'single4' as const } : {}), info: { ...options.info, aiMode: next, ...(drop ? { backDesign: undefined } : {}) } });
+  }
+
+  async function backFiles() {
+    if (!back) return [];
+    const logo = await loadBackLogo(logoFile, options.info.company, options.info.industry);
+    if (!logo) throw new Error('뒷면에 넣을 로고를 열지 못했어요. 로고를 다시 넣거나 단면으로 바꿔 주세요.');
+    const picture = await cardBackFile(back, logo, backShape);
+    return [{ name: picture.name, size: picture.size, pages: null, raw: picture, role: 'back' as const }];
+  }
+
   async function handleSubmit(values: OrderFormValues) {
     await onSubmit(values, {
       quote: record,
@@ -201,6 +231,7 @@ export default function CardProductPage({
         ...usedAiFiles.flatMap((row) =>
           [row.file, ...(row.original ? [row.original] : [])].map((raw) => ({ name: raw.name, size: raw.size, pages: null, raw, role: row.role })),
         ),
+        ...(await backFiles()),
       ],
       reorderOf: reuse && useLastProof ? reuse.orderId : null,
     });
@@ -274,7 +305,7 @@ export default function CardProductPage({
         <div className="grid items-start gap-4 max-lg:mt-3 lg:mt-6 lg:grid-cols-[minmax(0,1fr)_356px]">
           <div className={`flex min-w-0 flex-col gap-4 ${steps.only(1, 2, 3)}`}>
             <div className={steps.only(1)}>
-              <MakeChoice mode={aiMode} onChange={(next) => patch({ info: { ...options.info, aiMode: next } })} />
+              <MakeChoice mode={aiMode} onChange={changeMode} />
             </div>
             {(aiMode === 'manual' || !AI_PROOF.enabled) && (
               <div className={steps.only(2)}>
@@ -291,13 +322,13 @@ export default function CardProductPage({
             <div className={ownFile && fileUse !== 'edit' ? steps.only(1) : steps.only(1, 2)}>
               <CardOptionsPanel
                 value={options}
-                onChange={patch}
+                onChange={patchOptions}
                 mobilePart={steps.current === 2 ? 'info' : 'spec'}
                 infoFor={!ownFile ? 'design' : fileUse === 'edit' ? 'edit' : 'none'}
               />
             </div>
             {!ownFile && (
-              <div className={steps.only(3)}>
+              <div className={`grid gap-4 ${steps.only(3)}`}>
                 <AiProofFields
                   key={formNo}
                   mode={aiMode}
@@ -310,6 +341,18 @@ export default function CardProductPage({
                   onChange={(next) => setOptions((current) => ({ ...current, info: { ...current.info, ...next } }))}
                   onAttachmentsChange={setAiFiles}
                 />
+                {aiMode === 'auto' && (options.print === 'single4' || back) && !(reuse && useLastProof) && (
+                  <CardBackPicker
+                    key={`back-${formNo}`}
+                    {...backShape}
+                    logoFile={logoFile}
+                    company={options.info.company}
+                    industry={options.info.industry}
+                    price={cardBackPrice(options.paper, options.units)}
+                    value={back}
+                    onChange={(next) => patch({ print: next ? 'double4' : 'single4', info: { ...options.info, backDesign: next ?? undefined } })}
+                  />
+                )}
               </div>
             )}
           </div>
