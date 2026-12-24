@@ -3,7 +3,7 @@ import { PROVIDER_LABEL } from '../../lib/auth';
 import { won } from '../../lib/format';
 import { hashParam, withParam } from '../../lib/hash';
 import { navigate, useHash } from '../../lib/nav';
-import { GS_HALF_NOTE, PICKUP_LABEL, PICKUP_SHORT, type PickupMethod } from '../../config/delivery';
+import { PICKUP_LABEL, PICKUP_SHORT, type PickupMethod } from '../../config/delivery';
 import {
   MINOR_PAYMENT_NOTICE,
   PAYMENT_METHOD_LABEL,
@@ -13,6 +13,7 @@ import {
   REFUND_CONSENT_LABEL,
   type PaymentMethod,
 } from '../../config/status';
+import { emptyAddress, formatAddress, savedAddresses } from '../../lib/address-book';
 import { formatPhone, isValidPhone, type OrderFormValues } from '../../lib/order';
 import { FILE_RETENTION_DETAIL, FILE_RETENTION_LABEL, offersFileRetention } from '../../config/files';
 import type { Customer, Order, StoreMode } from '../../lib/storage/types';
@@ -20,6 +21,7 @@ import type { UploadedFileMeta } from '../../components/Uploader';
 import type { QuoteView } from '../types';
 import { IconArrowRight, IconStore, IconTruck, IconUser } from '../../components/Icons';
 import { PAYMENT_WINDOW_NOTE } from '../../config/payment';
+import AddressField from './AddressField';
 import ReceiptView from './ReceiptView';
 
 interface OrderPanelProps {
@@ -62,7 +64,13 @@ export default function OrderPanel({
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
   const [email, setEmail] = useState('');
-  const [address, setAddress] = useState('');
+  // 집 주소와 GS25 점포는 따로 적습니다. 저장해 둔 내 주소가 있으면 가장 최근 것으로 채웁니다.
+  const [addresses, setAddresses] = useState(() => ({
+    delivery: savedAddresses('delivery')[0] ?? emptyAddress('delivery'),
+    gs_half: savedAddresses('gs_half')[0] ?? emptyAddress('gs_half'),
+  }));
+  const place = pickup === 'gs_half' ? 'gs_half' : 'delivery';
+  const address = pickup === 'store' ? '' : formatAddress(addresses[place]);
   const [notes, setNotes] = useState('');
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('card');
   const [agree, setAgree] = useState(false);
@@ -112,11 +120,15 @@ export default function OrderPanel({
   const nameError = name.trim() === '' ? '받으실 분 성함을 입력해 주세요.' : null;
   const phoneError = !isValidPhone(phone) ? '휴대폰 번호를 정확히 입력해 주세요.' : null;
   const addressError =
-    address.trim() !== '' || pickup === 'store'
+    pickup === 'store'
       ? null
-      : pickup === 'gs_half'
-        ? '받으실 GS25 편의점을 입력해 주세요.'
-        : '배송지 주소를 입력해 주세요.';
+      : addresses[place].base.trim() === ''
+        ? pickup === 'gs_half'
+          ? '받으실 GS25 편의점을 입력해 주세요.'
+          : '배송지 주소를 입력해 주세요.'
+        : addresses[place].apartment && addresses[place].detail.trim() === ''
+          ? '상세 주소에 동·호수를 적어 주세요.'
+          : null;
   const agreeError = !agree ? '개인정보 수집·이용에 동의해 주세요.' : null;
   const refundError = !refundAgree ? '주문 제작 취소·환불 기준에 동의해 주세요.' : null;
   const extraAgreeError = missingAgreement ? '아래 확인 사항에 동의해 주세요.' : null;
@@ -340,33 +352,13 @@ export default function OrderPanel({
                   {/* 명함처럼 직배송만 있는 상품은 방문 수령 없이 배송지만 받습니다. */}
                   {pickup === 'store' && pickupExtra}
                   {pickup !== 'store' && (
-                    <div className="mt-3">
-                      <label htmlFor="order-address" className="mb-1.5 block text-[12px] font-semibold text-ink-800">
-                        {pickup === 'gs_half' ? '받으실 GS25 편의점' : '배송지 주소'} <span className="text-brand-600">*</span>
-                      </label>
-                      <input
-                        id="order-address"
-                        data-testid="order-address"
-                        type="text"
-                        autoComplete={pickup === 'gs_half' ? 'off' : 'street-address'}
-                        value={address}
-                        onChange={(event) => setAddress(event.target.value)}
-                        placeholder={
-                          pickup === 'gs_half'
-                            ? '예: GS25 일산중산점 (GS25 앱·지도에서 점포 이름을 확인해 주세요)'
-                            : '받으실 주소를 입력해 주세요'
-                        }
-                        aria-invalid={Boolean(touched && addressError)}
-                        className="field"
-                      />
-                      {touched && addressError && <p className="mt-1 text-[11px] font-medium text-rose-600">{addressError}</p>}
-                      {pickup === 'gs_half' && (
-                        <p className="mt-1.5 rounded-lg bg-amber-50 px-2.5 py-2 text-[11px] font-medium leading-relaxed text-amber-700" data-testid="gs-half-note">
-                          {GS_HALF_NOTE}
-                        </p>
-                      )}
-                      <p className="mt-1.5 text-[11px] leading-relaxed text-ink-400">{view.shipping.deliveryNote}</p>
-                    </div>
+                    <AddressField
+                      key={place}
+                      value={addresses[place]}
+                      error={touched ? addressError : null}
+                      note={view.shipping.deliveryNote}
+                      onChange={(value) => setAddresses((current) => ({ ...current, [value.kind]: value }))}
+                    />
                   )}
                 </fieldset>
 

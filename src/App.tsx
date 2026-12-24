@@ -13,6 +13,7 @@ import AdminSection from './components/AdminSection';
 import StaffLogin from './components/StaffLogin';
 import NoticePopup from './components/NoticePopup';
 import { PROVIDER_LABEL, type LoginProvider } from './lib/auth';
+import { clearAddresses } from './lib/address-book';
 import { isValidPhone, phoneDigits, type OrderFormValues } from './lib/order';
 import type { ProductKind } from './config/pricing';
 import { STORE, BUSINESS } from './config/store';
@@ -272,6 +273,7 @@ export default function App() {
 
   async function handleLogout() {
     await store.signOut();
+    clearAddresses();
     setCustomer(null);
     setOrders([]);
     setMyReviews([]);
@@ -465,6 +467,7 @@ export default function App() {
   async function handleDeleteAccount() {
     if (!customer) return;
     await store.deleteMyData(customer.id);
+    clearAddresses();
     setCustomer(null);
     setOrders([]);
     setMyReviews([]);

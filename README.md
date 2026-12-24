@@ -216,6 +216,14 @@ VITE_SUPABASE_ANON_KEY=<anon key>
 - 이용약관·배송·취소·환불: `#/terms`, `#/terms?tab=refund` · 문구는 `src/config/terms.ts` (가격·택배비를 바꾸면 여기도 같이)
 - 확인: `node scripts/verify-payment.cjs`
 
+## 우편번호 찾기·내 주소
+
+- 주문서의 [우편번호 찾기]는 카카오 우편번호 서비스(무료, 키 없음)를 주문서 안에 펼칩니다(`src/lib/postcode.ts`). 열리지 않으면 주소를 직접 적습니다. 아래 'Powered by kakao' 표기는 가리지 않습니다.
+- 주문 주소는 `(10364) 도로명 주소 상세 주소` 한 줄로 저장합니다. 반값택배는 GS25 점포 이름, 방문 수령은 빈 값.
+- '내 주소'는 손님이 [내 주소로 저장]을 눌렀을 때만 그 브라우저에 남고(`src/lib/address-book.ts`), ✕·로그아웃·탈퇴로 지워집니다. 서버로 보내지 않습니다.
+- 첫 주문 할인은 우편번호를 빼고 주소를 비교합니다 → `schema_batch20.sql` 을 `schema_batch19.sql` 다음에 실행.
+- 확인: `node scripts/verify-address.cjs`
+
 ## 첫 주문 할인 켜기 (지금은 꺼짐)
 
 출력·제본비 10,000원 이상이면 2,000원, 가족마다 첫 주문 한 번, 처음 50가족까지. `schema_batch19.sql` 을 실행해도 꺼진 채로 들어갑니다.

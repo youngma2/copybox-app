@@ -49,7 +49,7 @@ const order = (name) => Number(name.replace(/\D/g, '') || 0);
 for (const file of readdirSync(join(root, 'supabase')).filter((name) => /^schema.*\.sql$/.test(name)).sort((a, b) => order(a) - order(b))) {
   sql(readFileSync(join(root, 'supabase', file), 'utf8'));
 }
-const last = readFileSync(join(root, 'supabase/schema_batch19.sql'), 'utf8');
+const last = ['schema_batch19.sql', 'schema_batch20.sql'].map((name) => readFileSync(join(root, 'supabase', name), 'utf8')).join('\n');
 
 /* ---- 앱 저장 코드가 부르는 Supabase 흉내: 손님 권한(authenticated)·비로그인(anon)으로 실제로 바꿔 부릅니다 ---- */
 let tamper = (row) => row;
@@ -177,6 +177,7 @@ try {
   check('같은 손님 두 번째 거절', rejected(await attempt(async () => { await newOrder(books({}, false), { phone: '01055550000' }); return newOrder(books(), { phone: '01055550000', same: true }); })));
   check('다른 기기·같은 연락처 거절', rejected(await attempt(() => newOrder(books(), { phone: first.phone }))));
   check('다른 연락처·같은 집 주소 거절(띄어쓰기·쉼표 달라도)', rejected(await attempt(() => newOrder(books(), { address: '시험시  시험로1 101동202호' }))));
+  check('우편번호가 붙어도 같은 집 주소 거절', rejected(await attempt(() => newOrder(books(), { address: '(12345) 시험시 시험로 1 101동 202호' }))));
   check('같은 동 다른 호는 받음', !(await attempt(() => newOrder(books(), { address: '시험시 시험로 1, 101동 203호' }))).error);
   await newOrder(books({ pickup: 'gs_half' }), { address: 'GS25 시험중앙점' });
   check('같은 GS25 편의점은 다른 가족', !(await attempt(() => newOrder(books({ pickup: 'gs_half' }), { address: 'GS25 시험중앙점' }))).error);
@@ -186,7 +187,7 @@ try {
   check('할인 없는 작은 주문도 첫 주문으로 셈', small.discount === 0 && rejected(await attempt(() => newOrder(books(), { phone: small.phone }))));
   cancel(small.id);
   check('취소한 주문은 세지 않음', !(await attempt(() => newOrder(books(), { phone: small.phone }))).error);
-  for (const text of ['시험시 시험로 1, 101동 (202호)', 'ABC 빌딩 3층.', '짧은 집', null]) {
+  for (const text of ['시험시 시험로 1, 101동 (202호)', '(12345) 시험시 시험로 1, 101동 (202호)', ' (12345)시험시 시험로 (12345)', 'ABC 빌딩 3층.', '짧은 집', null]) {
     check(`주소 비교 규칙 같음 · ${text}`, (sql(`select public.copybox_address_key(${quote(text)})`) || null) === app.addressKey(text));
   }
 
