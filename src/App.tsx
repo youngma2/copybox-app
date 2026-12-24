@@ -238,12 +238,6 @@ export default function App() {
     showToast('사장님 계정으로 로그인했어요.');
   }
 
-  function handleEcoQuote() {
-    // 알뜰 출고는 따로 탭을 두지 않고 A4 흑백 화면 안의 출고 옵션으로 고릅니다.
-    if (view !== 'print') handleNavigate('print');
-    showToast('A4 흑백 화면의 [출고]에서 알뜰 출고를 고르면 출력·제본비가 10% 할인됩니다.');
-  }
-
   function handleKakao() {
     if (STORE.kakaoUrl) {
       window.open(STORE.kakaoUrl, '_blank', 'noopener,noreferrer');
@@ -727,7 +721,7 @@ export default function App() {
 
       <BottomNav view={view} onOrder={handleOrderTab} onNavigate={handleNavigate} />
 
-      <NoticePopup onEcoQuote={handleEcoQuote} ecoAvailable={view !== 'print'} />
+      <NoticePopup onOrder={() => !isProductView(view) && handleNavigate('print')} />
 
       <LoginModal
         open={loginOpen}

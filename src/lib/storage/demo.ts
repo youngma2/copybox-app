@@ -1686,7 +1686,7 @@ const demoStore: CopyboxStore = {
           body: '깔끔하게 잘 나왔고 보관 사진까지 확인할 수 있어서 좋았어요.',
           photoUrl: null,
           visible: true,
-          adminReply: '감사합니다! 다음에도 정성껏 준비해 두겠습니다.',
+          adminReply: '감사합니다! 다음에도 찾아 주세요.',
           adminReplyAt: new Date(seed.createdAt.getTime() + 3 * 24 * 60 * 60 * 1000).toISOString(),
           createdAt: new Date(seed.createdAt.getTime() + 2 * 24 * 60 * 60 * 1000).toISOString(),
         });

@@ -8,7 +8,9 @@
  *  - 카카오톡 채널: 2026-12-23 영민님이 만든 채널 https://pf.kakao.com/_GRgDX (문의 버튼은 채팅창 /chat 으로 바로 엶)
  */
 
-import { BINDING_BOOK_MAX, bindingById, bindingTierText } from './pricing';
+import { won } from '../lib/format';
+import { ECO_DISCOUNT_RATE, deliverySpeedOption } from './delivery';
+import { A4_MONO_PRICE, BINDING_BOOK_MAX, BINDING_OPTIONS, bindingById, bindingTierText } from './pricing';
 
 const COIL = bindingById('coil');
 const WIRE = bindingById('wire');
@@ -50,17 +52,18 @@ export const COLOR_NOTE = '화면과 인쇄물의 색은 조금 다를 수 있�
 
 export const CS_EMAIL_PLAIN = 'newdnp.cs@gmail.com';
 
+/** 처음 열 때 나오는 안내 — 금액·날짜는 단가 설정에서 가져옵니다 */
 export const ANNOUNCEMENT = {
-  id: 'copybox-open-2026-11',
-  eyebrow: 'OPEN',
-  title: '카피박스 홈페이지를 열었습니다',
-  body:
-    '처음 만든 홈페이지라 미숙한 부분이 있더라도, 주문 주신 한 권 한 권 정성을 다해 꼼꼼히 제작해 드리겠습니다. 많이 이용해 주세요!',
-  ecoTitle: '🌿 급하지 않으시다면, 알뜰 출고',
-  ecoBody: '영업일 4일 이내에 출고하는 대신 출력·제본비를 10% 깎아 드려요.',
+  title: 'PDF만 올리면,\n출력해서 집으로',
+  body: `한 부도 괜찮아요.\n가격은 바로 확인, 출고는 ${deliverySpeedOption('normal').sub.replace(' 내 출고', '')}.`,
+  points: [
+    { icon: 'print', text: 'A4 흑백 양면', price: `한 쪽 ${won(A4_MONO_PRICE.double)}` },
+    { icon: 'binding', text: '제본', price: `한 권 ${won(Math.min(...BINDING_OPTIONS.filter((option) => option.tiers.length > 0).map((option) => option.price)))}부터` },
+    { icon: 'eco', text: '알뜰 출고', price: `출력·제본비 ${ECO_DISCOUNT_RATE * 100}% 할인` },
+  ],
+  cta: '주문하러 가기',
   closeOnce: '오늘 하루 보지 않기',
-  ecoCta: 'A4 흑백에서 알뜰 출고 고르기',
-};
+} as const;
 
 export interface FaqItem {
   id: string;

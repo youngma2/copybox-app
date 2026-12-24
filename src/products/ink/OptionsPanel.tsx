@@ -14,7 +14,6 @@ import {
 import {
   INK_COLOR_LABEL,
   INK_FEATURES,
-  INK_MIXED_AGREEMENT,
   INK_MIXED_NOTICE,
   inkUnitPrice,
   type InkColor,
@@ -274,8 +273,6 @@ export default function InkOptionsPanel({
             className="rounded-xl border border-amber-200 bg-amber-50/70 px-3 py-2.5 text-[10.5px] leading-relaxed text-amber-900"
           >
             {INK_MIXED_NOTICE}
-            <br />
-            <strong className="font-bold">주문 전 “{INK_MIXED_AGREEMENT}”에 체크해야 접수됩니다.</strong>
           </p>
         )}
 

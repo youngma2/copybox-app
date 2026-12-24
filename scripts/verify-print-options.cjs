@@ -192,9 +192,9 @@ const ok = (label, cond, detail = '') => {
   ok('컬러면 색 차이 안내', await noted(ink));
   await ink.click(T('ink-color-mono'));
   ok('흑백이면 색 차이 안내 없음', !(await noted(ink)));
-  const mono = await open('#/a4');
-  ok('A4 흑백은 색 차이 안내 없음', !(await noted(mono)));
-  await mono.check(T('cover-toggle'));
-  ok('컬러 표지면 색 차이 안내', await noted(mono));
+  const plain = await open('#/a4');
+  ok('A4 흑백은 색 차이 안내 없음', !(await noted(plain)));
+  await plain.check(T('cover-toggle'));
+  ok('컬러 표지면 색 차이 안내', await noted(plain));
   await browser.close();
 })();

@@ -35,7 +35,6 @@ import {
 import {
   INK_COLOR_LABEL,
   INK_LEAD_LABEL,
-  INK_MIXED_AGREEMENT,
   INK_MIXED_NOTICE,
   inkUnitPrice,
   type InkColor,
@@ -246,17 +245,6 @@ export function calculateInkQuote(options: InkOptions, now: Date = new Date(), f
     mobileBarTitle: mixed
       ? `총 예상 금액 · 잉크 방식 혼합 컬러 ${counts.color}쪽·흑백 ${counts.mono}쪽 × ${copies}부`
       : `총 예상 금액 · 잉크 방식 ${colorLabel} ${counts.total}쪽 × ${copies}부`,
-    ...(mixed
-      ? {
-          agreements: [
-            {
-              id: 'mixed-count',
-              label: INK_MIXED_AGREEMENT,
-              testId: 'agree-mixed-count',
-            },
-          ],
-        }
-      : {}),
   };
 
   return { record, view };
