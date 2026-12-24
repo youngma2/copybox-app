@@ -25,15 +25,19 @@
  *
  *   ── 고객 알림 ──
  *   POST /notify/proof-ready      사장님: [고객에게 보내기]를 누를 때만 시안 알림 (처음엔 메일 → 나중에 알림톡)
+ *   POST /notify/ready-sms         사장님: [문자 보내기]를 누를 때만 [찾으러 오세요] 문자 (sms.ts, READY_SMS = "on" 일 때만) · -status 는 켜졌는지
+ *   cron (1분)                    보낸 문자가 도착했는지 확인 (보내지는 않음)
  *
  * 권한 판단은 모두 Supabase 쪽 RLS 에 맡깁니다 — 손님의 로그인 토큰으로 DB를 조회해
  * 보이지 않는 주문·파일이면 거절합니다. 서비스 키는 매일 파기(cron)에만 씁니다.
  */
 
 import { AwsClient } from 'aws4fetch';
+import { smsTextProblem } from '../../src/config/sms';
 import { buildPcJob, FormatError, parseUpload, pickLogoFile, type ClaimedRow, type ParsedImage, type ParsedUpload } from './pc-format';
 
 import { sendInfoNotices, type NoticeEnv } from './info-notice';
+import { checkSentSms, sendReadySms, smsEnabled } from './sms';
 import { cleanMirror, findGaps, lastMirroredAt, mirrorOrders, restoreGaps, type Rpc } from './mirror';
 
 export interface Env {
@@ -60,6 +64,10 @@ export interface Env {
   MIRROR_DB?: D1Database;
   /** 사장님 메일 — DB 백업이나 주문 사본이 밀리거나 한 달 주문이 30건을 넘으면 알림 (wrangler secret put OWNER_EMAIL). 없으면 메일은 안 보냅니다. */
   OWNER_EMAIL?: string;
+  /** [찾으러 오세요] 문자 (NHN Cloud, sms.ts) — "on" 과 열쇠 두 개가 다 있어야 보냅니다. */
+  READY_SMS?: string;
+  NHN_SMS_APP_KEY?: string;
+  NHN_SMS_SECRET_KEY?: string;
 }
 
 /** 한 파일 최대 크기 — 앱(src/config/files.ts)과 같은 값 */
@@ -767,6 +775,33 @@ async function handleNotifyProofReady(request: Request, env: Env): Promise<Respo
   return json(request, env, { ok: true, channel: result.channel });
 }
 
+/** 사장님 — [찾으러 오세요] 문자. 화면에서 받는 번호와 문구를 확인하고 누를 때만 옵니다. */
+async function handleReadySms(path: string, request: Request, env: Env): Promise<Response> {
+  const token = bearer(request);
+  const staff = await db<boolean>(env, token, 'rpc/is_copybox_staff', { method: 'POST', body: '{}' });
+  if (!staff) throw new HttpError(403, '사장님 계정만 문자를 보낼 수 있어요.');
+  if (path === '/notify/ready-sms-status') return json(request, env, { enabled: smsEnabled(env) });
+  if (!smsEnabled(env)) throw new HttpError(501, '문자 보내기가 꺼져 있어요. 문자 앱이나 문구 복사로 보내 주세요.');
+  const body = (await request.json()) as { orderId?: string; requestId?: string; phone?: string; text?: string; again?: boolean };
+  if (!body.orderId || !body.requestId || !body.phone || typeof body.text !== 'string') throw new HttpError(400, '문자 내용이 부족해요.');
+  const problem = smsTextProblem(body.text);
+  if (problem) throw new HttpError(400, problem);
+  const staffRpc: Rpc = (name, args) =>
+    db<never>(env, token, `rpc/${name}`, { method: 'POST', body: JSON.stringify(args) }).catch((error: Error) => {
+      // DB가 거절한 이유(한글 안내)만 화면에 보여 줍니다.
+      const said = error.message.match(/"message":\s*"([^"]+)"/)?.[1];
+      throw said ? new HttpError(400, said) : error;
+    });
+  const { status, detail } = await sendReadySms(env, staffRpc, mirrorRpc(env), {
+    orderId: body.orderId,
+    requestId: body.requestId,
+    phone: body.phone,
+    text: body.text,
+    again: body.again === true,
+  });
+  return json(request, env, { status, detail });
+}
+
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: corsHeaders(request, env) });
@@ -781,6 +816,7 @@ export default {
       if (path === '/proof-images') return await handleProofImages(request, env);
       if (path.startsWith('/pc/')) return await handlePc(path, request, env);
       if (path === '/notify/proof-ready') return await handleNotifyProofReady(request, env);
+      if (path === '/notify/ready-sms' || path === '/notify/ready-sms-status') return await handleReadySms(path, request, env);
       return json(request, env, { error: '없는 주소예요.' }, 404);
     } catch (error) {
       const status = error instanceof HttpError ? error.status : 500;
@@ -791,6 +827,7 @@ export default {
 
   async scheduled(event: ScheduledEvent, env: Env, ctx: ExecutionContext): Promise<void> {
     if (event.cron === MIRROR_CRON) {
+      ctx.waitUntil(checkSentSms(env, mirrorRpc(env)));
       if (env.MIRROR_DB) ctx.waitUntil(mirrorOrders(env.MIRROR_DB, mirrorRpc(env)));
       return;
     }

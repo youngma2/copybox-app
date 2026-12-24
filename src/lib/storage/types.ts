@@ -87,6 +87,23 @@ export interface ParcelRecordInput {
   estimate: ParcelRecord['estimate'];
 }
 
+/** [찾으러 오세요] 문자 기록 — 문구와 전화번호는 남기지 않습니다. */
+export interface ReadySms {
+  id: string;
+  status: 'sending' | 'accepted' | 'delivered' | 'failed' | 'unknown';
+  detail: string;
+  createdAt: string;
+}
+
+export interface ReadySmsInput {
+  requestId: string;
+  /** 화면에 보인 받는 번호 — 저장된 번호와 다르면 보내지 않습니다. */
+  phone: string;
+  text: string;
+  /** 이미 보낸 것을 알고 한 통 더 보냄 */
+  again: boolean;
+}
+
 export interface PickupPhoto {
   id: string;
   orderId: string;
@@ -473,6 +490,12 @@ export interface CopyboxStore {
   addPickupPhoto(orderId: string, photoUrl: string, caption?: string): Promise<PickupPhoto[]>;
   /** [찾으러 오세요 알리기]를 누른 시각 남기기 (사장님만, 발송은 하지 않음) */
   markReadyNotice(orderId: string): Promise<void>;
+  /** 사장님 — NHN Cloud 문자를 보낼 수 있는지 (열쇠가 없거나 꺼져 있으면 false → 문자 앱·복사로) */
+  isReadySmsOn(): Promise<boolean>;
+  /** 사장님 — [찾으러 오세요] 문자 한 통. 같은 requestId 로는 한 번만 나갑니다. */
+  sendReadySms(orderId: string, input: ReadySmsInput): Promise<Pick<ReadySms, 'status' | 'detail'>>;
+  /** 사장님 — 이 주문에 보낸 문자 기록 (최근 것부터) */
+  listReadySms(orderId: string): Promise<ReadySms[]>;
   removePickupPhoto(orderId: string, photoId: string): Promise<PickupPhoto[]>;
   /** 사장님 — 부칠 때 실제 무게·상자 수·낸 택배비 적기 (다시 적으면 바꿈) */
   recordParcel(orderId: string, input: ParcelRecordInput): Promise<ParcelRecord>;

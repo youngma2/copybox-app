@@ -1,6 +1,6 @@
 import { BUSINESS } from '../config/store';
 import { INFO_DROP_LABEL, INFO_KEEP_LABEL } from '../config/retention';
-import { ORDERS_LIVE, OVERSEAS_RECIPIENTS, type OverseasRecipient } from '../config/privacy';
+import { ORDERS_LIVE, OVERSEAS_RECIPIENTS, SMS_ON, type OverseasRecipient } from '../config/privacy';
 import { LEGAL_EFFECTIVE_DATE } from '../config/terms';
 import type { LegalTab } from '../lib/routing';
 import LegalPage, { LegalList, LegalSection, LegalTable } from './LegalPage';
@@ -100,6 +100,12 @@ export default function PrivacyPolicy({ onChange }: { onChange: (tab: LegalTab) 
           브라우저 정보)가 카카오로 바로 전송되고, 카카오가 이용 통계나 광고를 위한 쿠키를 쓸 수 있습니다. 이름, 연락처, 상세 주소는
           보내지 않습니다. 버튼을 쓰지 않고 주소를 직접 적으셔도 됩니다.
         </p>
+        {SMS_ON && (
+          <p data-testid="privacy-sms">
+            매장에서 찾아가시는 주문의 완성 안내 문자는 엔에이치엔클라우드 주식회사(NHN Cloud)에 발송을 맡깁니다. 휴대폰 번호와
+            문자 내용(이름, 주문번호, 찾는 방법, 주문 확인 주소)만 보냅니다.
+          </p>
+        )}
         <p>
           홈페이지 운영을 위해 아래 해외 회사에 업무를 맡기고 있습니다. 근거는 개인정보 보호법 제28조의8 제1항 제3호(계약 이행에
           필요한 처리위탁·보관)입니다.

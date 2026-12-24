@@ -85,6 +85,27 @@ Cloudflare가 멈춰도 주문은 막히지 않고, DB의 보낼 목록에 남�
    - 관리자 화면에 보이는 주문과 같은 기준(미결제 제외)에서 취소를 뺀 건수, 한국 시간 기준 달입니다.
    - 기준을 바꾸려면 `MONTHLY_ORDER_ALERT` 를 Worker와 `src/lib/order.ts` 두 곳에서 같이 고칩니다.
 
+## [찾으러 오세요] 문자 (31차, 12-25)
+
+방문 수령 주문이 완성되면 사장님이 관리 화면에서 [문자 보내기] → 받는 번호·문구 확인 → [보내기]를 눌러 한 통씩 보냅니다. 손님에게 저절로 나가는 문자는 없습니다.
+
+1. NHN Cloud 콘솔에서 SMS 상품을 켜고, 발신번호 `031-975-2782` 가 **승인**됐는지 확인
+2. Supabase SQL Editor 에서 `supabase/schema_batch31.sql` 실행
+3. 콘솔의 앱키·시크릿 키를 비밀값으로만 넣기 (저장소·문서·채팅에 적지 않습니다)
+   ```bash
+   npx wrangler secret put NHN_SMS_APP_KEY
+   npx wrangler secret put NHN_SMS_SECRET_KEY
+   ```
+4. `wrangler.toml` 의 `READY_SMS` 를 `"on"` 으로 바꾸고 `npx wrangler deploy`. 같은 때 `src/config/privacy.ts` 의 `SMS_ON` 을 `true` 로
+5. 사장님 폰 번호로 시험 주문을 만들어 한 통 받아 보고, 기록이 '성공'으로 바뀌는지 확인
+
+- 열쇠가 없거나 꺼져 있으면 [문자 보내기]가 보이지 않고, [문자 앱 열기]·[문구 복사]로 보냅니다.
+- 보내는 번호는 팩스 번호라 문자 끝에 발신 전용 안내가 늘 붙고, 안내가 빠진 문구는 Worker 가 거절합니다.
+- 링크와 안내가 들어가 늘 긴 문자(LMS, 2,000바이트까지)로 나갑니다.
+- 문구(캐비닛 비밀번호·주문 링크)와 받는 번호는 우리 DB·로그에 남기지 않습니다. NHN Cloud 발송 내역에는 남습니다.
+- NHN 이 답하지 않으면 '나갔는지 확인 안 됨'으로 남기고 다시 보내지 않습니다.
+- 시험: `node scripts/verify-ready-sms.mjs` (로컬 PostgreSQL 필요, 진짜 문자는 나가지 않음)
+
 ## 백업
 
 - 관리자 화면 **[백업] 탭**: 주문 내역 CSV(엑셀)·전체 JSON(보관용), 기간별 손님 파일 받기(‘주문번호_파일명’)

@@ -514,7 +514,7 @@ function AdminOrderCard({
               onAdd={(dataUrls) => onAddPhoto(order.id, dataUrls)}
               onRemove={(photoId) => onRemovePhoto(order.id, photoId)}
             />
-            <ReadyNotice order={order} onMark={onReadyNotice} onNotice={onNotice} />
+            <ReadyNotice order={order} onMark={onReadyNotice} onRefresh={onRefresh} onNotice={onNotice} />
           </>
         )}
 

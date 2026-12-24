@@ -4,7 +4,7 @@
  * 실제로 쓰는 업체만 손님에게 보입니다. 새 업체를 켜면 여기도 같이 켜 주세요.
  *  - Supabase·R2: 운영 저장소(VITE_SUPABASE_URL)를 켜면 자동으로 보입니다. DB를 만든 뒤 DB_REGION 을 꼭 채웁니다.
  *  - 주문 사본(D1)·메일(Resend): 실제로 켤 때 아래 값을 true 로 바꿉니다.
- *  - 국내 업체(토스페이먼츠, 카카오 우편번호 서비스)는 components/PrivacyPolicy.tsx 6번에 적습니다.
+ *  - 국내 업체(토스페이먼츠, 카카오 우편번호 서비스, NHN Cloud 문자)는 components/PrivacyPolicy.tsx 6번에 적습니다.
  *  - 아직 없는 것(출시 전에 추가): 토스페이먼츠, 택배사, 명함 인쇄소, 카카오·네이버·구글 로그인
  * 내용이 바뀌면 config/terms.ts 의 LEGAL_EFFECTIVE_DATE 도 고칩니다.
  *
@@ -23,6 +23,8 @@ const DB_REGION = '';
 const ORDER_COPY_ON = false;
 /** Resend 로 손님에게 메일을 보내기 시작할 때 true */
 const MAIL_ON = false;
+/** [찾으러 오세요] 문자(NHN Cloud)를 켤 때 true — Worker 의 READY_SMS 와 같이 켭니다. 국내 회사라 국외 이전 표에는 넣지 않습니다 */
+export const SMS_ON = false;
 
 export interface OverseasRecipient {
   id: string;
