@@ -550,7 +550,7 @@ export default function App() {
     setOrders([]);
     setMyReviews([]);
     resetOrderPages();
-    showToast('탈퇴 처리했어요. 이름·연락처·주소·파일은 파기되고 결제 기록만 비식별로 보관됩니다.');
+    showToast('탈퇴 처리했어요. 주문 정보와 파일은 지우고, 법으로 남기는 거래 기록만 따로 보관합니다.');
   }
 
   async function handleUploadProof(orderId: string, input: CardProofUploadInput) {

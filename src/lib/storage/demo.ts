@@ -444,7 +444,7 @@ function buildOrder(
     files: orderFileRecords(input.files, customer.id, createdAt),
     pickupPhotos: [],
   };
-  order.files = order.files.map((file) => ({ ...file, orderId: order.id }));
+  order.files = order.files.map((file) => ({ ...file, orderId: order.id, retain: order.fileRetentionConsent }));
   db.orders.unshift(order);
   db.statusHistory.unshift({
     id: uid(),
@@ -1318,6 +1318,7 @@ const demoStore: CopyboxStore = {
       },
       createdAt,
     );
+    if (confirmedProof) confirmedProof.retain = order.fileRetentionConsent;
     order.proofStatus = 'confirmed';
     order.proofConfirmedAt = createdAt;
     order.proofConfirmedVersion = version;
@@ -1497,7 +1498,7 @@ const demoStore: CopyboxStore = {
         review.body = '탈퇴한 고객의 리뷰입니다.';
       });
 
-    // 결제 기록만 비식별로 5년 보관 (전자상거래법)
+    // 시안 모드는 이 브라우저에만 저장하므로 거래 기록(trade_records)을 따로 옮기지 않습니다.
     customer.name = '탈퇴한 고객';
     customer.phone = '00000000000';
     customer.email = null;

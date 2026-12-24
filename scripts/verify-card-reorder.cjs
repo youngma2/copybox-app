@@ -54,14 +54,12 @@ const { chromium } = require('playwright');
   await page.click(T(`card-proof-confirm-yes-${first}`));
   await page.waitForSelector(T('card-proof-confirmed'));
 
-  // 사장님 [보관]
+  // [보관] — 손님이 동의했으면 고른 시안이 켜진 채 시작
   await page.click(T('tab-admin'));
   await page.waitForSelector(T(`admin-card-proof-${first}`));
   const keep = page.locator(T(`proof-retain-${first}`));
   ok('AI 시안 주문에도 [보관] 체크가 있음', (await keep.count()) === 1);
   if ((await keep.count()) === 0) process.exit(1);
-  await keep.click();
-  await page.waitForTimeout(500);
   const kept = (await db()).cardProofLogs.filter((log) => log.retain);
   ok('손님이 고른 3번 한 장만 보관', kept.length === 1 && kept[0].kind === 'proof' && kept[0].variant === 3);
 

@@ -62,7 +62,7 @@ export interface OrderFile {
   role: OrderFileRole;
   /** 한 권으로 묶는 순서 (본문 1, 2, 3… · 표지는 표지끼리 1, 2…) */
   sortOrder: number;
-  /** 사장님 [보관] 체크 — 14일 파기에서 제외, 마지막 주문 1년 뒤·탈퇴 때 지움 */
+  /** 사장님 [보관] 체크 — 4개월 파기에서 제외, 마지막 주문 3년 뒤·탈퇴 때 지움 */
   retain: boolean;
   createdAt: string;
 }
@@ -168,7 +168,7 @@ export interface Order {
   customerRequest: string | null;
   pickup: PickupMethod;
   address: string | null;
-  /** 출고·배송 완료 뒤 14일 뒤 PDF 원본 파기 예정 시각 */
+  /** 출고·배송 완료 4개월 뒤 PDF 원본 파기 예정 시각 */
   pdfPurgeAt: string | null;
   /** 부칠 때 적은 실제 무게·상자·택배비 (없으면 null) */
   parcelRecord: ParcelRecord | null;
@@ -248,7 +248,7 @@ export interface CardProofLog {
   proofFileName: string | null;
   /** image | pdf */
   proofFileType: string | null;
-  /** 사장님 [보관] 체크 — 마지막 주문 1년 뒤·탈퇴 때 지움 */
+  /** 사장님 [보관] 체크 — 마지막 주문 3년 뒤·탈퇴 때 지움 */
   retain: boolean;
   /** AI 시안 — 같은 버전 안의 몇 번째 시안인지 (1~4). 예전 방식은 null */
   variant: number | null;
@@ -409,7 +409,7 @@ export interface BackupFile {
   fileName: string;
   fileSize: number | null;
   createdAt: string;
-  /** 파기 예정 시각 (출고·배송 완료 +14일) */
+  /** 파기 예정 시각 (출고·배송 완료 +4개월) */
   purgeAt: string | null;
   /** 사장님이 [보관] 체크한 파일 — 파기하지 않음 */
   retain?: boolean;
@@ -550,7 +550,7 @@ export interface CopyboxStore {
   notifyProofReady(orderId: string): Promise<{ channel: string } | null>;
   /** 데모 전용 — 가짜 PC가 대기 중인 작업을 처리합니다 (운영 모드에는 없음) */
   runDemoPc?(): Promise<number>;
-  /** 회원 탈퇴 — 이름·연락처·주소·파일 즉시 파기, 결제 기록만 비식별 보관 */
+  /** 회원 탈퇴 — 이름·연락처·주소·파일 즉시 파기, 법으로 남기는 거래 기록만 따로 보관 */
   deleteMyData(customerId: string): Promise<void>;
   seedSampleData(): Promise<void>;
 }
