@@ -97,6 +97,7 @@ Cloudflare가 멈춰도 주문은 막히지 않고, DB의 보낼 목록에 남�
 1. Supabase SQL Editor 에서 `supabase/schema_batch18.sql` 실행
 2. `RESEND_API_KEY`·`OWNER_EMAIL`·`MAIL_FROM`·`SITE_URL` 이 들어 있는지 확인
 3. 출시할 때 `wrangler.toml` 의 `AUTO_MAIL` 을 `"on"` 으로 바꾸고 `npx wrangler deploy` (그 전에는 한 통도 안 나갑니다)
+4. 같은 때 개인정보 처리방침의 메일 발송 회사 칸을 켜기: `src/config/privacy.ts` 의 `MAIL_ON` 을 `true` 로 (법정 표시 PR 22)
 
 - 글은 2분 기다렸다 보내고, 같은 주문은 10분에 한 통까지만 갑니다. 메일이 가기 전에 답했거나 [확인함]을 누른 문의는 안 보냅니다.
 - 실패하면 5번까지 다시 보내고, 하루 넘은 것은 버립니다. 문의는 관리자 화면 [답 필요]에 그대로 남습니다.
