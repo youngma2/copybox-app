@@ -64,6 +64,7 @@ import {
   type OrderFileInput,
   type OrderMessage,
   type PickupPhoto,
+  type ReadySms,
   type Review,
   type ReviewInput,
   type StatusHistory,
@@ -132,6 +133,9 @@ interface DemoDb {
   pcStatus: PcStatus;
   sessionCustomerId: string | null;
 }
+
+/** 시안 모드 문자 기록 — 화면 확인용이라 새로고침하면 사라집니다. */
+const demoSms = new Map<string, ReadySms[]>();
 
 function emptyDb(): DemoDb {
   return {
@@ -994,6 +998,23 @@ const demoStore: CopyboxStore = {
     order.readyNoticeAt = nowIso();
     order.updatedAt = order.readyNoticeAt;
     saveDb(db);
+  },
+
+  async isReadySmsOn() {
+    return import.meta.env.VITE_SMS_DEMO === '1';
+  },
+
+  async sendReadySms(orderId, input) {
+    // DB copybox_ready_sms_begin() 과 같은 규칙 — 시안 모드라 진짜 문자는 나가지 않습니다.
+    const logs = demoSms.get(orderId) ?? [];
+    if (logs.some((log) => log.id === input.requestId) || (!input.again && logs.length > 0)) throw new StoreError('이미 문자를 보낸 주문이에요.');
+    demoSms.set(orderId, [{ id: input.requestId, status: 'accepted', detail: '', createdAt: nowIso() }, ...logs]);
+    await demoStore.markReadyNotice(orderId);
+    return { status: 'accepted', detail: '' };
+  },
+
+  async listReadySms(orderId) {
+    return clone(demoSms.get(orderId) ?? []);
   },
 
   async recordParcel(orderId, input) {

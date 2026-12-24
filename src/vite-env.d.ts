@@ -9,6 +9,8 @@ interface ImportMetaEnv {
   readonly VITE_TOSS_CLIENT_KEY?: string;
   /** 시안 모드에서 첫 주문 할인 화면을 켜 보기 ('1') — 운영은 DB 에서 켭니다 */
   readonly VITE_FIRST_ORDER_DEMO?: string;
+  /** 시안 모드에서 [문자 보내기] 화면을 켜 보기 ('1') — 진짜로 보내지 않습니다. 운영은 Worker READY_SMS 로 켭니다 */
+  readonly VITE_SMS_DEMO?: string;
 }
 
 interface ImportMeta {
