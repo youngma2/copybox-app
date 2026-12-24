@@ -141,11 +141,11 @@ export const TEMPLATES: CardTemplate[] = [
       return {
         bg: 'paper',
         items: [
-          ...brand(room, c - 20, 5, 40, 8.5, 'center', { size: 9, bold: true, color: 'accent', font: 'batang' }),
-          ...put('name', room.text('name'), c, 22.5, { ...s, size: 16, bold: true, spacing: 0.2, font: 'batang' }),
-          ...put('title', room.text('title'), c, 27.5, { ...s, down: true, size: 7.5, font: 'batang' }),
+          ...brand(room, c - 20, 5, 40, 8.5, 'center', { size: 9, bold: true, color: 'accent', font: 'myeongjo' }),
+          ...put('name', room.text('name'), c, 22.5, { ...s, size: 16, bold: true, spacing: 0.2, font: 'myeongjo' }),
+          ...put('title', room.text('title'), c, 27.5, { ...s, down: true, size: 7.5, font: 'myeongjo' }),
           rect('line', c - 5, 30, 10, 0.3, 'accent'),
-          ...contactBlock(room, c, room.h - 5.5, room.h - 5.5 - 33, { ...s, size: 7, font: 'batang' }),
+          ...contactBlock(room, c, room.h - 5.5, room.h - 5.5 - 33, { ...s, size: 7, font: 'myeongjo' }),
         ],
       };
     },
@@ -187,7 +187,7 @@ export const TEMPLATES: CardTemplate[] = [
         bg: 'paper',
         items: [
           rect('band', -1, top, room.w + 2, band + 1, 'accent'),
-          ...brand(room, M, M - 1, 34, 9, 'left', { size: 11, bold: true, color: 'accent', font: 'square' }),
+          ...brand(room, M, M - 1, 34, 9, 'left', { size: 11, bold: true, color: 'accent', font: 'heavy' }),
           ...role(room, M, 21, { size: 8, bold: true, color: 'accent', width: 38 }),
           ...put('name', room.text('name'), M, 31.5, { size: 16, bold: true, spacing: 0.08, width: 36 }),
           ...put('title', room.text('title'), M, 25.5, { size: 7.5, width: 36 }),
@@ -243,12 +243,12 @@ export const TEMPLATES: CardTemplate[] = [
       return {
         bg: 'paper',
         items: [
-          ...brand(room, 7, 9, room.w - 14, 14, 'center', { size: 11, bold: true, color: 'accent', font: 'batang' }),
-          ...put('name', room.text('name'), c, 38, { ...s, size: 17, bold: true, spacing: 0.2, font: 'batang' }),
-          ...put('title', room.text('title'), c, 44, { ...s, down: true, size: 7.5, font: 'batang' }),
-          ...put('english', room.text('english'), c, 48.5, { ...s, down: true, size: 6.5, font: 'batang' }),
+          ...brand(room, 7, 9, room.w - 14, 14, 'center', { size: 11, bold: true, color: 'accent', font: 'myeongjo' }),
+          ...put('name', room.text('name'), c, 38, { ...s, size: 17, bold: true, spacing: 0.2, font: 'myeongjo' }),
+          ...put('title', room.text('title'), c, 44, { ...s, down: true, size: 7.5, font: 'myeongjo' }),
+          ...put('english', room.text('english'), c, 48.5, { ...s, down: true, size: 6.5, font: 'myeongjo' }),
           rect('line', c - 4, 52, 8, 0.3, 'accent'),
-          ...contactBlock(room, c, room.h - 8, room.h - 8 - 57, { ...s, size: 6.5, font: 'batang' }),
+          ...contactBlock(room, c, room.h - 8, room.h - 8 - 57, { ...s, size: 6.5, font: 'myeongjo' }),
         ],
       };
     },

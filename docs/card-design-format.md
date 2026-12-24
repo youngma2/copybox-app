@@ -11,7 +11,7 @@
 
 | kind | 값 |
 |---|---|
-| `text` | `text`(줄바꿈 `\n`), `font`(`src/config/card-design.ts`의 `CARD_FONTS`), `bold`, `sizePt`, `spacing`(글자 크기의 배수), `align`, `x`(align 쪽 끝), `y`(**첫 줄 밑선**). 줄 간격은 글자 크기 × 1.4 |
+| `text` | `text`(줄바꿈 `\n`), `font`(`src/config/card-design.ts`의 `CARD_FONTS`. 없는 글자는 `instead` 글꼴로), `bold`, `sizePt`, `spacing`(글자 크기의 배수), `align`, `x`(align 쪽 끝), `y`(**첫 줄 밑선**). 줄 간격은 글자 크기 × 1.4 |
 | `logo` | `x`, `y`(왼쪽 위), `w`. 세로는 로고 그림 비율대로. 그림은 주문 파일 `role: logo` |
 | `rect` | 틀에 딸린 색 면·선: `x`, `y`, `w`, `h`, `color` |
 

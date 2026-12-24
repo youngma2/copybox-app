@@ -15,17 +15,45 @@ export const ITEM_MAX = 40;
 export const HISTORY_MAX = 60;
 export const DESIGN_ERROR = '명함을 꾸미고 [다 했어요]를 눌러 주세요.';
 
-/** 모두 SIL Open Font License 1.1 (인쇄·상업용 가능). 고지: public/licenses/logo-fonts-icons.txt */
+export interface CardFontSpec {
+  label: string;
+  /** @fontsource 패키지 이름 */
+  pkg: string;
+  weights: readonly number[];
+  /** 이 글꼴에 없는 글자(한자·한글 등)를 대신 그릴 글꼴 — 앞에서부터 찾습니다 */
+  instead: readonly string[];
+  /** 획이 굵은 글꼴은 대신 그리는 글자도 굵게 */
+  heavy?: boolean;
+}
+
+/**
+ * 느낌이 서로 다른 대표 글꼴만 둡니다. 로고 만들기와 같은 패키지를 씁니다.
+ * 모두 SIL Open Font License 1.1 (인쇄·상업용 가능). 고지: public/licenses/logo-fonts-icons.txt
+ */
 export const CARD_FONTS = {
-  gothic: { label: '고딕', pkg: 'noto-sans-kr', weights: [400, 700] },
-  batang: { label: '바탕', pkg: 'gowun-batang', weights: [400, 700] },
-  myeongjo: { label: '명조', pkg: 'song-myung', weights: [400] },
-  round: { label: '둥근', pkg: 'jua', weights: [400] },
-  square: { label: '네모', pkg: 'do-hyeon', weights: [400] },
-  heavy: { label: '굵은 제목', pkg: 'black-han-sans', weights: [400] },
-  brush: { label: '손글씨', pkg: 'nanum-brush-script', weights: [400] },
-} as const satisfies Record<string, { label: string; pkg: string; weights: readonly number[] }>;
+  gothic: { label: '반듯한', pkg: 'noto-sans-kr', weights: [400, 700], instead: ['myeongjo'] },
+  myeongjo: { label: '명조', pkg: 'noto-serif-kr', weights: [400, 700], instead: ['gothic'] },
+  heavy: { label: '굵은', pkg: 'black-han-sans', weights: [400], instead: ['gothic'], heavy: true },
+  round: { label: '둥근', pkg: 'jua', weights: [400], instead: ['gothic'], heavy: true },
+  modern: { label: '모던한', pkg: 'gugi', weights: [400], instead: ['gothic'] },
+  sign: { label: '옛날 간판', pkg: 'yeon-sung', weights: [400], instead: ['myeongjo', 'gothic'] },
+  hand: { label: '손글씨', pkg: 'gaegu', weights: [400, 700], instead: ['gothic'] },
+  brush: { label: '붓글씨', pkg: 'nanum-brush-script', weights: [400], instead: ['brushHanja', 'myeongjo', 'gothic'] },
+  brushHanja: { label: '붓', pkg: 'yuji-syuku', weights: [400], instead: ['brush', 'myeongjo', 'gothic'] },
+  playfair: { label: '우아한', pkg: 'playfair-display', weights: [400, 700], instead: ['myeongjo', 'gothic'] },
+  cinzel: { label: '고전', pkg: 'cinzel', weights: [400, 700], instead: ['myeongjo', 'gothic'] },
+  bebas: { label: '길쭉한', pkg: 'bebas-neue', weights: [400], instead: ['gothic'], heavy: true },
+  josefin: { label: '가벼운', pkg: 'josefin-sans', weights: [400, 700], instead: ['gothic'] },
+  pacifico: { label: '필기체', pkg: 'pacifico', weights: [400], instead: ['gothic'] },
+} as const satisfies Record<string, CardFontSpec>;
 export type CardFont = keyof typeof CARD_FONTS;
+
+/** 글꼴 고르는 화면의 묶음 — 보기 글자와 글꼴 */
+export const CARD_FONT_GROUPS: { id: string; label: string; sample: string; fonts: CardFont[] }[] = [
+  { id: 'hangul', label: '한글', sample: '명함', fonts: ['gothic', 'myeongjo', 'heavy', 'round', 'modern', 'sign', 'hand', 'brush'] },
+  { id: 'latin', label: '영어', sample: 'Card', fonts: ['playfair', 'cinzel', 'bebas', 'josefin', 'pacifico'] },
+  { id: 'hanja', label: '한자', sample: '名銜', fonts: ['gothic', 'myeongjo', 'brushHanja'] },
+];
 
 export interface NamedColor {
   hex: string;

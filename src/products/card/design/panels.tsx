@@ -1,4 +1,5 @@
-import { ACCENT_COLORS, CARD_FONTS, LOGO_MM, PAPER_COLORS, TEXT_COLORS, TEXT_MAX, TEXT_PT, type CardFont } from '../../../config/card-design';
+import { useState } from 'react';
+import { ACCENT_COLORS, CARD_FONTS, CARD_FONT_GROUPS, LOGO_MM, PAPER_COLORS, TEXT_COLORS, TEXT_MAX, TEXT_PT } from '../../../config/card-design';
 import { colorOf, ptToMm, type Align, type Box, type CardDesign, type CardLogo, type FieldText, type LogoItem, type MovableItem, type SideKey, type TextItem } from '../../../lib/card-design';
 import { shapeText } from '../../../lib/card-type';
 import type { CardSize } from '../../../config/business-card';
@@ -28,16 +29,33 @@ export function TextPanel({ item, edit }: { item: TextItem; edit: Edit }) {
   );
 }
 
-const SAMPLE_TEXT = '명함';
+const FONT_SAMPLES = CARD_FONT_GROUPS.map((group) => ({
+  ...group,
+  items: group.fonts.map((font) => ({ font, bold: false, text: group.sample, spacing: 0, align: 'left' as const })),
+}));
+const ALL_SAMPLES = FONT_SAMPLES.flatMap((group) => group.items);
 
 export function FontPanel({ item, edit }: { item: TextItem; edit: Edit }) {
-  const samples = (Object.keys(CARD_FONTS) as CardFont[]).map((font): TextItem => ({ ...item, id: font, font, bold: false, text: SAMPLE_TEXT, spacing: 0, align: 'left' }));
-  useGlyphs(samples);
+  useGlyphs(ALL_SAMPLES);
+  const [groupId, setGroupId] = useState(() => CARD_FONT_GROUPS.find((group) => group.fonts.includes(item.font))?.id);
+  const shown = FONT_SAMPLES.find((group) => group.id === groupId) ?? FONT_SAMPLES[0];
   const canBold = (CARD_FONTS[item.font].weights as readonly number[]).includes(700);
   return (
-    <div>
-      <div role="radiogroup" aria-label="글꼴" className="grid grid-cols-4 gap-1.5">
-        {samples.map((sample) => {
+    <div className="space-y-2.5">
+      <div className="flex gap-1.5">
+        {FONT_SAMPLES.map((group) => (
+          <ToolButton key={group.id} testId={`design-fonts-${group.id}`} active={group === shown} onClick={() => setGroupId(group.id)}>
+            {group.label}
+          </ToolButton>
+        ))}
+        <span className="ml-auto">
+          <ToolButton testId="design-bold" active={item.bold && canBold} disabled={!canBold} onClick={() => edit((now) => ({ ...(now as TextItem), bold: !(now as TextItem).bold }))}>
+            굵게
+          </ToolButton>
+        </span>
+      </div>
+      <div role="radiogroup" aria-label={`${shown.label} 글꼴`} className="grid grid-cols-4 gap-1.5">
+        {shown.items.map((sample) => {
           const shape = shapeText(sample);
           const on = sample.font === item.font;
           return (
@@ -50,16 +68,13 @@ export function FontPanel({ item, edit }: { item: TextItem; edit: Edit }) {
               onClick={() => edit((now) => ({ ...(now as TextItem), font: sample.font }))}
               className={`grid min-h-[60px] place-items-center rounded-xl border px-1 py-1.5 ${on ? 'border-brand-600 bg-brand-50 ring-1 ring-brand-600' : 'border-ink-200 bg-white'}`}
             >
-              <svg viewBox="0 -95 200 120" className="h-7 w-14 text-ink-900" aria-hidden="true">
-                {shape && <path d={shape.d} fill="currentColor" transform={`translate(${100 - shape.frame.r / 2} 0)`} />}
+              <svg viewBox="0 -95 220 130" className="h-7 w-14 text-ink-900" aria-hidden="true">
+                {shape && <path d={shape.d} fill="currentColor" transform={`translate(${110 - shape.frame.r / 2} 0)`} />}
               </svg>
               <span className="text-[12px] font-semibold text-ink-700">{CARD_FONTS[sample.font].label}</span>
             </button>
           );
         })}
-        <ToolButton testId="design-bold" active={item.bold && canBold} disabled={!canBold} onClick={() => edit((now) => ({ ...(now as TextItem), bold: !(now as TextItem).bold }))}>
-          굵게
-        </ToolButton>
       </div>
     </div>
   );

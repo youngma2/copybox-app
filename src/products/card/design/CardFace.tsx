@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react';
 import { colorOf, logoBox, type Box, type CardDesign, type CardItem, type CardLogo, type MovableItem, type SideKey, type TextItem } from '../../../lib/card-design';
-import { loadGlyphs, placeBox, shapeScale, shapeText } from '../../../lib/card-type';
+import { loadGlyphs, placeBox, shapeScale, shapeText, type GlyphNeed } from '../../../lib/card-type';
 
 /** 글자 조각을 받아 두고, 다 받으면 다시 그립니다. */
-export function useGlyphs(items: CardItem[]): { ready: boolean; failed: boolean; retry: () => void } {
-  const texts = items.filter((item): item is TextItem => item.kind === 'text');
+export function useGlyphs(items: (CardItem | GlyphNeed)[]): { ready: boolean; failed: boolean; retry: () => void } {
+  const texts = items.filter((item): item is TextItem | GlyphNeed => 'font' in item);
   const need = JSON.stringify([...new Set(texts.map((item) => `${item.font}|${item.bold ? 1 : 0}|${[...new Set(item.text)].sort().join('')}`))].sort());
   const [state, setState] = useState<{ need: string; failed: boolean } | null>(null);
   const [attempt, setAttempt] = useState(0);

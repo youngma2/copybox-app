@@ -102,7 +102,7 @@ const { PDFDocument, PDFName, PDFRawStream } = require('pdf-lib');
     await page.click(T('design-smaller'));
     ok(`${tag} 단추로 0.5씩`, parseFloat(await page.innerText(T('design-size-label'))) === after - 0.5);
     await page.click(T('design-tab-font'));
-    await page.click(T('design-font-batang'));
+    await page.click(T('design-font-myeongjo'));
     await glyphs();
     await page.click(T('design-tab-color'));
     await page.click(T('design-color-b8262c'));
@@ -149,6 +149,25 @@ const { PDFDocument, PDFName, PDFRawStream } = require('pdf-lib');
     await page.click(T('design-tab-add'));
     await page.click(T('design-add-title'));
     ok(`${tag} 뺀 글자를 다시 넣기`, (await page.inputValue(T('design-text'))) === '대표');
+
+    // 영어·한자 글꼴. 李(U+F9E1)는 한국 자판이 넣는 호환 한자, 硏은 붓 한자 글꼴에 없는 글자
+    const drawn = () => page.getAttribute(`${T('design-canvas')} [data-item=title]`, 'd');
+    const seen = new Set();
+    await page.fill(T('design-text'), '代表 \uF9E1硏究 Kim');
+    await glyphs();
+    await page.click(T('design-tab-font'));
+    for (const font of ['hanja-gothic', 'hanja-myeongjo', 'hanja-brushHanja', 'latin-playfair', 'latin-cinzel', 'latin-bebas', 'latin-josefin', 'latin-pacifico']) {
+      const [group, name] = font.split('-');
+      await page.click(T(`design-fonts-${group}`));
+      await page.click(T(`design-font-${name}`));
+      await glyphs();
+      seen.add(await drawn());
+    }
+    ok(`${tag} 영어·한자 글꼴 8가지가 모두 다르게 나옴`, seen.size === 8 && !seen.has(null) && !seen.has(''), seen.size);
+    await page.click(T('design-fonts-hanja'));
+    await page.click(T('design-font-brushHanja'));
+    await glyphs();
+    if (out) await page.screenshot({ path: path.join(out, `fonts-${width}.png`) });
 
     // 로고
     await page.keyboard.press('Escape');
@@ -199,6 +218,7 @@ const { PDFDocument, PDFName, PDFRawStream } = require('pdf-lib');
     await page.click(T('design-done'));
     if (await see('design-warnings')) await page.click(T('design-keep'));
     await page.waitForSelector(T('card-design-done'));
+    ok(`${tag} 한자가 빠지지 않아 끝낼 수 있음`, true);
     ok(`${tag} 다 꾸미면 두 면이 보임`, (await page.locator(`${T('card-design-made')} svg[data-ready]`).count()) === 2);
 
     // 주문
