@@ -4,6 +4,7 @@ const { chromium } = require('playwright');
   const BASE = process.argv[2] || 'http://127.0.0.1:4175/';
   const browser = await chromium.launch();
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+  await ctx.route('https://js.tosspayments.com/**', (route) => route.abort()); // 진짜 결제창이 화면을 덮지 않게
   let page = await ctx.newPage();
   const errors = [];
   page.on('pageerror', (e) => errors.push(String(e)));

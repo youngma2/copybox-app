@@ -10,6 +10,7 @@ const { chromium } = require('playwright');
   };
   const browser = await chromium.launch();
   const ctx = await browser.newContext({ viewport: { width: 360, height: 640 }, isMobile: true, hasTouch: true });
+  await ctx.route('https://js.tosspayments.com/**', (route) => route.abort()); // 진짜 결제창이 화면을 덮지 않게
   const p = await ctx.newPage();
   p.setDefaultTimeout(6000);
   p.on('pageerror', (e) => ok(String(e), false));

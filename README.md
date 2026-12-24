@@ -210,11 +210,11 @@ VITE_SUPABASE_ANON_KEY=<anon key>
 ## 토스페이먼츠 결제창 (지금은 시험용)
 
 - 주문을 저장한 뒤 토스 통합결제창(`src/lib/payment.ts`)을 엽니다. 창을 닫거나 실패하면 접수증·내 주문의 [결제하기]로 다시 엽니다.
-- 키: `VITE_TOSS_CLIENT_KEY`(비우면 토스 문서에 공개된 시험용 키). **시크릿 키는 앱에 넣지 않습니다.**
+- 키: `VITE_TOSS_CLIENT_KEY`(비우면 토스 공식 샘플에 공개됐던 시험용 키. 토스가 막으면 개발자센터에서 받은 `test_ck_` 키로 바꿉니다). **시크릿 키는 앱에 넣지 않습니다.**
 - 아직 없는 것: 서버에서 주문 금액을 맞춰 보고 결제를 승인하는 단계. 그래서 결제를 마쳐도 '결제 확인 대기'로 남고, 실제(`live_`) 키를 넣으면 결제창이 열리지 않게 막아 두었습니다. 실제 키를 받으면 Worker 에 승인 단계를 먼저 만듭니다.
 - 카드 입력칸을 직접 만들지 않습니다(Cloudflare 무료 약관, 카드 정보 미수집 원칙).
 - 이용약관·배송·취소·환불: `#/terms`, `#/terms?tab=refund` · 문구는 `src/config/terms.ts` (가격·택배비를 바꾸면 여기도 같이)
-- 확인: `node scripts/verify-payment.cjs`
+- 확인: `node scripts/verify-payment.cjs`(가짜 결제창으로 우리 화면), `node scripts/verify-toss-window.cjs`(진짜 토스 결제창이 뜨는지, 인터넷 필요)
 
 ## 우편번호 찾기·내 주소
 

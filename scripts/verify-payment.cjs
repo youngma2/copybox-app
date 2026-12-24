@@ -1,5 +1,5 @@
 // 토스 결제창 연결·이용약관 화면 확인(데모) — 사용: npm run build && npx vite preview 후 node scripts/verify-payment.cjs [주소] [그림 폴더]
-// 토스 서버 대신 가짜 결제창을 끼워, 우리 쪽에서 보내는 값과 돌아온 뒤 화면만 봅니다. 진짜 결제창은 브라우저에서 직접 확인하세요.
+// 토스 서버 대신 가짜 결제창을 끼워, 우리 쪽에서 보내는 값과 돌아온 뒤 화면만 봅니다. 진짜 결제창은 verify-toss-window.cjs 로 확인합니다.
 const { chromium } = require('playwright');
 (async () => {
   const U = process.argv[2] || 'http://127.0.0.1:4175/';
@@ -95,11 +95,14 @@ const { chromium } = require('playwright');
   await p.waitForSelector(T('receipt'));
   await p.waitForFunction(() => document.querySelector('[data-testid=toast]')?.textContent.includes('결제창을 닫았어요'));
   ok('창을 닫으면 접수증에 [결제하기]', await p.isEnabled(T('receipt-pay')));
+  ok('결제 전에는 접수 완료로 안 보임', (await p.innerText(T('receipt-title'))).includes('결제가 남았어요'));
 
   p = await open('blocked');
   await pay(p);
   await p.waitForFunction(() => document.querySelector('[data-testid=toast]')?.textContent.includes('열지 못했어요'));
   ok('결제창을 못 불러와도 주문은 남음', await p.isVisible(T('receipt-pay')));
+  ok('못 열었을 때도 결제가 남았다고 보임', (await p.innerText(T('receipt-title'))).includes('결제가 남았어요'));
+  if (SHOTS) await p.screenshot({ path: `${SHOTS}/pay-not-opened.png` });
 
   for (const width of [360, 1280]) {
     p = await open('success', width);
