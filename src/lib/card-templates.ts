@@ -54,6 +54,9 @@ function put(key: string, text: string, x: number, y: number, style: Style): Tex
   return [{ kind: 'text', id: key, field: key, text: fitted, font, bold, sizePt, spacing, color, align, x, y: y - lift }];
 }
 
+/** 마지막 줄의 밑선 */
+const lastLine = (item: TextItem) => item.y + (item.text.split('\n').length - 1) * ptToMm(item.sizePt) * LINE_HEIGHT;
+
 /** 연락처 묶음 — bottom 을 마지막 줄 밑선으로 위로 쌓고, 줄이 많으면 짧은 것끼리 한 줄에 둘씩 놓습니다. */
 function contactBlock(room: Room, x: number, bottom: number, height: number, style: Style, rows = room.contacts): TextItem[] {
   const { size, width, align = 'left' } = style;
@@ -154,6 +157,11 @@ export const TEMPLATES: CardTemplate[] = [
       const band = 27;
       const x = band + M;
       const width = room.w - x - M;
+      const under = [
+        ...put('title', room.text('title'), x, 25, { down: true, size: 7.5, color: 'accent', width: width * 0.5 }),
+        ...put('english', room.text('english'), room.w - M, 25, { down: true, size: 6.5, align: 'right', width: width * 0.48 }),
+      ];
+      const start = Math.max(29, ...under.map((item) => lastLine(item) + 1));
       return {
         bg: 'paper',
         items: [
@@ -161,9 +169,8 @@ export const TEMPLATES: CardTemplate[] = [
           ...put('company', room.text('company'), band / 2, room.h / 2 + 1.5, { size: 11, bold: true, align: 'center', color: 'onAccent', width: band - 7 }),
           ...(room.logo ? [logoIn(room.logo, x, 5, width, 8, 'right')] : []),
           ...put('name', room.text('name'), x, 19.5, { size: 15, bold: true, spacing: 0.12, width: width * 0.62 }),
-          ...put('title', room.text('title'), x, 25, { down: true, size: 7.5, color: 'accent', width: width * 0.5 }),
-          ...put('english', room.text('english'), room.w - M, 25, { down: true, size: 6.5, align: 'right', width: width * 0.48 }),
-          ...contactBlock(room, x, room.h - M, room.h - M - 29, { size: 7, width }),
+          ...under,
+          ...contactBlock(room, x, room.h - M, room.h - M - start, { size: 7, width }),
         ],
       };
     },
