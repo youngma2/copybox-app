@@ -34,11 +34,20 @@ export const LOGO_AI = {
 export const LOGO_FACE_LABEL: Record<Face, string> = {
   sans: '반듯한',
   heavy: '굵은',
-  square: '네모난',
   round: '둥근',
   serif: '단정한',
-  myeongjo: '가는',
+  modern: '모던한',
+  sign: '옛날 간판',
+  hand: '손글씨',
   brush: '붓글씨',
+  enClassic: '고전',
+  enRoman: '품격 있는',
+  enTall: '길쭉한',
+  enSlim: '세련된',
+  enScript: '흘림',
+  hanSans: '반듯한',
+  hanSerif: '단정한',
+  hanBrush: '붓글씨',
 };
 
 export interface LogoColor {

@@ -25,6 +25,23 @@ async function flow(browser, U, view, ok) {
   const { context, page } = await open(browser, U, view, null, ok);
   ok(`${tag} 휴대폰 로고 3개가 먼저, AI 그림은 누르기 전엔 없음`, (await page.locator('[data-testid^=logo-option-]').count()) === 3 && (await page.locator('[data-testid^=logo-ai-option-]').count()) === 0);
   await page.click(T('logo-ai-ask'));
+  const at = async (number) => (await page.innerText(T('logo-wizard'))).startsWith(`${number} / 3`);
+  const always = async () => (await page.isVisible(T('logo-wizard-back'))) && (await page.isVisible(T('logo-wizard-auto')));
+  ok(`${tag} 한 번에 하나씩: 업종 먼저, 적은 업종은 골라져 있음`, (await at(1)) && (await always()) && (await page.getAttribute(T('logo-wizard-trade-bakery'), 'aria-pressed')) === 'true' && !(await page.isVisible(T('logo-wizard-look-cute'))));
+  if (process.env.SHOT) await page.locator(T('logo-wizard')).screenshot({ path: `${process.env.SHOT}/wizard1-${view[0]}.png` });
+  await page.click(T('logo-wizard-trade-own'));
+  await page.fill(T('logo-wizard-trade-text'), '열쇠 가게');
+  await page.click(T('logo-wizard-trade-next'));
+  ok(`${tag} 누르면 바로 느낌, 단추마다 그림`, (await at(2)) && (await always()) && (await page.locator(`${T('logo-wizard')} svg`).count()) === 9);
+  if (process.env.SHOT) await page.locator(T('logo-wizard')).screenshot({ path: `${process.env.SHOT}/wizard2-${view[0]}.png` });
+  await page.click(T('logo-wizard-back'));
+  ok(`${tag} [이전]은 앞 질문, 적은 것은 그대로`, (await at(1)) && (await page.inputValue(T('logo-wizard-trade-text'))) === '열쇠 가게');
+  await page.click(T('logo-wizard-trade-cafe'));
+  await page.click(T('logo-wizard-look-cute'));
+  ok(`${tag} 마지막은 색`, (await at(3)) && (await always()));
+  if (process.env.SHOT) await page.locator(T('logo-wizard')).screenshot({ path: `${process.env.SHOT}/wizard3-${view[0]}.png` });
+  await page.click(T('logo-wizard-tone-warm'));
+  ok(`${tag} 색을 누르면 바로 그리기 시작`, await page.isVisible(T('logo-ai-waiting')) && !(await page.isVisible(T('logo-wizard'))));
   await page.waitForSelector(T('logo-ai-waiting'));
   if (process.env.SHOT) await page.locator(T('logo-ai')).screenshot({ path: `${process.env.SHOT}/ai-wait-${view[0]}.png` });
   await page.click(T('logo-option-2'));
@@ -73,7 +90,9 @@ async function flow(browser, U, view, ok) {
 async function trouble(browser, U, mode, ok) {
   const { context, page } = await open(browser, U, [360, 740], mode, ok);
   await page.click(T('logo-ai-ask'));
+  await page.click(T('logo-wizard-auto'));
   await page.waitForSelector(T('logo-ai-error'));
+  ok(`[${mode}] 첫 질문에서 [알아서 해 주세요]면 바로 부탁`, true);
   ok(`[${mode}] 이유를 알리고 휴대폰 로고로 계속하게`, (await page.innerText(T('logo-ai-error'))).includes(mode === 'off' ? '쉬고 있어요' : '받지 못했어요'));
   ok(`[${mode}] 다시 해 볼 수 있음`, (await page.innerText(T('logo-ai-ask'))).includes('다시'));
   await page.click(T('logo-option-1'));

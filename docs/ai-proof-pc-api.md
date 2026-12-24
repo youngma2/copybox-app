@@ -154,13 +154,14 @@
 ```json
 {"job": {
   "job_id": "uuid", "type": "logo", "round": 1, "count": 3,
-  "name": "달무늬 과자점", "industry": "cafe|…|''", "industry_text": "빵집·과자점"
+  "prompts": ["Minimal flat vector logo symbol of …", "…", "…"]
 }}
 ```
 
 - 주문 전에 만드는 작업이라 `order_number`와 `customer`가 **없습니다**. 연락처도 보내지 않습니다.
-- `name`은 뜻에 맞는 그림을 고르는 데만 씁니다(달무늬 → 달). **그림 안에 글자를 넣지 않습니다.** 영문 상호의 첫 글자 모양 하나는 괜찮습니다.
-- `round` 2·3은 앞과 다른 모양으로. 손님이 화면에서 기다리므로 시안·확정 작업보다 **먼저** 줍니다.
+- `prompts` 세 문장으로 한 장씩 그립니다. **3060에서 문장을 새로 짓지 않습니다.** 손님은 업종·느낌·색을 한 번에 하나씩 단추로 고르고, 문장은 Worker가 `src/config/logo-prompts.ts`의 `logoPrompts()`로 만듭니다. 문구를 고칠 때는 그 파일만 고칩니다.
+- 상호는 보내지 않습니다. 뜻(달무늬 → 초승달)만 문장에 들어갑니다. **그림 안에 글자를 넣지 않습니다.**
+- `round` 2·3은 구도가 다른 문장이 갑니다. 손님이 화면에서 기다리므로 시안·확정 작업보다 **먼저** 줍니다.
 
 ### 올리는 것 — `POST /pc/jobs/logos`
 
@@ -170,12 +171,12 @@
 ```
 
 - PNG, 1024×1024, **순백(#FFFFFF) 바탕**이나 투명 바탕, 그림은 가운데에 크게(여백은 한쪽 10~15%), 그림자·종이 질감·액자 없이. 한 장 2MB 이하. 다 못 그렸으면 그린 것만.
-- 인쇄 크기: 로고 전체 40mm·300dpi 기준으로 앱이 확인합니다. 그림이 600px 이상이면 넉넉합니다.
+- 인쇄 크기: 로고 전체 30mm·300dpi 기준으로 앱이 확인합니다. 그림이 600px 이상이면 넉넉합니다.
 - 실패는 지금처럼 `POST /pc/jobs/fail`.
 
 ### 카피박스가 연결할 때 만들 것
 
-- Worker: 손님용 `POST /logo/request`(`{"name","industry","round"}` → `{"id"}`)와 `POST /logo/result`(`{"id"}` → `{"status": "waiting|done|failed|off", "images": […]}`), PC용 `/pc/jobs/logos`. 앱의 `requestLogoPictures`·`getLogoPictures`와 같은 모양입니다.
+- Worker: 손님용 `POST /logo/request`(`{"name","trade","tradeText","look","tone","mood","round"}` → `{"id"}`)와 `POST /logo/result`(`{"id"}` → `{"status": "waiting|done|failed|off", "images": […]}`), PC용 `/pc/jobs/logos`. 앱의 `requestLogoPictures`·`getLogoPictures`와 같은 모양입니다. 고른 값만 받고 문장은 서버에서 만듭니다(화면이 보낸 문장은 받지 않음).
 - DB: `ai_proof_jobs.order_id`는 비울 수 없으므로 로고 작업 표를 따로 둡니다. 그림은 R2에 두고 하루 뒤 지웁니다.
 - **서버에서 막기**: 화면의 세 번 제한은 새로고침하면 풀리므로, 로그인(익명 포함) 손님마다 하루 횟수와 전체 대기 수를 Worker나 DB에서 제한합니다.
 - `off`: 3060이 10분 넘게 묻지 않았거나 영업시간이 아닐 때.

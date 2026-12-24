@@ -19,6 +19,7 @@ export default function AiProofFields({
   photoBase,
   businessName,
   industry,
+  mood,
   attachments,
   copyright,
   onChange,
@@ -31,6 +32,8 @@ export default function AiProofFields({
   businessName: string;
   /** 업종 칸 — 로고에 넣을 그림을 고릅니다 */
   industry: string;
+  /** 명함에 고른 분위기 — AI가 그린 로고에서 참고합니다 */
+  mood: string;
   attachments: AiAttachment[];
   copyright: ReactNode;
   onChange: (next: { manualRequest?: string; photoBase?: CardPhotoBase }) => void;
@@ -112,7 +115,7 @@ export default function AiProofFields({
           </div>
 
           {showPhoto && pictureOf('sample') && <PhotoBase value={photoBase} onChange={(next) => onChange({ photoBase: next })} />}
-          {logoMaker.open && <LogoMaker maker={logoMaker} businessName={businessName} industry={industry} onDone={(picture) => setFile('logo', picture)} />}
+          {logoMaker.open && <LogoMaker maker={logoMaker} businessName={businessName} industry={industry} mood={mood} onDone={(picture) => setFile('logo', picture)} />}
 
           <p className="mt-3 rounded-lg bg-brand-50 px-3 py-2 text-[11px] leading-relaxed text-brand-900">
             {AI_CREDIT_NOTICE} 시안이 나오면 메일로 알려 드리고, 링크를 누르면 시안 고르는 화면으로 바로 들어가요.

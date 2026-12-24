@@ -336,6 +336,7 @@ export default function CardProductPage({
                   photoBase={options.info.photoBase}
                   businessName={options.info.company || options.info.name}
                   industry={options.info.industry}
+                  mood={options.info.mood}
                   attachments={aiFiles}
                   copyright={copyright.field}
                   onChange={(next) => setOptions((current) => ({ ...current, info: { ...current.info, ...next } }))}

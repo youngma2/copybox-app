@@ -49,11 +49,13 @@ export default function LogoMaker({
   maker,
   businessName,
   industry,
+  mood,
   onDone,
 }: {
   maker: ReturnType<typeof useLogoMaker>;
   businessName: string;
   industry: string;
+  mood: string;
   onDone: (picture: CardImage) => void;
 }) {
   const { hide, round, color, pickedId } = maker;
@@ -290,7 +292,9 @@ export default function LogoMaker({
             <AiLogos
               ai={maker.ai}
               name={name}
-              industry={LOGO_TRADES.find((row) => row.id === trade)?.label ?? industry}
+              trade={trade}
+              industry={industry}
+              mood={mood}
               color={color}
               pickedId={pickedId}
               onPick={maker.setPickedId}
