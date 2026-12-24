@@ -489,7 +489,7 @@ with sync_playwright() as p:
     page.wait_for_timeout(900)
     check('⑦ [확인] 후 상태 = 시안 확인 요청', '시안 확인 요청' in text(page, admin_scope))
     guide = clipboard(page)
-    check('⑦ 안내 문구에 고객 링크', '#/history' in guide and '확인 링크' in guide)
+    check('⑦ 안내 문구에 고객 링크', '#/o?k=' in guide and '확인 링크' in guide)
 
     page.click('[data-testid=tab-history]')
     page.wait_for_timeout(700)

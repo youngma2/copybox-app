@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react';
-import { hashParam, hashPath } from './hash';
+import { hashParam, hashPath, withParam } from './hash';
 
 /**
  * 화면 이동과 휴대폰 뒤로가기.
@@ -125,6 +125,12 @@ export function navigate(target: string) {
   const passed = stack.lastIndexOf(target, current);
   if (passed >= 0) {
     goTo(passed);
+    return;
+  }
+
+  // 로그인 창에서 다른 화면으로 가면 창부터 닫아, 뒤로가기에 창이 다시 뜨지 않게 합니다.
+  if (hashParam('login', here) && hashPath(target) !== hashPath(here) && current > 0 && stack[current - 1] === withParam(here, 'login', null)) {
+    goTo(current - 1, () => navigate(target));
     return;
   }
 

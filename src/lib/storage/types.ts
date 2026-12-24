@@ -175,6 +175,18 @@ export interface Order {
   pickupPhotos: PickupPhoto[];
 }
 
+/** 비회원 조회로 연 주문 하나 — 올린 파일은 들어 있지 않습니다(주문한 브라우저에서만 받음). */
+export interface GuestOrder {
+  order: Order;
+  logs: CardProofLog[];
+}
+
+export const LOOKUP_ERROR: Record<'mismatch' | 'locked' | 'link', string> = {
+  mismatch: '주문번호와 연락처가 맞는 주문을 찾지 못했어요. 주문할 때 적은 것과 같은지 확인해 주세요.',
+  locked: '여러 번 맞지 않아 잠시 잠갔어요. 15분 뒤에 다시 해 주세요.',
+  link: '이 링크로는 주문을 열 수 없어요. 보관 기간이 끝났거나 주소가 잘렸을 수 있어요. 주문번호로 찾아 주세요.',
+};
+
 export interface OrderWithCustomer extends Order {
   customer: Customer | null;
   /** 아직 답하지 않은 손님 문의가 있는지 */
@@ -415,7 +427,6 @@ export class StoreError extends Error {
 export interface CopyboxStore {
   mode: StoreMode;
   getSessionCustomer(): Promise<Customer | null>;
-  findCustomer(input: { name: string; phone: string }): Promise<Customer | null>;
   ensureCustomer(input: {
     name: string;
     phone: string;
@@ -431,6 +442,18 @@ export interface CopyboxStore {
   /** 지금 기기의 로그인이 사장님 계정인지 (시안 모드는 항상 true) */
   isStaff(): Promise<boolean>;
   listOrdersByCustomer(customerId: string): Promise<Order[]>;
+  /** 비회원 조회 — 주문번호 + 연락처가 모두 맞으면 그 주문 하나만 엽니다. 여러 번 틀리면 잠깁니다. */
+  lookupOrder(input: { orderNumber: string; phone: string }): Promise<GuestOrder>;
+  /** 메일·문자로 보낸 주문 링크(#/o?k=열쇠)로 열기 */
+  openOrderLink(key: string): Promise<GuestOrder>;
+  /** 열어 둔 주문을 다시 읽습니다. 하루가 지나 닫혔으면 null */
+  getGuestOrder(orderId: string): Promise<GuestOrder | null>;
+  /** [조회 닫기] — 이 브라우저에 열어 둔 주문을 모두 닫습니다. */
+  closeGuestOrders(): Promise<void>;
+  /** 주문번호를 그 메일로 다시 보내기 — 그 메일로 된 주문이 있는지는 알려 주지 않습니다. */
+  requestOrderNumbers(email: string): Promise<void>;
+  /** 사장님 — 로그인 없이 그 주문만 열리는 주소. 아는 사람은 누구나 열 수 있어 그 손님에게만 보냅니다. */
+  getOrderLink(orderId: string): Promise<string>;
   /** 사장님 화면 — 결제 완료(입금 대기 포함)된 주문만. 미결제 초안은 제외됩니다. */
   listAllOrders(): Promise<OrderWithCustomer[]>;
   listCustomers(): Promise<Customer[]>;

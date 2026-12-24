@@ -93,8 +93,9 @@ Cloudflare가 멈춰도 주문은 막히지 않고, DB의 보낼 목록에 남�
 | 결제가 확인됨 | 손님 | 주문 내용·금액·취소 기준, 맨 아래 사업자 정보 |
 | 손님이 문의 글을 씀 | 사장님 | 주문번호·링크 (문의 내용 없음) |
 | 사장님이 답글을 씀 | 손님 | 답글이 달렸다는 안내·링크 |
+| 손님이 [메일로 주문번호 받기]를 누름 | 그 메일로 주문한 손님 | 최근 주문번호 10건까지와 링크 (30차) |
 
-1. Supabase SQL Editor 에서 `supabase/schema_batch18.sql` 실행
+1. Supabase SQL Editor 에서 `supabase/schema_batch18.sql` 실행. 손님 메일의 주문 링크는 `schema_batch30.sql` 까지 실행해야 나갑니다
 2. `RESEND_API_KEY`·`OWNER_EMAIL`·`MAIL_FROM`·`SITE_URL` 이 들어 있는지 확인
 3. 출시할 때 `wrangler.toml` 의 `AUTO_MAIL` 을 `"on"` 으로 바꾸고 `npx wrangler deploy` (그 전에는 한 통도 안 나갑니다)
 4. 같은 때 개인정보 처리방침의 메일 발송 회사 칸을 켜기: `src/config/privacy.ts` 의 `MAIL_ON` 을 `true` 로

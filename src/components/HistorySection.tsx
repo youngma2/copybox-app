@@ -1,6 +1,6 @@
 import { orderFileLabel, sortOrderFiles } from '../lib/order-files';
 import FileLink from './FileLink';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import type { AiProofMode } from '../config/ai-proof';
 import { won } from '../lib/format';
 import { formatOrderDate, formatPhone, PICKUP_LABEL } from '../lib/order';
@@ -14,6 +14,7 @@ import { describeOrderOptions, formatDateLabel } from '../lib/describe';
 import StatusBadge, { PaymentBadge } from './StatusBadge';
 import { canPay, type PaymentReturn } from '../lib/payment';
 import { PAYMENT_WINDOW_NOTE } from '../config/payment';
+import OrderMessages from './OrderMessages';
 import PickupPhotos from './PickupPhotos';
 import { ReviewForm, Stars } from './Reviews';
 import { CardProofCustomer } from './CardProof';
@@ -42,6 +43,11 @@ interface HistorySectionProps {
   payResult: PaymentReturn | null;
   payingOrderId: string | null;
   onPay: (order: Order) => void;
+  /** 로그인 전에 보여 줄 비회원 주문 조회 칸 */
+  lookup: ReactNode;
+  /** 비회원 조회로 주문 하나만 연 화면 (orders 에 그 주문만 들어 있음) */
+  guest?: { onClose: () => void; focusMessages: boolean; onNotice: (message: string) => void };
+  onOpenLookup: () => void;
   /** 문의 게시판에서 그 주문의 글 열기 */
   onAsk: (order: Order) => void;
 }
@@ -98,6 +104,9 @@ export default function HistorySection({
   payResult,
   payingOrderId,
   onPay,
+  lookup,
+  guest,
+  onOpenLookup,
   onAsk,
 }: HistorySectionProps) {
   // 알림 메일·알림톡 링크(#/history?order=접수번호) — 그 주문의 시안 화면으로 바로 이동합니다.
@@ -141,31 +150,37 @@ export default function HistorySection({
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div className="min-w-0">
           <p className="text-xs font-bold tracking-[0.18em] text-brand-600">MY ORDERS</p>
-          <h1 className="mt-2 text-[26px] font-extrabold tracking-tight text-ink-900 sm:text-[32px]">내 주문 이력</h1>
+          <h1 className="mt-2 text-[26px] font-extrabold tracking-tight text-ink-900 sm:text-[32px]">{guest ? '주문 조회' : '내 주문 이력'}</h1>
           <p className="mt-2 max-w-xl text-sm leading-relaxed text-ink-600">
-            손님 ID에 묶인 과거 주문을 최신순으로 모았습니다. 궁금한 점은 그 주문의 [이 주문 문의하기]에 남겨 주세요.
+            {guest
+              ? '조회한 주문 하나만 보여 드려요. 여럿이 쓰는 PC라면 다 보신 뒤 [조회 닫기]를 눌러 주세요.'
+              : '손님 ID에 묶인 과거 주문을 최신순으로 모았습니다. 궁금한 점은 그 주문의 [이 주문 문의하기]에 남겨 주세요.'}
           </p>
         </div>
-        <span className="rounded-full border border-ink-200 bg-white px-3 py-1 text-[11px] font-semibold text-ink-400">
-          {storeMode === 'demo' ? '시험 운영 중 · 이 브라우저에만 저장' : '본인만 볼 수 있어요'}
-        </span>
+        {guest ? (
+          <button type="button" data-testid="guest-close" onClick={guest.onClose} className="btn-ghost !px-4 !py-2.5 !text-[13px]">
+            조회 닫기
+          </button>
+        ) : (
+          <span className="rounded-full border border-ink-200 bg-white px-3 py-1 text-[11px] font-semibold text-ink-400">
+            {storeMode === 'demo' ? '시험 운영 중 · 이 브라우저에만 저장' : '본인만 볼 수 있어요'}
+          </span>
+        )}
       </div>
 
       {payResult && <PayResult result={payResult} order={orders.find((row) => row.orderNumber === payResult.orderNumber)} />}
 
-      {!customer ? (
+      {!customer && !guest ? (
         <div className="card mt-6 flex flex-col items-center px-5 py-10 text-center">
           <span className="grid h-12 w-12 place-items-center rounded-2xl bg-brand-50 text-brand-600">
             <IconUser className="h-6 w-6" />
           </span>
-          <h2 className="mt-4 text-[17px] font-extrabold text-ink-900">로그인하면 지난 주문을 그대로 볼 수 있어요</h2>
-          <p className="mt-2 max-w-md text-[12px] leading-relaxed text-ink-600">
-            간편 로그인으로 들어오시거나, <strong className="font-semibold text-ink-800">성함과 연락처</strong>가
-            일치하면 비회원 주문도 찾아 드립니다. 손님 정보는 본인 주문에만 연결됩니다.
-          </p>
-          <div className="mt-5 flex w-full max-w-xs flex-col gap-2 sm:flex-row sm:justify-center">
-            <button type="button" data-testid="history-login" onClick={onLoginClick} className="btn-primary !py-3">
-              간편 로그인 · 이력 찾기
+          <h2 className="mt-4 text-[17px] font-extrabold text-ink-900">비회원 주문 조회</h2>
+          <p className="mb-5 mt-2 max-w-md text-[13px] leading-relaxed text-ink-600">로그인하지 않고 주문하셨으면 주문번호와 연락처로 볼 수 있어요.</p>
+          {lookup}
+          <div className="mt-6 flex w-full max-w-xs flex-col gap-2 sm:flex-row sm:justify-center">
+            <button type="button" data-testid="history-login" onClick={onLoginClick} className="btn-ghost !py-3">
+              간편 로그인
               <IconArrowRight className="h-4 w-4" />
             </button>
             <button type="button" onClick={onNewOrder} className="btn-ghost !py-3">
@@ -175,6 +190,7 @@ export default function HistorySection({
         </div>
       ) : (
         <>
+          {customer && !guest && (
           <div className="card mt-6 p-4 sm:p-5">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div className="flex min-w-0 items-center gap-3">
@@ -199,6 +215,9 @@ export default function HistorySection({
               <div className="flex flex-wrap items-center gap-2">
                 <button type="button" onClick={onNewOrder} className="btn-ghost !px-3 !py-2 !text-[12px]">
                   새 주문하기
+                </button>
+                <button type="button" data-testid="history-open-lookup" onClick={onOpenLookup} className="btn-ghost !px-3 !py-2 !text-[12px]">
+                  다른 주문 조회
                 </button>
                 <button
                   type="button"
@@ -283,8 +302,9 @@ export default function HistorySection({
               </div>
             )}
           </div>
+          )}
 
-          {loading ? (
+          {loading && !guest ? (
             <p className="mt-6 rounded-xl border border-ink-100 bg-white px-4 py-6 text-center text-[12px] text-ink-400">
               주문 이력을 불러오는 중…
             </p>
@@ -375,7 +395,9 @@ export default function HistorySection({
                         <div className="min-w-0 rounded-lg bg-ink-50/70 px-3 py-2">
                           <dt className="font-semibold text-ink-400">첨부파일 · 파기 예정</dt>
                           <dd data-testid="history-order-file" className="mt-0.5 break-words leading-relaxed text-ink-800">
-                            {order.files.length > 0 ? (
+                            {guest ? (
+                              '올린 파일은 주문하신 휴대폰·PC에서만 볼 수 있어요.'
+                            ) : order.files.length > 0 ? (
                               sortOrderFiles(order.files).map((file) => (
                                 <FileLink
                                   key={file.id}
@@ -462,6 +484,9 @@ export default function HistorySection({
                         </div>
                       </div>
 
+                      {guest ? (
+                        <OrderMessages orderId={order.id} role="customer" focused={guest.focusMessages} onNotice={guest.onNotice} />
+                      ) : (
                       <button
                         type="button"
                         data-testid={`ask-${order.orderNumber}`}
@@ -470,8 +495,9 @@ export default function HistorySection({
                       >
                         <IconChat className="h-4 w-4" />이 주문 문의하기
                       </button>
+                      )}
 
-                      {review ? (
+                      {guest ? null : review ? (
                         <div className="rounded-xl border border-ink-100 bg-white px-3 py-2.5" data-testid={`history-review-${order.orderNumber}`}>
                           <div className="flex flex-wrap items-center gap-2">
                             <Stars value={review.rating} size="sm" />
@@ -502,6 +528,7 @@ export default function HistorySection({
                       )}
                     </div>
 
+                    {!guest && (
                     <div className="flex flex-wrap items-center justify-between gap-2 border-t border-ink-100 px-4 py-3 sm:px-5">
                       <p className="text-[10px] text-ink-400">같은 옵션으로 다시 접수할 수 있어요</p>
                       <button
@@ -514,6 +541,7 @@ export default function HistorySection({
                         이 옵션으로 다시 주문
                       </button>
                     </div>
+                    )}
                   </li>
                 );
               })}

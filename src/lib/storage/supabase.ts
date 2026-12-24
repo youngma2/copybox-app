@@ -8,6 +8,7 @@
  */
 
 import { createOrderNumber, needsReply, phoneDigits } from '../order';
+import { orderLinkUrl } from '../order-link';
 import { pdfPurgeDate } from '../../config/delivery';
 import { FILES_API_URL, offersFileRetention } from '../../config/files';
 import { asOrderStatus, asPaymentMethod, asPaymentStatus, type OrderStatus } from '../../config/status';
@@ -24,6 +25,7 @@ import {
 import type { BindingId, ColorMode, ProductKind, Sides } from '../../config/pricing';
 import { isProductKind } from '../../config/pricing';
 import {
+  LOOKUP_ERROR,
   StoreError,
   type AiProofJob,
   type CardProofLog,
@@ -34,6 +36,7 @@ import {
   type CardProofUploadInput,
   type CopyboxStore,
   type Customer,
+  type GuestOrder,
   type Order,
   type OrderFile,
   type OrderFileRole,
@@ -720,6 +723,25 @@ async function ownCustomer(userId: string): Promise<Customer | null> {
   return rows[0] ? mapCustomer(rows[0]) : null;
 }
 
+async function readGuestOrder(orderId: string): Promise<GuestOrder | null> {
+  const id = encodeURIComponent(orderId);
+  const [rows, logs] = await Promise.all([
+    rest<OrderRow[]>(`orders?select=*,pickup_photos(*)&id=eq.${id}&limit=1`),
+    rest<CardProofLogRow[]>(`card_proof_logs?select=*&order=created_at.asc&limit=500&order_id=eq.${id}`),
+  ]);
+  return rows[0] ? { order: mapOrder(rows[0]), logs: await withProofImages(logs) } : null;
+}
+
+/** 비회원 조회 함수를 부르고, 열린 주문을 읽어 옵니다. 다른 기기에는 세션이 없으니 익명 계정부터 만듭니다. */
+async function openGuestOrder(rpc: string, args: Record<string, string>, mismatch: string): Promise<GuestOrder> {
+  await ensureSession();
+  const result = await rest<{ order_id?: string; error?: string }>(`rpc/${rpc}`, { method: 'POST', body: JSON.stringify(args) });
+  if (result.error === 'locked') throw new StoreError(LOOKUP_ERROR.locked);
+  const guest = result.order_id ? await readGuestOrder(result.order_id) : null;
+  if (!guest) throw new StoreError(mismatch);
+  return guest;
+}
+
 const supabaseStore: CopyboxStore = {
   mode: 'supabase',
 
@@ -728,18 +750,6 @@ const supabaseStore: CopyboxStore = {
     if (!session) return null;
     // 사장님 계정은 손님 전체를 볼 수 있으므로, 반드시 '내 계정에 연결된 손님'으로 좁혀 찾습니다.
     return ownCustomer(session.userId);
-  },
-
-  async findCustomer({ name, phone }) {
-    const session = await currentSession();
-    if (!session) {
-      throw new StoreError(
-        '이 기기에서 주문한 이력만 조회할 수 있어요. 다른 기기에서의 조회는 카카오·네이버 로그인 연결 후 가능합니다.',
-      );
-    }
-    const own = await ownCustomer(session.userId);
-    if (own && own.phone === phoneDigits(phone) && own.name.trim() === name.trim()) return own;
-    return null;
   },
 
   async startSession() {
@@ -818,6 +828,30 @@ const supabaseStore: CopyboxStore = {
       )}&order=created_at.desc`,
     );
     return rows.map(mapOrder);
+  },
+
+  lookupOrder({ orderNumber, phone }) {
+    return openGuestOrder('copybox_lookup_order', { p_order_number: orderNumber, p_phone: phoneDigits(phone) }, LOOKUP_ERROR.mismatch);
+  },
+
+  openOrderLink(key) {
+    return openGuestOrder('copybox_open_order_link', { p_key: key }, LOOKUP_ERROR.link);
+  },
+
+  async getGuestOrder(orderId) {
+    return (await currentSession()) ? readGuestOrder(orderId) : null;
+  },
+
+  async closeGuestOrders() {
+    if (await currentSession()) await rest<void>('rpc/copybox_close_guest_orders', { method: 'POST', body: '{}' });
+  },
+
+  async requestOrderNumbers(email) {
+    await rest<void>('rpc/copybox_request_order_numbers', { method: 'POST', body: JSON.stringify({ p_email: email.trim() }) }, 'optional');
+  },
+
+  async getOrderLink(orderId) {
+    return orderLinkUrl(await rest<string>('rpc/copybox_staff_order_key', { method: 'POST', body: JSON.stringify({ p_order_id: orderId }) }));
   },
 
   async listAllOrders() {

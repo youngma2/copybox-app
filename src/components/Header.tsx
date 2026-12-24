@@ -69,7 +69,7 @@ export default function Header({ view, onNavigate, user, onLoginClick, onLogout 
 
             <nav className="hidden items-center gap-1 rounded-2xl bg-paper p-1 lg:flex" aria-label="주요 메뉴">
               {TABS.map((tab) => {
-                const active = tab.id === view;
+                const active = tab.id === (view === 'order' ? 'history' : view);
                 return (
                   <button
                     key={tab.id}

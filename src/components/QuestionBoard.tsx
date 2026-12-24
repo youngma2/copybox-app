@@ -17,12 +17,13 @@ interface QuestionBoardProps {
   openOrder: string | null;
   onOpen: (orderNumber: string | null) => void;
   onLoginClick: () => void;
+  onOpenLookup: (orderNumber: string | null) => void;
   onNewOrder: () => void;
   onNotice: (message: string) => void;
 }
 
 /** 손님 문의 게시판 (#/ask) — 내가 남긴 문의와 답변만 모아 봅니다. */
-export default function QuestionBoard({ customer, orders, loading, openOrder, onOpen, onLoginClick, onNewOrder, onNotice }: QuestionBoardProps) {
+export default function QuestionBoard({ customer, orders, loading, openOrder, onOpen, onLoginClick, onOpenLookup, onNewOrder, onNotice }: QuestionBoardProps) {
   const [messages, setMessages] = useState<OrderMessage[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [picking, setPicking] = useState(false);
@@ -118,7 +119,10 @@ export default function QuestionBoard({ customer, orders, loading, openOrder, on
       )}
       {customer && drafting && !draftOrder && (
         <p className="mt-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-[12px] leading-relaxed text-amber-900" data-testid="ask-missing">
-          {drafting} 주문을 이 브라우저에서 찾지 못했어요. 주문하신 휴대폰·PC의 같은 브라우저에서 열어 주세요.
+          {drafting} 주문을 이 브라우저에서 찾지 못했어요.{' '}
+          <button type="button" onClick={() => onOpenLookup(drafting)} className="font-bold underline underline-offset-4">
+            주문번호와 연락처로 열기
+          </button>
         </p>
       )}
 
@@ -127,7 +131,10 @@ export default function QuestionBoard({ customer, orders, loading, openOrder, on
           <div className="card flex flex-col items-center gap-4 px-5 py-10 text-center">
             <p className="text-[14px] leading-relaxed text-ink-600">주문하신 분의 문의와 답변이 여기에 모여요.</p>
             <button type="button" data-testid="ask-login" onClick={onLoginClick} className="btn-primary !py-3">
-              간편 로그인 · 이력 찾기
+              간편 로그인
+            </button>
+            <button type="button" data-testid="ask-lookup" onClick={() => onOpenLookup(openOrder)} className="btn-ghost !py-3">
+              비회원 주문 조회
             </button>
           </div>
         ) : !ready ? (
