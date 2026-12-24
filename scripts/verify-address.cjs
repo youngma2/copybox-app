@@ -117,6 +117,12 @@ const { chromium } = require('playwright');
     const left = () => p.evaluate(() => JSON.parse(localStorage.getItem('copybox.addresses.v1') ?? '[]').map((row) => row.kind).join());
     ok(`[${width}] ✕로 지우면 브라우저에서도 사라짐`, (await left()) === 'gs_half', await left());
     await p.goto(U + '#/history', { waitUntil: 'networkidle' });
+    const until = p.locator(T('history-keep-until'));
+    if (width < 700) {
+      const date = await p.evaluate(() => { const d = new Date(); d.setFullYear(d.getFullYear() + 1); return `${d.getFullYear()}년 ${d.getMonth() + 1}월 ${d.getDate()}일`; });
+      ok(`[${width}] 동의했으면 내 주문에 지워지는 날짜`, (await until.innerText()).includes(date), await until.innerText());
+      if (SHOTS) { await until.scrollIntoViewIfNeeded(); await p.screenshot({ path: `${SHOTS}/keep-until.png` }); }
+    } else ok(`[${width}] 동의 안 했으면 1년 날짜 없음`, !(await until.count()));
     await p.getByRole('button', { name: '로그아웃' }).first().click();
     await p.waitForTimeout(300);
     ok(`[${width}] 로그아웃하면 모두 지움`, (await p.evaluate(() => localStorage.getItem('copybox.addresses.v1'))) === null);
