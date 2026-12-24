@@ -17,6 +17,7 @@ const HERO_SHIP = shippingFeesFor(
 const HERO_TOTAL = HERO_PRINT + HERO_BINDING.unitPrice * HERO_COPIES + HERO_SHIP;
 import FileListUploader, { summarizeFiles, sumPages, type ListedFile } from '../../components/FileListUploader';
 import CoverField from '../shared/CoverField';
+import { useCopyrightCheck } from '../shared/copyright-check';
 import { IconShield } from '../../components/Icons';
 import HeroLayout from '../shared/HeroLayout';
 import SummaryPanel from '../shared/SummaryPanel';
@@ -124,6 +125,13 @@ export default function PrintProductPage({
   const bodyCount = sumPages(bodyFiles);
   const steps = useOrderSteps(PRINT_META.route, STEPS.length, receipt !== null);
   const [reorderSource, setReorderSource] = useState<string | null>(null);
+  const copyright = useCopyrightCheck({
+    kind: 'print',
+    hasFiles: bodyFiles.length > 0 || (options.cover !== 'none' && coverFiles.length > 0),
+    fileStep: 1,
+    current: steps.current,
+    go: steps.go,
+  });
 
   const firstOrder = useFirstOrderOffer(customer, receipt);
   const { record, view } = useMemo(
@@ -190,6 +198,7 @@ export default function PrintProductPage({
   async function handleSubmit(values: OrderFormValues) {
     await onSubmit(values, {
       quote: record,
+      copyrightConfirmed: copyright.confirmed,
       files: [
         ...bodyFiles.map((item) => ({ name: item.name, size: item.size, pages: item.pages, raw: item.raw, role: 'body' as const })),
         ...(options.cover === 'none' ? [] : coverFiles).map((item) => ({
@@ -218,7 +227,7 @@ export default function PrintProductPage({
       <div className={steps.only(1)}>
         <HeroLayout product="print" content={PRINT_HERO} visual={<PrintVisual />} onQuote={() => scrollTo('quote')} onViewPrice={onViewPrice} />
       </div>
-      {!receipt && <OrderStepHeader steps={STEPS} current={steps.current} onGo={steps.go} />}
+      {!receipt && <OrderStepHeader steps={STEPS} current={steps.current} onGo={copyright.goStep} />}
 
       <section id="quote" className={`container-page pt-3 max-lg:pb-6 lg:pt-16 ${steps.only(1, 2, 3)}`}>
         <div className="flex flex-wrap items-end justify-between gap-3 max-lg:hidden">
@@ -245,6 +254,7 @@ export default function PrintProductPage({
                 title="인쇄할 파일 (본문)"
                 subtitle="여러 파일을 순서대로 한 권으로 묶어 드려요 · PDF는 페이지 수를 자동으로 세요"
                 emptyTitle="한 권으로 만들고 싶은 파일을 올려 주세요"
+                footer={copyright.field}
                 files={bodyFiles}
                 onChange={(next) => {
                   setBodyFiles(next);
@@ -298,10 +308,11 @@ export default function PrintProductPage({
           onViewHistory={onViewHistory}
           onPay={onPay}
           payingOrderId={payingOrderId}
+          fileIssue={copyright.issue}
         />
       </div>
 
-      {!receipt && <OrderStepBar steps={STEPS} current={steps.current} title={view.mobileBarTitle} total={record.total} onGo={steps.go} />}
+      {!receipt && <OrderStepBar steps={STEPS} current={steps.current} title={view.mobileBarTitle} total={record.total} onGo={copyright.goStep} />}
     </div>
   );
 }

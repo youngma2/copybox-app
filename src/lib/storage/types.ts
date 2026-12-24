@@ -307,6 +307,8 @@ export interface CreateOrderInput {
   paymentMethod: PaymentMethod;
   /** 주문 제작 취소·환불 제한에 동의한 시각 (ISO) — 주문서 [필수] 체크 */
   refundConsentAt: string;
+  /** 파일 저작권 확인에 체크한 시각 (ISO) — 파일이 있으면 [필수], 없으면 빈 값 */
+  copyrightConfirmedAt?: string;
   /** (명함만) 파일·시안 보관 동의 — 재주문 양식 보관, 탈퇴 후에도 보관될 수 있음 */
   fileRetentionConsent?: boolean;
   /** (선택) 이름·연락처·주소·주문 내역 보관 동의 */

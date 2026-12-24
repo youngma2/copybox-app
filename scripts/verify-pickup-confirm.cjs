@@ -13,6 +13,7 @@ const { chromium } = require('playwright');
   const close = page.locator('[data-testid=notice-close]');
   if (await close.count()) await close.first().click();
   await page.locator('input[type=file]').first().setInputFiles(__dirname + '/sample-6p.pdf');
+  await page.check('[data-testid=copyright-agree]');
   await page.waitForTimeout(1500);
   await page.click('[data-testid=pickup-store]');
   await page.fill('[data-testid=order-name]', '홍길동');

@@ -8,6 +8,7 @@
  */
 
 import { createOrderNumber, phoneDigits } from '../order';
+import { COPYRIGHT_VERSION } from '../../config/copyright';
 import { pdfPurgeDate } from '../../config/delivery';
 import { FILES_API_URL, offersFileRetention } from '../../config/files';
 import { asOrderStatus, asPaymentMethod, asPaymentStatus, type OrderStatus } from '../../config/status';
@@ -875,6 +876,8 @@ const supabaseStore: CopyboxStore = {
         payment_status: 'awaiting_deposit',
         payment_method: input.paymentMethod,
         refund_consent_at: input.refundConsentAt || null,
+        copyright_confirmed_at: input.copyrightConfirmedAt || null,
+        copyright_version: input.copyrightConfirmedAt ? COPYRIGHT_VERSION : null,
         customer_request: input.customerRequest.trim() || null,
         pickup: quote.pickup,
         address: quote.pickup !== 'store' ? input.address.trim() || null : null,

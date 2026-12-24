@@ -17,6 +17,7 @@ import { readDraft, writeDraft } from '../draft-store';
 import CardOptionsPanel from './OptionsPanel';
 import AiProofFields, { type AiAttachment } from './AiProofFields';
 import { proofShortLabel } from '../../lib/reorder';
+import { useCopyrightCheck } from '../shared/copyright-check';
 import { AI_PROOF, AI_CREDIT_NOTICE } from '../../config/ai-proof';
 
 function CardVisual() {
@@ -111,6 +112,14 @@ export default function CardProductPage({
   const proofSource = AI_PROOF.enabled ? options.info.proofSource ?? AI_PROOF.defaultSource : 'designer';
   const aiMode = options.info.aiMode ?? 'auto';
 
+  const copyright = useCopyrightCheck({
+    kind: 'card',
+    hasFiles: file !== null || (proofSource === 'ai' && aiFiles.length > 0),
+    fileStep: 3,
+    current: steps.current,
+    go: steps.go,
+  });
+
   const { record, view } = useMemo(() => calculateCardQuote(options), [options]);
 
   // 탭을 오가도 이 상품에서 고른 값이 남도록
@@ -149,6 +158,7 @@ export default function CardProductPage({
   async function handleSubmit(values: OrderFormValues) {
     await onSubmit(values, {
       quote: record,
+      copyrightConfirmed: copyright.confirmed,
       files: [
         ...(file ? [{ name: file.name, size: file.size, pages: file.pages, raw: file.raw, role: 'body' as const }] : []),
         ...(proofSource === 'ai'
@@ -175,7 +185,7 @@ export default function CardProductPage({
       <div className={steps.only(1)}>
         <HeroLayout product="card" content={CARD_HERO} visual={<CardVisual />} onQuote={() => scrollTo('quote')} onViewPrice={onViewPrice} />
       </div>
-      {!receipt && <OrderStepHeader steps={STEPS} current={steps.current} onGo={steps.go} />}
+      {!receipt && <OrderStepHeader steps={STEPS} current={steps.current} onGo={copyright.goStep} />}
 
       <section className={`container-page pt-3 ${steps.only(3)}`}>
         <div
@@ -226,7 +236,7 @@ export default function CardProductPage({
         <div className="grid items-start gap-4 max-lg:mt-3 lg:mt-6 lg:grid-cols-[minmax(0,1fr)_356px]">
           <div className={`flex min-w-0 flex-col gap-4 ${steps.only(1, 2, 3)}`}>
             <div className={steps.only(3)}>
-              <Uploader variant="card" file={file} pages={options.units} onFileChange={setFile} onPagesChange={() => undefined} />
+              <Uploader variant="card" file={file} pages={options.units} onFileChange={setFile} onPagesChange={() => undefined} footer={copyright.field} />
             </div>
             <div className={steps.only(1, 2)}>
               <CardOptionsPanel value={options} onChange={patch} mobilePart={steps.current === 2 ? 'info' : 'spec'} />
@@ -263,10 +273,11 @@ export default function CardProductPage({
           onViewHistory={onViewHistory}
           onPay={onPay}
           payingOrderId={payingOrderId}
+          fileIssue={copyright.issue}
         />
       </div>
 
-      {!receipt && <OrderStepBar steps={STEPS} current={steps.current} title={view.mobileBarTitle} total={record.total} onGo={steps.go} />}
+      {!receipt && <OrderStepBar steps={STEPS} current={steps.current} title={view.mobileBarTitle} total={record.total} onGo={copyright.goStep} />}
     </div>
   );
 }

@@ -41,6 +41,8 @@ interface OrderPanelProps {
   onViewHistory: () => void;
   onPay: (order: Order) => void;
   payingOrderId: string | null;
+  /** 파일 올리기 단계에서 빠뜨린 확인 — 있으면 주문을 막고 그 자리로 보냅니다. */
+  fileIssue?: { message: string; onFix: () => void } | null;
 }
 
 type Step = 'form' | 'pay';
@@ -61,6 +63,7 @@ export default function OrderPanel({
   onViewHistory,
   onPay,
   payingOrderId,
+  fileIssue = null,
 }: OrderPanelProps) {
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
@@ -134,7 +137,7 @@ export default function OrderPanel({
   const agreeError = !agree ? '개인정보 수집·이용에 동의해 주세요.' : null;
   const refundError = !refundAgree ? '주문 제작 취소·환불 기준에 동의해 주세요.' : null;
   const extraAgreeError = missingAgreement ? '아래 확인 사항에 동의해 주세요.' : null;
-  const hasError = Boolean(nameError || phoneError || addressError || agreeError || refundError || extraAgreeError);
+  const hasError = Boolean(nameError || phoneError || addressError || agreeError || refundError || extraAgreeError || fileIssue);
   const step: Step = checked && !hasError && hashParam('pay', hash) ? 'pay' : 'form';
 
   // 결제 단계를 벗어나면 확인을 무효로 해서, 앞으로가기로는 다시 열리지 않고 주문 정보를 다시 확인해야 합니다.
@@ -494,6 +497,20 @@ export default function OrderPanel({
                         </ul>
                       </span>
                     </label>
+                  </div>
+                )}
+
+                {touched && fileIssue && (
+                  <div role="alert" data-testid="order-file-issue" className="mt-4 flex items-center justify-between gap-3 rounded-xl bg-rose-50 px-3.5 py-3">
+                    <p className="text-[12px] font-bold leading-relaxed text-rose-700">{fileIssue.message}</p>
+                    <button
+                      type="button"
+                      data-testid="order-file-fix"
+                      onClick={fileIssue.onFix}
+                      className="shrink-0 rounded-lg bg-white px-3 py-2 text-[12px] font-bold text-rose-700 shadow-card"
+                    >
+                      체크하러 가기
+                    </button>
                   </div>
                 )}
 

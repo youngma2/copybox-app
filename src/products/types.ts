@@ -118,6 +118,8 @@ export interface ProductOrderDraft {
   quote: Quote;
   /** 저장소에 넘기는 파일 — 본문(순서대로) + 표지 */
   files: OrderFileInput[];
+  /** 파일 저작권 확인에 체크했는지 — 파일이 있으면 꼭 필요합니다. */
+  copyrightConfirmed: boolean;
   /** 명함 재주문 — 지난 확정 시안을 다시 쓸 원래 주문 id */
   reorderOf?: string | null;
 }

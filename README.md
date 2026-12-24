@@ -235,6 +235,12 @@ VITE_SUPABASE_ANON_KEY=<anon key>
 - 정보를 지운 손님은 지난 주문을 알아볼 수 없어 첫 주문 할인을 다시 받을 수 있습니다(50가족 한도는 그대로).
 - 시험: `scripts/verify-retention-db.mjs`(로컬 PostgreSQL)
 
+## 파일 저작권 확인
+
+- 파일을 올리면 파일 칸 맨 아래 [필수] 체크를 해야 다음 단계와 주문으로 넘어갑니다. 문구와 버전은 `src/config/copyright.ts`, 책임 조항은 `src/config/terms.ts` 제5조입니다. 문구를 고치면 버전 날짜도 바꿉니다.
+- 체크한 시각은 DB가 찍어 `orders.copyright_confirmed_at`·`copyright_version` 에 남깁니다(`schema_batch23.sql`). 체크 없는 주문에는 DB가 손님 파일을 붙이지 않습니다. **앱을 Supabase 에 연결하기 전에 먼저 실행**합니다.
+- 시험: `scripts/verify-copyright.cjs`(화면), `scripts/verify-copyright-db.mjs`(로컬 PostgreSQL)
+
 ## 첫 주문 할인 켜기 (지금은 꺼짐)
 
 출력·제본비 10,000원 이상이면 2,000원, 가족마다 첫 주문 한 번, 처음 50가족까지. `schema_batch19.sql` 을 실행해도 꺼진 채로 들어갑니다.

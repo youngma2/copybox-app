@@ -323,6 +323,7 @@ export default function App() {
       files: draft.files,
       paymentMethod: values.paymentMethod,
       refundConsentAt: values.refundAgree ? new Date().toISOString() : '',
+      copyrightConfirmedAt: draft.copyrightConfirmed ? new Date().toISOString() : '',
       fileRetentionConsent: values.retainConsent,
       infoRetentionConsent: values.infoConsent,
       // 주문서의 성함·연락처가 바뀌어 다른 손님으로 접수되면 지난 시안 연결은 하지 않습니다.

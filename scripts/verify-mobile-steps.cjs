@@ -18,6 +18,7 @@ const { chromium } = require('playwright');
   await p.goto(U);
   await p.waitForTimeout(500);
   await p.setInputFiles(T('body-file-input'), 'scripts/sample-6p.pdf');
+  await p.check('[data-testid=copyright-agree]');
   await p.waitForSelector(T('body-file-row'));
   await p.click(T('step-next'));
   ok('6쪽 자동', (await p.inputValue(T('pages-input'))) === '6');
@@ -147,6 +148,7 @@ const { chromium } = require('playwright');
 
   const o = await visit([]);
   await o.setInputFiles(T('body-file-input'), 'scripts/sample-6p.pdf');
+  await o.check('[data-testid=copyright-agree]');
   await o.waitForSelector(T('body-file-row'));
   await o.click(T('order-step-4'));
   await o.fill(T('order-name'), '홍길동');

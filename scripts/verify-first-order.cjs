@@ -26,6 +26,7 @@ const { chromium } = require('playwright');
   /** 6페이지 × 3부 + 크리스탈링 = 출력·제본비 8,400원 / 4부 = 11,200원 */
   async function choose(page, copies) {
     await page.setInputFiles(T('body-file-input'), `${__dirname}/sample-6p.pdf`);
+    await page.check('[data-testid=copyright-agree]');
     await page.waitForSelector(T('body-file-row'));
     await page.click(T('binding-coil'));
     await page.fill(T('copies-input'), String(copies));
@@ -98,6 +99,7 @@ const { chromium } = require('playwright');
   for (const width of [360, 390]) {
     const phone = await visit(ON, 'print', width);
     await phone.setInputFiles(T('body-file-input'), `${__dirname}/sample-6p.pdf`);
+    await phone.check('[data-testid=copyright-agree]');
     await phone.waitForSelector(T('body-file-row'));
     await phone.click(T('step-next'));
     await phone.click(T('binding-coil'));

@@ -28,6 +28,7 @@ import {
 } from '../../config/business-card';
 import { BINDING_OPTIONS, isProductKind } from '../../config/pricing';
 import { offersFileRetention } from '../../config/files';
+import { COPYRIGHT_ERROR } from '../../config/copyright';
 import { reusableProof } from '../reorder';
 import { orderFilePrefix } from '../order-files';
 import type { Quote } from '../quote';
@@ -845,6 +846,7 @@ const demoStore: CopyboxStore = {
     const customer = db.customers.find((row) => row.id === input.customerId && !row.deletedAt);
     if (!customer) throw new StoreError('손님 정보를 찾을 수 없습니다. 다시 로그인해 주세요.');
     if (input.quote.firstOrderDiscount && !canUseFirstOrder(db, customer, input)) throw new StoreError(FIRST_ORDER_REJECTED);
+    if (input.files.length > 0 && !input.copyrightConfirmedAt) throw new StoreError(COPYRIGHT_ERROR);
     const { customerId: _customerId, ...rest } = input;
     void _customerId;
     const order = buildOrder(db, customer, rest, nowIso());
