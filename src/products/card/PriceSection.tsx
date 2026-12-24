@@ -1,6 +1,6 @@
 import { CARD_PAPER_OPTIONS, CARD_PRINT_OPTIONS, CARD_PROOF, CARD_SHEETS_PER_UNIT, CARD_SIZE_OPTIONS, cardUnitPrice } from '../../config/business-card';
 import { AI_PROOF } from '../../config/ai-proof';
-import { CARD_SHIPPING_FEE } from '../../config/delivery';
+import { CARD_FAR_NOTE, CARD_SHIPPING_FEE } from '../../config/delivery';
 import { PriceCard, PricePage, PriceTable } from '../shared/PriceParts';
 
 /** 명함 가격표 — 용지 × 면 · 택배비 */
@@ -25,7 +25,7 @@ export default function CardPriceSection() {
       <PriceCard
         title="시안과 택배비"
         testId="shipping-table"
-        note={`${CARD_PROOF.leadLabel}해요. 제주·도서산간은 추가 요금을 따로 안내해요.`}
+        note={`${CARD_PROOF.leadLabel}해요. ${CARD_FAR_NOTE}`}
       >
         <PriceTable
           head={['', '금액']}

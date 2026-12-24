@@ -47,6 +47,7 @@ import {
   type OrderFileRole,
   type OrderMessage,
   type PickupPhoto,
+  type ReadySms,
   type ParcelRecord,
   type Review,
 } from './types';
@@ -1091,6 +1092,28 @@ const supabaseStore: CopyboxStore = {
 
   async markReadyNotice(orderId) {
     await rest<string>('rpc/copybox_mark_ready_notice', { method: 'POST', body: JSON.stringify({ p_order_id: orderId }) });
+  },
+
+  async isReadySmsOn() {
+    if (!filesEnabled) return false;
+    return (await filesApi<{ enabled: boolean }>('/notify/ready-sms-status', {})).enabled;
+  },
+
+  async sendReadySms(orderId, input) {
+    return filesApi<Pick<ReadySms, 'status' | 'detail'>>('/notify/ready-sms', { orderId, ...input });
+  },
+
+  async listReadySms(orderId) {
+    const rows = await rest<{ id: string; status: ReadySms['status']; detail: string; created_at: string }[]>(
+      `ready_sms_logs?select=id,status,detail,created_at&order_id=eq.${encodeURIComponent(orderId)}&order=created_at.desc`,
+    );
+    // 결과를 못 받고 2분이 지난 것은 나갔는지 알 수 없습니다 (schema_batch31.sql 과 같은 기준).
+    return rows.map((row) => ({
+      id: row.id,
+      status: row.status === 'sending' && Date.now() - Date.parse(row.created_at) > 120_000 ? 'unknown' : row.status,
+      detail: row.detail,
+      createdAt: row.created_at,
+    }));
   },
 
   async recordParcel(orderId, input) {

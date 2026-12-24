@@ -11,7 +11,7 @@ import {
   PAYMENT_NOTICE,
   type PaymentMethod,
 } from '../../config/status';
-import { emptyAddress, formatAddress, savedAddresses } from '../../lib/address-book';
+import { emptyAddress, formatAddress, isFarAddress, savedAddresses } from '../../lib/address-book';
 import { formatPhone, isValidEmail, isValidPhone, type OrderFormValues } from '../../lib/order';
 import { offersFileRetention } from '../../config/files';
 import { INFO_CONSENT, fileConsent, privacyConsent, refundConsent } from '../../config/consents';
@@ -28,6 +28,8 @@ import ReceiptView from './ReceiptView';
 interface OrderPanelProps {
   view: QuoteView;
   pickup: PickupMethod;
+  /** 받을 GS25 가 제주·섬 점포인지 — 택배비가 달라져 견적에 알립니다 */
+  onGsFar?: (far: boolean) => void;
   file: UploadedFileMeta | null;
   customer: Customer | null;
   receipt: Order | null;
@@ -48,6 +50,7 @@ type Step = 'form' | 'pay';
 export default function OrderPanel({
   view,
   pickup,
+  onGsFar,
   file,
   customer,
   receipt,
@@ -70,6 +73,10 @@ export default function OrderPanel({
   }));
   const place = pickup === 'gs_half' ? 'gs_half' : 'delivery';
   const address = pickup === 'store' ? '' : formatAddress(addresses[place]);
+  const gsFar = isFarAddress(addresses.gs_half);
+  useEffect(() => {
+    onGsFar?.(gsFar);
+  }, [gsFar, onGsFar]);
   const [notes, setNotes] = useState('');
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('card');
   const [agree, setAgree] = useState(false);

@@ -11,7 +11,9 @@
  *     여기에 8% 여유를 더하고(구간 경계에서 실제가 더 나가 모자라지 않게) 봉투 30g(2kg 넘으면 박스 250g).
  *   · 매장 방문 수령(store)도 받습니다: 택배비 0원, 포장은 손님이 고르고(없이 0원 / 택배와 같은 포장비),
  *     다 되면 알려 드린 뒤 아무 때나 매장 앞 캐비닛에서 찾아갑니다 (12-25 영민님).
- *   · 제주·도서산간은 별도 안내. 퀵은 착불.
+ *   · 제주·섬 추가 요금 (2026-12-25 공식 화면 확인, 아래 FAR_FEES):
+ *     우체국 창구 등기소포는 제주도 같은 요금(이틀 뒤 도착), GS25 반값택배는 제주·울릉도·연평도·백령도 점포만 +1,700원.
+ *   · 퀵은 착불.
  *
  * 명함은 인쇄소가 손님에게 바로 보내는 택배 배송 3,000원 그대로입니다.
  *
@@ -35,8 +37,8 @@ export const PICKUP_LABEL: Record<PickupMethod, string> = {
 };
 
 /** 받는 방법 — 방문 수령은 포장 여부까지 ("매장 방문 수령 · 포장해서") */
-export function pickupText(order: { pickup: PickupMethod; packagingFee: number }): string {
-  if (order.pickup !== 'store') return PICKUP_LABEL[order.pickup];
+export function pickupText(order: { pickup: PickupMethod; packagingFee: number; shippingFee: number }): string {
+  if (order.pickup !== 'store') return isGsFarOrder(order) ? `${PICKUP_LABEL.gs_half} · 제주·섬` : PICKUP_LABEL[order.pickup];
   return `${PICKUP_LABEL.store} · ${order.packagingFee > 0 ? '포장해서' : '포장 없이'}`;
 }
 
@@ -75,8 +77,37 @@ export const GS_HALF_TIERS: ParcelTier[] = [
 /** 반값택배 최대 무게 (g) — 넘으면 우체국만 고를 수 있습니다 */
 export const GS_HALF_MAX_GRAMS = GS_HALF_TIERS[GS_HALF_TIERS.length - 1].maxGrams;
 
+/**
+ * 제주·섬으로 보낼 때 (2026-12-25 공식 화면에서 확인)
+ *   · 우체국: https://parcel.epost.go.kr/parcel/use_guide/charge_1.jsp — 육지→제주 D+2일 배달 요금이 육지와 같음, 섬 추가 요금 항목 없음(기간만 다를 수 있음)
+ *   · GS25: https://www.cvsnet.co.kr/service/slow-delivery/use/contentsid/274/index.do — 내륙→제주·도서 3,600 / 4,000 / 4,400원
+ * 바꾸면 supabase/schema_batch32.sql 의 copybox_gs_far_extra()·copybox_gs_far_store() 도 같이 고칩니다.
+ */
+export const GS_FAR_EXTRA = 1700;
+export const GS_FAR_AREAS = '제주·울릉도·연평도·백령도';
+const GS_FAR_STORE = /제주|서귀포|울릉|연평|백령/;
+
+/** 점포 이름만 보고 아는 제주·섬 점포 (이름에 안 드러나면 손님이 직접 체크) */
+export function isGsFarStore(name: string): boolean {
+  return GS_FAR_STORE.test(name);
+}
+
+/** 저장된 주문이 제주·섬 요금을 냈는지 — 육지 요금은 모두 제주·섬 최저 요금보다 쌉니다 */
+export function isGsFarOrder(order: { pickup: PickupMethod; shippingFee?: number }): boolean {
+  return order.pickup === 'gs_half' && (order.shippingFee ?? 0) >= GS_HALF_TIERS[0].fee + GS_FAR_EXTRA;
+}
+
+/** 제주·섬 안내 — 가격표·주문서·자주 묻는 질문·약관이 같은 문장을 씁니다 */
+export const FAR_FEES = [
+  { method: '우체국 택배', text: '추가 요금 없음', sub: '제주는 접수 이틀 뒤 도착. 다른 섬은 더 걸릴 수 있어요.' },
+  { method: 'GS25 반값택배', text: `+${GS_FAR_EXTRA.toLocaleString('ko-KR')}원`, sub: `${GS_FAR_AREAS} 점포. 제주는 5~7일 걸려요.` },
+];
+export const FAR_FEE_NOTE = `제주·섬으로 보낼 때 우체국은 추가 요금이 없고, GS25 반값택배는 ${GS_FAR_EXTRA.toLocaleString('ko-KR')}원 더 들어요(${GS_FAR_AREAS}).`;
+/** 명함은 인쇄소가 바로 보내 제주·섬 요금을 아직 모릅니다. 확인하면 금액으로 바꿉니다. */
+export const CARD_FAR_NOTE = '제주·도서산간은 추가 배송비가 있으면 만들기 전에 알려 드려요.';
+
 export const GS_HALF_NOTE =
-  '반값택배는 접수 후 약 4일 걸리며, 고르신 GS25 편의점에서 찾으셔야 해요. 택배사 사정에 따라 기간이 바뀔 수 있어요.';
+  '반값택배는 접수 후 약 4일 걸리며, 고르신 GS25 편의점에서 찾으셔야 해요. 택배사 사정에 따라 기간이 바뀔 수 있어요. 제주는 5~7일 걸리고, 섬은 배편에 따라 더 걸려요.';
 
 
 /**
@@ -169,19 +200,19 @@ function tierFee(tiers: ParcelTier[], grams: number): number {
 
 /**
  * 무게별 택배비 = 상자 1개 무게 구간 요금 × 상자 수.
- * 반값택배는 상자 1개 · 5kg까지만 (넘으면 null = 고를 수 없음).
+ * 반값택배는 상자 1개 · 5kg까지만 (넘으면 null = 고를 수 없음). gsFar = 제주·섬 점포(반값택배만 더 냄).
  */
-export function parcelFee(method: 'delivery' | 'gs_half', estimate: ParcelEstimate | number): number | null {
+export function parcelFee(method: 'delivery' | 'gs_half', estimate: ParcelEstimate | number, gsFar = false): number | null {
   const parcel = typeof estimate === 'number' ? { boxes: 1, perBoxGrams: estimate, grams: estimate, envelope: false } : estimate;
   if (method === 'gs_half') {
     if (parcel.boxes > 1 || parcel.perBoxGrams > GS_HALF_MAX_GRAMS) return null;
-    return tierFee(GS_HALF_TIERS, parcel.perBoxGrams);
+    return tierFee(GS_HALF_TIERS, parcel.perBoxGrams) + (gsFar ? GS_FAR_EXTRA : 0);
   }
   return tierFee(POST_PARCEL_TIERS, parcel.perBoxGrams) * parcel.boxes;
 }
 
 /** 받는 방법 옆에 늘 붙이는 한 줄 — 결제 전에 알아야 하는 추가 금액 */
-export const PARCEL_FEE_NOTE = `포장비는 따로예요(안전봉투 ${ENVELOPE_PACKAGING_FEE.toLocaleString('ko-KR')}원, 상자마다 ${PACKAGING_FEE.toLocaleString('ko-KR')}원). 제주·도서산간은 추가 요금을 따로 안내해요.`;
+export const PARCEL_FEE_NOTE = `포장비는 따로예요(안전봉투 ${ENVELOPE_PACKAGING_FEE.toLocaleString('ko-KR')}원, 상자마다 ${PACKAGING_FEE.toLocaleString('ko-KR')}원). ${FAR_FEE_NOTE}`;
 
 /** 새 주문에서 고를 수 있는 수령 방법 — 우체국 기본, 반값택배·방문 수령 선택 */
 export const ORDER_PICKUP_METHODS: PickupMethod[] = ['delivery', 'gs_half', 'store'];
@@ -208,6 +239,7 @@ export function shippingFeesFor(
   pickup: PickupMethod,
   packaging: PickupPackaging = 'none',
   parcel: ParcelEstimate | number = 0,
+  gsFar = false,
 ): { shippingFee: number; packagingFee: number; total: number } {
   if (product === 'card') {
     return { shippingFee: CARD_SHIPPING_FEE, packagingFee: CARD_PACKAGING_FEE, total: CARD_SHIPPING_FEE + CARD_PACKAGING_FEE };
@@ -216,14 +248,14 @@ export function shippingFeesFor(
     const packagingFee = packaging === 'box' && typeof parcel !== 'number' ? packagingFeeFor(parcel) : 0;
     return { shippingFee: 0, packagingFee, total: packagingFee };
   }
-  const shippingFee = (pickup === 'gs_half' ? parcelFee('gs_half', parcel) : null) ?? (parcelFee('delivery', parcel) as number);
+  const shippingFee = (pickup === 'gs_half' ? parcelFee('gs_half', parcel, gsFar) : null) ?? (parcelFee('delivery', parcel) as number);
   const packagingFee = typeof parcel === 'number' ? PACKAGING_FEE : packagingFeeFor(parcel);
   return { shippingFee, packagingFee, total: shippingFee + packagingFee };
 }
 
 const n = (value: number) => value.toLocaleString('ko-KR');
 
-export const SHIPPING_NOTE = `택배비는 무게별 실제 요금 그대로(우체국 3kg까지 ${n(SHIPPING_FEE)}원 · 반값택배 500g까지 ${n(GS_HALF_TIERS[0].fee)}원) + 포장비(안전봉투 ${n(ENVELOPE_PACKAGING_FEE)}원 · 상자마다 ${n(PACKAGING_FEE)}원) · 매장 방문 수령은 택배비 0원(포장은 고르실 때만 포장비) · 제주·도서산간은 별도 안내 · 퀵은 착불`;
+export const SHIPPING_NOTE = `택배비는 무게별 실제 요금 그대로(우체국 3kg까지 ${n(SHIPPING_FEE)}원 · 반값택배 500g까지 ${n(GS_HALF_TIERS[0].fee)}원) + 포장비(안전봉투 ${n(ENVELOPE_PACKAGING_FEE)}원 · 상자마다 ${n(PACKAGING_FEE)}원) · 매장 방문 수령은 택배비 0원(포장은 고르실 때만 포장비) · 퀵은 착불. ${FAR_FEE_NOTE}`;
 
 /** 알뜰 출고 할인율 — 출력비 + 제본비에서 10% (배송비·포장비 제외) */
 export const ECO_DISCOUNT_RATE = 0.1;
