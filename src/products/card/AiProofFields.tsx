@@ -1,11 +1,15 @@
 import type { ReactNode } from 'react';
 import { AI_CREDIT_NOTICE, AI_PROOF, type AiProofMode } from '../../config/ai-proof';
 import { CARD_PHOTO_BASE_LABEL, CARD_PHOTO_BASE_NOTE, type CardPhotoBase } from '../../config/business-card';
+import type { CardImage } from '../../lib/card-image';
 import PicturePicker from './PicturePicker';
+import LogoMaker, { useLogoMaker } from './LogoMaker';
 
 export interface AiAttachment {
   role: 'logo' | 'sample';
   file: File;
+  /** PDF·AI·SVG를 그림으로 바꿔 넣었을 때의 원본 — 인쇄에 쓰려고 같이 보냅니다 */
+  original?: File;
 }
 
 /** 시안에 쓸 것 — 자동 시안은 로고·지금 쓰는 명함 사진, 직접 만들기는 원하는 모양 글·로고 (방식은 MakeChoice 에서 고름) */
@@ -13,6 +17,8 @@ export default function AiProofFields({
   mode,
   manualRequest,
   photoBase,
+  businessName,
+  industry,
   attachments,
   copyright,
   onChange,
@@ -21,19 +27,24 @@ export default function AiProofFields({
   mode: AiProofMode;
   manualRequest: string;
   photoBase?: CardPhotoBase;
+  /** [로고 만들기]에 먼저 채워 둘 이름 — 회사·상호, 없으면 이름 */
+  businessName: string;
+  /** 업종 칸 — 로고에 넣을 그림을 고릅니다 */
+  industry: string;
   attachments: AiAttachment[];
   copyright: ReactNode;
   onChange: (next: { manualRequest?: string; photoBase?: CardPhotoBase }) => void;
   onAttachmentsChange: (next: AiAttachment[]) => void;
 }) {
+  const logoMaker = useLogoMaker();
   if (!AI_PROOF.enabled) return null;
-  const fileOf = (role: AiAttachment['role']) => attachments.find((row) => row.role === role)?.file ?? null;
+  const pictureOf = (role: AiAttachment['role']) => attachments.find((row) => row.role === role) ?? null;
 
   const showPhoto = AI_PROOF.cardPhoto && mode === 'auto';
 
-  function setFile(role: AiAttachment['role'], file: File | null) {
+  function setFile(role: AiAttachment['role'], picture: CardImage | null) {
     const rest = attachments.filter((row) => row.role !== role);
-    onAttachmentsChange(file ? [...rest, { role, file }] : rest);
+    onAttachmentsChange(picture ? [...rest, { role, ...picture }] : rest);
   }
 
   return (
@@ -68,11 +79,21 @@ export default function AiProofFields({
             <PicturePicker
               testId="card-ai-logo"
               title="로고"
-              hint="올려 주신 로고를 명함에 그대로 넣어 드려요. 색은 인쇄하면 조금 차분해질 수 있어요. JPG·PNG로 올려 주세요."
+              hint="올려 주신 로고를 명함에 그대로 넣어 드려요. 색은 인쇄하면 조금 차분해질 수 있어요. 사진·PNG·PDF·AI·SVG 파일을 넣을 수 있어요."
               sources={['album', 'files']}
               skipLabel="로고 없이 하기"
-              value={fileOf('logo')}
-              onChange={(file) => setFile('logo', file)}
+              value={pictureOf('logo')}
+              onChange={(picture) => setFile('logo', picture)}
+              extra={
+                <button
+                  type="button"
+                  data-testid="logo-maker-open"
+                  onClick={logoMaker.show}
+                  className="mt-2 min-h-11 w-full rounded-xl border border-brand-600 bg-white px-3 text-[13px] font-bold text-brand-700"
+                >
+                  로고가 없으면 여기서 로고 만들기
+                </button>
+              }
             />
             {showPhoto && (
               <PicturePicker
@@ -80,16 +101,18 @@ export default function AiProofFields({
                 title="지금 쓰는 명함 사진"
                 hint="사진을 올려 주시면 최대한 비슷하게 만들어 드려요."
                 sources={['camera', 'album']}
-                value={fileOf('sample')}
-                onChange={(file) => {
-                  setFile('sample', file);
+                value={pictureOf('sample')}
+                onChange={(picture) => {
+                  // 참고만 하고 인쇄하지 않으므로 흐림 안내는 뺍니다.
+                  setFile('sample', picture && { ...picture, blurry: false });
                   onChange({ photoBase: undefined });
                 }}
               />
             )}
           </div>
 
-          {showPhoto && fileOf('sample') && <PhotoBase value={photoBase} onChange={(next) => onChange({ photoBase: next })} />}
+          {showPhoto && pictureOf('sample') && <PhotoBase value={photoBase} onChange={(next) => onChange({ photoBase: next })} />}
+          {logoMaker.open && <LogoMaker maker={logoMaker} businessName={businessName} industry={industry} onDone={(file) => setFile('logo', { file })} />}
 
           <p className="mt-3 rounded-lg bg-brand-50 px-3 py-2 text-[11px] leading-relaxed text-brand-900">
             {AI_CREDIT_NOTICE} 시안이 나오면 메일로 알려 드리고, 링크를 누르면 시안 고르는 화면으로 바로 들어가요.

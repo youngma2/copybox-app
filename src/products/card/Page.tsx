@@ -111,6 +111,8 @@ export default function CardProductPage({
   const [useLastProof, setUseLastProof] = useState(true);
   // AI 시안 — 로고·기존 명함 사진 (주문할 때 함께 올림)
   const [aiFiles, setAiFiles] = useState<AiAttachment[]>([]);
+  // 새 주문을 시작하면 만들던 로고도 처음부터
+  const [formNo, setFormNo] = useState(0);
   const aiMode = options.info.aiMode ?? 'auto';
   // 완성된 파일은 [직접 만들기]에서만 씁니다. 방식을 바꿔도 올린 파일·사진은 지우지 않고, 쓰는 것만 주문에 넣습니다.
   const ownFile = AI_PROOF.enabled && aiMode !== 'manual' ? null : file;
@@ -195,7 +197,10 @@ export default function CardProductPage({
       copyrightConfirmed: copyright.confirmed,
       files: [
         ...(ownFile ? [{ name: ownFile.name, size: ownFile.size, pages: ownFile.pages, raw: ownFile.raw, role: 'body' as const }] : []),
-        ...usedAiFiles.map((row) => ({ name: row.file.name, size: row.file.size, pages: null, raw: row.file, role: row.role })),
+        // 바꾼 그림이 먼저, 원본이 다음 — 시안 PC는 첫 번째 그림을 씁니다.
+        ...usedAiFiles.flatMap((row) =>
+          [row.file, ...(row.original ? [row.original] : [])].map((raw) => ({ name: raw.name, size: raw.size, pages: null, raw, role: row.role })),
+        ),
       ],
       reorderOf: reuse && useLastProof ? reuse.orderId : null,
     });
@@ -205,6 +210,7 @@ export default function CardProductPage({
     onClearReceipt();
     pickFile(null);
     setAiFiles([]);
+    setFormNo((current) => current + 1);
     setOptions(DEFAULT_CARD_OPTIONS);
     setReorderSource(null);
     setReuse(null);
@@ -293,9 +299,12 @@ export default function CardProductPage({
             {!ownFile && (
               <div className={steps.only(3)}>
                 <AiProofFields
+                  key={formNo}
                   mode={aiMode}
                   manualRequest={options.info.manualRequest ?? ''}
                   photoBase={options.info.photoBase}
+                  businessName={options.info.company || options.info.name}
+                  industry={options.info.industry}
                   attachments={aiFiles}
                   copyright={copyright.field}
                   onChange={(next) => setOptions((current) => ({ ...current, info: { ...current.info, ...next } }))}
