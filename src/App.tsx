@@ -6,6 +6,7 @@ import GuideView from './components/GuideView';
 import Header from './components/Header';
 import PriceView from './components/PriceView';
 import PrivacyPolicy from './components/PrivacyPolicy';
+import TermsView from './components/TermsView';
 import LoginModal from './components/LoginModal';
 import HistorySection from './components/HistorySection';
 import AdminSection from './components/AdminSection';
@@ -17,7 +18,8 @@ import type { ProductKind } from './config/pricing';
 import { STORE, BUSINESS } from './config/store';
 import { hashParam, withParam } from './lib/hash';
 import { navigate, useHash } from './lib/nav';
-import { guideTabFromHash, hashForView, isProductView, priceItemFromHash, viewFromHash, type View } from './lib/routing';
+import { openPaymentWindow, paymentReturn, type PaymentReturn } from './lib/payment';
+import { guideTabFromHash, hashForView, isProductView, priceItemFromHash, termsTabFromHash, viewFromHash, type View } from './lib/routing';
 import { PRODUCT_MODULES, productMeta, productModule } from './products/registry';
 import type { ProductOrderDraft, ReorderSignal } from './products/types';
 import {
@@ -62,6 +64,9 @@ export default function App() {
   const [busyProofOrderId, setBusyProofOrderId] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [busyOrderId, setBusyOrderId] = useState<string | null>(null);
+  /** 결제창에서 돌아온 결과 — 내 주문 화면 위에 보여 줍니다. */
+  const [payResult, setPayResult] = useState<PaymentReturn | null>(paymentReturn);
+  const [payingOrderId, setPayingOrderId] = useState<string | null>(null);
   /** 관리자 화면 접근 — 운영 모드에서는 사장님 계정으로 로그인해야 열립니다. */
   /** 손님 파일 업로드 진행률 (0~1) — 올리는 중에만 값이 있습니다. */
   const [uploadProgress, setUploadProgress] = useState<number | null>(null);
@@ -321,8 +326,25 @@ export default function App() {
     await refreshHistory(owner.id);
     await refreshPublicReviews();
     showToast(
-      order.uploadWarning ?? `주문이 접수됐어요 (${order.orderNumber}). 결제 확인 후 인쇄를 시작합니다.`,
+      order.uploadWarning ?? `주문을 저장했어요 (${order.orderNumber}). 결제창을 여는 중이에요.`,
     );
+    void handlePay(order);
+  }
+
+  /** 토스 결제창 열기 — 접수 직후 자동으로, 또는 접수증·내 주문의 [결제하기]로 */
+  async function handlePay(order: Order) {
+    setPayingOrderId(order.id);
+    setPayResult(null);
+    try {
+      if ((await openPaymentWindow(order)) === 'canceled') {
+        showToast('결제창을 닫았어요. 주문은 저장돼 있으니 [결제하기]로 다시 결제할 수 있어요.');
+      }
+    } catch (error) {
+      console.error(error);
+      showToast('결제창을 열지 못했어요. 주문은 저장돼 있으니 잠시 뒤 [결제하기]를 다시 눌러 주세요.');
+    } finally {
+      setPayingOrderId(null);
+    }
   }
 
   function handleClearReceipt(product: ProductKind) {
@@ -579,6 +601,8 @@ export default function App() {
               onNotice={showToast}
               onClearReceipt={() => handleClearReceipt(openProduct)}
               onViewHistory={() => handleNavigate('history')}
+              onPay={(order) => void handlePay(order)}
+              payingOrderId={payingOrderId}
               onReorderConsumed={() => setReorder(null)}
               onSubmit={handleOrder}
             />
@@ -605,6 +629,13 @@ export default function App() {
 
         {view === 'privacy' && <PrivacyPolicy />}
 
+        {view === 'terms' && (
+          <TermsView
+            tab={termsTabFromHash(hash)}
+            onChange={(tab) => openHash(tab === 'refund' ? '#/terms?tab=refund' : '#/terms')}
+          />
+        )}
+
         {view === 'history' && (
           <HistorySection
             customer={customer}
@@ -624,6 +655,9 @@ export default function App() {
             onConfirmProof={handleConfirmProof}
             onRequestAiRound={handleRequestAiRound}
             onConfirmPickup={handleConfirmPickup}
+            payResult={payResult}
+            payingOrderId={payingOrderId}
+            onPay={(order) => void handlePay(order)}
             onNotice={showToast}
           />
         )}
@@ -739,14 +773,25 @@ export default function App() {
               {STORE_MODE_LABEL[storeMode]} · 인쇄 PDF는 출고·배송 완료 14일 뒤 파기(보관 동의 파일 제외) · 주민번호·카드번호 미수집 ·{' '}
               {activeMeta.navShort} 상품 탭 운영
             </p>
-            <button
-              type="button"
-              data-testid="privacy-link"
-              onClick={() => handleNavigate('privacy')}
-              className="shrink-0 self-start py-1 text-[11px] font-bold text-white/80 underline underline-offset-4 hover:text-white lg:self-auto"
-            >
-              개인정보 처리방침
-            </button>
+            <div className="flex shrink-0 flex-wrap gap-x-4 self-start text-[11px] text-white/80 lg:self-auto">
+              {(
+                [
+                  ['terms-link', '이용약관', '#/terms'],
+                  ['refund-link', '배송·취소·환불', '#/terms?tab=refund'],
+                  ['privacy-link', '개인정보 처리방침', '#/privacy'],
+                ] as const
+              ).map(([id, label, to]) => (
+                <button
+                  key={id}
+                  type="button"
+                  data-testid={id}
+                  onClick={() => openHash(to)}
+                  className={`py-1 underline underline-offset-4 hover:text-white ${id === 'privacy-link' ? 'font-bold' : ''}`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
             <p className="shrink-0">© 2026 COPYBOX. All rights reserved.</p>
             <button
               type="button"

@@ -207,6 +207,15 @@ VITE_SUPABASE_ANON_KEY=<anon key>
 - **관리자 인증**: 단순 PIN 대신 사장님 계정 인증 + **MFA(TOTP)** + `staff_members` 권한 검증 + RLS.
   운영 모드에서는 `#/admin` 이 사장님 로그인 화면부터 열립니다(시안 모드는 이 브라우저 데이터만 보이므로 바로 열림).
 
+## 토스페이먼츠 결제창 (지금은 시험용)
+
+- 주문을 저장한 뒤 토스 통합결제창(`src/lib/payment.ts`)을 엽니다. 창을 닫거나 실패하면 접수증·내 주문의 [결제하기]로 다시 엽니다.
+- 키: `VITE_TOSS_CLIENT_KEY`(비우면 토스 문서에 공개된 시험용 키). **시크릿 키는 앱에 넣지 않습니다.**
+- 아직 없는 것: 서버에서 주문 금액을 맞춰 보고 결제를 승인하는 단계. 그래서 결제를 마쳐도 '결제 확인 대기'로 남고, 실제(`live_`) 키를 넣으면 결제창이 열리지 않게 막아 두었습니다. 실제 키를 받으면 Worker 에 승인 단계를 먼저 만듭니다.
+- 카드 입력칸을 직접 만들지 않습니다(Cloudflare 무료 약관, 카드 정보 미수집 원칙).
+- 이용약관·배송·취소·환불: `#/terms`, `#/terms?tab=refund` · 문구는 `src/config/terms.ts` (가격·택배비를 바꾸면 여기도 같이)
+- 확인: `node scripts/verify-payment.cjs`
+
 ## 첫 주문 할인 켜기 (지금은 꺼짐)
 
 출력·제본비 10,000원 이상이면 2,000원, 가족마다 첫 주문 한 번, 처음 50가족까지. `schema_batch19.sql` 을 실행해도 꺼진 채로 들어갑니다.
@@ -239,4 +248,3 @@ VITE_SUPABASE_ANON_KEY=<anon key>
 - 실제 매장 정보(주소·전화·영업시간·카카오톡 채널): `src/config/store.ts` 의 `STORE`
 - 스프링 사이즈별 세부 단가표: `src/config/pricing.ts` 의 `BINDING_OPTIONS`
 - 카피박스 전용 Supabase 키·R2 버킷: `.env`
-- 입금 계좌·카카오페이 송금 링크: `src/products/shared/OrderPanel.tsx` 결제 안내 문구

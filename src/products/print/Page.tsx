@@ -112,6 +112,8 @@ export default function PrintProductPage({
   onViewPrice,
   onClearReceipt,
   onViewHistory,
+  onPay,
+  payingOrderId,
   onReorderConsumed,
   onSubmit,
 }: ProductPageProps) {
@@ -294,6 +296,8 @@ export default function PrintProductPage({
           onSubmit={(values) => firstOrder.guard(() => handleSubmit(values))}
           onReset={handleReset}
           onViewHistory={onViewHistory}
+          onPay={onPay}
+          payingOrderId={payingOrderId}
         />
       </div>
 

@@ -8,6 +8,8 @@ import { formatOrderDate, formatPhone } from '../../lib/order';
 import { formatDateLabel } from '../../lib/describe';
 import { AI_CREDIT_NOTICE, AI_PROOF, AI_PROOF_MODE_LABEL, EXTRA_CONTACT_LABEL } from '../../config/ai-proof';
 import type { Customer, Order, StoreMode } from '../../lib/storage/types';
+import { canPay } from '../../lib/payment';
+import { PAYMENT_WINDOW_NOTE } from '../../config/payment';
 import { IconCheck } from '../../components/Icons';
 
 function hasCardInfo(info: CardInfo): boolean {
@@ -32,12 +34,16 @@ export default function ReceiptView({
   storeMode,
   onReset,
   onViewHistory,
+  onPay,
+  paying,
 }: {
   record: Order;
   customer: Customer | null;
   storeMode: StoreMode;
   onReset: () => void;
   onViewHistory: () => void;
+  onPay: (order: Order) => void;
+  paying: boolean;
 }) {
   const binding = [...BINDING_OPTIONS, ...LEGACY_BINDING_OPTIONS].find((option) => option.id === record.binding) ?? BINDING_OPTIONS[0];
   const isCard = record.product === 'card';
@@ -250,11 +256,11 @@ export default function ReceiptView({
           <p className="mt-4 break-words rounded-lg bg-amber-50 px-3 py-2.5 text-[11px] leading-relaxed text-amber-800">
             {storeMode === 'demo' ? (
               <>
-                <strong className="font-bold">시안 모드</strong> — 실제 결제는 없습니다. 이 주문은 이 브라우저
-                (localStorage)에 손님 ID 기준으로 저장됐고, 접수번호와 손님 ID로 과거 이력을 다시 볼 수 있습니다.
+                <strong className="font-bold">시험 운영 중</strong> — 이 주문은 이 브라우저에만 저장됐고 카피박스로 전송되지
+                않았습니다. {PAYMENT_WINDOW_NOTE}
               </>
             ) : (
-              <>주문이 Supabase(RLS 보호)에 저장됐습니다. 결제가 확인되면 인쇄를 시작합니다.</>
+              <>주문이 저장됐습니다. 결제가 확인되면 인쇄를 시작합니다.</>
             )}
             <br />
             <span className="num">고객 ID: {record.customerId}</span>
@@ -274,8 +280,19 @@ export default function ReceiptView({
         </div>
       )}
 
+      {canPay(record) && (
+        <button
+          type="button"
+          data-testid="receipt-pay"
+          disabled={paying}
+          onClick={() => onPay(record)}
+          className="btn-primary mt-4 w-full !py-3"
+        >
+          {paying ? '결제창을 여는 중…' : `${won(record.totalPrice)} 결제하기`}
+        </button>
+      )}
       <div className="mt-4 flex flex-col gap-2 sm:flex-row">
-        <button type="button" onClick={onViewHistory} data-testid="receipt-history-link" className="btn-primary flex-1 !py-3">
+        <button type="button" onClick={onViewHistory} data-testid="receipt-history-link" className="btn-ghost flex-1">
           내 주문 이력 보기
         </button>
         <button type="button" onClick={onReset} data-testid="reset-quote" className="btn-ghost flex-1">

@@ -133,6 +133,9 @@ export interface ProductPageProps {
   onNotice: (message: string) => void;
   onClearReceipt: () => void;
   onViewHistory: () => void;
+  /** 토스 결제창 열기 (접수증의 [결제하기]) */
+  onPay: (order: Order) => void;
+  payingOrderId: string | null;
   /** '다시 주문' 옵션을 화면에 반영했을 때 호출 — 같은 신호가 다시 적용되지 않게 합니다. */
   onReorderConsumed: () => void;
   onSubmit: (values: OrderFormValues, draft: ProductOrderDraft) => Promise<void>;

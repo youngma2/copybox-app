@@ -496,6 +496,6 @@ export interface CopyboxStore {
 }
 
 export const STORE_MODE_LABEL: Record<StoreMode, string> = {
-  demo: '데모 저장소 · 이 브라우저(localStorage)에 손님 ID 기준으로 저장',
-  supabase: 'Supabase 연결됨 · 손님 정보는 RLS로 보호',
+  demo: '시험 운영 중 · 주문 내용은 이 브라우저에만 저장',
+  supabase: '손님 정보는 본인만 볼 수 있게 보호',
 };

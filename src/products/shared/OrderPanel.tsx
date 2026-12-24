@@ -19,6 +19,7 @@ import type { Customer, Order, StoreMode } from '../../lib/storage/types';
 import type { UploadedFileMeta } from '../../components/Uploader';
 import type { QuoteView } from '../types';
 import { IconArrowRight, IconStore, IconTruck, IconUser } from '../../components/Icons';
+import { PAYMENT_WINDOW_NOTE } from '../../config/payment';
 import ReceiptView from './ReceiptView';
 
 interface OrderPanelProps {
@@ -35,6 +36,8 @@ interface OrderPanelProps {
   onSubmit: (values: OrderFormValues) => Promise<void>;
   onReset: () => void;
   onViewHistory: () => void;
+  onPay: (order: Order) => void;
+  payingOrderId: string | null;
 }
 
 type Step = 'form' | 'pay';
@@ -53,6 +56,8 @@ export default function OrderPanel({
   onSubmit,
   onReset,
   onViewHistory,
+  onPay,
+  payingOrderId,
 }: OrderPanelProps) {
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
@@ -167,6 +172,8 @@ export default function OrderPanel({
           storeMode={storeMode}
           onReset={onReset}
           onViewHistory={onViewHistory}
+          onPay={onPay}
+          paying={payingOrderId === receipt.id}
         />
       ) : (
         <>
@@ -562,7 +569,7 @@ export default function OrderPanel({
                               {PAYMENT_METHOD_LABEL[method]}
                             </span>
                             <span className="block text-[10px] text-ink-400">
-                              {method === 'card' ? '토스페이먼츠 결제창 (연결 전 시안)' : '토스페이먼츠 간편결제 (연결 전 시안)'}
+                              토스페이먼츠 결제창에서 결제
                             </span>
                           </span>
                           <span className={`num shrink-0 text-[12px] font-extrabold ${selected ? 'text-brand-700' : 'text-ink-700'}`}>
@@ -574,9 +581,12 @@ export default function OrderPanel({
                   </div>
 
                   <div className="mt-3 rounded-xl bg-ink-50 px-3 py-2.5 text-[10.5px] leading-relaxed text-ink-600">
-                    <p className="font-bold text-ink-800">결제 안내 (시안)</p>
-                    <p className="mt-0.5">
-                      토스페이먼츠 결제창은 가맹 심사 뒤 연결됩니다. 지금은 [결제 완료]를 누르면 주문만 저장돼요.
+                    <p className="font-bold text-ink-800">결제 안내</p>
+                    <p className="mt-0.5" data-testid="payment-window-note">{PAYMENT_WINDOW_NOTE}</p>
+                    <p className="mt-1.5">
+                      <a href="#/terms?tab=refund" target="_blank" rel="noopener" className="font-semibold underline underline-offset-4">
+                        배송·취소·환불 안내 보기
+                      </a>
                     </p>
                     <p className="mt-1.5 text-ink-500" data-testid="minor-payment-notice">{MINOR_PAYMENT_NOTICE}</p>
                   </div>
@@ -598,11 +608,11 @@ export default function OrderPanel({
                       onClick={() => void confirmPayment()}
                       className="btn-primary flex-[1.4] !py-3 !text-[13px]"
                     >
-                      {submitting ? '주문을 저장하는 중…' : '결제 완료 · 주문 확정'}
+                      {submitting ? '주문을 저장하는 중…' : `${won(view.total)} 결제하기`}
                     </button>
                   </div>
                   <p className="mt-2 text-[10px] leading-relaxed text-ink-400">
-                    결제를 마쳐야 주문이 확정됩니다. 작성 중 이탈하면 아무 정보도 저장되지 않습니다.
+                    누르면 주문을 저장하고 토스페이먼츠 결제창을 엽니다. 결제를 마쳐야 주문이 확정됩니다.
                   </p>
                 </div>
               )}

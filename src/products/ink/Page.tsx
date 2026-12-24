@@ -105,6 +105,8 @@ export default function InkProductPage({
   onViewPrice,
   onClearReceipt,
   onViewHistory,
+  onPay,
+  payingOrderId,
   onReorderConsumed,
   onSubmit,
 }: ProductPageProps) {
@@ -364,6 +366,8 @@ export default function InkProductPage({
           onSubmit={(values) => firstOrder.guard(() => handleSubmit(values))}
           onReset={handleReset}
           onViewHistory={onViewHistory}
+          onPay={onPay}
+          payingOrderId={payingOrderId}
         />
       </div>
 
