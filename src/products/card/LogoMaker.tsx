@@ -49,13 +49,13 @@ export default function LogoMaker({
   maker,
   businessName,
   industry,
-  mood,
+  mood = '',
   onDone,
 }: {
   maker: ReturnType<typeof useLogoMaker>;
   businessName: string;
   industry: string;
-  mood: string;
+  mood?: string;
   onDone: (picture: CardImage) => void;
 }) {
   const { hide, round, color, pickedId } = maker;

@@ -2,7 +2,7 @@ import { AI_PROOF, AI_PROOF_MODE_HINT, AI_PROOF_MODE_LABEL, type AiProofMode } f
 
 const HINT: Record<AiProofMode, string> = {
   auto: AI_PROOF_MODE_HINT.auto,
-  manual: `${AI_PROOF_MODE_HINT.manual} 완성된 파일이 있으면 그 파일로 만들어요.`,
+  manual: '틀을 고르고 글자와 로고를 손가락으로 옮겨 꾸며요. 완성된 파일이 있으면 그 파일로 만들어요.',
 };
 
 /** 명함 만드는 방법 — [자동 시안] / [직접 만들기](손님이 직접) (영민님 결정 12-10, 화면 맨 위로 12-25) */
