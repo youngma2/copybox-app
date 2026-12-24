@@ -200,7 +200,7 @@ export default function CardProductPage({
                 명함은 시안 확정 후 영업일 2~3일 출고입니다 (시안 확인 필수)
               </p>
               <p className="mt-0.5 break-words text-[11px] leading-relaxed text-ink-600 max-lg:hidden">
-                AI가 만든 시안을 매장에서 확인해 링크를 보내면 → 고객 [시안 확정(OK)] → 인쇄·재단. 시안 확인 전에는 인쇄가 시작되지 않습니다.
+                AI가 만든 시안을 메일로 보내 드리면 → 고객 [시안 확정(OK)] → 인쇄·재단. 시안 확인 전에는 인쇄가 시작되지 않습니다.
               </p>
               <p className="mt-1 break-words text-[11px] font-semibold text-amber-800">
                 {proofSource === 'ai' ? `※ ${AI_CREDIT_NOTICE}` : CARD_PROOF.revisionNotice}

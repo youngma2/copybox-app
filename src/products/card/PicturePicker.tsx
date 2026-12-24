@@ -156,6 +156,8 @@ function Preview({ file, testId }: { file: File; testId: string }) {
   const [url, setUrl] = useState('');
   const [small, setSmall] = useState(false);
   const isImage = file.type.startsWith('image/');
+  /** AI 시안에 바로 들어가는 것은 JPG·PNG뿐입니다 (docs/ai-proof-pc-api.md logo_url) */
+  const readable = ['jpg', 'jpeg', 'png'].includes(fileExtension(file.name).toLowerCase());
   useEffect(() => {
     if (!isImage) return;
     const next = URL.createObjectURL(file);
@@ -187,6 +189,11 @@ function Preview({ file, testId }: { file: File; testId: string }) {
           <span className="num text-ink-600">{fileSize(file.size)}</span>
         </span>
       </div>
+      {!readable && (
+        <p data-testid={`${testId}-unreadable`} className="mt-1.5 text-[12px] font-semibold leading-relaxed text-amber-700">
+          이 파일은 시안에 안 들어가요. JPG·PNG로 올려 주세요.
+        </p>
+      )}
       {small && (
         <p data-testid={`${testId}-small`} className="mt-1.5 text-[12px] font-semibold leading-relaxed text-amber-700">
           인쇄하면 흐릴 수 있어요. 더 큰 파일이 있으면 바꿔 주세요.
