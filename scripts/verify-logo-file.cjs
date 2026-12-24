@@ -104,8 +104,8 @@ const FONT = '/Font<</F1<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>>>';
     }, [size, logo, type]).then((data) => Buffer.from(data, 'base64'));
     ok(`${tag} 큰 흰 종이 속 작은 로고(300px)는 흐림 안내`, (await put('a.jpg', 'image/jpeg', await image(2000, 300, 'image/jpeg'))).blurry === true);
     ok(`${tag} 투명 여백 속 작은 로고도`, (await put('a.png', 'image/png', await image(2000, 300, 'image/png'))).blurry === true);
-    got = await put('b.jpg', 'image/jpeg', await image(800, 560, 'image/jpeg'));
-    ok(`${tag} 560px 로고는 안내 없음`, got.blurry === false && !got.converted, JSON.stringify(got));
+    got = await put('b.jpg', 'image/jpeg', await image(800, 400, 'image/jpeg'));
+    ok(`${tag} 400px 로고는 안내 없음`, got.blurry === false && !got.converted, JSON.stringify(got));
     ok(`${tag} 옆으로 넘치지 않음`, await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
 
     // 주문하면 바꾼 그림이 먼저, 원본이 다음 (시안 PC는 첫 PNG·JPG를 씀)
