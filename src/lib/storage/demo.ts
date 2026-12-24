@@ -212,6 +212,7 @@ function migrateOrder(raw: Partial<Order> & Record<string, unknown>): Order {
     pdfPurgeAt:
       (raw.pdfPurgeAt as string | null) ??
       (shippedAt ? pdfPurgeDate(shippedAt.toISOString())?.toISOString() ?? null : null),
+    parcelRecord: (raw.parcelRecord as Order['parcelRecord']) ?? null,
     pickupConfirmedAt: (raw.pickupConfirmedAt as string | null) ?? null,
     createdAt,
     updatedAt: String(raw.updatedAt ?? createdAt),
@@ -374,6 +375,7 @@ function buildOrder(
     pickup: quote.pickup,
     address: quote.pickup !== 'store' ? input.address.trim() || null : null,
     pdfPurgeAt: null,
+    parcelRecord: null,
     pickupConfirmedAt: null,
     fileRetentionConsent: offersFileRetention(quote.product) && Boolean(input.fileRetentionConsent),
     reorderOf: (() => {
@@ -554,6 +556,12 @@ function assertCardProofConfirmed(order: Order, status: OrderStatus): void {
   if (order.proofStatus !== 'confirmed') {
     throw new StoreError('명함 주문은 고객이 [시안 확정(OK)]를 누른 뒤에 인쇄를 시작할 수 있습니다.');
   }
+}
+
+function assertParcelInput(input: { actualBoxes: number; actualGrams: number; actualFee: number }): void {
+  if (!Number.isInteger(input.actualBoxes) || input.actualBoxes < 1 || input.actualBoxes > 50) throw new StoreError('상자 수는 1~50개로 적어 주세요.');
+  if (!Number.isInteger(input.actualGrams) || input.actualGrams < 1 || input.actualGrams > 1500000) throw new StoreError('무게를 g 단위로 바르게 적어 주세요.');
+  if (!Number.isInteger(input.actualFee) || input.actualFee < 0 || input.actualFee > 1000000) throw new StoreError('낸 택배비를 원 단위로 바르게 적어 주세요.');
 }
 
 function updateDemoStatus(db: DemoDb, orderId: string, status: OrderStatus): void {
@@ -859,6 +867,20 @@ const demoStore: CopyboxStore = {
     order.updatedAt = nowIso();
     saveDb(db);
     return clone(order.pickupPhotos);
+  },
+
+  async recordParcel(orderId, input) {
+    // DB copybox_record_parcel() 과 같은 규칙
+    const db = loadDb();
+    const order = db.orders.find((row) => row.id === orderId);
+    if (!order) throw new StoreError('해당 주문을 찾을 수 없습니다.');
+    if (order.product === 'card' || order.pickup === 'store') throw new StoreError('택배로 보내는 A4·잉크 주문만 적을 수 있어요.');
+    assertParcelInput(input);
+    const record = { ...clone(input), recordedAt: nowIso() };
+    order.parcelRecord = record;
+    order.updatedAt = record.recordedAt;
+    saveDb(db);
+    return clone(record);
   },
 
   async confirmPickup(orderId) {

@@ -1,7 +1,8 @@
 import { cardPrintOption, cardSheetLabel, cardSizeOption } from '../config/business-card';
 import { BINDING_OPTIONS, COLOR_LABEL, COVER_COLOR_LABEL, LEGACY_BINDING_OPTIONS, SIDES_LABEL, bindingPlan, sheetsPerCopy } from '../config/pricing';
 import type { Order } from './storage/types';
-import { POST_PARCEL_TIERS, GS_HALF_TIERS, estimateParcel, parcelFee } from '../config/delivery';
+import { POST_PARCEL_TIERS, GS_HALF_TIERS, parcelFee } from '../config/delivery';
+import { orderParcelEstimate } from './parcel-accuracy';
 
 type OrderOptionFields = Pick<
   Order,
@@ -90,6 +91,7 @@ export function formatDateLabel(iso: string | null): string {
 }
 
 const kgText = (grams: number) => (grams < 1000 ? `${grams}g` : `${(Math.round(grams / 100) / 10).toLocaleString('ko-KR')}kg`);
+export { kgText };
 
 /**
  * 관리 화면용 택배 어림 — "어림 1.2kg · 우체국 ~3kg 구간 4,000원" / "상자 2개 · 상자당 약 7.1kg · 우체국 ~10kg 구간 6,000원 × 2"
@@ -98,17 +100,14 @@ const kgText = (grams: number) => (grams < 1000 ? `${grams}g` : `${(Math.round(g
 export function orderParcelText(
   order: Pick<Order, 'product' | 'pickup' | 'pages' | 'sides' | 'copies' | 'binding'> & Partial<Pick<Order, 'coverPages'>>,
 ): string | null {
-  if (order.product === 'card' || order.pickup === 'store') return null;
-  const sheets = sheetsPerCopy(order.pages, order.coverPages ?? 0, order.sides);
-  const volumes = order.binding === 'none' ? 0 : bindingPlan(order.binding, sheets).volumes;
-  const parcel = estimateParcel(sheets, order.copies, volumes);
-  const method = order.pickup === 'gs_half' ? 'gs_half' : 'delivery';
-  const tiers = method === 'gs_half' ? GS_HALF_TIERS : POST_PARCEL_TIERS;
+  const parcel = orderParcelEstimate(order);
+  if (!parcel) return null;
+  const tiers = parcel.method === 'gs_half' ? GS_HALF_TIERS : POST_PARCEL_TIERS;
   const tier = tiers.find((item) => parcel.perBoxGrams <= item.maxGrams) ?? tiers[tiers.length - 1];
-  const fee = parcelFee(method, parcel);
-  const size = parcel.boxes > 1 ? `상자 ${parcel.boxes}개 · 상자당 약 ${kgText(parcel.perBoxGrams)}` : `어림 ${kgText(parcel.grams)}`;
-  const tierText = `${method === 'gs_half' ? '반값택배' : '우체국'} ~${kgText(tier.maxGrams)} 구간 ${tier.fee.toLocaleString('ko-KR')}원${
+  const halfOk = parcel.method !== 'gs_half' || parcelFee('gs_half', parcel) !== null;
+  const size = parcel.boxes > 1 ? `상자 ${parcel.boxes}개 · 상자당 약 ${kgText(parcel.perBoxGrams)}` : `어림 ${kgText(parcel.grams)}${parcel.envelope ? ' · 봉투' : ' · 상자'}`;
+  const tierText = `${parcel.method === 'gs_half' ? '반값택배' : '우체국'} ~${kgText(tier.maxGrams)} 구간 ${tier.fee.toLocaleString('ko-KR')}원${
     parcel.boxes > 1 ? ` × ${parcel.boxes}` : ''
   }`;
-  return fee === null ? `${size} · 반값택배 불가(우체국으로)` : `${size} · ${tierText}`;
+  return halfOk ? `${size} · ${tierText}` : `${size} · 반값택배 불가(우체국으로)`;
 }

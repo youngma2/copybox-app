@@ -13,6 +13,7 @@ import type { CardProofLog, CardProofUploadInput, OrderWithCustomer, StatusHisto
 import { describeOrderOptions, formatDateLabel, orderParcelText } from '../../lib/describe';
 import StatusBadge, { PaymentBadge } from '../StatusBadge';
 import PickupPhotos from '../PickupPhotos';
+import ParcelRecordForm from './ParcelRecordForm';
 import { CardProofAdmin, type LastProofReuse } from '../CardProof';
 import OrderMessages from '../OrderMessages';
 import { IconRefresh, IconUser } from '../Icons';
@@ -503,6 +504,8 @@ function AdminOrderCard({
             );
           })}
         </div>
+        {!isCard && order.pickup !== 'store' && <ParcelRecordForm order={order} onSaved={onRefresh} onNotice={onNotice} />}
+
         <p className="text-[10px] text-ink-400">
           {proofLocked
             ? '명함 주문은 고객 [시안 확정(OK)] 후에 인쇄중으로 바꿀 수 있습니다.'
