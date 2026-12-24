@@ -11,6 +11,7 @@
  *   cron (매일)        파기 예정일이 지난 PDF를 R2에서 지우고 DB 기록을 '파기됨'으로 바꿉니다.
  *
  *   POST /proof-images 손님(보이는 시안만)·사장님: 시안 그림 보기 주소 (1시간)
+ *   cron (매일)        보관 기간이 끝난 주문의 이름·연락처·주소 등을 지웁니다.
  *   cron (매일)        14일 지난 '안 고른 시안' 그림·탈퇴 손님 시안 그림을 R2에서 지웁니다.
  *
  *   ── 매장 PC(3060 로컬 AI) 시안 연동 (schema_batch8·9.sql · docs/ai-proof-pc-api.md) ──
@@ -357,6 +358,11 @@ async function purgeDueFiles(env: Env): Promise<void> {
       body: JSON.stringify({ p_file_id: file.file_id }),
     });
   }
+}
+
+/** 매일 — 보관 기간이 끝난 주문의 이름·연락처·주소 등을 지웁니다 (규칙은 schema_batch21.sql). 파일·시안 그림은 다음 날까지 이어서 지웁니다. */
+async function purgeDuePersonalInfo(env: Env): Promise<void> {
+  await db<number>(env, env.SUPABASE_SERVICE_ROLE_KEY, 'rpc/copybox_purge_due_personal_info', { method: 'POST', body: '{}' });
 }
 
 /** 매일 — 파기 예정일이 지난 주문의 방문 수령 사진(DB에 저장)을 지웁니다. [받았어요] 시각은 남습니다. */
@@ -788,6 +794,7 @@ export default {
     }
     ctx.waitUntil(
       Promise.all([
+        purgeDuePersonalInfo(env),
         purgeDueFiles(env),
         purgeDueProofImages(env),
         purgeDuePickupPhotos(env),

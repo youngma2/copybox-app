@@ -277,6 +277,7 @@ interface OrderRow {
   parcel_recorded_at?: string | null;
   pickup_confirmed_at?: string | null;
   file_retention_consent?: boolean | null;
+  info_retention_consent?: boolean | null;
   reorder_of?: string | null;
   created_at: string;
   updated_at: string;
@@ -481,6 +482,7 @@ function mapOrder(row: OrderRow): Order {
         : null,
     pickupConfirmedAt: row.pickup_confirmed_at ?? null,
     fileRetentionConsent: Boolean(row.file_retention_consent),
+    infoRetentionConsent: Boolean(row.info_retention_consent),
     reorderOf: row.reorder_of ?? null,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
@@ -877,6 +879,7 @@ const supabaseStore: CopyboxStore = {
         pickup: quote.pickup,
         address: quote.pickup !== 'store' ? input.address.trim() || null : null,
         file_retention_consent: offersFileRetention(quote.product) && Boolean(input.fileRetentionConsent),
+        info_retention_consent: Boolean(input.infoRetentionConsent),
         // 같은 손님·보관된 시안이 아니면 DB 트리거가 비웁니다.
         reorder_of: quote.product === 'card' ? input.reorderOf ?? null : null,
       }),

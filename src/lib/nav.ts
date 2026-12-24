@@ -111,9 +111,9 @@ export function startNav(home: string, productRoutes: string[]) {
   if (products.includes(hashPath(hash)) && hash.includes('?')) navigate(hash.split('?')[0]);
 }
 
-/** 같은 화면 안에서 얼마나 깊이 들어갔는지 (단계 < 결제 < 로그인 창) */
+/** 같은 화면 안에서 얼마나 깊이 들어갔는지 (단계 < 우편번호 찾기 < 결제 < 로그인 창) */
 function depth(hash: string): number {
-  return Number(hashParam('step', hash) ?? 1) * 4 + (hashParam('pay', hash) ? 2 : 0) + (hashParam('login', hash) ? 1 : 0);
+  return Number(hashParam('step', hash) ?? 1) * 4 + (hashParam('pay', hash) ? 2 : 0) + (hashParam('login', hash) || hashParam('zip', hash) ? 1 : 0);
 }
 
 export function navigate(target: string) {

@@ -165,6 +165,8 @@ export interface Order {
   pickupConfirmedAt: string | null;
   /** (명함) 손님이 주문 때 고른 파일·시안 보관 동의 */
   fileRetentionConsent: boolean;
+  /** 손님이 주문 때 고른 (선택) 주문 정보 보관 동의 */
+  infoRetentionConsent: boolean;
   /** 명함 재주문 — 지난 확정 시안을 다시 쓰려는 원래 주문 id (같은 손님·보관된 시안만) */
   reorderOf: string | null;
   createdAt: string;
@@ -307,6 +309,8 @@ export interface CreateOrderInput {
   refundConsentAt: string;
   /** (명함만) 파일·시안 보관 동의 — 재주문 양식 보관, 탈퇴 후에도 보관될 수 있음 */
   fileRetentionConsent?: boolean;
+  /** (선택) 이름·연락처·주소·주문 내역 보관 동의 */
+  infoRetentionConsent?: boolean;
   /** 명함 재주문 — '지난번 확정 시안과 같게'를 고른 원래 주문 id */
   reorderOf?: string | null;
   /** 파일 업로드 진행률 (0~1) — 운영 모드에서 R2 로 올릴 때 */
@@ -496,6 +500,6 @@ export interface CopyboxStore {
 }
 
 export const STORE_MODE_LABEL: Record<StoreMode, string> = {
-  demo: '데모 저장소 · 이 브라우저(localStorage)에 손님 ID 기준으로 저장',
-  supabase: 'Supabase 연결됨 · 손님 정보는 RLS로 보호',
+  demo: '시험 운영 중 · 주문 내용은 이 브라우저에만 저장',
+  supabase: '손님 정보는 본인만 볼 수 있게 보호',
 };

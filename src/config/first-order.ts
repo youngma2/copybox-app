@@ -20,8 +20,8 @@ export const FIRST_ORDER_DEMO_ON = import.meta.env.VITE_FIRST_ORDER_DEMO === '1'
 export const FIRST_ORDER_REJECTED =
   '첫 주문 할인을 받을 수 없는 주문이에요. 이미 주문하신 적이 있거나 할인이 끝났어요. 할인을 뺀 금액을 확인하고 다시 눌러 주세요.';
 
-/** 배송지 비교용 — DB copybox_address_key() 와 같은 규칙 (너무 짧으면 비교하지 않음) */
+/** 배송지 비교용 — DB copybox_address_key() (schema_batch20.sql) 와 같은 규칙 (맨 앞 우편번호는 빼고, 너무 짧으면 비교하지 않음) */
 export function addressKey(address: string | null): string | null {
-  const key = (address ?? '').toLowerCase().replace(/[\s,.()]/g, '');
+  const key = (address ?? '').replace(/^\s*\([0-9]{5}\)/, '').toLowerCase().replace(/[\s,.()]/g, '');
   return key.length >= 8 ? key : null;
 }

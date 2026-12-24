@@ -14,6 +14,8 @@ export interface OrderFormValues {
   agree: boolean;
   /** (명함만, 선택) 파일·시안 보관 동의 */
   retainConsent: boolean;
+  /** (선택) 이름·연락처·주소·주문 내역 보관 동의 */
+  infoConsent: boolean;
   paymentMethod: PaymentMethod;
   /** [필수] 주문 제작 취소·환불 제한 동의 (미리 체크 금지) */
   refundAgree: boolean;
