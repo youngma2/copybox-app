@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react';
 import { won } from '../../lib/format';
 import { CARD_DUMMY, CARD_PAPER_OPTIONS, CARD_PROOF, cardPrintOption, cardSizeOption, cardUnitPrice, type CardFileUse } from '../../config/business-card';
 import type { OrderFormValues } from '../../lib/order';
@@ -18,12 +18,17 @@ import CardOptionsPanel from './OptionsPanel';
 import CardBackPicker from './CardBackPicker';
 import AiProofFields, { type AiAttachment } from './AiProofFields';
 import MakeChoice from './MakeChoice';
+import { useCardDesign } from './design/useCardDesign';
+import { DESIGN_ERROR } from '../../config/card-design';
 import OwnFileFields, { FILE_USE_ERROR } from './OwnFileFields';
 import { proofShortLabel } from '../../lib/reorder';
 import { cardBackFile, loadBackLogo } from '../../lib/card-back';
 import { cardBackPrice } from '../../config/card-back';
 import { useCopyrightCheck } from '../shared/copyright-check';
 import { AI_PROOF, AI_CREDIT_NOTICE, type AiProofMode } from '../../config/ai-proof';
+
+/** 글꼴 도구가 커서 [직접 만들기]를 고를 때만 받습니다 */
+const DesignFields = lazy(() => import('./design/DesignFields'));
 
 function CardVisual() {
   const paper = CARD_PAPER_OPTIONS[0];
@@ -79,7 +84,7 @@ function CardVisual() {
 const STEPS: OrderStep[] = [
   { short: '종이·수량', title: '만드는 방법과 종이를 골라 주세요' },
   { short: '넣을 내용', title: '명함에 넣을 내용을 적어 주세요' },
-  { short: '시안', title: '시안에 쓸 것을 넣어 주세요' },
+  { short: '디자인', title: '명함 디자인을 정해 주세요' },
   { short: '금액', title: '금액을 확인해 주세요' },
   { short: '주문', title: '주문 정보를 적어 주세요' },
 ];
@@ -121,20 +126,25 @@ export default function CardProductPage({
   const ownFile = AI_PROOF.enabled && aiMode !== 'manual' ? null : file;
   const [fileUse, setFileUse] = useState<CardFileUse | null>(null);
   const [useWarned, setUseWarned] = useState(false);
+  /** 편집 화면에서 직접 꾸미는 주문 */
+  const designing = AI_PROOF.enabled && aiMode === 'manual' && !ownFile;
+  const logoPicture = aiFiles.find((row) => row.role === 'logo') ?? null;
+  const card = useCardDesign({ info: options.info, english: options.english, size: options.size, logoFile: logoPicture?.file ?? null });
+  const [designWarned, setDesignWarned] = useState(false);
   const usedAiFiles = AI_PROOF.enabled && !ownFile ? aiFiles.filter((row) => row.role === 'logo' || (AI_PROOF.cardPhoto && aiMode === 'auto')) : [];
   const hasPhoto = usedAiFiles.some((row) => row.role === 'sample');
 
   const copyright = useCopyrightCheck({
     kind: 'card',
-    hasFiles: ownFile !== null || usedAiFiles.length > 0,
+    hasFiles: ownFile !== null || usedAiFiles.length > 0 || (designing && card.design !== null),
     fileStep: ownFile ? 2 : 3,
     current: steps.current,
     go: steps.go,
   });
 
   const { record, view } = useMemo(
-    () => calculateCardQuote(cardOrderOptions(options, ownFile && fileUse, hasPhoto)),
-    [options, ownFile, fileUse, hasPhoto],
+    () => calculateCardQuote(cardOrderOptions(options, ownFile && fileUse, hasPhoto, designing ? card.design : undefined)),
+    [options, ownFile, fileUse, hasPhoto, designing, card.design],
   );
   const proofSource = record.cardInfo.proofSource;
   const useMissing = ownFile !== null && fileUse === null;
@@ -153,9 +163,17 @@ export default function CardProductPage({
     window.setTimeout(() => document.getElementById('card-file-use')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 140);
   }
 
+  /** 꾸미던 명함으로 */
+  function fixDesign() {
+    setDesignWarned(true);
+    if (steps.current !== 3) steps.go(3);
+    window.setTimeout(() => document.getElementById('card-design')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 140);
+  }
+
   /** 단계 이동 — 완성된 파일로 만들 때는 시안에 쓸 것(3단계)이 없어 건너뜁니다. */
   function goStep(next: number) {
     if (useMissing && steps.current === 2 && next > 2) fixUse();
+    else if (designing && !card.done && steps.current === 3 && next > 3) fixDesign();
     else if (ownFile && next === 3) copyright.goStep(steps.current < 3 ? 4 : 2);
     else copyright.goStep(next);
   }
@@ -177,15 +195,17 @@ export default function CardProductPage({
       text: order.cardText ?? '',
       // 파일은 다시 올려야 하므로 지난 주문의 파일 쓰임·사진 답은 가져오지 않습니다.
       // 추천 뒷면은 그때 로고로 그린 것이라 이어 쓰지 않습니다(지난번 시안에 이미 들어 있음).
-      info: { ...DEFAULT_CARD_OPTIONS.info, ...(order.cardInfo ?? {}), proofSource: undefined, fileUse: undefined, photoBase: undefined, backDesign: undefined },
+      info: { ...DEFAULT_CARD_OPTIONS.info, ...(order.cardInfo ?? {}), proofSource: undefined, fileUse: undefined, photoBase: undefined, design: undefined, backDesign: undefined, ...(order.cardInfo?.design ? { aiMode: 'manual' as const } : {}) },
       english: Boolean(order.cardInfo?.englishName?.trim()),
     });
     pickFile(null);
+    card.reset(order.cardInfo?.design);
     setReorderSource(order.orderNumber);
     setReuse(reorder.proof ? { orderId: order.id, orderNumber: order.orderNumber, proof: reorder.proof } : null);
     setUseLastProof(true);
     onReorderConsumed();
     scrollTo('quote', 140);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [reorder, onReorderConsumed]);
 
   const patch = useCallback((next: Partial<CardOptions>) => {
@@ -221,11 +241,22 @@ export default function CardProductPage({
     return [{ name: picture.name, size: picture.size, pages: null, raw: picture, role: 'back' as const }];
   }
 
+  /** 꾸민 명함을 인쇄용 PDF로 — 손님 기기 안에서 만듭니다 */
+  async function designFile() {
+    if (!designing || !card.design) return [];
+    const { designPdf } = await import('../../lib/card-pdf');
+    const blob = await designPdf(card.design, options.print === 'double4' ? ['front', 'back'] : ['front'], card.logo);
+    const raw = new File([blob], '직접꾸민명함.pdf', { type: 'application/pdf' });
+    return [{ name: raw.name, size: raw.size, pages: null, raw, role: 'body' as const }];
+  }
+
   async function handleSubmit(values: OrderFormValues) {
+    const made = await designFile();
     await onSubmit(values, {
       quote: record,
       copyrightConfirmed: copyright.confirmed,
       files: [
+        ...made,
         ...(ownFile ? [{ name: ownFile.name, size: ownFile.size, pages: ownFile.pages, raw: ownFile.raw, role: 'body' as const }] : []),
         // 바꾼 그림이 먼저, 원본이 다음 — 시안 PC는 첫 번째 그림을 씁니다.
         ...usedAiFiles.flatMap((row) =>
@@ -241,6 +272,8 @@ export default function CardProductPage({
     onClearReceipt();
     pickFile(null);
     setAiFiles([]);
+    card.reset();
+    setDesignWarned(false);
     setFormNo((current) => current + 1);
     setOptions(DEFAULT_CARD_OPTIONS);
     setReorderSource(null);
@@ -256,7 +289,7 @@ export default function CardProductPage({
       </div>
       {!receipt && <OrderStepHeader steps={STEPS} current={steps.current} onGo={goStep} />}
 
-      <section className={`container-page pt-3 ${steps.only(3)}`}>
+      <section className={`container-page pt-3 ${designing ? 'max-lg:hidden' : ''} ${steps.only(3)}`}>
         <div
           data-testid="card-proof-banner"
           className="rounded-2xl border border-amber-200 bg-amber-50/70 px-4 py-4 shadow-card sm:px-5"
@@ -324,15 +357,32 @@ export default function CardProductPage({
                 value={options}
                 onChange={patchOptions}
                 mobilePart={steps.current === 2 ? 'info' : 'spec'}
-                infoFor={!ownFile ? 'design' : fileUse === 'edit' ? 'edit' : 'none'}
+                infoFor={designing ? 'make' : !ownFile ? 'design' : fileUse === 'edit' ? 'edit' : 'none'}
               />
             </div>
-            {!ownFile && (
+            {designing && (
+              <div className={steps.only(3)}>
+                <Suspense fallback={<p className="card px-5 py-10 text-center text-[13px] text-ink-600">불러오는 중이에요…</p>}>
+                  <DesignFields
+                    key={formNo}
+                    card={card}
+                    size={options.size}
+                    double={options.print === 'double4'}
+                    onDouble={() => patch({ print: 'double4' })}
+                    businessName={options.info.company || options.info.name}
+                    industry={options.info.industry}
+                    logoPicture={logoPicture}
+                    onLogoChange={(picture) => setAiFiles((rows) => [...rows.filter((row) => row.role !== 'logo'), ...(picture ? [{ role: 'logo' as const, ...picture }] : [])])}
+                    warned={designWarned}
+                    copyright={card.design && copyright.field}
+                  />
+                </Suspense>
+              </div>
+            )}
+            {!ownFile && !designing && (
               <div className={`grid gap-4 ${steps.only(3)}`}>
                 <AiProofFields
                   key={formNo}
-                  mode={aiMode}
-                  manualRequest={options.info.manualRequest ?? ''}
                   photoBase={options.info.photoBase}
                   businessName={options.info.company || options.info.name}
                   industry={options.info.industry}
@@ -376,7 +426,13 @@ export default function CardProductPage({
           onViewHistory={onViewHistory}
           onPay={onPay}
           payingOrderId={payingOrderId}
-          fileIssue={useMissing ? { message: FILE_USE_ERROR, onFix: fixUse } : copyright.issue}
+          fileIssue={
+            useMissing
+              ? { message: FILE_USE_ERROR, onFix: fixUse }
+              : designing && !card.done
+                ? { message: DESIGN_ERROR, onFix: fixDesign }
+                : copyright.issue
+          }
         />
       </div>
 

@@ -37,6 +37,12 @@ PDF를 끌어다 놓으면 브라우저 안에서 페이지 수를 세고, 옵�
 - 흐림 안내는 여백을 뺀 로고의 긴 쪽이 `AI_PROOF.logoPrintMm`(30mm) × 300dpi = 약 355px보다 작을 때만 나오고, 막지는 않습니다. 3060이 로고를 더 크게 넣게 되면 이 값을 바꿉니다.
 - 시험: `scripts/verify-logo-file.cjs`
 
+## 명함 직접 만들기 편집 화면
+
+- 화면 `src/products/card/design/`, 틀 `src/lib/card-templates.ts`, 글꼴·색·크기 기준 `src/config/card-design.ts`, 인쇄 PDF `src/lib/card-pdf.ts`
+- 화면과 PDF가 같은 글자 외곽선(`src/lib/card-type.ts`)을 써서 자리와 모양이 같습니다. 저장 형식은 [docs/card-design-format.md](docs/card-design-format.md)
+- 시험: `node scripts/verify-card-design.cjs`
+
 ## 명함 추천 뒷면 (2026-12-25)
 
 - 단면을 고른 손님에게 로고(없으면 상호 글자)로 채운 뒷면 3개를 보여 줍니다(`CardBackPicker.tsx`, 그리기는 `src/lib/card-back.ts`). 미리 골라 두지 않고, [이 뒷면 넣기]를 눌러야 양면이 됩니다. 바로 되돌릴 수 있습니다. 로고는 300dpi가 되는 크기까지만 키워 흐려지지 않게 합니다.

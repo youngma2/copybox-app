@@ -93,7 +93,7 @@ function PaperSample({ paperId }: { paperId: CardPaper }) {
   );
 }
 
-type CardTextField = Exclude<keyof CardInfo, 'proofSource' | 'extraContacts' | 'aiMode' | 'manualRequest' | 'fileUse' | 'photoBase' | 'backDesign'>;
+type CardTextField = Exclude<keyof CardInfo, 'proofSource' | 'extraContacts' | 'aiMode' | 'manualRequest' | 'fileUse' | 'photoBase' | 'backDesign' | 'design'>;
 
 const CARD_INFO_FIELDS: { key: CardTextField; label: string; placeholder: string; testId: string }[] = [
   { key: 'name', label: '성함', placeholder: CARD_DUMMY.name, testId: 'card-info-name' },
@@ -114,8 +114,8 @@ export default function CardOptionsPanel({
   value: CardOptions;
   /** 폰·태블릿에서 보여 줄 부분 — 종이·수량 / 명함에 넣을 내용 (PC는 모두) */
   mobilePart: 'spec' | 'info';
-  /** 명함 글자 칸 — design 시안에 넣을 내용 / edit 올린 파일에서 바꿀 정보만 / none 필요 없음(올린 파일 그대로) */
-  infoFor?: 'design' | 'edit' | 'none';
+  /** 명함 글자 칸 — design 시안에 넣을 내용 / make 직접 꾸밀 명함에 채울 내용 / edit 올린 파일에서 바꿀 정보만 / none 필요 없음(올린 파일 그대로) */
+  infoFor?: 'design' | 'make' | 'edit' | 'none';
   onChange: (patch: Partial<CardOptions>) => void;
 }) {
   const printOptions: SegmentedOption<CardPrintMode>[] = CARD_PRINT_OPTIONS.map((option) => ({
@@ -402,6 +402,7 @@ export default function CardOptionsPanel({
           </p>
         </div>
 
+        {infoFor !== 'make' && (
         <div>
           <label htmlFor="card-text" className="mb-1.5 block text-[13px] font-bold text-ink-800">
             추가 문구 · 요청 <span className="text-[10px] font-medium text-ink-400">(선택)</span>
@@ -416,6 +417,7 @@ export default function CardOptionsPanel({
             className="field resize-none text-[13px]"
           />
         </div>
+        )}
         </>
         )}
 

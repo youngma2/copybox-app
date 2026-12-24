@@ -1029,7 +1029,7 @@ const supabaseStore: CopyboxStore = {
       // ⑦ 주문 메모·명함 정보를 시안 타임라인의 첫 기록으로 남깁니다.
       const noteBody = [
         quote.cardText.trim() ? `명함 문구: ${quote.cardText.trim()}` : '',
-        quote.cardInfo ? `명함 정보: ${JSON.stringify(quote.cardInfo)}` : '',
+        quote.cardInfo ? `명함 정보: ${JSON.stringify({ ...quote.cardInfo, design: undefined })}` : '',
         input.customerRequest.trim() ? `주문 메모: ${input.customerRequest.trim()}` : '',
       ]
         .filter(Boolean)
