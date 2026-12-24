@@ -47,7 +47,7 @@ export default function ShippingTable() {
       <p className="mt-1 break-words text-[10px] leading-relaxed text-ink-500">{STORE_PICKUP_NOTE}</p>
       <p className="mt-2.5 break-words text-[10px] leading-relaxed text-ink-400">
         무게는 주문 내용으로 어림합니다 (A4 1장 {PARCEL_BASIS.sheetGrams}g · 제본 1권 {PARCEL_BASIS.bindingVolumeGrams}g, {PARCEL_BASIS.marginPercent}% 여유 · 봉투·박스 포함). A4 {PARCEL_BASIS.boxCapacitySheets.toLocaleString("ko-KR")}장(제본한 책은 더 적게)을 넘으면 상자를 나눠 상자마다 받아요.
-        예: A4 약 180장까지 1kg. {SHIPPING_EXTRA_NOTE} 퀵은 착불이에요.
+        예: A4 약 175장까지 1kg. {SHIPPING_EXTRA_NOTE} 퀵은 착불이에요.
       </p>
     </div>
   );

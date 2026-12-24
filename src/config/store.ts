@@ -8,6 +8,11 @@
  *  - 카카오톡 채널: 2026-12-23 영민님이 만든 채널 https://pf.kakao.com/_GRgDX (문의 버튼은 채팅창 /chat 으로 바로 엶)
  */
 
+import { BINDING_BOOK_MAX, bindingById, bindingTierText } from './pricing';
+
+const COIL = bindingById('coil');
+const WIRE = bindingById('wire');
+
 export const STORE = {
   name: '카피박스',
   address: '경기도 고양시 일산동구 탄중로 346, 상가동 비102호 (중산동)',
@@ -89,7 +94,7 @@ export const FAQ_ITEMS: FaqItem[] = [
     id: 'binding',
     question: '제본은 얼마이고, 두꺼우면 어떻게 되나요?',
     answer:
-      '크리스탈링(투명 링)과 와이어링(금속 링) 중에서 고르실 수 있고, 앞(반투명 백색)·뒤(검정) PP 커버가 포함된 1권 금액입니다. 크리스탈링은 ~60장 2,500원 · ~110장 3,000원 · ~252장 4,000원, 와이어링은 ~60장 3,000원 · ~110장 3,500원 · ~225장 4,500원입니다. 양면은 2쪽이 1장입니다. 1권 최대 장수를 넘으면 여러 권으로 고르게 나눠 제본하고, 제본비는 권마다 받습니다.',
+      `크리스탈링(투명 링)과 와이어링(금속 링) 중에서 고르실 수 있고, 앞(반투명 백색)·뒤(검정) PP 커버가 포함된 1권 금액입니다. 크리스탈링은 ${bindingTierText(COIL)}, 와이어링은 ${bindingTierText(WIRE)}입니다. 양면은 2쪽이 1장입니다. 한 권이 ${BINDING_BOOK_MAX}장을 넘으면 두껍고 무거워서 여러 권으로 고르게 나눠 제본하고, 제본비는 권마다 받습니다. 그래도 한 권이 좋으시면 주문할 때 [한 권으로 만들기]를 체크해 주세요. 크리스탈링은 ${COIL.ringMax}장, 와이어링은 ${WIRE.ringMax}장까지 한 권으로 만들 수 있어요.`,
   },
   {
     id: 'privacy',

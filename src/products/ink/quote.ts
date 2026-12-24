@@ -17,17 +17,18 @@
 import { isoDate } from '../../lib/format';
 import {
   BINDING_OPTIONS,
-  COVER_COLOR_LABEL,
   MAX_COPIES,
   MAX_PAGES,
   MIN_COPIES,
   SIDES_LABEL,
   bindingById,
   bindingPlan,
+  artCoverSheets,
   sheetsPerCopy,
   clamp,
   type BindingId,
   type CoverColor,
+  type CoverPaper,
   type PaperSize,
   type Sides,
 } from '../../config/pricing';
@@ -47,16 +48,17 @@ import {
   type PickupPackaging,
 } from '../../config/delivery';
 import { bodyPaperText, type BodyPaper } from '../../config/paper';
-import { coverUnitPrice } from '../../config/cover';
+import { coverText, coverUnitPrice } from '../../config/cover';
+import { DEFAULT_SPLIT, evenVolumeEnds, volumeRangesText, type SplitOptions } from '../../lib/volumes';
 import { makeQuote, type Quote } from '../../lib/quote';
 import { formatDateLabel } from '../../lib/describe';
 import type { QuoteView } from '../types';
-import { bindingQuoteLine, bindingSummary, parcelChoice, parcelShippingView } from '../shared/quote-parts';
+import { bindingQuoteLine, bindingSummary, pageLine, parcelChoice, parcelShippingView, perCopyView } from '../shared/quote-parts';
 import { firstOrderQuote } from '../shared/first-order';
 import { INK_NAME, INK_ORDER_TITLE } from './config';
 
 /** 잉크 방식 화면에서 고르는 값 (A4 흑백 전용 상품 옵션은 여기에 없습니다) */
-export interface InkOptions {
+export interface InkOptions extends SplitOptions {
   size: PaperSize;
   color: InkColor;
   sides: Sides;
@@ -76,6 +78,10 @@ export interface InkOptions {
   pagesManual: boolean;
   /** 표지 따로 넣기 — none / 컬러 / 흑백 (단가는 config/cover.ts) */
   cover: CoverColor;
+  /** 표지 용지 */
+  coverPaper: CoverPaper;
+  /** 표지 단면·양면 — 본문과 따로 */
+  coverSides: Sides;
   /** 표지 쪽수 (표지 파일에서 자동으로 셉니다) */
   coverPages: number;
 }
@@ -90,10 +96,13 @@ export const DEFAULT_INK_OPTIONS: InkOptions = {
   monoPages: 0,
   copies: 1,
   binding: 'none',
+  ...DEFAULT_SPLIT,
   pickup: 'delivery',
   packaging: 'none',
   pagesManual: false,
   cover: 'none',
+  coverPaper: 'plain80',
+  coverSides: 'single',
   coverPages: 1,
 };
 
@@ -124,23 +133,23 @@ export function calculateInkQuote(options: InkOptions, now: Date = new Date(), f
   const printCost = colorCost + monoCost;
   const hasCover = options.cover !== 'none';
   const coverPages = hasCover ? clamp(options.coverPages, 1, 20) : 0;
-  const coverUnit = options.cover === 'none' ? 0 : coverUnitPrice('ink', options.cover, options.sides);
+  const coverUnit = options.cover === 'none' ? 0 : coverUnitPrice('ink', options.cover, options.coverSides, options.coverPaper);
   const coverCost = coverUnit * coverPages * copies;
-  const coverLine = hasCover
-    ? [
-        {
-          label: `표지 · ${COVER_COLOR_LABEL[options.cover]}`,
-          detail: `${SIDES_LABEL[options.sides]} ${coverUnit.toLocaleString('ko-KR')}원/쪽 × ${coverPages}쪽 × ${copies}부`,
-          amount: coverCost,
-          testId: 'cover-cost',
-        },
-      ]
-    : [];
   const binding = bindingById(options.binding);
-  const sheets = sheetsPerCopy(usesPages, coverPages, options.sides);
-  const plan = bindingPlan(binding, sheets);
+  const coverPaper = hasCover ? options.coverPaper : null;
+  const coverSides = hasCover ? options.coverSides : null;
+  const book = { pages: usesPages, sides: options.sides, coverPages, coverPaper, coverSides };
+  const sheets = sheetsPerCopy(book);
+  const plan = bindingPlan(binding, sheets, options.singleVolume);
   const bindingCost = plan.unitPrice * copies;
-  const parcel = parcelChoice('ink', options.pickup, options.packaging, sheets, copies, binding.id === 'none' ? 0 : plan.volumes);
+  // 권수가 바뀌면 손님이 적은 끝쪽은 버리고 다시 고르게 나눕니다.
+  const volumeEnds =
+    plan.volumes === 1
+      ? null
+      : options.volumeEnds?.length === plan.volumes - 1
+        ? options.volumeEnds
+        : evenVolumeEnds(book, plan.volumes, plan.sheetsPerVolume);
+  const parcel = parcelChoice('ink', options.pickup, options.packaging, sheets, copies, binding.id === 'none' ? 0 : plan.volumes, artCoverSheets(book));
   const fees = parcel.fees;
   const due = dueShipDate(now, 'normal');
   const firstOrder = firstOrderQuote(firstOrderOpen, printCost + coverCost + bindingCost, false);
@@ -163,12 +172,16 @@ export function calculateInkQuote(options: InkOptions, now: Date = new Date(), f
     copies,
     binding,
     coverColor: options.cover,
+    coverPaper,
+    coverSides,
     coverPages,
     coverCost,
     unitPrice: mixed ? 0 : options.color === 'color' ? colorUnit : monoUnit,
     printCost,
     bindingUnitPrice: plan.unitPrice,
     bindingVolumes: plan.volumes,
+    singleVolume: plan.singleVolume,
+    volumeEnds,
     bindingCost,
     discountRate: 0,
     discount: firstOrder.amount,
@@ -189,41 +202,24 @@ export function calculateInkQuote(options: InkOptions, now: Date = new Date(), f
     ? `컬러 ${counts.color}쪽 + 흑백 ${counts.mono}쪽 = ${counts.total}쪽`
     : `${counts.total}쪽`;
 
+  const paperLabel = `${SIDES_LABEL[options.sides]} · ${bodyPaperText(options.paper)}`;
+
   const view: QuoteView = {
     product: 'ink',
     productName: INK_NAME,
     orderTitle: INK_ORDER_TITLE,
-    lines: mixed
-      ? [
-          {
-            label: '인쇄비 · 컬러',
-            detail: `A4 컬러 ${SIDES_LABEL[options.sides]} · ${bodyPaperText(options.paper)} · ${colorUnit.toLocaleString('ko-KR')}원/쪽 × ${counts.color}쪽 × ${copies}부`,
-            amount: colorCost,
-            testId: 'ink-color-cost',
-          },
-          {
-            label: '인쇄비 · 흑백',
-            detail: `A4 흑백 ${SIDES_LABEL[options.sides]} · ${bodyPaperText(options.paper)} · ${monoUnit.toLocaleString('ko-KR')}원/쪽 × ${counts.mono}쪽 × ${copies}부`,
-            amount: monoCost,
-            testId: 'ink-mono-cost',
-          },
-          ...coverLine,
-          bindingQuoteLine(binding, plan, copies),
-          ...firstOrder.lines,
-        ]
-      : [
-          {
-            label: `인쇄비 · 잉크 방식 ${colorLabel}`,
-            detail: `A4 ${colorLabel} ${SIDES_LABEL[options.sides]} · ${bodyPaperText(options.paper)} · ${(
-              options.color === 'color' ? colorUnit : monoUnit
-            ).toLocaleString('ko-KR')}원/페이지 × ${counts.total}페이지 × ${copies}부`,
-            amount: printCost,
-            testId: 'print-cost',
-          },
-          ...coverLine,
-          bindingQuoteLine(binding, plan, copies),
-          ...firstOrder.lines,
-        ],
+    lines: [
+      ...(mixed
+        ? [
+            pageLine(`A4 컬러 · ${paperLabel}`, colorUnit, counts.color, 'ink-color-cost'),
+            pageLine(`A4 흑백 · ${paperLabel}`, monoUnit, counts.mono, 'ink-mono-cost'),
+          ]
+        : [pageLine(`A4 ${colorLabel} · ${paperLabel}`, options.color === 'color' ? colorUnit : monoUnit, counts.total, 'print-cost')]),
+      ...(hasCover ? [pageLine(coverText(options.cover, coverPaper, coverSides), coverUnit, coverPages, 'cover-cost')] : []),
+      bindingQuoteLine(binding, plan),
+    ],
+    perCopy: perCopyView(binding, plan, (printCost + coverCost + bindingCost) / copies, copies),
+    orderDiscounts: firstOrder.lines,
     firstOrderHint: firstOrder.hint,
     total,
     optionRows: [
@@ -231,8 +227,9 @@ export function calculateInkQuote(options: InkOptions, now: Date = new Date(), f
       { label: '색상 메뉴', value: mixed ? `혼합 (${countLine})` : colorLabel },
       { label: '인쇄', value: `${SIDES_LABEL[options.sides]} · ${countLine} × ${copies}부` },
       { label: '용지', value: `본문 ${bodyPaperText(options.paper)}` },
-      ...(hasCover ? [{ label: '표지', value: `${COVER_COLOR_LABEL[options.cover]} · 별도 파일 ${coverPages}쪽` }] : []),
+      ...(hasCover ? [{ label: '표지', value: `${coverText(options.cover, coverPaper, coverSides)} · 별도 파일 ${coverPages}쪽` }] : []),
       { label: '제본', value: bindingLine },
+      ...(volumeEnds ? [{ label: '나눌 곳', value: volumeRangesText(book, volumeEnds) }] : []),
       { label: '출고', value: `${speed.emoji} ${speed.short} · 마감 ${formatDateLabel(isoDate(due))}` },
     ],
     extras: mixed ? [{ label: '혼합 자동 판별', value: INK_MIXED_NOTICE }] : [],

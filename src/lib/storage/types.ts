@@ -16,7 +16,7 @@ import type {
   CardSize,
 } from '../../config/business-card';
 import type { AiProofJobKind, AiProofJobStatus, AiProofMode } from '../../config/ai-proof';
-import type { BindingId, ColorMode, CoverColor, PaperSize, ProductKind, Sides } from '../../config/pricing';
+import type { BindingId, ColorMode, CoverColor, CoverPaper, PaperSize, ProductKind, Sides } from '../../config/pricing';
 
 export type { CardInfo, CardPaper, CardPrintMode, CardProofStatus, CardSize };
 
@@ -137,10 +137,18 @@ export interface Order {
   pcReceivedAt?: string | null;
   pageUnitPrice: number;
   bindingUnitPrice: number;
+  /** 한 권 최대를 넘지만 손님이 [한 권으로 만들기]를 고른 주문 */
+  singleVolume: boolean;
+  /** 여러 권으로 나눌 때 마지막 권을 뺀 권마다 끝쪽 — 한 권이면 null */
+  volumeEnds: number[] | null;
   /** 본문 용지 — 명함과 용지를 고르기 전의 옛 주문은 null */
   bodyPaper: BodyPaper | null;
   /** 표지 따로 — none / color / mono */
   coverColor: CoverColor;
+  /** 표지 용지 — 표지 없음과 표지 용지를 고르기 전의 옛 주문은 null */
+  coverPaper: CoverPaper | null;
+  /** 표지 단면·양면 — 표지 없음과 옛 주문은 null */
+  coverSides: Sides | null;
   /** 표지 쪽수 (1부 기준) */
   coverPages: number;
   /** 표지 금액 합계 */

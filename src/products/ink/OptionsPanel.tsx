@@ -1,4 +1,5 @@
 import { won } from '../../lib/format';
+import type { Quote } from '../../lib/quote';
 import {
   BINDING_NOTE,
   BINDING_OPTIONS,
@@ -18,10 +19,13 @@ import {
   inkUnitPrice,
   type InkColor,
 } from '../../config/inkjet';
-import { ENVELOPE_PACKAGING_FEE, PACKAGING_FEE } from '../../config/delivery';
+import { ORDER_PICKUP_METHODS } from '../../config/delivery';
 import { Segmented, Stepper, type SegmentedOption } from '../shared/Fields';
 import PagesField, { ManualPagesCheck, PagesBadge } from '../shared/PagesField';
+import DeliveryLines from '../shared/DeliveryLines';
 import PaperField from '../shared/PaperField';
+import BindingSplitField, { type FileRange } from '../shared/BindingSplitField';
+import type { ShippingView } from '../types';
 import type { InkOptions } from './quote';
 
 export interface InkScanState {
@@ -34,6 +38,9 @@ export interface InkScanState {
 /** 잉크 방식 옵션 — 색상 메뉴 3종(컬러·흑백·혼합)과 제본. */
 export default function InkOptionsPanel({
   value,
+  quote,
+  shipping,
+  files,
   pagesAuto,
   fileName,
   scan,
@@ -41,6 +48,10 @@ export default function InkOptionsPanel({
   onChange,
 }: {
   value: InkOptions;
+  quote: Quote;
+  shipping: ShippingView;
+  /** 본문 파일이 여러 개일 때 파일마다의 쪽 범위 */
+  files: FileRange[];
   pagesAuto: boolean;
   fileName: string | null;
   scan: InkScanState;
@@ -243,10 +254,7 @@ export default function InkOptionsPanel({
           />
 
           <div>
-            <div className="mb-2 flex items-center justify-between">
-              <span className="text-[13px] font-bold text-ink-800">부수</span>
-              <span className="text-[10px] font-medium text-ink-400">같은 내용 몇 부</span>
-            </div>
+            <p className="mb-2 text-[13px] font-bold text-ink-800">부수</p>
             <Stepper
               value={value.copies}
               min={MIN_COPIES}
@@ -305,15 +313,17 @@ export default function InkOptionsPanel({
             })}
           </div>
           <p className="mt-1.5 text-[10px] leading-relaxed text-ink-400">{BINDING_NOTE}</p>
+          <BindingSplitField
+            quote={quote}
+            value={value}
+            files={files}
+            onChange={onChange}
+          />
         </div>
 
         <div className="h-px bg-ink-100" />
 
-        <div className="grid gap-2 text-[11px] leading-relaxed text-ink-600 sm:grid-cols-2">
-          <p className="rounded-lg bg-brand-50/60 px-3 py-2 sm:col-span-2">
-            <strong className="font-semibold text-brand-700">택배</strong> · 우체국(집 앞, 보통 다음 날)이 기본이고 GS25 반값택배(편의점에서 찾기, 약 4일)도 고를 수 있어요. 택배비는 무게별 실제 요금 + 포장비(안전봉투 {won(ENVELOPE_PACKAGING_FEE)} · 상자마다 {won(PACKAGING_FEE)}). 매장 방문 수령은 택배비·포장비 0원(찾으러 오실 시간은 카톡으로)
-          </p>
-        </div>
+        <DeliveryLines methods={ORDER_PICKUP_METHODS} shipping={shipping} />
 
         <div className="rounded-xl border border-brand-100 bg-brand-50/40 px-3 py-3">
           <p className="text-[12px] font-bold text-brand-700">왜 안료 잉크인가요?</p>

@@ -1,12 +1,13 @@
 import { won } from '../../lib/format';
-import { BINDING_OPTIONS, COLOR_LABEL, COVER_COLOR_LABEL, LEGACY_BINDING_OPTIONS, SIDES_LABEL, bindingPlan, sheetsPerCopy } from '../../config/pricing';
+import { COLOR_LABEL, SIDES_LABEL } from '../../config/pricing';
+import { coverText } from '../../config/cover';
 import { CARD_PROOF, CARD_PROOF_STATUS_LABEL, cardPrintOption, cardSheetLabel, cardSizeOption, type CardInfo } from '../../config/business-card';
 import { PICKUP_LABEL, deliverySpeedOption } from '../../config/delivery';
 import { ORDER_STATUS_LABEL, PAYMENT_METHOD_LABEL, PAYMENT_STATUS_LABEL } from '../../config/status';
 import { STORE } from '../../config/store';
 import { formatOrderDate, formatPhone } from '../../lib/order';
 import { bodyPaperText } from '../../config/paper';
-import { formatDateLabel } from '../../lib/describe';
+import { bindingPart, formatDateLabel } from '../../lib/describe';
 import { AI_CREDIT_NOTICE, AI_PROOF, AI_PROOF_MODE_LABEL, EXTRA_CONTACT_LABEL } from '../../config/ai-proof';
 import type { Customer, Order, StoreMode } from '../../lib/storage/types';
 import { canPay } from '../../lib/payment';
@@ -46,12 +47,9 @@ export default function ReceiptView({
   onPay: (order: Order) => void;
   paying: boolean;
 }) {
-  const binding = [...BINDING_OPTIONS, ...LEGACY_BINDING_OPTIONS].find((option) => option.id === record.binding) ?? BINDING_OPTIONS[0];
   const isCard = record.product === 'card';
   const unpaid = canPay(record);
-  const bindingVolumes =
-    record.binding === 'none' ? 1 : bindingPlan(binding, sheetsPerCopy(record.pages, record.coverPages, record.sides)).volumes;
-  const bindingText = bindingVolumes > 1 ? `${binding.label} ${bindingVolumes}권 분권` : binding.label;
+  const bindingText = bindingPart(record);
   const isInk = record.product === 'ink';
   const isEco = record.product === 'eco' || record.deliverySpeed === 'eco';
   const inkMixed = isInk && record.colorMode === 'mixed';
@@ -231,7 +229,7 @@ export default function ReceiptView({
               {record.coverCost > 0 && (
                 <div className="flex justify-between gap-3">
                   <span>
-                    {COVER_COLOR_LABEL[record.coverColor]} {record.coverPages}쪽 × {record.copies}부
+                    {coverText(record.coverColor, record.coverPaper, record.coverSides)} {record.coverPages}쪽 × {record.copies}부
                   </span>
                   <span className="num font-semibold text-ink-800">{won(record.coverCost)}</span>
                 </div>

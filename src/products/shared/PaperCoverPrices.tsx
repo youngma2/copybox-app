@@ -1,4 +1,4 @@
-import { coverUnitPrice } from '../../config/cover';
+import { COVER_PAPERS, COVER_PAPER_LABEL, coverUnitPrice } from '../../config/cover';
 import type { ProductKind } from '../../config/pricing';
 import { won } from '../../lib/format';
 
@@ -12,11 +12,13 @@ export default function PaperCoverPrices({
 }) {
   const all = [
     ...rows,
-    ...(['color', 'mono'] as const).map((color) => ({
-      label: color === 'color' ? '표지 컬러' : '표지 흑백',
-      single: coverUnitPrice(product, color, 'single'),
-      double: coverUnitPrice(product, color, 'double'),
-    })),
+    ...COVER_PAPERS.flatMap((paper) =>
+      (['color', 'mono'] as const).map((color) => ({
+        label: `표지 ${color === 'color' ? '컬러' : '흑백'} · ${COVER_PAPER_LABEL[paper].name}${paper === 'art200' ? ' 200g' : ''}`,
+        single: coverUnitPrice(product, color, 'single', paper),
+        double: coverUnitPrice(product, color, 'double', paper),
+      })),
+    ),
   ];
   return (
     <table className="w-full border-t border-ink-100 text-[12px]" data-testid="price-paper-cover">

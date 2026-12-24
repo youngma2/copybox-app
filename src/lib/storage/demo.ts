@@ -29,11 +29,13 @@ import {
 import { BINDING_OPTIONS, isProductKind } from '../../config/pricing';
 import { offersFileRetention } from '../../config/files';
 import { asBodyPaper } from '../../config/paper';
+import { asCoverPaper, asCoverSides } from '../../config/cover';
+import { asVolumeEnds } from '../volumes';
 import { COPYRIGHT_ERROR } from '../../config/copyright';
 import { reusableProof } from '../reorder';
 import { orderFilePrefix } from '../order-files';
 import type { Quote } from '../quote';
-import { calculatePrintQuote } from '../../products/print/quote';
+import { DEFAULT_PRINT_OPTIONS, calculatePrintQuote } from '../../products/print/quote';
 import { calculateCardQuote } from '../../products/card/quote';
 import {
   AI_PROOF,
@@ -195,6 +197,10 @@ function migrateOrder(raw: Partial<Order> & Record<string, unknown>): Order {
     pcReceivedAt: (raw.pcReceivedAt as string | null) ?? null,
     pageUnitPrice: Number(raw.pageUnitPrice ?? 0),
     bindingUnitPrice: Number(raw.bindingUnitPrice ?? bindingOption.price),
+    singleVolume: raw.singleVolume === true,
+    volumeEnds: asVolumeEnds(raw.volumeEnds),
+    coverPaper: asCoverPaper(raw.coverPaper),
+    coverSides: asCoverSides(raw.coverSides),
     bodyPaper: asBodyPaper(raw.bodyPaper),
     coverColor: (raw.coverColor as Order['coverColor']) ?? 'none',
     coverPages: Number(raw.coverPages ?? 0),
@@ -384,6 +390,10 @@ function buildOrder(
     pcReceivedAt: null,
     pageUnitPrice: quote.unitPrice,
     bindingUnitPrice: quote.bindingUnitPrice,
+    singleVolume: quote.singleVolume,
+    volumeEnds: quote.volumeEnds,
+    coverPaper: quote.coverPaper,
+    coverSides: quote.coverSides,
     bodyPaper: quote.bodyPaper,
     coverColor: quote.coverColor,
     coverPages: quote.coverPages,
@@ -658,9 +668,9 @@ function seedQuote(input: SeedQuoteInput, at: Date): Quote {
   }
   return calculatePrintQuote(
     {
+      ...DEFAULT_PRINT_OPTIONS,
       size: input.size,
       sides: input.sides,
-      paper: 'white80',
       pages: input.pages,
       copies: input.copies,
       binding: input.binding,
@@ -668,8 +678,6 @@ function seedQuote(input: SeedQuoteInput, at: Date): Quote {
       packaging: input.packaging,
       speed: input.deliverySpeed,
       pagesManual: true,
-      cover: 'none',
-      coverPages: 1,
     },
     at,
   ).record;

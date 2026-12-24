@@ -89,6 +89,7 @@ await build({
       export { calculatePrintQuote, DEFAULT_PRINT_OPTIONS } from './src/products/print/quote';
       export { calculateInkQuote, DEFAULT_INK_OPTIONS } from './src/products/ink/quote';
       export { calculateCardQuote, DEFAULT_CARD_OPTIONS } from './src/products/card/quote';
+      export { estimateParcel } from './src/config/delivery';
       export { FIRST_ORDER, FIRST_ORDER_REJECTED, addressKey } from './src/config/first-order';`,
     resolveDir: root,
     loader: 'ts',
@@ -158,17 +159,49 @@ try {
   const combos = [];
   for (const sides of ['single', 'double'])
     for (const paper of ['white80', 'ivory80'])
-      for (const cover of ['none', 'color', 'mono']) {
-        for (const speed of ['normal', 'eco']) combos.push(books({ pages: 7, copies: 3, sides, paper, cover, coverPages: 2, speed }, false));
+      for (const cover of ['none', 'color', 'mono'])
+        for (const [coverPaper, coverSides] of [['plain80', 'single'], ['plain80', 'double'], ['art200', 'double'], ['art200', 'single']]) {
+        for (const speed of ['normal', 'eco']) combos.push(books({ pages: 7, copies: 3, sides, paper, cover, coverPages: 3, coverPaper, coverSides, speed }, false));
         for (const color of ['color', 'mono', 'mixed'])
-          combos.push(app.calculateInkQuote({ ...app.DEFAULT_INK_OPTIONS, pages: 7, colorPages: 3, monoPages: 4, copies: 3, color, sides, paper, cover, coverPages: 2, binding: 'wire' }).record);
-      }
+          combos.push(app.calculateInkQuote({ ...app.DEFAULT_INK_OPTIONS, pages: 7, colorPages: 3, monoPages: 4, copies: 3, color, sides, paper, cover, coverPages: 3, coverPaper, coverSides, binding: 'wire' }).record);
+        }
   const wrong = [];
   for (const record of combos) {
     const result = await attempt(() => newOrder(record));
-    if (result.value?.totalPrice !== record.total || result.value?.bodyPaper !== record.bodyPaper) wrong.push([record, result.error]);
+    if (result.value?.totalPrice !== record.total || ['bodyPaper', 'coverPaper', 'coverSides'].some((key) => result.value[key] !== record[key])) wrong.push([result.error, record.total, result.value?.totalPrice, record]);
   }
   check(`금액 일치 · 용지·표지 조합 ${combos.length}가지`, wrong.length === 0, wrong[0]);
+
+  /* 3-2) 제본 권수: 한 권 최대 162장, [한 권으로 만들기]는 링 한계까지 */
+  const bound = [];
+  for (const binding of ['none', 'coil', 'wire'])
+    for (const pages of [60, 61, 110, 111, 162, 163, 220, 221, 225, 226, 252, 253, 324, 325, 700])
+      for (const [singleVolume, coverPaper] of [[false, 'plain80'], [true, 'plain80'], [true, 'art200']])
+        bound.push(books({ pages, sides: 'single', binding, singleVolume, cover: pages % 2 ? 'mono' : 'none', coverPaper }, false));
+  for (const pages of [321, 322, 323, 324, 325, 499, 500, 505, 1290])
+    for (const coverPages of [1, 2, 3])
+      bound.push(books({ pages, sides: 'double', singleVolume: pages > 400, cover: 'color', coverPages, coverPaper: 'art200', coverSides: coverPages > 1 ? 'double' : 'single' }, false));
+  const off = [];
+  for (const record of bound) {
+    const result = await attempt(() => newOrder(record));
+    const saved = result.value;
+    if (saved?.totalPrice !== record.total || saved.singleVolume !== record.singleVolume || JSON.stringify(saved.volumeEnds) !== JSON.stringify(record.volumeEnds)) off.push([result.error, record.total, record.volumeEnds, saved?.volumeEnds, record]);
+  }
+  check(`금액·권수 일치 · 장수별 제본 ${bound.length}가지`, off.length === 0, off[0]);
+  const at = (pages, patch) => books({ pages, sides: 'single', ...patch }, false);
+  const plan = (record) => `${record.bindingVolumes}권 ${record.bindingUnitPrice} ${JSON.stringify(record.volumeEnds)}`;
+  for (const [label, record, want] of [
+    ['162장', at(162), '1권 4000 null'],
+    ['163장은 나눔', at(163), '2권 6000 [82]'],
+    ['163장 한 권으로', at(163, { singleVolume: true }), '1권 4000 null'],
+    ['와이어링 225장 한 권으로', at(225, { binding: 'wire', singleVolume: true }), '1권 4500 null'],
+    ['와이어링 226장은 체크해도 나눔', at(226, { binding: 'wire', singleVolume: true }), '2권 9000 [113]'],
+    ['크리스탈링 253장은 체크해도 나눔', at(253, { singleVolume: true }), '2권 8000 [127]'],
+    ['325장은 3권', at(325), '3권 9000 [109,218]'],
+    ['나눌 쪽을 바꿔도 금액 같음', at(300, { volumeEnds: [100] }), '2권 8000 [100]'],
+  ]) check(`제본 · ${label}`, plan(record) === want, plan(record));
+  const parcels = app.estimateParcel(20, 5, 1, 2);
+  check('무게 · 아트지 표지 1장 12.5g', parcels.perBoxGrams === Math.ceil((18 * 5 + 2 * 12.5 + 80) * 5 * 1.08) + 30 && sql('select per_box_grams from public.copybox_parcel(20, 5, 1, 2)') === String(parcels.perBoxGrams), parcels);
 
   /* 4) 1만 원 기준은 출력비+제본비만 */
   const exact = books({ pages: 200, copies: 1, sides: 'single', binding: 'none' });
@@ -185,6 +218,13 @@ try {
     check(`위조 거절 · ${label}`, Boolean(result.error?.includes(reason)), result);
   };
   await forge('미색을 백색 값으로', books({ paper: 'ivory80' }, false), '매장 단가와 다릅니다', (row) => ({ ...row, body_paper: 'ivory80', print_cost: 8000, page_unit_price: 40, total_price: row.total_price - 1000 }));
+  await forge('아트지를 일반 값으로', books({ cover: 'color' }, false), '매장 단가와 다릅니다', (row) => ({ ...row, cover_paper: 'art200' }));
+  await forge('없는 표지 면', books({ cover: 'color' }, false), '표지 단면', (row) => ({ ...row, cover_sides: 'x' }));
+  await forge('없는 표지 용지', books({ cover: 'color' }, false), '표지 용지', (row) => ({ ...row, cover_paper: 'gold' }));
+  const thick = books({ pages: 400, sides: 'single' }, false);
+  for (const ends of [[], [0, 200], [200, 200], [300, 200], [100, 400], [100], [100, 200, 300], ['a', 200], [1.5, 200], { a: 1 }, 'x'])
+    await forge(`나눌 쪽 ${JSON.stringify(ends)}`, thick, '나눌 쪽수', (row) => ({ ...row, volume_ends: ends === 'x' ? '"x"' : ends }));
+  await forge('두 권인데 한 권 값으로', books({ pages: 300, sides: 'single' }, false), '제본 금액이', (row) => ({ ...row, single_volume: true, binding_unit_price: 4000 }));
   await forge('없는 용지', books({}, false), '용지 종류', (row) => ({ ...row, body_paper: 'gold' }));
   await forge('할인 5,000원', books(), '매장 단가와 다릅니다', (row) => ({ ...row, discount_amount: 5000, total_price: row.total_price - 3000 }));
   await forge('기준 미만인데 할인', under, '이상일 때', (row) => ({ ...row, first_order_discount: true, discount_amount: 2000, total_price: row.total_price - 2000 }));

@@ -29,6 +29,18 @@ const ok = (label, cond, detail = '') => {
     await p.check(T('copyright-agree'));
     await p.click(T('step-next'));
   };
+  const order = async (p) => {
+    await p.click(T('order-step-4'));
+    await p.fill(T('order-name'), '홍길동');
+    await p.fill(T('order-phone'), '01012345678');
+    await p.fill(T('order-address'), '서울');
+    await p.click(T('order-agree'));
+    await p.click(T('order-refund-agree'));
+    await p.click(T('submit-order'));
+    await p.locator(T('payment-step')).waitFor();
+    await p.click(T('confirm-payment'));
+    await p.waitForSelector(T('receipt'));
+  };
   const cost = async (p, id) => Number((await p.locator(T(id)).first().textContent()).match(/([\d,]+)원?$/)[1].replace(/,/g, ''));
   const summary = (p) => p.locator('#quote').textContent();
 
@@ -74,11 +86,71 @@ const ok = (label, cond, detail = '') => {
   await empty.click(T('ink-color-mixed'));
   ok('혼합 · 파일 없음 잠김', await empty.locator(T('ink-color-pages-input')).isDisabled());
 
+  // 두꺼운 책 나누기 — 단면 200쪽
+  for (const [route, x] of [['#/a4', ''], ['#/ink', 'ink-']]) {
+    const p = await open(route);
+    await p.click(T('step-next'));
+    await p.locator(T(`${x}pages-manual`)).check();
+    const pages = p.locator(T(`${x}pages-input`));
+    const note = () => p.innerText(T('binding-split-note'));
+    await pages.fill('162');
+    await p.click(T(`${x}binding-coil`));
+    ok(`${route} 162장 · 나눔 안내 없음`, (await p.locator(T('binding-split')).count()) === 0);
+    await pages.fill('200');
+    ok(`${route} 200장 · 2권 안내, 체크 안 됨`, (await note()).includes('100장씩 2권') && !(await p.isChecked(T('binding-single'))), await note());
+    ok(`${route} 고르게 나눈 쪽 미리 채움`, (await p.inputValue(T('volume-end-1'))) === '100' && (await p.innerText(T('volume-2'))).includes('101쪽'));
+    await p.fill(T('volume-end-1'), '80');
+    ok(`${route} 앞 권을 바꾸면 다음 권이 맞춰짐`, (await p.innerText(T('volume-2'))).includes('81쪽'));
+    await p.fill(T('volume-end-1'), '20');
+    ok(`${route} 180장 권은 두껍다고 알림`, (await p.innerText(T('volume-tip'))).includes('2권이 180장'));
+    await p.fill(T('volume-end-1'), '200');
+    ok(`${route} 뒤에 묶을 쪽이 없으면 알림`, (await p.innerText(T('volume-error'))).includes('199쪽보다 앞'));
+    await p.click(T('step-next'));
+    ok(`${route} 틀린 채로는 다음 단계로 못 감`, await p.locator(T('volume-error')).isVisible());
+    await p.fill(T('volume-end-1'), '');
+    ok(`${route} 빈칸이면 알림`, (await p.innerText(T('volume-error'))).includes('1쪽부터'));
+    await p.click(T('volume-even'));
+    ok(`${route} [고르게 나누기]`, (await p.inputValue(T('volume-end-1'))) === '100');
+    await p.check(T('binding-single'));
+    ok(`${route} 한 권으로 · 나눌 쪽 숨김`, (await note()).includes('한 권으로 만들어 드려요') && (await p.locator(T('volume-1')).count()) === 0);
+    await pages.fill('253');
+    ok(`${route} 253장 · 한 권 못 만드는 이유`, (await note()).includes('252장까지만') && (await p.locator(T('binding-single')).count()) === 0);
+    await pages.fill('325');
+    ok(`${route} 325장 · 3권`, (await note()).includes('약 109장씩 3권') && (await p.locator(T('volume-end-2')).count()) === 1, await note());
+  }
+  const thick = await open('#/a4');
+  await thick.click(T('order-step-1'));
+  await thick.setInputFiles(T('body-file-input'), [PDF, MIXED]);
+  await thick.waitForFunction(() => document.querySelectorAll('[data-testid=body-file-row]').length === 2);
+  await thick.check(T('copyright-agree'));
+  await thick.click(T('step-next'));
+  await thick.click(T('sides-double'));
+  await thick.locator(T('pages-manual')).check();
+  await thick.locator(T('pages-input')).fill('400');
+  await thick.click(T('binding-wire'));
+  await thick.fill(T('volume-end-1'), '151');
+  ok('양면 홀수 쪽 · 뒷면이 빈다고 알림', (await thick.innerText(T('volume-tip'))).includes('152쪽에서 끝내면'));
+  await thick.fill(T('volume-note'), '3장까지 1권');
+  await order(thick);
+  const receipt = await thick.innerText(T('receipt'));
+  ok('접수증 · 나눌 쪽과 메모', receipt.includes('2권 분권(1권 1~151쪽 / 2권 152~400쪽)') && receipt.includes('나눌 곳 메모: 3장까지 1권'), receipt);
+  await thick.goto(`${U}#/admin`);
+  const work = await thick.locator(T('admin-order')).first().innerText();
+  ok('관리 화면 · 나눌 쪽과 메모', work.includes('1권 1~151쪽 / 2권 152~400쪽') && work.includes('나눌 곳 메모: 3장까지 1권'), work);
+
   // 금액: 6쪽 1부
   const a4 = await open('#/a4');
   await a4.check(T('cover-toggle'));
   ok('표지 인쇄 버튼', (await a4.innerText(T('cover-color-color'))) === '컬러 300원' && (await a4.innerText(T('cover-color-mono'))) === '흑백 50원');
   await upload(a4, PDF);
+  await a4.click(T('order-step-1'));
+  await a4.click(T('cover-paper-art200'));
+  ok('아트지 표지 컬러 500 · 흑백 300원', (await a4.innerText(T('cover-color-color'))) === '컬러 500원' && (await a4.innerText(T('cover-color-mono'))) === '흑백 300원');
+  await a4.click(T('order-step-3'));
+  ok('아트지 컬러 표지 500원', (await cost(a4, 'cover-cost')) === 500 && (await a4.innerText(T('cover-cost'))).includes('컬러 표지 · 단면 · 아트지 200g/㎡'));
+  await a4.click(T('order-step-1'));
+  await a4.click(T('cover-paper-plain80'));
+  await a4.click(T('order-step-2'));
   for (const [sides, paper, want, cover] of [['single', 'white80', 300, 300], ['single', 'ivory80', 360, 300], ['double', 'ivory80', 270, 300], ['double', 'white80', 240, 300]]) {
     await a4.click(T(`sides-${sides}`));
     await a4.click(T(`paper-${paper}`));
@@ -86,28 +158,22 @@ const ok = (label, cond, detail = '') => {
   }
   await a4.click(T('order-step-1'));
   await a4.click(T('cover-color-mono'));
+  await a4.click(T('cover-sides-double'));
   await a4.click(T('order-step-2'));
   await a4.click(T('paper-ivory80'));
-  ok('미색이어도 흑백 표지는 양면 40원', (await cost(a4, 'cover-cost')) === 40);
+  ok('본문이 미색이어도 흑백 양면 표지는 40원', (await cost(a4, 'cover-cost')) === 40);
   const speed = await a4.innerText(T('print-speed-options'));
   ok('출고 칸 · 이름과 조건', speed.includes('알뜰 출고') && speed.includes('영업일 4일 · 10% 할인') && !speed.includes('할인 없음') && !speed.includes('여유'), speed);
   await a4.click(T('speed-eco'));
   // (미색 양면 45 × 6쪽 + 흑백 표지 40) × 10%
   ok('알뜰 출고 10% = 31원', (await cost(a4, 'discount-row')) === 31, await a4.locator(T('discount-row')).textContent());
-  const order = await a4.locator('#quote').innerText();
-  ok('옵션 순서', ['인쇄 방식', '페이지 수', '용지 종류', '부수', '제본 방식', '출고\n'].map((t) => order.indexOf(t)).every((n, i, all) => n >= 0 && (i === 0 || n > all[i - 1])), order);
+  const panel = await a4.locator('#quote').innerText();
+  ok('옵션 순서', ['인쇄 방식', '페이지 수', '용지 종류', '부수', '제본 방식', '출고\n'].map((t) => panel.indexOf(t)).every((n, i, all) => n >= 0 && (i === 0 || n > all[i - 1])), panel);
   await a4.click(T('order-step-3'));
   ok('견적에 용지 표시', (await summary(a4)).includes('미색 80g/㎡'));
-  await a4.click(T('order-step-4'));
-  await a4.fill(T('order-name'), '홍길동');
-  await a4.fill(T('order-phone'), '01012345678');
-  await a4.fill(T('order-address'), '서울');
-  await a4.click(T('order-agree'));
-  await a4.click(T('order-refund-agree'));
-  await a4.click(T('submit-order'));
-  await a4.locator(T('payment-step')).waitFor();
-  await a4.click(T('confirm-payment'));
-  await a4.waitForSelector(T('receipt'));
+  // (미색 양면 270 + 표지 40 − 31) × 1부
+  ok('한 부 금액 × 부수', (await a4.innerText(T('per-copy'))).replace(/\s+/g, ' ') === '한 부 279원 × 1부 279원', await a4.innerText(T('per-copy')));
+  await order(a4);
   ok('접수증에 용지·알뜰 출고', /미색 80g\/㎡/.test(await a4.innerText(T('receipt'))) && (await a4.innerText(T('receipt'))).includes('알뜰 출고'));
   await a4.click(T('mtab-history'));
   await a4.waitForTimeout(500);

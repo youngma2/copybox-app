@@ -210,7 +210,7 @@ export default function AddressField({ value, error, note, onChange }: AddressFi
       )}
 
       {isStore && (
-        <p className="mt-1.5 rounded-lg bg-amber-50 px-2.5 py-2 text-[11px] font-medium leading-relaxed text-amber-700" data-testid="gs-half-note">
+        <p className="mt-1.5 text-[11px] leading-relaxed text-ink-500" data-testid="gs-half-note">
           {GS_HALF_NOTE}
         </p>
       )}

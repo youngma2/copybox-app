@@ -20,7 +20,7 @@ import { INFO_DROP_LABEL, INFO_RETENTION_DETAIL, INFO_RETENTION_LABEL } from '..
 import type { Customer, Order, StoreMode } from '../../lib/storage/types';
 import type { UploadedFileMeta } from '../../components/Uploader';
 import type { QuoteView } from '../types';
-import { IconArrowRight, IconStore, IconTruck, IconUser } from '../../components/Icons';
+import { IconArrowRight, IconUser } from '../../components/Icons';
 import { PAYMENT_WINDOW_NOTE } from '../../config/payment';
 import AddressField from './AddressField';
 import ReceiptView from './ReceiptView';
@@ -144,7 +144,13 @@ export default function OrderPanel({
   useEffect(() => {
     if (checked && step === 'form') setChecked(false);
   }, [checked, step]);
-  const discountLines = view.lines.filter((line) => line.tone === 'discount');
+  // 알뜰 출고 할인 줄은 한 부 기준이라 부수를 곱해 주문 전체 할인으로 보여 줍니다.
+  const discountLines = [
+    ...view.lines
+      .filter((line) => line.tone === 'discount')
+      .map((line) => ({ ...line, amount: line.amount * (view.perCopy?.copies ?? 1) })),
+    ...(view.orderDiscounts ?? []),
+  ];
 
   function goPay(event: FormEvent) {
     event.preventDefault();
@@ -324,33 +330,19 @@ export default function OrderPanel({
                           onClick={() => onPickupChange(method)}
                           className={`flex min-w-0 items-center gap-2.5 rounded-xl border px-3 py-3 text-left transition disabled:cursor-not-allowed disabled:opacity-50 ${
                             selected
-                              ? 'border-brand-600 bg-brand-50 ring-1 ring-brand-600'
+                              ? 'border-brand-600 bg-brand-50/50'
                               : 'border-ink-100 bg-white hover:border-ink-200 hover:bg-ink-50/60'
                           }`}
                         >
-                          <span
-                            className={`grid h-8 w-8 shrink-0 place-items-center rounded-lg ${
-                              selected ? 'bg-brand-600 text-white' : 'bg-ink-50 text-ink-600'
-                            }`}
-                          >
-                            {method === 'store' ? <IconStore className="h-4 w-4" /> : <IconTruck className="h-4 w-4" />}
-                          </span>
-                          <span className="min-w-0">
-                            <span className={`block truncate text-[13px] font-bold ${selected ? 'text-brand-700' : 'text-ink-900'}`}>
-                              {method === 'store'
-                                ? `${PICKUP_SHORT.store} ${won(0)}`
-                                : single
-                                  ? '택배 · 퀵'
-                                  : `${PICKUP_SHORT[method]}${typeof methodFee === 'number' ? ` ${won(methodFee)}` : ''}`}
+                          <span className="min-w-0 flex-1">
+                            <span className={`block text-[13px] font-semibold ${selected ? 'text-brand-700' : 'text-ink-900'}`}>
+                              {single ? '택배 · 퀵' : PICKUP_SHORT[method]}
                             </span>
-                            <span className="block truncate text-[10px] text-ink-400">
-                              {method === 'store'
-                                ? view.shipping.methodNotes?.store ?? '택배비·포장비 없음'
-                                : single
-                                  ? view.shipping.chip
-                                  : view.shipping.methodNotes?.[method] ?? view.shipping.chip}
+                            <span className="block text-[11px] text-ink-500">
+                              {single ? view.shipping.chip : view.shipping.methodNotes?.[method]}
                             </span>
                           </span>
+                          {typeof methodFee === 'number' && <span className="num shrink-0 text-[13px] text-ink-800">{won(methodFee)}</span>}
                         </button>
                       );
                     })}

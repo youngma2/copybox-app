@@ -6,17 +6,30 @@
  * 기준값은 손님 요금이 바뀌는 일이라 자동으로 바꾸지 않고, 영민님 확인 뒤 PR로 바꿉니다.
  */
 import { GS_HALF_TIERS, PARCEL_BASIS, POST_PARCEL_TIERS, estimateParcel, parcelFee, type ParcelEstimate } from '../config/delivery';
-import { bindingPlan, sheetsPerCopy } from '../config/pricing';
+import { artCoverSheets, bindingPlan, sheetsPerCopy, type Book } from '../config/pricing';
 import type { Order, ParcelRecord } from './storage/types';
 
-type ParcelOrder = Pick<Order, 'product' | 'pickup' | 'pages' | 'sides' | 'copies' | 'binding'> & Partial<Pick<Order, 'coverPages'>>;
+type ParcelOrder = Pick<Order, 'product' | 'pickup' | 'pages' | 'sides' | 'copies' | 'binding'> & Partial<Pick<Order, 'coverPaper' | 'coverSides' | 'coverPages' | 'singleVolume'>>;
+
+/** 장수·분권 계산에 쓰는 값 */
+export function orderBook(order: Pick<Order, 'pages' | 'sides'> & Partial<Pick<Order, 'coverPaper' | 'coverSides' | 'coverPages'>>): Book {
+  return {
+    pages: order.pages,
+    sides: order.sides,
+    coverPages: order.coverPages ?? 0,
+    // 표지 단면·양면을 고르기 전의 옛 주문은 본문과 같았습니다.
+    coverSides: order.coverSides ?? order.sides,
+    coverPaper: order.coverPaper ?? null,
+  };
+}
 
 /** 택배로 보내는 A4·잉크 주문의 어림 (방문 수령·명함은 null) */
 export function orderParcelEstimate(order: ParcelOrder): (ParcelEstimate & { fee: number; method: 'delivery' | 'gs_half' }) | null {
   if (order.product === 'card' || order.pickup === 'store') return null;
-  const sheets = sheetsPerCopy(order.pages, order.coverPages ?? 0, order.sides);
-  const volumes = order.binding === 'none' ? 0 : bindingPlan(order.binding, sheets).volumes;
-  const parcel = estimateParcel(sheets, order.copies, volumes);
+  const book = orderBook(order);
+  const sheets = sheetsPerCopy(book);
+  const volumes = order.binding === 'none' ? 0 : bindingPlan(order.binding, sheets, order.singleVolume).volumes;
+  const parcel = estimateParcel(sheets, order.copies, volumes, artCoverSheets(book));
   const method = order.pickup === 'gs_half' ? 'gs_half' : 'delivery';
   const fee = parcelFee(method, parcel) ?? (parcelFee('delivery', parcel) as number);
   return { ...parcel, fee, method };

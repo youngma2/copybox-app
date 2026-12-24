@@ -1,7 +1,10 @@
 import { won } from '../../lib/format';
 import PaperCoverPrices from '../shared/PaperCoverPrices';
 import ShippingTable from '../shared/ShippingTable';
-import { A4_MONO_PRICE, BINDING_NOTE, BINDING_OPTIONS, a4MonoUnitPrice, bindingTierText } from '../../config/pricing';
+import { A4_MONO_PRICE, BINDING_BOOK_MAX, BINDING_NOTE, BINDING_OPTIONS, a4MonoUnitPrice, bindingPlan, bindingTierText } from '../../config/pricing';
+
+/** 분권 예 — 양면 600쪽 */
+const SPLIT_EXAMPLE = bindingPlan('coil', 300);
 
 /** A4 흑백 출력 단가표 + 제본 + 택배비 — A4 화면 전용 (흑백 단가만) */
 export default function PrintPriceSection() {
@@ -95,12 +98,15 @@ export default function PrintPriceSection() {
             <span className="rounded-full bg-white px-2 py-0.5 text-[10px] font-bold text-brand-700">분권</span>
           </div>
           <ul className="mt-3 space-y-2 text-[12px] text-ink-600">
-            <li>· 1권 최대: 크리스탈링 252장 · 와이어링 225장 (양면은 2쪽 = 1장)</li>
-            <li>· 넘으면 권수 = 올림(장수 ÷ 최대 장수)으로 나누고, 권마다 고르게 나눕니다.</li>
+            <li>· 한 권은 {BINDING_BOOK_MAX}장까지예요 (양면은 2쪽 = 1장). 더 두꺼우면 무거워서 넘기기 힘들어요.</li>
+            <li>· 넘으면 권마다 장수가 비슷하게 나눠 만들어요.</li>
             <li>· 제본비와 PP 커버는 권마다 받습니다.</li>
+            <li>
+              · 원하시면 [한 권으로 만들기]를 고를 수 있어요 ({BINDING_OPTIONS.filter((option) => option.ringMax > 0).map((option) => `${option.label} ${option.ringMax}장까지`).join(' · ')}).
+            </li>
           </ul>
           <p className="mt-2.5 break-words text-[10px] leading-relaxed text-ink-500">
-            예: 양면 600쪽(300장)을 크리스탈링으로 묶으면 150장씩 2권 → {won(4000)} × 2권 = {won(8000)}
+            예: 양면 600쪽(300장)을 크리스탈링으로 묶으면 {SPLIT_EXAMPLE.sheetsPerVolume}장씩 {SPLIT_EXAMPLE.volumes}권 → {won(SPLIT_EXAMPLE.pricePerVolume)} × {SPLIT_EXAMPLE.volumes}권 = {won(SPLIT_EXAMPLE.unitPrice)}
           </p>
         </div>
       </div>

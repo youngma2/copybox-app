@@ -8,7 +8,7 @@
  *     A4 2,500장(1상자)을 넘으면 상자를 나눠 상자마다 받습니다 (estimateParcel · PARCEL_BASIS).
  *   · 포장비(봉투·박스)는 택배비와 다른 줄로 따로 받습니다 (A4·잉크 PACKAGING_FEE).
  *   · 무게는 주문 내용으로 어림합니다 (estimateParcelGrams): A4 1장 5g · 제본 1권 80g(PP 커버 2장 약 56g + 링) ·
- *     여기에 5% 여유를 더하고(구간 경계에서 실제가 더 나가 모자라지 않게) 봉투 30g(2kg 넘으면 박스 250g).
+ *     여기에 8% 여유를 더하고(구간 경계에서 실제가 더 나가 모자라지 않게) 봉투 30g(2kg 넘으면 박스 250g).
  *   · 매장 방문 수령(store)도 받습니다 (12-23 영민님 "방문 수령 받자"): 택배비·포장비 0원,
  *     매장에 늘 있지 않아 찾으러 오실 시간은 카톡으로 맞춥니다.
  *   · 제주·도서산간은 별도 안내. 퀵은 착불.
@@ -70,22 +70,23 @@ export const GS_HALF_MAX_GRAMS = GS_HALF_TIERS[GS_HALF_TIERS.length - 1].maxGram
 
 export const GS_HALF_NOTE =
   '반값택배는 접수 후 약 4일 걸리며, 고르신 GS25 편의점에서 찾으셔야 해요. 택배사 사정에 따라 기간이 바뀔 수 있어요.';
-export const POST_PARCEL_NOTE = '우체국 등기소포로 집 앞까지 보내 드려요. 보통 접수 다음 날 도착해요.';
 
 
 /**
  * ── 택배 어림 기준값 (한 곳) ──────────────────────────────────────────────
  * 무게·상자 예측에 쓰는 숫자는 모두 여기에만 둡니다. 고치면 손님 택배비가 바뀌므로 영민님 확인 뒤에만 바꾸고,
- * DB 쪽 같은 숫자(supabase/schema_batch11.sql copybox_parcel_basis())도 함께 고칩니다.
+ * DB 쪽 같은 숫자(supabase/schema_batch24.sql copybox_parcel_basis())도 함께 고칩니다.
  * 나중에 실제 무게 기록이 쌓이면 이 값을 얼마로 고칠지 제안하는 데 씁니다.
  */
 export const PARCEL_BASIS = {
   /** A4 80g 용지 1장 (g) */
   sheetGrams: 5,
+  /** 표지 아트지 200g A4 1장 (g) — 2026-12-25 */
+  artCoverSheetGrams: 12.5,
   /** 제본 1권 (PP 커버 0.5mm 2장 약 56g + 링, g) */
   bindingVolumeGrams: 80,
-  /** 어림 여유 % — 종이 두께·링 굵기 차이로 실제가 더 나가 구간 경계에서 모자라지 않게 */
-  marginPercent: 5,
+  /** 어림 여유 % (12-25 영민님 5 → 8) — 와이어 철·PP 커버·상자 때문에 실제가 더 나가 구간 경계에서 모자라지 않게 */
+  marginPercent: 8,
   /** 안전봉투 (g) */
   envelopeGrams: 30,
   /** 박스 1개 (g) — 상자 1개 내용물이 boxOverGrams 를 넘거나 상자가 2개 이상일 때 */
@@ -123,13 +124,16 @@ export interface ParcelEstimate {
   envelope: boolean;
 }
 
-/** 주문 1건의 어림 무게·상자 수 — 종이 장수 + 제본(링·커버) + 5% 여유 + 포장 */
-export function estimateParcel(sheetsPerCopy: number, copies: number, bindingVolumes: number): ParcelEstimate {
+/** 주문 1건의 어림 무게·상자 수 — 종이 장수(그중 아트지 표지 장수는 더 무겁게) + 제본(링·커버) + 8% 여유 + 포장 */
+export function estimateParcel(sheetsPerCopy: number, copies: number, bindingVolumes: number, artCoverSheets = 0): ParcelEstimate {
   const B = PARCEL_BASIS;
   const sheets = Math.max(1, Math.floor(sheetsPerCopy));
   const count = Math.max(1, Math.floor(copies));
   const volumes = Math.max(0, Math.floor(bindingVolumes));
-  const contents = sheets * count * B.sheetGrams + volumes * count * B.bindingVolumeGrams;
+  const contents =
+    sheets * count * B.sheetGrams +
+    artCoverSheets * count * (B.artCoverSheetGrams - B.sheetGrams) +
+    volumes * count * B.bindingVolumeGrams;
   const padded = Math.ceil((contents * (100 + B.marginPercent)) / 100);
   const units =
     volumes === 0
@@ -168,6 +172,9 @@ export function parcelFee(method: 'delivery' | 'gs_half', estimate: ParcelEstima
   }
   return tierFee(POST_PARCEL_TIERS, parcel.perBoxGrams) * parcel.boxes;
 }
+
+/** 받는 방법 옆에 늘 붙이는 한 줄 — 결제 전에 알아야 하는 추가 금액 */
+export const PARCEL_FEE_NOTE = `포장비는 따로예요(안전봉투 ${ENVELOPE_PACKAGING_FEE.toLocaleString('ko-KR')}원, 상자마다 ${PACKAGING_FEE.toLocaleString('ko-KR')}원). 제주·도서산간은 3,000~4,000원 더 들어요.`;
 
 /** 새 주문에서 고를 수 있는 수령 방법 — 우체국 기본, 반값택배·방문 수령 선택 */
 export const ORDER_PICKUP_METHODS: PickupMethod[] = ['delivery', 'gs_half', 'store'];

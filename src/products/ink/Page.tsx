@@ -1,15 +1,17 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { STORE_PICKUP_NOTE, type PickupMethod } from '../../config/delivery';
 import { won } from '../../lib/format';
+import { withVolumeNote } from '../../lib/volumes';
 import { INK_PAGE_PRICE } from '../../config/inkjet';
 import { bindingPlan, sheetsPerCopy } from '../../config/pricing';
 
 /** 첫 화면 예시 견적 — 컬러 4쪽 + 흑백 6쪽 단면 · 크리스탈링 1부 */
 const HERO_PRINT = INK_PAGE_PRICE.color.single * 4 + INK_PAGE_PRICE.mono.single * 6;
-const HERO_BINDING = bindingPlan('coil', sheetsPerCopy(10, 0, 'single')).unitPrice;
+const HERO_BINDING = bindingPlan('coil', sheetsPerCopy({ pages: 10, sides: 'single', coverPages: 0, coverPaper: null, coverSides: null })).unitPrice;
 import { scanPdfColors } from '../../lib/pdf';
 import FileListUploader, { summarizeFiles, sumPages, type ListedFile } from '../../components/FileListUploader';
 import CoverField from '../shared/CoverField';
+import { fileRanges, splitCheck } from '../shared/BindingSplitField';
 import { useCopyrightCheck } from '../shared/copyright-check';
 import { IconShield } from '../../components/Icons';
 import HeroLayout from '../shared/HeroLayout';
@@ -118,13 +120,6 @@ export default function InkProductPage({
   const bodyCount = sumPages(bodyFiles);
   const steps = useOrderSteps(INK_META.route, STEPS.length, receipt !== null);
   const [reorderSource, setReorderSource] = useState<string | null>(null);
-  const copyright = useCopyrightCheck({
-    kind: 'print',
-    hasFiles: bodyFiles.length > 0 || (options.cover !== 'none' && coverFiles.length > 0),
-    fileStep: 1,
-    current: steps.current,
-    go: steps.go,
-  });
   const [scan, setScan] = useState<InkScanState>({ status: 'idle', done: 0, total: 0 });
   const [scanToken, setScanToken] = useState(0);
   const scannedKey = useRef<string>('');
@@ -136,6 +131,14 @@ export default function InkProductPage({
     () => calculateInkQuote(options, undefined, firstOrder.open),
     [options, firstOrder.open],
   );
+  const split = splitCheck({ quote: record, optionStep: 2, current: steps.current, go: steps.go });
+  const copyright = useCopyrightCheck({
+    kind: 'print',
+    hasFiles: bodyFiles.length > 0 || (options.cover !== 'none' && coverFiles.length > 0),
+    fileStep: 1,
+    current: steps.current,
+    go: split.go,
+  });
 
   useEffect(() => {
     writeDraft('ink', options);
@@ -237,10 +240,15 @@ export default function InkProductPage({
       monoPages: order.monoPages ?? 0,
       copies: order.copies,
       binding: order.binding,
+      singleVolume: order.singleVolume,
+      volumeEnds: order.volumeEnds,
+      volumeNote: '',
       pickup: order.pickup,
       packaging: 'none',
       pagesManual: true,
       cover: order.coverColor,
+      coverPaper: order.coverPaper ?? 'plain80',
+      coverSides: order.coverSides ?? order.sides,
       coverPages: Math.max(1, order.coverPages),
     });
     setBodyFiles([]);
@@ -272,9 +280,8 @@ export default function InkProductPage({
   const changePickup = useCallback((pickup: PickupMethod) => patch({ pickup }), [patch]);
 
   // 방문 수령: 택배비·포장비 0원, 찾으러 오실 시간은 카톡으로 맞춥니다 (포장재 고르기 없음).
-  const packagingField = <p className="pt-0.5 text-[10px] font-semibold leading-relaxed text-brand-700">{STORE_PICKUP_NOTE}</p>;
-  const packagingFieldOrder = (
-    <p className="mt-3 rounded-lg bg-brand-50/70 px-3 py-2.5 text-[11px] font-medium leading-relaxed text-brand-700" data-testid="store-pickup-note">
+  const storePickupNote = (
+    <p className="mt-2 text-[12px] leading-relaxed text-ink-600" data-testid="store-pickup-note">
       {STORE_PICKUP_NOTE}
     </p>
   );
@@ -283,7 +290,7 @@ export default function InkProductPage({
     if (options.color === 'mixed' && options.colorPages + options.monoPages === 0) {
       throw new Error('컬러·흑백 쪽수가 0쪽입니다. PDF를 올리거나 직접 입력으로 쪽수를 확인해 주세요.');
     }
-    await onSubmit(values, {
+    await onSubmit(record.volumeEnds ? { ...values, notes: withVolumeNote(values.notes, options.volumeNote) } : values, {
       quote: record,
       copyrightConfirmed: copyright.confirmed,
       files: [
@@ -347,13 +354,17 @@ export default function InkProductPage({
                 files={bodyFiles}
                 onChange={(next) => {
                   setBodyFiles(next);
+                  patch({ volumeEnds: null });
                   if (next.length === 0) patch({ pages: 1, colorPages: 0, monoPages: 0, pagesManual: false });
                 }}
               />
               <CoverField
                 product="ink"
-                sides={options.sides}
+                sides={options.coverSides}
                 cover={options.cover}
+                paper={options.coverPaper}
+                onPaperChange={(coverPaper) => patch({ coverPaper })}
+                onSidesChange={(coverSides) => patch({ coverSides })}
                 files={coverFiles}
                 onCoverChange={(cover) => patch({ cover })}
                 onFilesChange={setCoverFiles}
@@ -362,6 +373,9 @@ export default function InkProductPage({
             <div className={steps.only(2)}>
               <InkOptionsPanel
                 value={options}
+                quote={record}
+                shipping={view.shipping}
+                files={!options.pagesManual && bodyCount.complete ? fileRanges(bodyFiles) : []}
                 pagesAuto={bodyFiles.length > 0 && bodyCount.complete}
                 fileName={file?.name ?? null}
                 scan={scan}
@@ -380,7 +394,6 @@ export default function InkProductPage({
               file={file}
               onOrder={() => scrollTo('order')}
               onChangePickup={changePickup}
-              pickupExtra={packagingField}
             />
           </div>
         </div>
@@ -390,7 +403,7 @@ export default function InkProductPage({
         <OrderPanel
           view={view}
           pickup={record.pickup}
-          pickupExtra={packagingFieldOrder}
+          pickupExtra={storePickupNote}
           file={file}
           customer={customer}
           receipt={receipt}
@@ -402,7 +415,7 @@ export default function InkProductPage({
           onViewHistory={onViewHistory}
           onPay={onPay}
           payingOrderId={payingOrderId}
-          fileIssue={copyright.issue}
+          fileIssue={copyright.issue ?? split.issue}
         />
       </div>
 

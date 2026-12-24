@@ -31,7 +31,7 @@ export default function PaperField({
         onChange={onChange}
       />
       <p className="mt-1.5 text-[11px] text-ink-500">
-        {value === 'ivory80' ? '연한 크림색 종이예요.' : '하얀 복사용지예요.'} 표지에는 적용되지 않아요.
+        {value === 'ivory80' ? '연한 크림색 종이예요.' : '하얀 복사용지예요.'} 표지 용지는 [표지 따로 넣기]에서 골라요.
       </p>
     </div>
   );

@@ -9,6 +9,8 @@
 
 import { createOrderNumber, phoneDigits } from '../order';
 import { asBodyPaper } from '../../config/paper';
+import { asCoverPaper, asCoverSides } from '../../config/cover';
+import { asVolumeEnds } from '../volumes';
 import { COPYRIGHT_VERSION } from '../../config/copyright';
 import { pdfPurgeDate } from '../../config/delivery';
 import { FILES_API_URL, offersFileRetention } from '../../config/files';
@@ -254,6 +256,10 @@ interface OrderRow {
   pc_received_at?: string | null;
   page_unit_price: number;
   binding_unit_price: number;
+  single_volume?: boolean | null;
+  volume_ends?: number[] | null;
+  cover_paper?: string | null;
+  cover_sides?: string | null;
   body_paper?: string | null;
   cover_color?: string | null;
   cover_pages?: number | null;
@@ -455,8 +461,12 @@ function mapOrder(row: OrderRow): Order {
     pcReceivedAt: row.pc_received_at ?? null,
     pageUnitPrice: row.page_unit_price,
     bindingUnitPrice: row.binding_unit_price,
+    singleVolume: row.single_volume === true,
+    volumeEnds: asVolumeEnds(row.volume_ends),
     bodyPaper: asBodyPaper(row.body_paper),
     coverColor: row.cover_color === 'color' || row.cover_color === 'mono' ? row.cover_color : 'none',
+    coverPaper: asCoverPaper(row.cover_paper),
+    coverSides: asCoverSides(row.cover_sides),
     coverPages: Number(row.cover_pages ?? 0),
     coverCost: Number(row.cover_cost ?? 0),
     printCost: row.print_cost ?? row.page_unit_price * row.pages * row.copies,
@@ -865,8 +875,12 @@ const supabaseStore: CopyboxStore = {
         proof_status: quote.product === 'card' ? 'not_requested' : 'confirmed',
         page_unit_price: quote.unitPrice,
         binding_unit_price: quote.bindingUnitPrice,
+        single_volume: quote.singleVolume,
+        volume_ends: quote.volumeEnds,
         body_paper: quote.bodyPaper,
         cover_color: quote.coverColor,
+        cover_paper: quote.coverPaper,
+        cover_sides: quote.coverSides,
         cover_pages: quote.coverPages,
         cover_cost: quote.coverCost,
         print_cost: quote.printCost,

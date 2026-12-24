@@ -79,7 +79,7 @@ const { chromium } = require('playwright');
   await page.waitForSelector('[data-testid=parcel-accuracy]');
   const sug = await page.locator('[data-testid=parcel-suggestions]').innerText();
   console.log('  ', sug.replace(/\n/g, ' / '));
-  ok('무게 여유 올리기 제안', /여유를 5% → \d+%로 올리기/.test(sug));
+  ok('무게 여유 올리기 제안', /여유를 8% → \d+%로 올리기/.test(sug));
   ok('상자 양 줄이기 제안', sug.includes('2,500장 → 1,200장분'));
   ok('덜 받은 건 표시', (await page.locator('[data-testid=parcel-accuracy]').innerText()).includes('1건 · 4,000원'));
   await page.locator('[data-testid=parcel-accuracy]').screenshot({ path: '/tmp/parcel-accuracy.png' });

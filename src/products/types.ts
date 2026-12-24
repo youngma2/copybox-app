@@ -80,7 +80,12 @@ export interface QuoteView {
   /** 'A4 출력 · 제본' / '명함' */
   productName: string;
   orderTitle: string;
+  /** 금액 줄 — perCopy 가 있으면 1부 기준, 없으면(명함) 주문 전체 */
   lines: QuoteLine[];
+  /** 한 권(한 부) 금액 × 부수 */
+  perCopy?: { label: string; amount: number; copies: number };
+  /** 부수를 곱한 뒤 빼는 할인 (첫 주문 할인) */
+  orderDiscounts?: QuoteLine[];
   total: number;
   /** 접수 내용 요약 — 고른 옵션 그대로 */
   optionRows: { label: string; value: string }[];
