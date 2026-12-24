@@ -228,8 +228,9 @@ VITE_SUPABASE_ANON_KEY=<anon key>
 
 - 손님이 (선택) 보관에 동의하면 마지막 주문일부터 1년, 아니면 출고·배송 완료 14일 뒤에 이름·연락처·이메일·주소·요청사항·명함 정보를 지웁니다. 취소한 주문은 14일, 결제하지 않은 주문은 30일 뒤.
 - 주문번호·상품·금액·날짜는 전자상거래법에 따라 5년, 문의 글은 3년 남깁니다.
-- 지우기: Worker 가 매일 새벽 `copybox_purge_due_personal_info()`(`schema_batch21.sql`)를 부릅니다. **Worker 를 새로 배포하기 전에 `schema_batch21.sql` 을 먼저 실행**합니다.
+- 지우기: Worker 가 매일 새벽 `copybox_purge_due_personal_info()`(`schema_batch21.sql`)를 부릅니다. **Worker 를 새로 배포하기 전에 `schema_batch21.sql`·`schema_batch22.sql` 을 먼저 실행**합니다.
 - 기간·문구: `src/config/retention.ts` · DB 함수 · 처리방침 세 곳을 함께 고칩니다. 시안(데모) 모드는 손님 브라우저에만 저장하므로 자동으로 지우지 않습니다.
+- 1년이 되기 30일 전에 손님께 메일로 한 번 알립니다(`schema_batch22.sql`, `worker/src/info-notice.ts`). Worker 의 `AUTO_MAIL` 이 `on` 이고 `RESEND_API_KEY`·`MAIL_FROM` 이 있을 때만 보냅니다. 이메일이 없는 손님은 내 주문 화면의 날짜로만 봅니다. 시험: `scripts/verify-info-notice.mjs`
 - 사장님이 [출고]나 [배송 완료]를 눌러야 14일이 시작됩니다.
 - 정보를 지운 손님은 지난 주문을 알아볼 수 없어 첫 주문 할인을 다시 받을 수 있습니다(50가족 한도는 그대로).
 - 시험: `scripts/verify-retention-db.mjs`(로컬 PostgreSQL)
