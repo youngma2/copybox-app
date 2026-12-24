@@ -160,8 +160,8 @@ export default function AddressField({ value, error, note, onChange }: AddressFi
         onChange={(event) => change({ base: event.target.value, zonecode: '', apartment: false })}
         placeholder={
           isStore
-            ? '예: GS25 일산중산점 (GS25 앱·지도에서 점포 이름을 확인해 주세요)'
-            : '[우편번호 찾기]를 누르거나 직접 적어 주세요'
+            ? '예: GS25 일산중산점'
+            : '우편번호 찾기 또는 직접 적기'
         }
         aria-invalid={Boolean(error && !value.base.trim())}
         className="field"

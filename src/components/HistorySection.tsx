@@ -256,7 +256,7 @@ export default function HistorySection({
                 <p className="text-[11.5px] font-bold text-rose-800">정말 탈퇴하시겠어요?</p>
                 <ul className="mt-1.5 space-y-0.5 text-[10.5px] leading-relaxed text-rose-700">
                   <li>· 이름·연락처·주소·인쇄 PDF·보관 사진·메시지는 즉시 파기됩니다.</li>
-                  <li>· 주문 때 재주문용 보관에 동의해 매장이 보관 중인 파일·시안은 남습니다. 함께 지우려면 매장에 요청해 주세요.</li>
+                  <li>· 재주문용으로 보관하던 파일·시안도 함께 지웁니다.</li>
                   <li>· 결제 기록(금액·일시)만 전자상거래법에 따라 5년간 비식별로 보관됩니다.</li>
                   <li>· 보관 만료 예정: {formatDateLabel(paymentRecordUntil(new Date().toISOString()).toISOString())}</li>
                   <li>· 탈퇴 후에는 주문 이력을 다시 볼 수 없습니다.</li>

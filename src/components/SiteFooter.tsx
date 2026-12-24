@@ -19,7 +19,7 @@ export default function SiteFooter({ productBar, onOpen }: { productBar: boolean
     ['주소', BUSINESS.address],
     ['전화', BUSINESS.phone],
     ['이메일', BUSINESS.email],
-    ['호스팅 서비스', BUSINESS.hosting],
+    ['호스팅 제공자', BUSINESS.hosting],
   ];
 
   return (

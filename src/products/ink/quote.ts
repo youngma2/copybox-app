@@ -238,6 +238,7 @@ export function calculateInkQuote(options: InkOptions, now: Date = new Date(), f
       headline: `${speed.emoji} ${speed.short}`,
       body: `출고 마감 ${formatDateLabel(isoDate(due))} · 영업일 1~2일 내 출고를 목표로 합니다.`,
     },
+    hasColor: options.color !== 'mono' || options.cover === 'color',
     fileHint: `파일을 올리면 페이지 수가 자동으로 채워져요. 지금은 ${counts.total}쪽 기준입니다.`,
     notesPlaceholder: '예: 사진이 많아 컬러로 뽑아 주세요 / 표는 흑백으로 해도 됩니다',
     emailHint: '접수·출고 안내를 메일로도 보내 드립니다. 비워 두시면 주문 이력·연락처로 안내합니다.',

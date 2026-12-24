@@ -219,6 +219,7 @@ export function calculatePrintQuote(options: PrintOptions, now: Date = new Date(
         ? `출고 마감 ${dueLabel} · 영업일 4일 이내에 출고하며, 더 빨리 출고될 수도 있어요. 도착일이 아니라 출고일이에요.`
         : `출고 마감 ${dueLabel} · 영업일 1~2일 내 출고를 목표로 합니다.`,
     },
+    hasColor: options.cover === 'color',
     fileHint: `파일을 올리면 페이지 수가 자동으로 채워져요. 지금은 ${pages}페이지 기준입니다.`,
     notesPlaceholder: '예: 양면으로 뽑고 크리스탈링으로 묶어 주세요 / 표지는 맨 앞에 넣어 주세요',
     emailHint: '접수·출고 안내를 메일로도 보내 드립니다. 비워 두시면 주문 이력·연락처로 안내합니다.',

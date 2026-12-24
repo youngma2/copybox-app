@@ -9,14 +9,14 @@ import {
   PAYMENT_METHOD_LABEL,
   PAYMENT_METHODS,
   PAYMENT_NOTICE,
-  REFUND_CONSENT_DETAIL,
-  REFUND_CONSENT_LABEL,
   type PaymentMethod,
 } from '../../config/status';
 import { emptyAddress, formatAddress, savedAddresses } from '../../lib/address-book';
 import { formatPhone, isValidPhone, type OrderFormValues } from '../../lib/order';
-import { FILE_RETENTION_DETAIL, FILE_RETENTION_LABEL, offersFileRetention } from '../../config/files';
-import { INFO_DROP_LABEL, INFO_RETENTION_DETAIL, INFO_RETENTION_LABEL } from '../../config/retention';
+import { offersFileRetention } from '../../config/files';
+import { INFO_CONSENT, fileConsent, privacyConsent, refundConsent } from '../../config/consents';
+import ConsentField from './ConsentField';
+import MissingList, { type MissingItem } from './MissingList';
 import type { Customer, Order, StoreMode } from '../../lib/storage/types';
 import type { UploadedFileMeta } from '../../components/Uploader';
 import type { QuoteView } from '../types';
@@ -76,8 +76,9 @@ export default function OrderPanel({
   const [refundAgree, setRefundAgree] = useState(false);
   const [retainConsent, setRetainConsent] = useState(false);
   const [infoConsent, setInfoConsent] = useState(false);
-  const [extraAgreed, setExtraAgreed] = useState<Record<string, boolean>>({});
   const [touched, setTouched] = useState(false);
+  /** 빠진 곳이 있는 채로 [결제하기]를 누른 횟수 */
+  const [tries, setTries] = useState(0);
   // 결제 단계도 주소에 남겨 뒤로가기로 주문 정보에 돌아옵니다. 주문 정보를 확인한 뒤에만 열립니다.
   const hash = useHash();
   const [checked, setChecked] = useState(false);
@@ -108,15 +109,6 @@ export default function OrderPanel({
     navigate(withParam(hash, 'pay', null));
   }
 
-  const agreements = view.agreements ?? [];
-  const missingAgreement = agreements.find((item) => !extraAgreed[item.id]);
-
-  // 색상 메뉴가 바뀌어 동의 항목이 달라지면 다시 체크하게 합니다.
-  const agreementKey = agreements.map((item) => item.id).join('|');
-  useEffect(() => {
-    setExtraAgreed({});
-  }, [agreementKey]);
-
   const nameError = name.trim() === '' ? '받으실 분 성함을 입력해 주세요.' : null;
   const phoneError = isValidPhone(phone)
     ? null
@@ -133,10 +125,29 @@ export default function OrderPanel({
         : addresses[place].apartment && addresses[place].detail.trim() === ''
           ? '상세 주소에 동·호수를 적어 주세요.'
           : null;
-  const agreeError = !agree ? '개인정보 수집·이용에 동의해 주세요.' : null;
-  const refundError = !refundAgree ? '주문 제작 취소·환불 기준에 동의해 주세요.' : null;
-  const extraAgreeError = missingAgreement ? '아래 확인 사항에 동의해 주세요.' : null;
-  const hasError = Boolean(nameError || phoneError || addressError || agreeError || refundError || extraAgreeError || fileIssue);
+  /** 빠진 곳으로 옮겨 커서를 둡니다 */
+  function goTo(testId: string) {
+    const element = document.querySelector<HTMLElement>(`#order [data-testid=${testId}]`);
+    element?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    element?.focus({ preventScroll: true });
+  }
+  const missing: MissingItem[] = [
+    ...(fileIssue ? [{ id: 'file', label: fileIssue.message, onFix: fileIssue.onFix }] : []),
+    ...(nameError ? [{ id: 'name', label: '주문자 성함', onFix: () => goTo('order-name') }] : []),
+    ...(phoneError ? [{ id: 'phone', label: phone.trim() ? '연락처 (번호 확인)' : '연락처', onFix: () => goTo('order-phone') }] : []),
+    ...(addressError
+      ? [
+          {
+            id: 'address',
+            label: pickup === 'gs_half' ? '받으실 GS25 편의점' : addresses[place].base.trim() ? '상세 주소 (동·호수)' : '배송지 주소',
+            onFix: () => goTo(addresses[place].base.trim() ? 'order-address-detail' : 'order-address'),
+          },
+        ]
+      : []),
+    ...(agree ? [] : [{ id: 'agree', label: '[필수] 개인정보 수집·이용 동의', consent: true, onFix: () => goTo('order-agree') }]),
+    ...(refundAgree ? [] : [{ id: 'refund', label: '[필수] 취소·환불 제한 동의', consent: true, onFix: () => goTo('order-refund-agree') }]),
+  ];
+  const hasError = missing.length > 0;
   const step: Step = checked && !hasError && hashParam('pay', hash) ? 'pay' : 'form';
 
   // 결제 단계를 벗어나면 확인을 무효로 해서, 앞으로가기로는 다시 열리지 않고 주문 정보를 다시 확인해야 합니다.
@@ -151,16 +162,15 @@ export default function OrderPanel({
     ...(view.orderDiscounts ?? []),
   ];
 
-  function goPay(event: FormEvent<HTMLFormElement>) {
+  function goPay(event: FormEvent) {
     event.preventDefault();
     setTouched(true);
     setSubmitError(null);
     if (hasError) {
-      // 빈칸이 화면 밖에 있어도 바로 보이게 첫 칸으로 옮깁니다.
-      const form = event.currentTarget;
-      window.setTimeout(() => form.querySelector<HTMLElement>('[aria-invalid=true]')?.focus(), 0);
+      setTries((count) => count + 1);
       return;
     }
+    setTries(0);
     navigate(withParam(hash, 'pay', '1'));
     setChecked(true);
     window.setTimeout(() => {
@@ -172,6 +182,7 @@ export default function OrderPanel({
     if (submitting) return;
     if (hasError) {
       setTouched(true);
+      setTries((count) => count + 1);
       setSubmitError('빈칸과 필수 동의를 확인해야 주문할 수 있습니다.');
       backToForm();
       return;
@@ -350,144 +361,55 @@ export default function OrderPanel({
                   />
                 </div>
 
-                <div className="mt-4">
-                  <label className="flex cursor-pointer items-start gap-2.5 text-[12px] leading-relaxed text-ink-600">
-                    <input
-                      type="checkbox"
-                      checked={agree}
-                      onChange={(event) => setAgree(event.target.checked)}
-                      data-testid="order-agree"
-                      className="mt-0.5 h-4 w-4 shrink-0 rounded border-ink-200 text-brand-600 focus:ring-brand-500"
-                    />
-                    <span>
-                      <strong className="font-semibold text-ink-800">[필수]</strong> 개인정보 수집·이용에 동의합니다.
-                      (성함·연락처·배송지 수집 / 주문 확인·이력 조회 / 이메일을 적으면 시안·주문 안내 메일 발송 / 명함에 넣을 글자·로고는 시안 제작을 위해 매장 컴퓨터로만 보냄 / 주문 정보와 인쇄 PDF는 {INFO_DROP_LABEL} 파기(아래에서 보관에 따로 동의하면 제외) / 주민번호·카드번호는 받지 않습니다)
-                    </span>
-                  </label>
-                  <a
-                    href="#/privacy"
-                    target="_blank"
-                    rel="noopener"
-                    className="ml-6 mt-1 inline-block text-[11px] font-semibold text-ink-600 underline underline-offset-4"
-                  >
-                    개인정보 처리방침 보기
-                  </a>
-                  {touched && agreeError && <p className="mt-1 text-[11px] font-medium text-rose-600">{agreeError}</p>}
+                <div className="mt-5 space-y-2.5">
+                  <p className="text-[13px] font-bold text-ink-800">꼭 필요한 동의</p>
+                  <ConsentField
+                    consent={privacyConsent(view.product, pickup !== 'store')}
+                    checked={agree}
+                    testId="order-agree"
+                    missing={touched && !agree}
+                    link={{ href: '#/privacy', label: '개인정보 처리방침 보기' }}
+                    onChange={setAgree}
+                  />
+                  <ConsentField
+                    consent={refundConsent(view.product)}
+                    checked={refundAgree}
+                    testId="order-refund-agree"
+                    missing={touched && !refundAgree}
+                    link={{ href: '#/terms?tab=refund', label: '배송·취소·환불 안내 보기' }}
+                    onChange={setRefundAgree}
+                  />
                 </div>
 
-                <div className="mt-3">
-                  <label className="flex cursor-pointer items-start gap-2.5 text-[12px] leading-relaxed text-ink-600">
-                    <input
-                      type="checkbox"
-                      checked={refundAgree}
-                      onChange={(event) => setRefundAgree(event.target.checked)}
-                      data-testid="order-refund-agree"
-                      className="mt-0.5 h-4 w-4 shrink-0 rounded border-ink-200 text-brand-600 focus:ring-brand-500"
+                <div className="mt-5 space-y-2.5">
+                  <p className="text-[13px] font-bold text-ink-800">
+                    선택 동의 <span className="text-[12px] font-medium text-ink-600">체크하지 않으셔도 주문할 수 있어요</span>
+                  </p>
+                  <ConsentField
+                    consent={INFO_CONSENT}
+                    checked={infoConsent}
+                    testId="order-info-consent"
+                    onChange={(checked) => {
+                      setInfoConsent(checked);
+                      if (!checked) setRetainConsent(false);
+                    }}
+                  />
+                  {offersFileRetention(view.product) && (
+                    <ConsentField
+                      consent={fileConsent(view.product)}
+                      checked={retainConsent}
+                      testId="order-retain-consent"
+                      disabledNote={infoConsent ? undefined : '바로 위 정보 보관에 동의하시면 고를 수 있어요.'}
+                      onChange={setRetainConsent}
                     />
-                    <span>
-                      <strong className="font-semibold text-ink-800">[필수]</strong> {REFUND_CONSENT_LABEL}
-                      <ul className="mt-1 list-disc space-y-0.5 pl-4 text-[11px] text-ink-600">
-                        {REFUND_CONSENT_DETAIL.map((line) => (
-                          <li key={line}>{line}</li>
-                        ))}
-                      </ul>
-                    </span>
-                  </label>
-                  {touched && refundError && <p className="mt-1 text-[11px] font-medium text-rose-600">{refundError}</p>}
+                  )}
                 </div>
-
-                {agreements.length > 0 && (
-                  <div className="mt-3 rounded-xl border border-amber-200 bg-amber-50/70 px-3 py-3" data-testid="order-agreements">
-                    {agreements.map((item) => (
-                      <label
-                        key={item.id}
-                        htmlFor={`order-agree-${item.id}`}
-                        className="flex cursor-pointer items-start gap-2.5 text-[12px] leading-relaxed text-amber-900"
-                      >
-                        <input
-                          id={`order-agree-${item.id}`}
-                          data-testid={item.testId}
-                          type="checkbox"
-                          checked={Boolean(extraAgreed[item.id])}
-                          onChange={(event) =>
-                            setExtraAgreed((current) => ({ ...current, [item.id]: event.target.checked }))
-                          }
-                          className="mt-0.5 h-4 w-4 shrink-0 rounded border-amber-300 text-amber-600 focus:ring-amber-500"
-                        />
-                        <span>
-                          <strong className="font-bold">[필수 확인]</strong> {item.label}
-                        </span>
-                      </label>
-                    ))}
-                    {touched && extraAgreeError && (
-                      <p className="mt-1 text-[11px] font-medium text-rose-600">{extraAgreeError}</p>
-                    )}
-                  </div>
-                )}
-
-                <div className="mt-3 rounded-xl border border-ink-100 bg-ink-50/60 px-3 py-3" data-testid="order-info-retain">
-                  <label className="flex cursor-pointer items-start gap-2.5 text-[12px] leading-relaxed text-ink-700">
-                    <input
-                      type="checkbox"
-                      checked={infoConsent}
-                      onChange={(event) => setInfoConsent(event.target.checked)}
-                      data-testid="order-info-consent"
-                      className="mt-0.5 h-4 w-4 shrink-0 rounded border-ink-200 text-brand-600 focus:ring-brand-500"
-                    />
-                    <span>
-                      <strong className="font-semibold text-ink-800">{INFO_RETENTION_LABEL}</strong>
-                      <ul className="mt-1 list-disc space-y-0.5 pl-4 text-[11px] text-ink-600">
-                        {INFO_RETENTION_DETAIL.map((line) => (
-                          <li key={line}>{line}</li>
-                        ))}
-                      </ul>
-                    </span>
-                  </label>
-                </div>
-
-                {offersFileRetention(view.product) && (
-                  <div className="mt-3 rounded-xl border border-ink-100 bg-ink-50/60 px-3 py-3" data-testid="order-retain">
-                    <label className="flex cursor-pointer items-start gap-2.5 text-[12px] leading-relaxed text-ink-700">
-                      <input
-                        type="checkbox"
-                        checked={retainConsent}
-                        onChange={(event) => setRetainConsent(event.target.checked)}
-                        data-testid="order-retain-consent"
-                        className="mt-0.5 h-4 w-4 shrink-0 rounded border-ink-200 text-brand-600 focus:ring-brand-500"
-                      />
-                      <span>
-                        <strong className="font-semibold text-ink-800">{FILE_RETENTION_LABEL}</strong>
-                        <ul className="mt-1 list-disc space-y-0.5 pl-4 text-[11px] text-ink-600">
-                          {FILE_RETENTION_DETAIL.map((line) => (
-                            <li key={line}>{line}</li>
-                          ))}
-                        </ul>
-                      </span>
-                    </label>
-                  </div>
-                )}
-
-                {touched && fileIssue && (
-                  <div role="alert" data-testid="order-file-issue" className="mt-4 flex items-center justify-between gap-3 rounded-xl bg-rose-50 px-3.5 py-3">
-                    <p className="text-[12px] font-bold leading-relaxed text-rose-700">{fileIssue.message}</p>
-                    <button
-                      type="button"
-                      data-testid="order-file-fix"
-                      onClick={fileIssue.onFix}
-                      className="shrink-0 rounded-lg bg-white px-3 py-2 text-[12px] font-bold text-rose-700 shadow-card"
-                    >
-                      체크하러 가기
-                    </button>
-                  </div>
-                )}
 
                 <button type="submit" data-testid="submit-order" className="btn-primary mt-5 w-full !py-4">
-                  결제 방법 확인하기
+                  결제하기
                   <IconArrowRight className="h-4 w-4" />
                 </button>
-                <p className="mt-2.5 text-center text-[11px] text-ink-400">
-                  다음 단계에서 결제를 마치면 주문이 사장님 화면에 올라갑니다.
-                </p>
+                <MissingList items={missing} shown={tries} />
               </fieldset>
             </form>
 

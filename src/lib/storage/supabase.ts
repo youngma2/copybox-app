@@ -919,7 +919,7 @@ const supabaseStore: CopyboxStore = {
         customer_request: input.customerRequest.trim() || null,
         pickup: quote.pickup,
         address: quote.pickup !== 'store' ? input.address.trim() || null : null,
-        file_retention_consent: offersFileRetention(quote.product) && Boolean(input.fileRetentionConsent),
+        file_retention_consent: offersFileRetention(quote.product) && Boolean(input.infoRetentionConsent && input.fileRetentionConsent),
         info_retention_consent: Boolean(input.infoRetentionConsent),
         // 같은 손님·보관된 시안이 아니면 DB 트리거가 비웁니다.
         reorder_of: quote.product === 'card' ? input.reorderOf ?? null : null,

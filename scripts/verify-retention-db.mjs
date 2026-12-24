@@ -34,7 +34,7 @@ try {
   for (const file of readdirSync(join(root, 'supabase')).filter((name) => /^schema.*\.sql$/.test(name)).sort((a, b) => order(a) - order(b))) {
     sql(readFileSync(join(root, 'supabase', file), 'utf8'));
   }
-  sql(readFileSync(join(root, 'supabase/schema_batch21.sql'), 'utf8'));
+  sql(readFileSync(join(root, 'supabase/schema_batch25.sql'), 'utf8'));
 
   /** 규칙만 보려고 접수 검사 트리거를 잠시 끄고 지난 날짜의 주문을 넣습니다. */
   function newCustomer() {
@@ -53,7 +53,7 @@ try {
         values ('${id}', '${customer}', '${status}', 'mono', 'single', 10, 1, 50, 500, 500, '${pay}', 'card',
           'delivery', '(12345) 시험시 시험로 1', '요청', ${at(days)}, ${at(days)}, ${purge === null ? 'null' : at(purge)}, ${consent}, ${retain});
       insert into public.order_files (order_id, customer_id, file_name, storage_path, retain) select '${id}', '${customer}', '홍길동.pdf', 'orders/${customer}/' || order_number || '/1.pdf', ${retain} from public.orders where id = '${id}';
-      insert into public.card_proof_logs (order_id, customer_id, kind, version, body, proof_url, image_key) values ('${id}', '${customer}', 'confirm', 1, '확정', 'x', 'proof/${id}.png');
+      insert into public.card_proof_logs (order_id, customer_id, kind, version, body, proof_url, image_key, retain) values ('${id}', '${customer}', 'confirm', 1, '확정', 'x', 'proof/${id}.png', ${retain});
       insert into public.order_messages (order_id, customer_id, author, body) values ('${id}', '${customer}', 'customer', '문의');
       alter table public.orders enable trigger user; alter table public.order_files enable trigger user; alter table public.card_proof_logs enable trigger user;`);
     return id;
@@ -64,7 +64,7 @@ try {
   const person = (id) => sql(`select name || '|' || phone || '|' || coalesce(email, '-') || '|' || (deleted_at is not null) || '|' || (auth_user_id is null) from public.customers where id = '${id}'`);
   const intact = '시험손님|01012345678|a@example.com|false|false';
 
-  const c = Object.fromEntries(['done', 'early', 'yes', 'old', 'again', 'mixed', 'canceled', 'canceledNew', 'unpaid', 'unpaidNew', 'working', 'retain'].map((name) => [name, newCustomer()]));
+  const c = Object.fromEntries(['done', 'early', 'yes', 'old', 'again', 'mixed', 'canceled', 'canceledNew', 'unpaid', 'unpaidNew', 'working', 'retain', 'keep'].map((name) => [name, newCustomer()]));
   const o = {
     done: newOrder(c.done, { days: 20, purge: 1 }),
     early: newOrder(c.early, { days: 20, purge: -1 }),
@@ -79,7 +79,8 @@ try {
     unpaid: newOrder(c.unpaid, { days: 31, status: 'received', pay: 'awaiting_deposit' }),
     unpaidNew: newOrder(c.unpaidNew, { days: 29, status: 'received', pay: 'awaiting_deposit' }),
     working: newOrder(c.working, { days: 100, status: 'printing' }),
-    retain: newOrder(c.retain, { days: 30, purge: 5, retain: true }),
+    retain: newOrder(c.retain, { days: 367, purge: 340, consent: true, retain: true }),
+    keep: newOrder(c.keep, { days: 300, purge: 280, consent: true, retain: true }),
   };
   sql(`update public.order_messages set created_at = now() - interval '4 years' where order_id = '${o.early}';`);
   const count = purge();
@@ -99,7 +100,13 @@ try {
   check('작업 중인 주문은 오래돼도 그대로', kept(o.working));
   const due = sql('select image_key from public.copybox_purge_due_proof_images()');
   check('확정 시안 그림도 함께 (동의한 주문은 남김)', due.includes(o.mixedNo) && due.includes(o.done) && !due.includes(o.mixedYes), due);
-  check('재주문용 [보관] 파일은 남음', cleared(o.retain) && sql(`select file_name from public.order_files where order_id = '${o.retain}'`) === '홍길동.pdf' && !sql('select order_id from public.copybox_purge_due_pdfs()').includes(o.retain));
+const filesDue = sql('select order_id from public.copybox_purge_due_pdfs()');
+  const files = (id) => sql(`select file_name || '|' || retain from public.order_files where order_id = '${id}'`);
+  check('재주문용 [보관] 파일은 1년까지 남음', kept(o.keep) && files(o.keep) === '홍길동.pdf|true' && !filesDue.includes(o.keep));
+  check('1년 뒤에는 [보관] 파일·시안도 함께 지움', cleared(o.retain) && files(o.retain) === '(보관 기간이 끝나 삭제됨)|false' && filesDue.includes(o.retain) && due.includes(o.retain) && person(c.retain).startsWith('보관 기간이'));
+  const owner = sql(`select auth_user_id from public.customers where id = '${c.keep}'`);
+  sql(`set role authenticated; set request.jwt.claim.sub = '${owner}'; select public.copybox_delete_my_data('${c.keep}');`);
+  check('탈퇴하면 [보관] 파일·시안도 바로 파기 대상', files(o.keep) === '(탈퇴로 삭제됨)|false' && sql('select order_id from public.copybox_purge_due_pdfs()').includes(o.keep) && sql('select image_key from public.copybox_purge_due_proof_images()').includes(o.keep));
   check('두 번 돌려도 더 지울 것 없음', purge() === 0);
   for (const role of ['anon', 'authenticated']) {
     let denied = false;

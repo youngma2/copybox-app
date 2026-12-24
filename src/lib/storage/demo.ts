@@ -421,7 +421,7 @@ function buildOrder(
     pickupConfirmedAt: null,
     pickupPhotoAt: null,
     readyNoticeAt: null,
-    fileRetentionConsent: offersFileRetention(quote.product) && Boolean(input.fileRetentionConsent),
+    fileRetentionConsent: offersFileRetention(quote.product) && Boolean(input.infoRetentionConsent && input.fileRetentionConsent),
     infoRetentionConsent: Boolean(input.infoRetentionConsent),
     reorderOf: (() => {
       // DB 트리거와 같은 규칙 — 같은 손님의 명함 주문이고 보관된 시안이 있어야 연결합니다.
@@ -1411,8 +1411,8 @@ const demoStore: CopyboxStore = {
     db.orders
       .filter((order) => order.customerId === customerId)
       .forEach((order) => {
-        // 사장님이 [보관] 체크한 파일(재주문 양식)만 남기고 나머지는 파기합니다.
-        order.files = order.files.filter((file) => file.retain);
+        // 재주문용으로 [보관]한 파일도 주인을 알 수 없게 되므로 함께 파기합니다.
+        order.files = [];
         order.pickupPhotos = [];
         order.address = null;
         order.customerRequest = null;
@@ -1425,10 +1425,9 @@ const demoStore: CopyboxStore = {
       .filter((log) => log.customerId === customerId)
       .forEach((log) => {
         // 시안 파일에도 성함·연락처가 들어가므로 탈퇴 시 파기하고, 기록(종류·시각·버전)만 남깁니다.
-        if (!log.retain) {
-          log.proofUrl = null;
-          log.proofFileName = null;
-        }
+        log.proofUrl = null;
+        log.proofFileName = null;
+        log.retain = false;
         log.body = log.kind === 'note' || log.kind === 'revision' ? '(탈퇴로 삭제됨)' : log.body;
       });
     db.reviews

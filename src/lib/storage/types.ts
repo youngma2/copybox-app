@@ -62,7 +62,7 @@ export interface OrderFile {
   role: OrderFileRole;
   /** 한 권으로 묶는 순서 (본문 1, 2, 3… · 표지는 표지끼리 1, 2…) */
   sortOrder: number;
-  /** 사장님 [보관] 체크 — 14일 파기·탈퇴 삭제에서 제외 */
+  /** 사장님 [보관] 체크 — 14일 파기에서 제외, 마지막 주문 1년 뒤·탈퇴 때 지움 */
   retain: boolean;
   createdAt: string;
 }
@@ -232,7 +232,7 @@ export interface CardProofLog {
   proofFileName: string | null;
   /** image | pdf */
   proofFileType: string | null;
-  /** 사장님 [보관] 체크 — 탈퇴해도 시안 파일을 지우지 않음 */
+  /** 사장님 [보관] 체크 — 마지막 주문 1년 뒤·탈퇴 때 지움 */
   retain: boolean;
   /** AI 시안 — 같은 버전 안의 몇 번째 시안인지 (1~4). 예전 방식은 null */
   variant: number | null;
@@ -324,7 +324,7 @@ export interface CreateOrderInput {
   refundConsentAt: string;
   /** 파일 저작권 확인에 체크한 시각 (ISO) — 파일이 있으면 [필수], 없으면 빈 값 */
   copyrightConfirmedAt?: string;
-  /** (명함만) 파일·시안 보관 동의 — 재주문 양식 보관, 탈퇴 후에도 보관될 수 있음 */
+  /** (명함만) 파일·시안 보관 동의 — 재주문용, 정보 보관(infoRetentionConsent)에도 동의했을 때만 */
   fileRetentionConsent?: boolean;
   /** (선택) 이름·연락처·주소·주문 내역 보관 동의 */
   infoRetentionConsent?: boolean;

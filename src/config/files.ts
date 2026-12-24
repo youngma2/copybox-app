@@ -21,12 +21,3 @@ export const RETENTION_PRODUCTS = ['print', 'ink', 'card'] as const;
 export function offersFileRetention(product: string): boolean {
   return (RETENTION_PRODUCTS as readonly string[]).includes(product);
 }
-
-export const FILE_RETENTION_LABEL = '(선택) 다음에 같은 작업을 다시 주문할 수 있도록 이번 주문 파일(명함은 시안 포함) 보관에 동의합니다';
-
-export const FILE_RETENTION_DETAIL = [
-  '동의하면 이번 주문 파일(명함은 확정 시안 포함)을 재주문용으로 매장에 보관할 수 있어요.',
-  '보관하는 파일은 출고 14일 뒤 자동 파기와 회원 탈퇴 때에도 지우지 않습니다.',
-  '보관 파일은 재주문 외에는 쓰지 않고, 언제든 매장에 요청하면 바로 삭제해 드려요.',
-  '동의하지 않아도 주문할 수 있고, 이때 파일은 출고·배송 완료 14일 뒤 파기됩니다.',
-];

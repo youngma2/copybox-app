@@ -231,13 +231,14 @@ VITE_SUPABASE_ANON_KEY=<anon key>
 - 지우기: Worker 가 매일 새벽 `copybox_purge_due_personal_info()`(`schema_batch21.sql`)를 부릅니다. **Worker 를 새로 배포하기 전에 `schema_batch21.sql`·`schema_batch22.sql` 을 먼저 실행**합니다.
 - 기간·문구: `src/config/retention.ts` · DB 함수 · 처리방침 세 곳을 함께 고칩니다. 시안(데모) 모드는 손님 브라우저에만 저장하므로 자동으로 지우지 않습니다.
 - 1년이 되기 30일 전에 손님께 메일로 한 번 알립니다(`schema_batch22.sql`, `worker/src/info-notice.ts`). Worker 의 `AUTO_MAIL` 이 `on` 이고 `RESEND_API_KEY`·`MAIL_FROM` 이 있을 때만 보냅니다. 이메일이 없는 손님은 내 주문 화면의 날짜로만 봅니다. 시험: `scripts/verify-info-notice.mjs`
+- 재주문용 파일·시안: 손님이 정보 보관과 파일 보관에 모두 동의하고 사장님이 [보관]에 체크한 것만 마지막 주문 1년 뒤까지 두고 손님 정보와 함께 지웁니다. 탈퇴하면 바로 지웁니다(`schema_batch25.sql`, Worker 배포 전에 실행). 동의 문구는 `src/config/consents.ts`.
 - 사장님이 [출고]나 [배송 완료]를 눌러야 14일이 시작됩니다.
 - 정보를 지운 손님은 지난 주문을 알아볼 수 없어 첫 주문 할인을 다시 받을 수 있습니다(50가족 한도는 그대로).
 - 시험: `scripts/verify-retention-db.mjs`(로컬 PostgreSQL)
 
 ## 파일 저작권 확인
 
-- 파일을 올리면 파일 칸 맨 아래 [필수] 체크를 해야 다음 단계와 주문으로 넘어갑니다. 문구와 버전은 `src/config/copyright.ts`, 책임 조항은 `src/config/terms.ts` 제5조입니다. 문구를 고치면 버전 날짜도 바꿉니다.
+- 파일을 올리면 파일 칸 맨 아래 [필수] 체크를 해야 다음 단계와 주문으로 넘어갑니다. 문구와 버전은 `src/config/copyright.ts`, 책임 조항은 `src/config/terms.ts` 의 '이용자가 올린 파일'입니다. 문구를 고치면 버전 날짜도 바꿉니다.
 - 체크한 시각은 DB가 찍어 `orders.copyright_confirmed_at`·`copyright_version` 에 남깁니다(`schema_batch23.sql`). 체크 없는 주문에는 DB가 손님 파일을 붙이지 않습니다. **앱을 Supabase 에 연결하기 전에 먼저 실행**합니다.
 - 시험: `scripts/verify-copyright.cjs`(화면), `scripts/verify-copyright-db.mjs`(로컬 PostgreSQL)
 

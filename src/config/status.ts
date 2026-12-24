@@ -71,16 +71,6 @@ export const PAYMENT_NOTICE =
 export const MINOR_PAYMENT_NOTICE =
   '만 14세 미만은 보호자(법정대리인) 명의로 주문·결제해 주세요. 미성년자(만 19세 미만)가 법정대리인 동의 없이 주문·결제한 경우 본인 또는 법정대리인이 계약을 취소할 수 있습니다.';
 
-/** 주문 제작 환불 제한 동의 (전자상거래법 제17조 제2항 제6호) — 미리 체크하지 않습니다. */
-export const REFUND_CONSENT_LABEL =
-  '주문하신 인쇄물은 고객님 파일·시안에 따라 하나씩 제작합니다. 시안 확정(명함) 또는 인쇄 시작 뒤에는 단순 변심에 의한 취소·환불이 제한되는 것에 동의합니다.';
-
-export const REFUND_CONSENT_DETAIL = [
-  '시안 확정·인쇄 시작 전에는 전액 취소·환불됩니다.',
-  '불량·오타·누락 등 카피박스 잘못은 같은 사양으로 무상 재제작하거나 전액 환불합니다(수령일부터 3개월, 안 날부터 30일 이내).',
-  '고객님 원본 파일의 오타·오류로 다시 출력하는 비용은 따로 안내합니다.',
-];
-
 export function asOrderStatus(value: string | null | undefined): OrderStatus {
   return value === 'printing' ||
     value === 'done' ||

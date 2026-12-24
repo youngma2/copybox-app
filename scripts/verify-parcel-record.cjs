@@ -20,7 +20,7 @@ const { chromium } = require('playwright');
     await page.locator('input[type=file]').first().setInputFiles(__dirname + '/sample-6p.pdf');
     await page.check('[data-testid=copyright-agree]');
     await page.waitForTimeout(1200);
-    await page.click(`[data-testid=pickup-${pickup}]`);
+    await page.click(`[data-testid=summary-pickup-${pickup}]`);
     await page.fill('[data-testid=order-name]', '홍길동');
     await page.fill('[data-testid=order-phone]', '01012345678');
     if (pickup !== 'store') await page.fill('[data-testid=order-address]', '경기도 고양시 일산동구 중앙로 1');

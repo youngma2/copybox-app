@@ -66,13 +66,6 @@ export interface ShippingView {
   methodNotes?: Partial<Record<PickupMethod, string>>;
 }
 
-/** 주문 전 반드시 체크해야 하는 동의 (상품이 다르면 다른 동의를 붙입니다) */
-export interface QuoteAgreement {
-  id: string;
-  label: string;
-  testId: string;
-}
-
 /**
  * 화면이 그리는 견적 (상품과 무관한 공통 모양)
  * — 각 상품 계산기가 자기 숫자로 이 모양을 만들어 냅니다.
@@ -102,14 +95,14 @@ export interface QuoteView {
   lead: { headline: string; body: string };
   /** 파일이 없을 때 요약 카드 문구 */
   fileHint: string;
+  /** 컬러가 들어간 주문 — 색 차이 안내를 보여 줍니다 */
+  hasColor: boolean;
   notesPlaceholder: string;
   emailHint: string;
   /** '이렇게 진행돼요' 3단계 */
   steps: string[];
   /** 폰·태블릿 아래 금액 바 제목 */
   mobileBarTitle: string;
-  /** 주문 접수 전 필수 동의 (예: 혼합 자동 판별 기준 인쇄·정산 동의) */
-  agreements?: QuoteAgreement[];
 }
 
 /** 다시 주문 — 이력에서 옵션을 불러올 때 */

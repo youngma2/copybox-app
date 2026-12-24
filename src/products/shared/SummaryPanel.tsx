@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { COLOR_NOTE } from '../../config/store';
 import { won } from '../../lib/format';
 import { PICKUP_SHORT, type PickupMethod } from '../../config/delivery';
 import type { UploadedFileMeta } from '../../components/Uploader';
@@ -161,6 +162,12 @@ export default function SummaryPanel({
               {view.lead.body}
             </p>
           </div>
+
+          {view.hasColor && (
+            <p data-testid="color-note" className="mt-3 rounded-xl bg-ink-50 px-3 py-2.5 text-[12px] leading-relaxed text-ink-600">
+              {COLOR_NOTE}
+            </p>
+          )}
 
           <button type="button" data-testid="goto-order" onClick={onOrder} className="btn-sun mt-4 w-full !py-4 !text-base max-lg:hidden">
             이 견적으로 주문 접수

@@ -404,7 +404,7 @@ function AdminOrderCard({
               <span className="mt-1 block text-[10px] text-ink-400">
                 {order.pdfPurgeAt
                   ? `${formatDateLabel(order.pdfPurgeAt)} PDF 원본 자동 파기 예정`
-                  : '출고·배송 완료 후 14일 뒤 원본을 파기합니다. [보관] 체크한 파일은 제외됩니다.'}
+                  : '출고·배송 완료 후 14일 뒤 원본을 파기합니다. [보관] 체크한 파일은 마지막 주문 1년 뒤에 지웁니다.'}
               </span>
             </dd>
           </div>
