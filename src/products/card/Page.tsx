@@ -266,7 +266,6 @@ export default function CardProductPage({
           customer={customer}
           receipt={receipt}
           storeMode={storeMode}
-          onPickupChange={noopPickup}
           onLoginClick={onLoginClick}
           onSubmit={handleSubmit}
           onReset={handleReset}

@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import type { AiProofMode } from '../config/ai-proof';
 import { won } from '../lib/format';
 import { formatOrderDate, formatPhone, pickupText } from '../lib/order';
-import { PROVIDER_LABEL } from '../lib/auth';
+import { PROVIDER_LABEL, customerCalled } from '../lib/auth';
 import { PAYMENT_STATUS_LABEL } from '../config/status';
 import { CARD_PROOF } from '../config/business-card';
 import { INFO_KEEP_LABEL, INFO_NOTICE_DAYS, infoKeepUntil } from '../config/retention';
@@ -179,12 +179,12 @@ export default function HistorySection({
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div className="flex min-w-0 items-center gap-3">
                 <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-brand-50 text-lg font-extrabold text-brand-700">
-                  {customer.name.slice(0, 1)}
+                  {(customer.name || PROVIDER_LABEL[customer.provider]).slice(0, 1)}
                 </span>
                 <div className="min-w-0">
                   <p className="flex flex-wrap items-center gap-2">
                     <span data-testid="history-customer-name" className="text-[16px] font-extrabold text-ink-900">
-                      {customer.name}님
+                      {customerCalled(customer)}
                     </span>
                     <span className="rounded-full bg-ink-50 px-2 py-0.5 text-[10px] font-bold text-ink-600">
                       {PROVIDER_LABEL[customer.provider]}

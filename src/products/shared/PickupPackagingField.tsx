@@ -5,14 +5,11 @@ import { won } from '../../lib/format';
 export default function PickupPackagingField({
   value,
   fee,
-  testId,
   onChange,
 }: {
   value: PickupPackaging;
   /** 이 주문을 포장할 때 금액 (봉투 또는 상자 수만큼) */
   fee: number;
-  /** 견적 카드와 주문서에 함께 있어 이름을 나눕니다 */
-  testId: string;
   onChange: (packaging: PickupPackaging) => void;
 }) {
   return (
@@ -30,7 +27,7 @@ export default function PickupPackagingField({
             type="button"
             role="radio"
             aria-checked={value === id}
-            data-testid={`${testId}-${id}`}
+            data-testid={`packaging-${id}`}
             onClick={() => onChange(id)}
             className={`rounded-xl border px-2 py-2 text-center transition ${
               value === id ? 'border-brand-600 bg-brand-50/50 text-brand-700' : 'border-ink-100 bg-white text-ink-800'

@@ -10,7 +10,7 @@ interface AddressFieldProps {
   value: DeliveryAddress;
   /** 주문서에서 확인을 누른 뒤에만 넘어오는 빈칸 안내 */
   error: string | null;
-  note: string;
+  note?: string;
   onChange: (value: DeliveryAddress) => void;
 }
 
@@ -214,7 +214,7 @@ export default function AddressField({ value, error, note, onChange }: AddressFi
           {GS_HALF_NOTE}
         </p>
       )}
-      <p className="mt-1.5 text-[11px] leading-relaxed text-ink-400">{note}</p>
+      {note && <p className="mt-1.5 text-[11px] leading-relaxed text-ink-400">{note}</p>}
     </div>
   );
 }

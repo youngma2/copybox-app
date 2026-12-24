@@ -15,7 +15,7 @@ const { chromium } = require('playwright');
   await page.locator('input[type=file]').first().setInputFiles(__dirname + '/sample-6p.pdf');
   await page.check('[data-testid=copyright-agree]');
   await page.waitForTimeout(1500);
-  await page.click('[data-testid=pickup-store]');
+  await page.click('[data-testid=summary-pickup-store]');
   const total = () => page.locator('[data-testid=total-amount]').innerText();
   const before = await total();
   ok('포장 없이가 처음 선택', (await page.getAttribute('[data-testid=packaging-none]', 'aria-checked')) === 'true');

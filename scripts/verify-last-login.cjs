@@ -32,5 +32,24 @@ const { chromium } = require('playwright');
     await p.waitForTimeout(400);
     if (shots) await p.screenshot({ path: `${shots}/next-${id}.png` });
   }
+  // 주문서 채우기 — 시험용 로그인은 가짜 값을 넣지 않고, 적은 값은 다음 주문 때 채워짐
+  await p.click(T('login-kakao'));
+  await p.locator(T('toast')).waitFor();
+  const fields = () => Promise.all(['order-name', 'order-phone', 'order-email'].map((id) => p.inputValue(T(id))));
+  const openForm = async () => {
+    await p.goto(`${U}#/a4`);
+    await p.reload();
+    await p.locator(T('order-name')).waitFor({ state: 'attached' });
+    await p.waitForTimeout(300);
+  };
+  await openForm();
+  ok('시험용 로그인은 빈칸', (await fields()).join('') === '');
+  await p.evaluate(() => {
+    const db = JSON.parse(localStorage.getItem('copybox.v3.db'));
+    Object.assign(db.customers.find((row) => row.authUserId === 'demo-kakao'), { name: '시험손님', phone: '01011112222', email: null });
+    localStorage.setItem('copybox.v3.db', JSON.stringify(db));
+  });
+  await openForm();
+  ok('받은 값만 채우고 없는 칸은 비움', JSON.stringify(await fields()) === JSON.stringify(['시험손님', '010-1111-2222', '']));
   await browser.close();
 })();

@@ -43,6 +43,13 @@ const { chromium } = require('playwright');
     if (await p.isVisible(T('order-step-4'))) await p.click(T('order-step-4'));
     await p.waitForSelector(T('order-name'));
   }
+  /** 받는 방법은 금액 단계에서만 고릅니다 */
+  async function pickup(p, method) {
+    const phone = await p.isVisible(T('order-step-3'));
+    if (phone) await p.click(T('order-step-3'));
+    await p.click(T(`summary-pickup-${method}`));
+    if (phone) await p.click(T('order-step-4'));
+  }
   const wide = (p) => p.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
   const shot = async (p, name) => {
     if (!SHOTS) return;
@@ -67,7 +74,13 @@ const { chromium } = require('playwright');
     await p.waitForTimeout(400);
     ok(`[${width}] 상세 주소로 커서 이동`, await p.locator(T('order-address-detail')).evaluate((el) => el === document.activeElement));
 
+    ok(`[${width}] 주문 정보 칸에 수령 방법이 또 나오지 않음`, !(await p.locator(T('pickup-store')).count()) && (await p.locator(T('summary-pickup-store')).count()) === 1);
+    await p.click(T('submit-order'));
+    ok(`[${width}] 빈칸은 그 칸 밑에 안내, 첫 빈칸으로 이동`, (await p.isVisible(T('name-error'))) && (await p.innerText(T('phone-error'))).includes('연락처를 적어') && (await p.waitForTimeout(100), await p.locator(T('order-name')).evaluate((el) => el === document.activeElement)));
     await p.fill(T('order-name'), '홍길동');
+    await p.fill(T('order-phone'), '010123456');
+    await p.click(T('submit-order'));
+    ok(`[${width}] 번호가 짧으면 안 넘어감`, (await p.innerText(T('phone-error'))).includes('번호가 맞는지') && !(await p.isVisible(T('payment-step'))));
     await p.fill(T('order-phone'), '01012345678');
     if (await p.locator(T('order-email')).count()) await p.fill(T('order-email'), 'hong@example.com');
     await p.click(T('order-agree'));
@@ -83,13 +96,13 @@ const { chromium } = require('playwright');
     await shot(p, `address-saved-${width}`);
     ok(`[${width}] 옆으로 넘치지 않음`, !(await wide(p)));
 
-    await p.click(T('pickup-gs_half'));
+    await pickup(p, 'gs_half');
     ok(`[${width}] 반값택배에 집 주소가 안 들어감`, (await p.inputValue(T('order-address'))) === '' && !(await p.locator(T('find-postcode')).count()) && !(await p.locator(T('saved-address')).count()));
     await p.fill(T('order-address'), 'GS25 일산중산점');
     await p.click(T('save-address'));
-    await p.click(T('pickup-store'));
+    await pickup(p, 'store');
     ok(`[${width}] 방문 수령은 주소 칸 없음`, !(await p.locator(T('order-address')).count()));
-    await p.click(T('pickup-delivery'));
+    await pickup(p, 'delivery');
     ok(`[${width}] 택배로 돌아오면 집 주소 그대로`, (await p.inputValue(T('order-address-detail'))) === '101동 101호');
 
     const consent = p.locator(T('order-info-retain'));

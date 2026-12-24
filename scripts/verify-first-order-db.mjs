@@ -263,8 +263,8 @@ try {
   for (const ends of [[], [0, 200], [200, 200], [300, 200], [100, 400], [100], [100, 200, 300], ['a', 200], [1.5, 200], { a: 1 }, 'x'])
     await forge(`나눌 쪽 ${JSON.stringify(ends)}`, thick, '나눌 쪽수', (row) => ({ ...row, volume_ends: ends === 'x' ? '"x"' : ends }));
   await forge('두 권인데 한 권 값으로', books({ pages: 300, sides: 'single' }, false), '제본 금액이', (row) => ({ ...row, single_volume: true, binding_unit_price: 4000 }));
-  await forge('방문 수령 포장비 깎기', books({ pages: 600, copies: 20, sides: 'single', pickup: 'store', packaging: 'box' }, false), '포장비', (row) => ({ ...row, packaging_fee: 800, total_price: row.total_price - row.packaging_fee + 800 }));
-  await forge('택배인데 포장비 0원', books({}, false), '포장비', (row) => ({ ...row, packaging_fee: 0, total_price: row.total_price - row.packaging_fee }));
+  await forge('방문 수령 포장비 깎기', books({ pages: 600, copies: 20, sides: 'single', pickup: 'store', packaging: 'box' }, false), '매장 단가와 다릅니다', (row) => ({ ...row, packaging_fee: 800, total_price: row.total_price - row.packaging_fee + 800 }));
+  await forge('택배인데 포장비 0원', books({}, false), '매장 단가와 다릅니다', (row) => ({ ...row, packaging_fee: 0, total_price: row.total_price - row.packaging_fee }));
   await forge('없는 용지', books({}, false), '용지 종류', (row) => ({ ...row, body_paper: 'gold' }));
   await forge('할인 5,000원', books(), '매장 단가와 다릅니다', (row) => ({ ...row, discount_amount: 5000, total_price: row.total_price - 3000 }));
   await forge('기준 미만인데 할인', under, '이상일 때', (row) => ({ ...row, first_order_discount: true, discount_amount: 2000, total_price: row.total_price - 2000 }));

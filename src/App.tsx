@@ -262,7 +262,7 @@ export default function App() {
     setCustomer(signedIn);
     closeLogin();
     await refreshHistory(signedIn.id);
-    showToast(`${PROVIDER_LABEL[provider]}로 로그인했어요. ${signedIn.name}님, 반가워요!`);
+    showToast(`${PROVIDER_LABEL[provider]}로 로그인했어요. ${signedIn.name ? `${signedIn.name}님, ` : ''}반가워요!`);
   }
 
   async function handleLookup(name: string, phone: string) {
@@ -291,11 +291,18 @@ export default function App() {
   async function handleOrder(values: OrderFormValues, draft: ProductOrderDraft) {
     // 조회·로그인된 손님과 주문서의 성함·연락처가 다르면 다른 손님으로 보고 새로 접수합니다
     // (매장 공용 PC 등에서 앞사람 이름으로 주문이 들어가는 것을 막습니다).
-    const sameCustomer =
+    // 간편 로그인한 손님은 계정이 본인을 가리키므로, 고쳐 적은 값을 그 계정에 저장합니다.
+    const member = customer !== null && customer.provider !== 'guest' ? customer : null;
+    const matches =
       customer !== null &&
       customer.name.trim() === values.name.trim() &&
       customer.phone === phoneDigits(values.phone);
+    const sameCustomer = member !== null || matches;
     let owner = sameCustomer ? customer : null;
+    if (member && (!matches || (values.email.trim() && values.email.trim() !== member.email))) {
+      owner = await store.saveLoginProfile(member, values);
+      setCustomer(owner);
+    }
     if (!owner) {
       owner = await store.ensureCustomer({
         name: values.name,

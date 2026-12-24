@@ -755,15 +755,39 @@ const demoStore: CopyboxStore = {
   },
 
   async signInDemo(provider) {
-    const customer = await demoStore.ensureCustomer({
-      name: DEMO_USER_NAME,
-      phone: DEMO_USER_PHONE,
-      provider,
-    });
     const db = loadDb();
+    const accountId = `demo-${provider}`;
+    let customer = db.customers.find((row) => !row.deletedAt && row.authUserId === accountId);
+    if (!customer) {
+      const createdAt = nowIso();
+      customer = {
+        id: uid(),
+        authUserId: accountId,
+        name: '',
+        phone: '',
+        email: null,
+        provider,
+        createdAt,
+        updatedAt: createdAt,
+        deletedAt: null,
+      };
+      db.customers.unshift(customer);
+    }
     db.sessionCustomerId = customer.id;
     saveDb(db);
-    return customer;
+    return clone(customer);
+  },
+
+  async saveLoginProfile(customer, info) {
+    const db = loadDb();
+    const row = db.customers.find((item) => item.id === customer.id);
+    if (!row) throw new StoreError('손님 정보를 찾을 수 없습니다.');
+    row.name = normalizeName(info.name);
+    row.phone = phoneDigits(info.phone);
+    row.email = info.email.trim() || row.email;
+    row.updatedAt = nowIso();
+    saveDb(db);
+    return clone(row);
   },
 
   async signOut() {

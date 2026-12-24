@@ -280,15 +280,6 @@ export default function InkProductPage({
 
   const changePickup = useCallback((pickup: PickupMethod) => patch({ pickup }), [patch]);
 
-  const packagingField = (testId: string) => (
-    <PickupPackagingField
-      testId={testId}
-      value={options.packaging}
-      fee={view.shipping.wrapFee ?? 0}
-      onChange={(packaging) => patch({ packaging })}
-    />
-  );
-
   async function handleSubmit(values: OrderFormValues) {
     if (options.color === 'mixed' && options.colorPages + options.monoPages === 0) {
       throw new Error('컬러·흑백 쪽수가 0쪽입니다. PDF를 올리거나 직접 입력으로 쪽수를 확인해 주세요.');
@@ -397,7 +388,13 @@ export default function InkProductPage({
               file={file}
               onOrder={() => scrollTo('order')}
               onChangePickup={changePickup}
-              pickupExtra={packagingField('summary-packaging')}
+              pickupExtra={
+                <PickupPackagingField
+                  value={options.packaging}
+                  fee={view.shipping.wrapFee ?? 0}
+                  onChange={(packaging) => patch({ packaging })}
+                />
+              }
             />
           </div>
         </div>
@@ -407,12 +404,10 @@ export default function InkProductPage({
         <OrderPanel
           view={view}
           pickup={record.pickup}
-          pickupExtra={packagingField('packaging')}
           file={file}
           customer={customer}
           receipt={receipt}
           storeMode={storeMode}
-          onPickupChange={changePickup}
           onLoginClick={onLoginClick}
           onSubmit={(values) => firstOrder.guard(() => handleSubmit(values))}
           onReset={handleReset}

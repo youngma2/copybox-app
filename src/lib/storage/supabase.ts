@@ -805,6 +805,21 @@ const supabaseStore: CopyboxStore = {
     );
   },
 
+  async saveLoginProfile(customer, info) {
+    const body = { name: info.name.trim(), phone: phoneDigits(info.phone), email: info.email.trim() || customer.email };
+    // 처음 로그인한 손님은 연락처를 받은 뒤에야 손님 기록을 만들 수 있습니다 (customers.phone 필수).
+    const session = await ensureSession();
+    const own = await ownCustomer(session.userId);
+    const rows = own
+      ? await rest<CustomerRow[]>(`customers?id=eq.${encodeURIComponent(own.id)}`, { method: 'PATCH', body: JSON.stringify(body) })
+      : await rest<CustomerRow[]>('customers', {
+          method: 'POST',
+          body: JSON.stringify({ ...body, auth_user_id: session.userId, provider: customer.provider }),
+        });
+    if (!rows[0]) throw new StoreError('손님 정보를 저장하지 못했습니다.');
+    return mapCustomer(rows[0]);
+  },
+
   async signOut() {
     await signOutSession();
   },

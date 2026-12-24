@@ -437,7 +437,13 @@ export interface CopyboxStore {
     email?: string | null;
   }): Promise<Customer>;
   startSession(customerId: string): Promise<void>;
+  /**
+   * 시험용 간편 로그인. 업체에서 받은 정보가 없으므로 이름·연락처·이메일을 비워 돌려줍니다(가짜 값을 채우지 않음).
+   * 진짜 로그인을 붙이면 업체가 준 값만 채운 손님을 돌려주면 되고, 주문서가 그 값을 그대로 채웁니다.
+   */
   signInDemo(provider: 'kakao' | 'naver' | 'google'): Promise<Customer>;
+  /** 간편 로그인한 손님이 주문서에 적은 이름·연락처·이메일을 그 계정에 저장 (다음 주문 때 채워짐) */
+  saveLoginProfile(customer: Customer, info: { name: string; phone: string; email: string }): Promise<Customer>;
   signOut(): Promise<void>;
   /** 사장님 로그인 (운영 모드: 이메일·비밀번호 + staff_members 등록 확인). 시안 모드는 바로 통과합니다. */
   signInStaff(email: string, password: string): Promise<void>;

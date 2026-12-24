@@ -1,9 +1,9 @@
-import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { PROVIDER_LABEL } from '../../lib/auth';
 import { won } from '../../lib/format';
 import { hashParam, withParam } from '../../lib/hash';
 import { navigate, useHash } from '../../lib/nav';
-import { PICKUP_LABEL, PICKUP_SHORT, type PickupMethod } from '../../config/delivery';
+import { PICKUP_LABEL, type PickupMethod } from '../../config/delivery';
 import {
   MINOR_PAYMENT_NOTICE,
   PAYMENT_METHOD_LABEL,
@@ -32,9 +32,6 @@ interface OrderPanelProps {
   customer: Customer | null;
   receipt: Order | null;
   storeMode: StoreMode;
-  onPickupChange: (pickup: PickupMethod) => void;
-  /** 방문 수령일 때 수령 방법 아래에 그릴 포장 고르기 */
-  pickupExtra?: ReactNode;
   onLoginClick: () => void;
   onSubmit: (values: OrderFormValues) => Promise<void>;
   onReset: () => void;
@@ -55,8 +52,6 @@ export default function OrderPanel({
   customer,
   receipt,
   storeMode,
-  onPickupChange,
-  pickupExtra,
   onLoginClick,
   onSubmit,
   onReset,
@@ -123,7 +118,11 @@ export default function OrderPanel({
   }, [agreementKey]);
 
   const nameError = name.trim() === '' ? '받으실 분 성함을 입력해 주세요.' : null;
-  const phoneError = !isValidPhone(phone) ? '휴대폰 번호를 정확히 입력해 주세요.' : null;
+  const phoneError = isValidPhone(phone)
+    ? null
+    : phone.trim() === ''
+      ? '연락처를 적어 주세요. 완성 안내를 이 번호로 드려요.'
+      : '번호가 맞는지 확인해 주세요. 예: 010-1234-5678';
   const addressError =
     pickup === 'store'
       ? null
@@ -152,11 +151,16 @@ export default function OrderPanel({
     ...(view.orderDiscounts ?? []),
   ];
 
-  function goPay(event: FormEvent) {
+  function goPay(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setTouched(true);
     setSubmitError(null);
-    if (hasError) return;
+    if (hasError) {
+      // 빈칸이 화면 밖에 있어도 바로 보이게 첫 칸으로 옮깁니다.
+      const form = event.currentTarget;
+      window.setTimeout(() => form.querySelector<HTMLElement>('[aria-invalid=true]')?.focus(), 0);
+      return;
+    }
     navigate(withParam(hash, 'pay', '1'));
     setChecked(true);
     window.setTimeout(() => {
@@ -206,7 +210,7 @@ export default function OrderPanel({
               <p className="text-xs font-bold tracking-[0.18em] text-brand-600">ORDER</p>
               <h2 className="mt-2 text-[26px] font-extrabold tracking-tight text-ink-900 sm:text-[32px]">{view.orderTitle}</h2>
               <p className="mt-2 text-sm leading-relaxed text-ink-600">
-                연락처와 수령 방법만 남겨 주세요. 결제까지 마치면 사장님 주문 목록에 바로 올라갑니다.
+                연락처와 받으실 곳만 남겨 주세요. 결제까지 마치면 사장님 주문 목록에 바로 올라갑니다.
               </p>
             </div>
             <span className="rounded-full border border-ink-200 bg-white px-3 py-1 text-[11px] font-semibold text-ink-400">
@@ -232,10 +236,18 @@ export default function OrderPanel({
                   <p className="flex min-w-0 items-center gap-2 text-[12px] font-semibold text-brand-700">
                     <IconUser className="h-4 w-4 shrink-0" />
                     <span className="min-w-0 truncate">
-                      {customer.name}님 · {PROVIDER_LABEL[customer.provider]} 주문으로 접수합니다
+                      {customer.name ? `${customer.name}님 · ` : ''}
+                      {PROVIDER_LABEL[customer.provider]} 주문으로 접수합니다
                     </span>
                   </p>
                   <span className="text-[10px] text-brand-600">내 주문 이력에 쌓여요</span>
+                  {customer.provider !== 'guest' && (
+                    <p data-testid="login-fill-note" className="w-full text-[11px] leading-relaxed text-ink-600">
+                      {customer.name && customer.phone && customer.email
+                        ? '로그인 정보로 채웠어요. 바꿔 적으셔도 돼요.'
+                        : '로그인에서 받지 못한 칸은 직접 적어 주세요. 다음 주문부터 채워져요.'}
+                    </p>
+                  )}
                 </div>
               ) : (
                 <div className="mb-5 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-dashed border-ink-200 bg-ink-50/60 px-3.5 py-2.5">
@@ -270,7 +282,7 @@ export default function OrderPanel({
                       aria-invalid={Boolean(touched && nameError)}
                       className="field"
                     />
-                    {touched && nameError && <p className="mt-1 text-[11px] font-medium text-rose-600">{nameError}</p>}
+                    {touched && nameError && <p role="alert" data-testid="name-error" className="mt-1 text-[11px] font-medium text-rose-600">{nameError}</p>}
                   </div>
 
                   <div>
@@ -289,7 +301,7 @@ export default function OrderPanel({
                       aria-invalid={Boolean(touched && phoneError)}
                       className="field num"
                     />
-                    {touched && phoneError && <p className="mt-1 text-[11px] font-medium text-rose-600">{phoneError}</p>}
+                    {touched && phoneError && <p role="alert" data-testid="phone-error" className="mt-1 text-[11px] font-medium text-rose-600">{phoneError}</p>}
                   </div>
 
                   <div className="sm:col-span-2">
@@ -310,55 +322,18 @@ export default function OrderPanel({
                   </div>
                 </div>
 
-                <fieldset className="mt-5">
-                  <legend className="mb-1.5 text-[13px] font-bold text-ink-800">
-                    수령 방법 <span className="text-brand-600">*</span>
-                  </legend>
-                  <div className={`grid gap-2 ${view.pickupOptions.length > 2 ? 'grid-cols-1 sm:grid-cols-3' : view.pickupOptions.length > 1 ? 'grid-cols-1 min-[400px]:grid-cols-2' : 'grid-cols-1'}`}>
-                    {view.pickupOptions.map((method) => {
-                      const selected = pickup === method;
-                      const methodFee = view.shipping.methodFees?.[method];
-                      const unavailable = methodFee === null;
-                      const single = view.pickupOptions.length === 1;
-                      return (
-                        <button
-                          key={method}
-                          type="button"
-                          aria-pressed={selected}
-                          disabled={unavailable}
-                          data-testid={`pickup-${method}`}
-                          onClick={() => onPickupChange(method)}
-                          className={`flex min-w-0 items-center gap-2.5 rounded-xl border px-3 py-3 text-left transition disabled:cursor-not-allowed disabled:opacity-50 ${
-                            selected
-                              ? 'border-brand-600 bg-brand-50/50'
-                              : 'border-ink-100 bg-white hover:border-ink-200 hover:bg-ink-50/60'
-                          }`}
-                        >
-                          <span className="min-w-0 flex-1">
-                            <span className={`block text-[13px] font-semibold ${selected ? 'text-brand-700' : 'text-ink-900'}`}>
-                              {single ? '택배 · 퀵' : PICKUP_SHORT[method]}
-                            </span>
-                            <span className="block text-[11px] text-ink-600">
-                              {single ? view.shipping.chip : view.shipping.methodNotes?.[method]}
-                            </span>
-                          </span>
-                          {typeof methodFee === 'number' && <span className="num shrink-0 text-[13px] text-ink-800">{won(methodFee)}</span>}
-                        </button>
-                      );
-                    })}
-                  </div>
-                  {/* 명함처럼 직배송만 있는 상품은 방문 수령 없이 배송지만 받습니다. */}
-                  {pickup === 'store' && pickupExtra}
-                  {pickup !== 'store' && (
+                {/* 받는 방법과 포장은 금액이 바뀌므로 견적(금액 단계)에서만 고릅니다. 여기는 그에 맞는 주소 칸만 받습니다. */}
+                {pickup !== 'store' && (
+                  <div className="mt-5">
                     <AddressField
                       key={place}
                       value={addresses[place]}
                       error={touched ? addressError : null}
-                      note={view.shipping.deliveryNote}
+                      note={view.pickupOptions.length > 1 ? undefined : view.shipping.deliveryNote}
                       onChange={(value) => setAddresses((current) => ({ ...current, [value.kind]: value }))}
                     />
-                  )}
-                </fieldset>
+                  </div>
+                )}
 
                 <div className="mt-5">
                   <label htmlFor="order-notes" className="mb-1.5 block text-[13px] font-bold text-ink-800">
