@@ -124,9 +124,9 @@ export interface Order {
   colorMode: ColorMode;
   sides: Sides;
   pages: number;
-  /** 잉크 방식 혼합 주문의 컬러 쪽수 (1부 기준) */
+  /** 안료 잉크 혼합 주문의 컬러 쪽수 (1부 기준) */
   colorPages: number | null;
-  /** 잉크 방식 혼합 주문의 흑백 쪽수 (1부 기준) */
+  /** 안료 잉크 혼합 주문의 흑백 쪽수 (1부 기준) */
   monoPages: number | null;
   copies: number;
   binding: BindingId;

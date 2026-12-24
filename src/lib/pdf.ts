@@ -1,21 +1,25 @@
 /**
  * PDF 페이지별 컬러/흑백 자동 판별 (브라우저 pdf.js)
  *
- * 잉크 방식의 '혼합' 견적을 위해 PDF를 낮은 해상도로 그려 보고,
+ * 안료 잉크의 '혼합' 견적을 위해 PDF를 그려 보고,
  * 페이지마다 RGB 값을 검사해 컬러 쪽수와 흑백 쪽수를 나눕니다.
  *
- * - 색 차이(max−min 채널)가 일정 값보다 큰 픽셀이 일정 개수 이상이면 컬러 페이지로 봅니다.
- *   인쇄 상태·JPEG 압축에서 생기는 미세한 색 오차는 아래 기준값으로 보정합니다.
+ * - 빨간 점·파란 밑줄처럼 뚜렷한 색은 조금만 있어도, 옅은 색은 어느 정도 넓게 있으면 컬러 페이지로 봅니다.
+ *   스캔·JPEG 압축에서 생기는 미세한 색 오차는 아래 기준값으로 걸러 냅니다.
  * - 파일은 서버로 보내지 않고 브라우저 메모리 안에서만 읽습니다.
  */
 
-const RENDER_WIDTH = 200;
-/** 이보다 큰 색 차이가 있으면 '색이 있는 픽셀'로 봅니다 (미세 색 오차 보정) */
-const CHROMA_THRESHOLD = 18;
-/** 색이 있는 픽셀이 이만큼 있어야 컬러 페이지로 판단합니다 (안티에일리어싱·노이즈 무시) */
-const COLOR_PIXEL_MIN = 16;
-/** 픽셀을 이 간격으로 샘플링합니다 */
-const SAMPLE_STEP = 2;
+/** 1mm 남짓한 점도 보이게 A4 폭을 600픽셀로 그립니다 (1픽셀 = 0.35mm) */
+const RENDER_WIDTH = 600;
+/** 뚜렷한 색 — 색 차이가 이만큼 큰 픽셀이 몇 개만 있어도 컬러 */
+const VIVID_CHROMA = 60;
+const VIVID_PIXEL_MIN = 8;
+/** 옅은 색 — 스캔·압축의 색 오차와 헷갈리지 않게 넓게(가로세로 8mm쯤) 있어야 컬러 */
+const PALE_PIXEL_MIN = 576;
+/** 밝은 곳은 색 차이 18부터, 어두운 곳은 36부터 셉니다. 검정에 가까운 남색 글자는 눈에 검정으로 보여 세지 않습니다. */
+function isPale(max: number, chroma: number): boolean {
+  return chroma >= 36 ? max >= 80 : chroma >= 18 && max >= 160;
+}
 
 export interface PdfColorScanResult {
   pages: number;
@@ -37,7 +41,7 @@ async function loadPdfjs() {
   return pdfjs;
 }
 
-/** PDF 페이지 수 (A4 흑백·잉크 방식 업로드 공통) — 파일은 서버로 보내지 않고 브라우저에서만 읽습니다. */
+/** PDF 페이지 수 (A4 흑백·안료 잉크 업로드 공통) — 파일은 서버로 보내지 않고 브라우저에서만 읽습니다. */
 export async function countPdfPages(file: File): Promise<number> {
   const pdfjs = await loadPdfjs();
   const doc = await pdfjs.getDocument({ data: new Uint8Array(await file.arrayBuffer()) }).promise;
@@ -54,21 +58,18 @@ function pageHasColor(canvas: HTMLCanvasElement): boolean {
   const { width, height } = canvas;
   if (width === 0 || height === 0) return false;
   const { data } = context.getImageData(0, 0, width, height);
-  let colored = 0;
-  for (let y = 0; y < height; y += SAMPLE_STEP) {
-    for (let x = 0; x < width; x += SAMPLE_STEP) {
-      const offset = (y * width + x) * 4;
-      if (data[offset + 3] < 24) continue; // 투명 픽셀은 건너뜁니다.
-      const r = data[offset];
-      const g = data[offset + 1];
-      const b = data[offset + 2];
-      const max = Math.max(r, g, b);
-      const min = Math.min(r, g, b);
-      if (max - min >= CHROMA_THRESHOLD) {
-        colored += 1;
-        if (colored >= COLOR_PIXEL_MIN) return true;
-      }
-    }
+  let vivid = 0;
+  let pale = 0;
+  for (let offset = 0; offset < data.length; offset += 4) {
+    if (data[offset + 3] < 24) continue; // 투명 픽셀은 건너뜁니다.
+    const r = data[offset];
+    const g = data[offset + 1];
+    const b = data[offset + 2];
+    const max = Math.max(r, g, b);
+    const chroma = max - Math.min(r, g, b);
+    if (chroma >= VIVID_CHROMA) vivid += 1;
+    if (isPale(max, chroma)) pale += 1;
+    if (vivid >= VIVID_PIXEL_MIN || pale >= PALE_PIXEL_MIN) return true;
   }
   return false;
 }
@@ -88,7 +89,7 @@ export async function scanPdfColors(
     for (let pageNumber = 1; pageNumber <= total; pageNumber += 1) {
       const page = await doc.getPage(pageNumber);
       const base = page.getViewport({ scale: 1 });
-      const scale = Math.max(0.15, Math.min(1, RENDER_WIDTH / base.width));
+      const scale = RENDER_WIDTH / base.width;
       const viewport = page.getViewport({ scale });
       const canvas = document.createElement('canvas');
       canvas.width = Math.max(1, Math.floor(viewport.width));

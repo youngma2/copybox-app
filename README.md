@@ -135,11 +135,11 @@ copybox-app/
       shared/                #   상품과 무관한 공통 부품(견적 요약·주문 폼·접수증·단계 이동)
       print/                 #   A4 흑백 출력·제본: config(설명) · quote(계산기) · OptionsPanel · PriceSection · Page
       card/                  #   명함: config · quote · OptionsPanel(규격 2종·정보 확장) · PriceSection · Page
-      ink/                   #   잉크 방식: config · quote · OptionsPanel(혼합 판별) · PriceSection · Page
+      ink/                   #   안료 잉크(옛 이름 잉크 방식): config · quote · OptionsPanel(혼합 판별) · PriceSection · Page
       eco/                   #   여유 제작 특가: config · quote(10% 할인) · OptionsPanel · PriceSection · Page
     config/                  # ── 설정·규칙층 (가격은 여기만 고치면 됩니다)
       pricing.ts             #   A4 흑백 50/40(흑백 전용) · 제본 3종 · 한도
-      inkjet.ts              #   잉크 방식 컬러 100/90 · 흑백 40/35 · 혼합 안내 · 단가 근거
+      inkjet.ts              #   안료 잉크 컬러 100/90 · 섞인 흑백 쪽 40/35 · 컬러 쪽 기준 안내. 일반 A4 용지만
       delivery.ts            #   택배 4,000 + 포장 1,000 · 방문 수령 박스 1,000 · 명함 배송 3,000 · 여유특가 10% · 영업일 계산 · 4개월 파기
       status.ts              #   주문 상태 5단계 · 입금 상태 · 결제 수단
       business-card.ts       #   명함 규격 2종(90×50·86×52) · 지류 5종 · 면·도수 4종 · 200매 단가
@@ -249,7 +249,7 @@ VITE_SUPABASE_ANON_KEY=<anon key>
 
 - 우체국 창구 등기소포는 제주도 육지와 같은 요금, GS25 반값택배는 제주·울릉도·연평도·백령도 점포만 +1,700원입니다(2026-12-25 공식 화면 확인, 주소는 `src/config/delivery.ts`).
 - 점포 이름에 제주·서귀포·울릉·연평·백령이 있으면 저절로 더하고 DB도 확인합니다. 이름에 안 드러나는 점포는 손님이 체크합니다.
-- `supabase/schema_batch32.sql` 은 24차 뒤에 실행합니다. 24차를 다시 실행했으면 32차도 다시 실행하세요.
+- `supabase/schema_batch32.sql` 은 24차 뒤에 실행합니다. 24차를 다시 실행했으면 32차와 33차도 다시 실행하세요.
 
 ## 제본·표지·포장·무게 (24차)
 

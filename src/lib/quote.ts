@@ -19,9 +19,9 @@ export interface Quote {
   sides: Sides;
   pages: number;
   copies: number;
-  /** 잉크 방식 혼합일 때 컬러 쪽수 (1부 기준) — 그 외에는 0 */
+  /** 안료 잉크 혼합일 때 컬러 쪽수 (1부 기준) — 그 외에는 0 */
   colorPages: number;
-  /** 잉크 방식 혼합일 때 흑백 쪽수 (1부 기준) — 그 외에는 0 */
+  /** 안료 잉크 혼합일 때 흑백 쪽수 (1부 기준) — 그 외에는 0 */
   monoPages: number;
   binding: BindingOption;
   /** 본문 용지 — 명함은 null */

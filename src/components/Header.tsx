@@ -15,10 +15,11 @@ interface HeaderProps {
 }
 
 /** 상품 탭은 등록부(PRODUCT_MODULES) 순서를 그대로 따르고, 뒤에 가격표·안내·이력·문의·관리자가 붙습니다. */
-const TABS: { id: View; label: string; testId: string }[] = [
+const TABS: { id: View; label: string; sub?: string; testId: string }[] = [
   ...PRODUCT_MODULES.map((module) => ({
     id: module.meta.id as View,
     label: module.meta.navLabel,
+    sub: module.meta.navSub,
     testId: module.meta.id,
   })),
   { id: 'price', label: '가격표', testId: 'price' },
@@ -82,6 +83,7 @@ export default function Header({ view, onNavigate, user, onLoginClick, onLogout 
                     }`}
                   >
                     {tab.label}
+                    {tab.sub && <span className="block text-[11px] font-medium leading-tight">{tab.sub}</span>}
                   </button>
                 );
               })}
@@ -146,11 +148,12 @@ export default function Header({ view, onNavigate, user, onLoginClick, onLogout 
                   data-testid={`mtab-${meta.id}`}
                   aria-current={meta.id === view ? 'page' : undefined}
                   onClick={() => onNavigate(meta.id)}
-                  className={`min-w-0 flex-1 whitespace-nowrap rounded-full px-1 py-2 text-center text-[13px] font-semibold transition ${
+                  className={`min-w-0 flex-1 whitespace-nowrap rounded-2xl px-1 py-2 text-center leading-tight text-[13px] font-semibold transition ${
                     meta.id === view ? 'bg-brand-600 font-bold text-white' : 'bg-paper text-ink-600 hover:bg-brand-50'
                   }`}
                 >
                   {meta.navShort}
+                  {meta.navSub && <span className="block text-[11px] font-medium leading-tight">{meta.navSub}</span>}
                 </button>
               ))}
             </nav>

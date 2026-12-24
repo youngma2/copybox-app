@@ -55,11 +55,11 @@ export default function ReceiptView({
   const inkMixed = isInk && record.colorMode === 'mixed';
   const speed = deliverySpeedOption(record.deliverySpeed);
   const size = cardSizeOption(record.cardSize);
-  const paperText = record.bodyPaper ? ` · ${bodyPaperText(record.bodyPaper)}` : '';
+  const paperText = record.bodyPaper ? ` · ${bodyPaperText(record.bodyPaper, record.product)}` : '';
   const productLine = isCard
     ? `명함 ${cardSheetLabel(record.cardPaper)} · ${size.short} · ${cardPrintOption(record.cardPrint).label} · ${record.cardQty}매`
     : isInk
-      ? `잉크 방식 A4 ${
+      ? `안료 잉크 A4 ${
           inkMixed
             ? `혼합 (컬러 ${record.colorPages ?? 0}쪽 · 흑백 ${record.monoPages ?? 0}쪽)`
             : COLOR_LABEL[record.colorMode]

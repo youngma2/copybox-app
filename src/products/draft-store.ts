@@ -5,6 +5,8 @@
  * 상품끼리는 키가 달라 서로 섞이지 않습니다.
  */
 
+import type { ListedFile } from '../components/FileListUploader';
+
 const drafts = new Map<string, unknown>();
 
 export function readDraft<T>(productId: string, fallback: T): T {
@@ -13,5 +15,21 @@ export function readDraft<T>(productId: string, fallback: T): T {
 
 export function writeDraft<T>(productId: string, value: T): void {
   drafts.set(productId, value);
+}
+
+/** 안료 잉크에서 A4 흑백으로 넘어갈 때 함께 가져가는 파일 — 받은 화면이 한 번 쓰고 비웁니다. */
+export interface MovedFiles {
+  body: ListedFile[];
+  cover: ListedFile[];
+}
+
+let movedFiles: MovedFiles | null = null;
+
+export function readMovedFiles(): MovedFiles | null {
+  return movedFiles;
+}
+
+export function setMovedFiles(files: MovedFiles | null): void {
+  movedFiles = files;
 }
 

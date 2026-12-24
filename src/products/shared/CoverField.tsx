@@ -1,5 +1,5 @@
 import { SIDES_LABEL, type CoverColor, type CoverPaper, type ProductKind, type Sides } from '../../config/pricing';
-import { COVER_PAPERS, COVER_PAPER_LABEL, coverUnitPrice } from '../../config/cover';
+import { coverPapers, COVER_PAPER_LABEL, coverUnitPrice } from '../../config/cover';
 import { Segmented } from './Fields';
 import FileListUploader, { type ListedFile } from '../../components/FileListUploader';
 
@@ -25,7 +25,8 @@ export default function CoverField({
   paper: CoverPaper;
   files: ListedFile[];
   onCoverChange: (cover: CoverColor) => void;
-  onPaperChange: (paper: CoverPaper) => void;
+  /** 용지를 고를 수 있는 상품만 */
+  onPaperChange?: (paper: CoverPaper) => void;
   onSidesChange: (sides: Sides) => void;
   onFilesChange: (files: ListedFile[]) => void;
 }) {
@@ -90,6 +91,7 @@ export default function CoverField({
               </button>
             ))}
           </div>
+          {onPaperChange && (
           <div className="px-1" data-testid="cover-paper-field">
             <p className="mb-1.5 text-[12px] font-bold text-ink-700">표지 용지</p>
             <Segmented
@@ -97,7 +99,7 @@ export default function CoverField({
               testIdPrefix="cover-paper"
               columns="grid-cols-2"
               value={paper}
-              options={COVER_PAPERS.map((id) => ({
+              options={coverPapers(product).map((id) => ({
                 value: id,
                 label: `${COVER_PAPER_LABEL[id].name} ${COVER_PAPER_LABEL[id].weight}`,
                 sub: `${id === 'art200' ? '두꺼운 종이' : '본문과 같은 두께'} · 한 쪽 ${coverUnitPrice(product, cover, sides, id)}원`,
@@ -105,6 +107,7 @@ export default function CoverField({
               onChange={onPaperChange}
             />
           </div>
+          )}
           <FileListUploader
             role="cover"
             title="표지 파일"

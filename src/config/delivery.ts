@@ -141,7 +141,7 @@ export const PARCEL_BASIS = {
   packagingEnvelopeFee: 800,
 } as const;
 
-/** 포장비 (원, 상자 1개) — A4 출력·잉크 방식, 택배비와 따로 받습니다. 상자가 여러 개면 상자마다 */
+/** 포장비 (원, 상자 1개) — A4 출력·안료 잉크, 택배비와 따로 받습니다. 상자가 여러 개면 상자마다 */
 export const PACKAGING_FEE = PARCEL_BASIS.packagingBoxFee;
 /** 포장비 (원, 안전봉투) */
 export const ENVELOPE_PACKAGING_FEE = PARCEL_BASIS.packagingEnvelopeFee;
@@ -231,7 +231,7 @@ export const CARD_PACKAGING_FEE = 0;
 
 /**
  * 상품별 수령 비용 — 명함은 택배 배송비 3,000원,
- * A4·잉크 방식은 무게별 택배비(우체국/반값택배) + 포장비(안전봉투 800원 · 상자마다 1,000원) / 방문 수령은 택배비 0원, 포장을 고르면 포장비만.
+ * A4·안료 잉크는 무게별 택배비(우체국/반값택배) + 포장비(안전봉투 800원 · 상자마다 1,000원) / 방문 수령은 택배비 0원, 포장을 고르면 포장비만.
  * 반값택배를 고를 수 없는 무게면 우체국 요금으로 계산합니다(화면에서 반값택배 버튼을 막음).
  */
 export function shippingFeesFor(

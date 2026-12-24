@@ -28,7 +28,7 @@ type OrderOptionFields = Pick<
 
 /** "미색 80g/㎡" — 용지를 고르기 전의 옛 주문은 빈 배열 */
 function paperPart(order: OrderOptionFields): string[] {
-  return order.bodyPaper ? [bodyPaperText(order.bodyPaper)] : [];
+  return order.bodyPaper ? [bodyPaperText(order.bodyPaper, order.product)] : [];
 }
 
 /** "컬러 표지 · 단면 · 아트지 200g/㎡ 2쪽" — 표지 없으면 빈 배열 */
@@ -51,7 +51,7 @@ export function bindingPart(order: OrderOptionFields): string {
   return plan.volumes > 1 ? `${label} ${plan.volumes}권 분권${order.volumeEnds ? `(${volumeRangesText(book, order.volumeEnds)})` : ''}` : label;
 }
 
-/** "A4 흑백 · 단면 · 3페이지 × 1부 · 크리스탈링" / "잉크 방식 A4 컬러 단면 · …" / "명함 …" */
+/** "A4 흑백 · 단면 · 3페이지 × 1부 · 크리스탈링" / "안료 잉크 A4 컬러 단면 · …" / "명함 …" */
 export function describeOrderOptions(order: OrderOptionFields): string {
   if (order.product === 'card') {
     return `명함 ${cardSheetLabel(order.cardPaper)} · ${cardPrintOption(order.cardPrint).label} · ${
@@ -64,7 +64,7 @@ export function describeOrderOptions(order: OrderOptionFields): string {
         ? `혼합(컬러 ${order.colorPages ?? 0}쪽 · 흑백 ${order.monoPages ?? 0}쪽)`
         : COLOR_LABEL[order.colorMode];
     return [
-      `잉크 방식 A4 ${mode} ${SIDES_LABEL[order.sides]}`,
+      `안료 잉크 A4 ${mode} ${SIDES_LABEL[order.sides]}`,
       `${order.pages}페이지 × ${order.copies}부`,
       ...paperPart(order),
       ...coverPart(order),

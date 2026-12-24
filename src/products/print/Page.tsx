@@ -32,7 +32,7 @@ import type { ProductPageProps } from '../types';
 import type { OrderFormValues } from '../../lib/order';
 import { PRINT_HERO, PRINT_META, PRINT_QUOTE_INTRO } from './config';
 import { DEFAULT_PRINT_OPTIONS, calculatePrintQuote, type PrintOptions } from './quote';
-import { readDraft, writeDraft } from '../draft-store';
+import { readDraft, readMovedFiles, setMovedFiles, writeDraft } from '../draft-store';
 import PrintOptionsPanel from './OptionsPanel';
 
 function PrintVisual() {
@@ -122,8 +122,9 @@ export default function PrintProductPage({
   onSubmit,
 }: ProductPageProps) {
   const [options, setOptions] = useState<PrintOptions>(() => readDraft('print', DEFAULT_PRINT_OPTIONS));
-  const [bodyFiles, setBodyFiles] = useState<ListedFile[]>([]);
-  const [coverFiles, setCoverFiles] = useState<ListedFile[]>([]);
+  const [bodyFiles, setBodyFiles] = useState<ListedFile[]>(() => readMovedFiles()?.body ?? []);
+  const [coverFiles, setCoverFiles] = useState<ListedFile[]>(() => readMovedFiles()?.cover ?? []);
+  useEffect(() => setMovedFiles(null), []);
   const file = useMemo(() => summarizeFiles(bodyFiles, coverFiles), [bodyFiles, coverFiles]);
   const bodyCount = sumPages(bodyFiles);
   const steps = useOrderSteps(PRINT_META.route, STEPS.length, receipt !== null);

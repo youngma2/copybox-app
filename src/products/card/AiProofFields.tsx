@@ -68,7 +68,7 @@ export default function AiProofFields({
             <PicturePicker
               testId="card-ai-logo"
               title="로고"
-              hint="올려 주신 로고를 명함에 그대로 넣어 드려요. JPG·PNG로 올려 주세요."
+              hint="올려 주신 로고를 명함에 그대로 넣어 드려요. 색은 인쇄하면 조금 차분해질 수 있어요. JPG·PNG로 올려 주세요."
               sources={['album', 'files']}
               skipLabel="로고 없이 하기"
               value={fileOf('logo')}
