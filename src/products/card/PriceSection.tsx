@@ -3,7 +3,7 @@ import { AI_PROOF } from '../../config/ai-proof';
 import { CARD_SHIPPING_FEE } from '../../config/delivery';
 import { PriceCard, PricePage, PriceTable } from '../shared/PriceParts';
 
-/** 명함 가격표 — 지류 × 면 · 택배비 */
+/** 명함 가격표 — 용지 × 면 · 택배비 */
 export default function CardPriceSection() {
   return (
     <PricePage title="명함 가격" note={`${CARD_SHEETS_PER_UNIT}매 기준이에요.`}>

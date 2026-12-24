@@ -28,7 +28,7 @@ export const PRINT_HERO: HeroContent = {
     {
       no: '02',
       title: '옵션 고르기',
-      body: '단면/양면 · 제본 3종 · 부수 · 출고(일반/알뜰 출고)를 고르면 금액이 바로 바뀝니다. 흑백 전용입니다.',
+      body: '단면/양면 · 제본 3종 · 부수 · 출고(일반/알뜰 출고)를 골라 주세요. 흑백 전용입니다.',
     },
     {
       no: '03',
@@ -46,7 +46,7 @@ export const PRINT_HERO: HeroContent = {
 
 /** 실시간 견적 영역 위 안내 */
 export const PRINT_QUOTE_INTRO =
-  '파일을 올리고 옵션만 고르면 금액이 바로 계산돼요. 고품질 레이저 방식으로 출력하며, 로그인은 필요 없습니다.';
+  '고품질 레이저 방식으로 출력하며, 로그인은 필요 없습니다.';
 
 export const PRINT_NAME = 'A4 흑백 출력 · 제본';
 export const PRINT_ORDER_TITLE = 'A4 흑백 출력·제본 주문 접수';

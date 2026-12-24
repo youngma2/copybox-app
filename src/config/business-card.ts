@@ -7,11 +7,11 @@
  * 두 규격 모두 재단 사이즈에 사방 1mm(가로·세로 총 2mm) 재단 여유를 더한 작업 사이즈로 인쇄합니다.
  * (성원애드피아 접수 기준 · 로컬 AI 시안 공장과 같은 공용 기준 — work-log 03_3060_로컬AI/성원애드피아_작업가이드.md)
  *
- * · 지류는 제지사 정식 품명으로 적고, 평량(g/㎡)과 질감은 카피박스가 직접 쓴 설명만 씁니다.
+ * · 용지는 제지사 정식 품명으로 적고, 평량(g/㎡)과 질감은 카피박스가 직접 쓴 설명만 씁니다.
  *   (다른 인쇄소의 문구·사진은 가져오지 않습니다.)
- * · 판매가는 `지류 기준가(단면 4도) + 면·도수 차액`으로 계산합니다. 두 표만 고치면 전체 금액이 바뀝니다.
- * · 직접 촬영한 샘플북 사진은 `public/samples/card-paper/{지류 id}.jpg` 규칙으로 넣으면
- *   해당 지류 카드에 사진이 표시되고, 없으면 사진 칸이 숨겨집니다.
+ * · 판매가는 `용지 기준가(단면 4도) + 인쇄 면 차액`으로 계산합니다. 두 표만 고치면 전체 금액이 바뀝니다.
+ * · 직접 촬영한 샘플북 사진은 `public/samples/card-paper/{용지 id}.jpg` 규칙으로 넣으면
+ *   해당 용지 카드에 사진이 표시되고, 없으면 사진 칸이 숨겨집니다.
  *
  * ⚠ 금액을 바꾸면 supabase/schema_batch24.sql 의 copybox_validate_new_order()·schema_batch11.sql 의 copybox_binding_price() 숫자도 같이 고쳐야 합니다
  *   (DB가 새 주문 금액을 다시 계산해 검증하므로, 둘이 다르면 주문이 거절됩니다).
@@ -20,10 +20,10 @@
 import { clamp } from './pricing';
 import type { AiProofMode, CardProofSource, ExtraContact } from './ai-proof';
 
-/** 지류 id — 제지사 품명 기준 */
+/** 용지 id — 제지사 품명 기준 */
 export type CardPaper = 'snow250' | 'snow300' | 'banu250' | 'arte310' | 'randevu240';
 
-/** 인쇄 면·도수 — 컬러 2종만 (단면 컬러 / 양면 컬러) */
+/** 인쇄 인쇄 면 — 컬러 2종만 (단면 컬러 / 양면 컬러) */
 export type CardPrintMode = 'single4' | 'double4';
 
 /** 명함 재단 규격 — 대표 2종만 제공합니다. */
@@ -121,10 +121,7 @@ export interface CardSizeOption {
   short: string;
   /** 옵션 버튼 작은 글씨 */
   caption: string;
-  /** 어떤 분께 맞는지 */
-  best: string;
   label: string;
-  note: string;
   /** 인쇄소에 넘기는 규격 한 줄 */
   printSpecLine: string;
 }
@@ -140,9 +137,7 @@ export const CARD_SIZE_OPTIONS: CardSizeOption[] = [
     workHeightMm: 52,
     short: '90 × 50 mm',
     caption: '표준',
-    best: '가장 넉넉한 표준 명함 크기',
     label: '명함 90 × 50 mm (표준)',
-    note: '표준 규격 · 작업 92 × 52 mm / 재단 90 × 50 mm / CMYK',
     printSpecLine: '92×52mm 작업 / 90×50mm 재단 / CMYK',
   },
   {
@@ -154,9 +149,7 @@ export const CARD_SIZE_OPTIONS: CardSizeOption[] = [
     workHeightMm: 54,
     short: '86 × 52 mm',
     caption: '카드형 · 미니',
-    best: '조금 작고 아담한 카드형 명함',
     label: '명함 86 × 52 mm (카드형/미니)',
-    note: '카드형 규격 · 작업 88 × 54 mm / 재단 86 × 52 mm / CMYK',
     printSpecLine: '88×54mm 작업 / 86×52mm 재단 / CMYK',
   },
 ];
@@ -253,9 +246,8 @@ export interface CardPrintOption {
   short: string;
   sides: 'single' | 'double';
   colors: 1 | 4;
-  /** 지류 기준가(단면 4도)에 더하는 차액 (원 / 200매) */
+  /** 용지 기준가(단면 4도)에 더하는 차액 (원 / 200매) */
   priceDelta: number;
-  note: string;
 }
 
 /** 인쇄 옵션은 컬러 2종만 — 단면 컬러 / 양면 컬러 */
@@ -267,7 +259,6 @@ export const CARD_PRINT_OPTIONS: CardPrintOption[] = [
     sides: 'single',
     colors: 4,
     priceDelta: 0,
-    note: '한 면만 CMYK 4도 컬러로 인쇄합니다. 가장 많이 고르는 기본형입니다.',
   },
   {
     id: 'double4',
@@ -276,7 +267,6 @@ export const CARD_PRINT_OPTIONS: CardPrintOption[] = [
     sides: 'double',
     colors: 4,
     priceDelta: 6000,
-    note: '앞뒤 모두 CMYK 4도 컬러로 인쇄합니다. 뒷면에 안내·계좌를 넣을 때 좋습니다.',
   },
 ];
 
@@ -316,7 +306,6 @@ export const CARD_PROOF_STATUS_TONE: Record<CardProofStatus, string> = {
 };
 
 export const CARD_OPEN_BADGE = '오픈 특가';
-export const CARD_NOTICE = '금액은 200매 기준이에요. 크기는 두 가지이고 금액은 같아요.';
 
 export function cardPaperOption(id: CardPaper | string | null | undefined): CardPaperOption {
   return CARD_PAPER_OPTIONS.find((option) => option.id === id) ?? CARD_PAPER_OPTIONS[0];
@@ -339,7 +328,7 @@ export function cardSheetLabel(paper: CardPaper | string | null | undefined): st
   return cardPaperOption(paper).name;
 }
 
-/** 200매 1묶음 판매가 = 지류 기준가 + 면·도수 차액 */
+/** 200매 1묶음 판매가 = 용지 기준가 + 인쇄 면 차액 */
 export function cardUnitPrice(paper: CardPaper | string | null | undefined, print: CardPrintMode | string | null | undefined): number {
   return Math.max(0, cardPaperOption(paper).price + cardPrintOption(print).priceDelta);
 }

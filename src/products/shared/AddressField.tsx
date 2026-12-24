@@ -1,10 +1,10 @@
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { IconClose, IconPin } from '../../components/Icons';
+import PostcodeSearch from '../../components/PostcodeSearch';
 import { GS_HALF_NOTE } from '../../config/delivery';
 import { formatAddress, removeAddress, saveAddress, useAddressBook, type DeliveryAddress } from '../../lib/address-book';
 import { hashParam, withParam } from '../../lib/hash';
 import { navigate, useHash } from '../../lib/nav';
-import { embedPostcode } from '../../lib/postcode';
 
 interface AddressFieldProps {
   value: DeliveryAddress;
@@ -21,10 +21,7 @@ export default function AddressField({ value, error, note, onChange }: AddressFi
   // 폰 뒤로가기로 검색 화면만 닫히게 주소에 남깁니다.
   const searching = !isStore && hashParam('zip', hash) === '1';
   const [notice, setNotice] = useState<string | null>(null);
-  const box = useRef<HTMLDivElement>(null);
   const detailInput = useRef<HTMLInputElement>(null);
-  const latest = useRef({ value, onChange, hash });
-  latest.current = { value, onChange, hash };
 
   const saved = useAddressBook().filter((row) => row.kind === value.kind);
   const line = formatAddress(value);
@@ -32,37 +29,8 @@ export default function AddressField({ value, error, note, onChange }: AddressFi
   const missingDetail = value.apartment && value.detail.trim() === '';
 
   function closeSearch() {
-    navigate(withParam(latest.current.hash, 'zip', null));
+    navigate(withParam(hash, 'zip', null));
   }
-
-  useEffect(() => {
-    const element = box.current;
-    if (!searching || !element) return;
-    let current = true;
-    // 폰에서는 아래 메뉴에 가리지 않게 가운데로 올립니다.
-    element.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    embedPostcode(
-      element,
-      (found) => {
-        if (!current) return;
-        const { value: before, onChange: change } = latest.current;
-        // 같은 건물을 다시 고르면 적어 둔 동·호수를 남깁니다.
-        change({ ...before, ...found, detail: before.base === found.base ? before.detail : '' });
-        closeSearch();
-        window.setTimeout(() => detailInput.current?.focus(), 150);
-      },
-      () => current,
-    ).catch((caught) => {
-      if (!current) return;
-      console.error(caught);
-      setNotice('우편번호 찾기를 열지 못했어요. 주소를 아래 칸에 직접 적어 주셔도 됩니다.');
-      closeSearch();
-    });
-    return () => {
-      current = false;
-      element.replaceChildren();
-    };
-  }, [searching]);
 
   function change(next: Partial<DeliveryAddress>) {
     setNotice(null);
@@ -144,10 +112,18 @@ export default function AddressField({ value, error, note, onChange }: AddressFi
       )}
 
       {searching && (
-        <div className="relative mb-2 h-[440px] overflow-hidden rounded-xl border border-ink-200 bg-white" data-testid="postcode-search">
-          <p className="absolute inset-0 grid place-items-center text-[12px] text-ink-400">우편번호 찾기를 여는 중이에요…</p>
-          <div ref={box} className="absolute inset-0" />
-        </div>
+        <PostcodeSearch
+          onFound={(found) => {
+            // 같은 건물을 다시 고르면 적어 둔 동·호수를 남깁니다.
+            onChange({ ...value, ...found, detail: value.base === found.base ? value.detail : '' });
+            closeSearch();
+            window.setTimeout(() => detailInput.current?.focus(), 150);
+          }}
+          onFail={() => {
+            setNotice('우편번호 찾기를 열지 못했어요. 주소를 아래 칸에 직접 적어 주셔도 됩니다.');
+            closeSearch();
+          }}
+        />
       )}
 
       <input

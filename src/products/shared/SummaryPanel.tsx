@@ -31,13 +31,9 @@ export default function SummaryPanel({
       <div className="overflow-hidden rounded-3xl bg-white shadow-lift">
         <div className="flex items-start justify-between gap-3 bg-ink-900 px-5 py-4 text-white">
           <div>
-            <p className="text-[11px] font-medium text-white/50">예상 견적 · {view.productName}</p>
-            <p className="mt-0.5 text-[15px] font-bold">실시간 자동 계산</p>
+            <p className="text-[11px] font-medium text-white/60">예상 견적</p>
+            <p className="mt-0.5 text-[15px] font-bold">{view.productName}</p>
           </div>
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-2.5 py-1 text-[10px] font-bold text-white/90">
-            <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-400" />
-            LIVE
-          </span>
         </div>
 
         <div className="px-5 py-5">

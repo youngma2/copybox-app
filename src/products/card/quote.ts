@@ -1,7 +1,7 @@
 /**
  * 명함 자동 견적 계산기 (이 메뉴 전용)
  *
- * 판매가 = 지류 기준가(단면 4도) + 면·도수 차액 (200매 1묶음)
+ * 판매가 = 용지 기준가(단면 4도) + 인쇄 면 차액 (200매 1묶음)
  * 인쇄 = 단면 컬러 / 양면 컬러 두 가지만
  * 규격 = 90×50mm(표준) / 86×52mm(카드형) — 규격에 따른 추가 금액 없음
  * 배송 = 택배 배송 3,000원 (포장재비 없음 · 방문 수령 없음)
@@ -133,8 +133,8 @@ export function calculateCardQuote(options: CardOptions, now: Date = new Date())
     ],
     total,
     optionRows: [
-      { label: '지류 · 규격', value: `${paperName} · ${size.short}` },
-      { label: '인쇄 면 · 도수', value: printLabel },
+      { label: '용지 · 규격', value: `${paperName} · ${size.short}` },
+      { label: '인쇄 면', value: printLabel },
       { label: '수량 · 단가', value: `${qty}매 · ${won(unitPrice)}/200매` },
       { label: '출고', value: CARD_PROOF.leadLabel },
     ],
