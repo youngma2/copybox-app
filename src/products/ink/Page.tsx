@@ -14,6 +14,7 @@ import { IconShield } from '../../components/Icons';
 import HeroLayout from '../shared/HeroLayout';
 import SummaryPanel from '../shared/SummaryPanel';
 import OrderPanel from '../shared/OrderPanel';
+import { useFirstOrderOffer } from '../shared/use-first-order';
 import ReorderHint from '../shared/ReorderHint';
 import { OrderStepBar, OrderStepHeader, useOrderSteps, type OrderStep } from '../shared/OrderSteps';
 import type { ProductPageProps } from '../types';
@@ -104,6 +105,8 @@ export default function InkProductPage({
   onViewPrice,
   onClearReceipt,
   onViewHistory,
+  onPay,
+  payingOrderId,
   onReorderConsumed,
   onSubmit,
 }: ProductPageProps) {
@@ -120,7 +123,11 @@ export default function InkProductPage({
   // 파일별 색 판별 결과 (같은 파일을 다시 검사하지 않도록)
   const scanCache = useRef(new Map<string, { colorPages: number; monoPages: number; pages: number }>());
 
-  const { record, view } = useMemo(() => calculateInkQuote(options), [options]);
+  const firstOrder = useFirstOrderOffer(customer, receipt);
+  const { record, view } = useMemo(
+    () => calculateInkQuote(options, undefined, firstOrder.open),
+    [options, firstOrder.open],
+  );
 
   useEffect(() => {
     writeDraft('ink', options);
@@ -356,9 +363,11 @@ export default function InkProductPage({
           storeMode={storeMode}
           onPickupChange={changePickup}
           onLoginClick={onLoginClick}
-          onSubmit={handleSubmit}
+          onSubmit={(values) => firstOrder.guard(() => handleSubmit(values))}
           onReset={handleReset}
           onViewHistory={onViewHistory}
+          onPay={onPay}
+          payingOrderId={payingOrderId}
         />
       </div>
 

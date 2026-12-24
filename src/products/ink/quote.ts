@@ -51,6 +51,7 @@ import { makeQuote, type Quote } from '../../lib/quote';
 import { formatDateLabel } from '../../lib/describe';
 import type { QuoteView } from '../types';
 import { bindingQuoteLine, bindingSummary, parcelChoice, parcelShippingView } from '../shared/quote-parts';
+import { firstOrderQuote } from '../shared/first-order';
 import { INK_NAME, INK_ORDER_TITLE } from './config';
 
 /** 잉크 방식 화면에서 고르는 값 (A4 흑백 전용 상품 옵션은 여기에 없습니다) */
@@ -108,7 +109,7 @@ export function inkPages(options: InkOptions): { color: number; mono: number; to
   return { color: options.color === 'color' ? pages : 0, mono: options.color === 'mono' ? pages : 0, total: pages };
 }
 
-export function calculateInkQuote(options: InkOptions, now: Date = new Date()): InkQuote {
+export function calculateInkQuote(options: InkOptions, now: Date = new Date(), firstOrderOpen = false): InkQuote {
   const counts = inkPages(options);
   const usesPages = counts.total > 0 ? counts.total : 1;
   const copies = clamp(options.copies, MIN_COPIES, MAX_COPIES);
@@ -138,7 +139,8 @@ export function calculateInkQuote(options: InkOptions, now: Date = new Date()): 
   const parcel = parcelChoice('ink', options.pickup, options.packaging, sheets, copies, binding.id === 'none' ? 0 : plan.volumes);
   const fees = parcel.fees;
   const due = dueShipDate(now, 'normal');
-  const total = printCost + coverCost + bindingCost + fees.total;
+  const firstOrder = firstOrderQuote(firstOrderOpen, printCost + coverCost + bindingCost, false);
+  const total = printCost + coverCost + bindingCost - firstOrder.amount + fees.total;
   const speed = deliverySpeedOption('normal');
   const isStore = options.pickup === 'store';
   const mixed = options.color === 'mixed';
@@ -164,7 +166,8 @@ export function calculateInkQuote(options: InkOptions, now: Date = new Date()): 
     bindingVolumes: plan.volumes,
     bindingCost,
     discountRate: 0,
-    discount: 0,
+    discount: firstOrder.amount,
+    firstOrderDiscount: firstOrder.amount > 0,
     shippingFee: fees.shippingFee,
     packagingFee: fees.packagingFee,
     shippingCost: fees.total,
@@ -201,6 +204,7 @@ export function calculateInkQuote(options: InkOptions, now: Date = new Date()): 
           },
           ...coverLine,
           bindingQuoteLine(binding, plan, copies),
+          ...firstOrder.lines,
         ]
       : [
           {
@@ -213,7 +217,9 @@ export function calculateInkQuote(options: InkOptions, now: Date = new Date()): 
           },
           ...coverLine,
           bindingQuoteLine(binding, plan, copies),
+          ...firstOrder.lines,
         ],
+    firstOrderHint: firstOrder.hint,
     total,
     optionRows: [
       { label: '규격 · 잉크', value: `${options.size} · 안료 잉크 · ${colorLabel}` },

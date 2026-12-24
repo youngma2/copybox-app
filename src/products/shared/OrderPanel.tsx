@@ -3,7 +3,7 @@ import { PROVIDER_LABEL } from '../../lib/auth';
 import { won } from '../../lib/format';
 import { hashParam, withParam } from '../../lib/hash';
 import { navigate, useHash } from '../../lib/nav';
-import { GS_HALF_NOTE, PICKUP_LABEL, PICKUP_SHORT, type PickupMethod } from '../../config/delivery';
+import { PICKUP_LABEL, PICKUP_SHORT, type PickupMethod } from '../../config/delivery';
 import {
   MINOR_PAYMENT_NOTICE,
   PAYMENT_METHOD_LABEL,
@@ -13,12 +13,16 @@ import {
   REFUND_CONSENT_LABEL,
   type PaymentMethod,
 } from '../../config/status';
+import { emptyAddress, formatAddress, savedAddresses } from '../../lib/address-book';
 import { formatPhone, isValidEmail, isValidPhone, type OrderFormValues } from '../../lib/order';
 import { FILE_RETENTION_DETAIL, FILE_RETENTION_LABEL, offersFileRetention } from '../../config/files';
+import { INFO_DROP_LABEL, INFO_RETENTION_DETAIL, INFO_RETENTION_LABEL } from '../../config/retention';
 import type { Customer, Order, StoreMode } from '../../lib/storage/types';
 import type { UploadedFileMeta } from '../../components/Uploader';
 import type { QuoteView } from '../types';
 import { IconArrowRight, IconStore, IconTruck, IconUser } from '../../components/Icons';
+import { PAYMENT_WINDOW_NOTE } from '../../config/payment';
+import AddressField from './AddressField';
 import ReceiptView from './ReceiptView';
 
 interface OrderPanelProps {
@@ -35,6 +39,8 @@ interface OrderPanelProps {
   onSubmit: (values: OrderFormValues) => Promise<void>;
   onReset: () => void;
   onViewHistory: () => void;
+  onPay: (order: Order) => void;
+  payingOrderId: string | null;
 }
 
 type Step = 'form' | 'pay';
@@ -53,16 +59,25 @@ export default function OrderPanel({
   onSubmit,
   onReset,
   onViewHistory,
+  onPay,
+  payingOrderId,
 }: OrderPanelProps) {
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
   const [email, setEmail] = useState('');
-  const [address, setAddress] = useState('');
+  // 집 주소와 GS25 점포는 따로 적습니다. 저장해 둔 내 주소가 있으면 가장 최근 것으로 채웁니다.
+  const [addresses, setAddresses] = useState(() => ({
+    delivery: savedAddresses('delivery')[0] ?? emptyAddress('delivery'),
+    gs_half: savedAddresses('gs_half')[0] ?? emptyAddress('gs_half'),
+  }));
+  const place = pickup === 'gs_half' ? 'gs_half' : 'delivery';
+  const address = pickup === 'store' ? '' : formatAddress(addresses[place]);
   const [notes, setNotes] = useState('');
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('card');
   const [agree, setAgree] = useState(false);
   const [refundAgree, setRefundAgree] = useState(false);
   const [retainConsent, setRetainConsent] = useState(false);
+  const [infoConsent, setInfoConsent] = useState(false);
   const [extraAgreed, setExtraAgreed] = useState<Record<string, boolean>>({});
   const [touched, setTouched] = useState(false);
   // 결제 단계도 주소에 남겨 뒤로가기로 주문 정보에 돌아옵니다. 주문 정보를 확인한 뒤에만 열립니다.
@@ -108,11 +123,15 @@ export default function OrderPanel({
   const phoneError = !isValidPhone(phone) ? '휴대폰 번호를 정확히 입력해 주세요.' : null;
   const emailError = !isValidEmail(email) ? '메일 주소를 정확히 입력해 주세요. 주문 접수와 문의 답글을 보내 드려요.' : null;
   const addressError =
-    address.trim() !== '' || pickup === 'store'
+    pickup === 'store'
       ? null
-      : pickup === 'gs_half'
-        ? '받으실 GS25 편의점을 입력해 주세요.'
-        : '배송지 주소를 입력해 주세요.';
+      : addresses[place].base.trim() === ''
+        ? pickup === 'gs_half'
+          ? '받으실 GS25 편의점을 입력해 주세요.'
+          : '배송지 주소를 입력해 주세요.'
+        : addresses[place].apartment && addresses[place].detail.trim() === ''
+          ? '상세 주소에 동·호수를 적어 주세요.'
+          : null;
   const agreeError = !agree ? '개인정보 수집·이용에 동의해 주세요.' : null;
   const refundError = !refundAgree ? '주문 제작 취소·환불 기준에 동의해 주세요.' : null;
   const extraAgreeError = missingAgreement ? '아래 확인 사항에 동의해 주세요.' : null;
@@ -151,6 +170,7 @@ export default function OrderPanel({
       await onSubmit({
         name, phone, email, address, notes, agree, paymentMethod, refundAgree,
         retainConsent: offersFileRetention(view.product) && retainConsent,
+        infoConsent,
       });
     } catch (error) {
       setSubmitError(error instanceof Error ? error.message : '주문을 저장하지 못했습니다. 잠시 후 다시 시도해 주세요.');
@@ -168,6 +188,8 @@ export default function OrderPanel({
           storeMode={storeMode}
           onReset={onReset}
           onViewHistory={onViewHistory}
+          onPay={onPay}
+          paying={payingOrderId === receipt.id}
         />
       ) : (
         <>
@@ -336,33 +358,13 @@ export default function OrderPanel({
                   {/* 명함처럼 직배송만 있는 상품은 방문 수령 없이 배송지만 받습니다. */}
                   {pickup === 'store' && pickupExtra}
                   {pickup !== 'store' && (
-                    <div className="mt-3">
-                      <label htmlFor="order-address" className="mb-1.5 block text-[12px] font-semibold text-ink-800">
-                        {pickup === 'gs_half' ? '받으실 GS25 편의점' : '배송지 주소'} <span className="text-brand-600">*</span>
-                      </label>
-                      <input
-                        id="order-address"
-                        data-testid="order-address"
-                        type="text"
-                        autoComplete={pickup === 'gs_half' ? 'off' : 'street-address'}
-                        value={address}
-                        onChange={(event) => setAddress(event.target.value)}
-                        placeholder={
-                          pickup === 'gs_half'
-                            ? '예: GS25 일산중산점 (GS25 앱·지도에서 점포 이름을 확인해 주세요)'
-                            : '받으실 주소를 입력해 주세요'
-                        }
-                        aria-invalid={Boolean(touched && addressError)}
-                        className="field"
-                      />
-                      {touched && addressError && <p className="mt-1 text-[11px] font-medium text-rose-600">{addressError}</p>}
-                      {pickup === 'gs_half' && (
-                        <p className="mt-1.5 rounded-lg bg-amber-50 px-2.5 py-2 text-[11px] font-medium leading-relaxed text-amber-700" data-testid="gs-half-note">
-                          {GS_HALF_NOTE}
-                        </p>
-                      )}
-                      <p className="mt-1.5 text-[11px] leading-relaxed text-ink-400">{view.shipping.deliveryNote}</p>
-                    </div>
+                    <AddressField
+                      key={place}
+                      value={addresses[place]}
+                      error={touched ? addressError : null}
+                      note={view.shipping.deliveryNote}
+                      onChange={(value) => setAddresses((current) => ({ ...current, [value.kind]: value }))}
+                    />
                   )}
                 </fieldset>
 
@@ -392,9 +394,17 @@ export default function OrderPanel({
                     />
                     <span>
                       <strong className="font-semibold text-ink-800">[필수]</strong> 개인정보 수집·이용에 동의합니다.
-                      (성함·연락처·이메일·배송지 수집 / 주문 확인·이력 조회 / 이메일로 주문 접수·문의 답글·시안 안내 발송 / 명함에 넣을 글자·로고는 시안 제작을 위해 매장 컴퓨터로만 보냄 / 인쇄 PDF는 출고·배송 완료 14일 뒤 파기(아래 보관에 따로 동의한 파일 제외) / 주민번호·카드번호는 받지 않습니다)
+                      (성함·연락처·이메일·배송지 수집 / 주문 확인·이력 조회 / 이메일로 주문 접수·문의 답글·시안 안내 발송 / 명함에 넣을 글자·로고는 시안 제작을 위해 매장 컴퓨터로만 보냄 / 주문 정보와 인쇄 PDF는 {INFO_DROP_LABEL} 파기(아래에서 보관에 따로 동의하면 제외) / 주민번호·카드번호는 받지 않습니다)
                     </span>
                   </label>
+                  <a
+                    href="#/privacy"
+                    target="_blank"
+                    rel="noopener"
+                    className="ml-6 mt-1 inline-block text-[11px] font-semibold text-ink-600 underline underline-offset-4"
+                  >
+                    개인정보 처리방침 보기
+                  </a>
                   {touched && agreeError && <p className="mt-1 text-[11px] font-medium text-rose-600">{agreeError}</p>}
                 </div>
 
@@ -447,6 +457,26 @@ export default function OrderPanel({
                     )}
                   </div>
                 )}
+
+                <div className="mt-3 rounded-xl border border-ink-100 bg-ink-50/60 px-3 py-3" data-testid="order-info-retain">
+                  <label className="flex cursor-pointer items-start gap-2.5 text-[12px] leading-relaxed text-ink-700">
+                    <input
+                      type="checkbox"
+                      checked={infoConsent}
+                      onChange={(event) => setInfoConsent(event.target.checked)}
+                      data-testid="order-info-consent"
+                      className="mt-0.5 h-4 w-4 shrink-0 rounded border-ink-200 text-brand-600 focus:ring-brand-500"
+                    />
+                    <span>
+                      <strong className="font-semibold text-ink-800">{INFO_RETENTION_LABEL}</strong>
+                      <ul className="mt-1 list-disc space-y-0.5 pl-4 text-[11px] text-ink-500">
+                        {INFO_RETENTION_DETAIL.map((line) => (
+                          <li key={line}>{line}</li>
+                        ))}
+                      </ul>
+                    </span>
+                  </label>
+                </div>
 
                 {offersFileRetention(view.product) && (
                   <div className="mt-3 rounded-xl border border-ink-100 bg-ink-50/60 px-3 py-3" data-testid="order-retain">
@@ -557,7 +587,7 @@ export default function OrderPanel({
                               {PAYMENT_METHOD_LABEL[method]}
                             </span>
                             <span className="block text-[10px] text-ink-400">
-                              {method === 'card' ? '토스페이먼츠 결제창 (연결 전 시안)' : '토스페이먼츠 간편결제 (연결 전 시안)'}
+                              토스페이먼츠 결제창에서 결제
                             </span>
                           </span>
                           <span className={`num shrink-0 text-[12px] font-extrabold ${selected ? 'text-brand-700' : 'text-ink-700'}`}>
@@ -569,9 +599,12 @@ export default function OrderPanel({
                   </div>
 
                   <div className="mt-3 rounded-xl bg-ink-50 px-3 py-2.5 text-[10.5px] leading-relaxed text-ink-600">
-                    <p className="font-bold text-ink-800">결제 안내 (시안)</p>
-                    <p className="mt-0.5">
-                      토스페이먼츠 결제창은 가맹 심사 뒤 연결됩니다. 지금은 [결제 완료]를 누르면 주문만 저장돼요.
+                    <p className="font-bold text-ink-800">결제 안내</p>
+                    <p className="mt-0.5" data-testid="payment-window-note">{PAYMENT_WINDOW_NOTE}</p>
+                    <p className="mt-1.5">
+                      <a href="#/terms?tab=refund" target="_blank" rel="noopener" className="font-semibold underline underline-offset-4">
+                        배송·취소·환불 안내 보기
+                      </a>
                     </p>
                     <p className="mt-1.5 text-ink-500" data-testid="minor-payment-notice">{MINOR_PAYMENT_NOTICE}</p>
                   </div>
@@ -593,11 +626,11 @@ export default function OrderPanel({
                       onClick={() => void confirmPayment()}
                       className="btn-primary flex-[1.4] !py-3 !text-[13px]"
                     >
-                      {submitting ? '주문을 저장하는 중…' : '결제 완료 · 주문 확정'}
+                      {submitting ? '주문을 저장하는 중…' : `${won(view.total)} 결제하기`}
                     </button>
                   </div>
                   <p className="mt-2 text-[10px] leading-relaxed text-ink-400">
-                    결제를 마쳐야 주문이 확정됩니다. 작성 중 이탈하면 아무 정보도 저장되지 않습니다.
+                    누르면 주문을 저장하고 토스페이먼츠 결제창을 엽니다. 결제를 마쳐야 주문이 확정됩니다.
                   </p>
                 </div>
               )}

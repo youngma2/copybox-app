@@ -42,6 +42,7 @@ import { makeQuote, type Quote } from '../../lib/quote';
 import { formatDateLabel } from '../../lib/describe';
 import type { QuoteView } from '../types';
 import { bindingQuoteLine, bindingSummary, parcelChoice, parcelShippingView } from '../shared/quote-parts';
+import { firstOrderQuote } from '../shared/first-order';
 import { PRINT_NAME, PRINT_ORDER_TITLE } from './config';
 
 /** A4 흑백 출력 화면에서 고르는 값 (다른 상품 옵션은 여기에 없습니다) */
@@ -83,7 +84,7 @@ export interface PrintQuote {
   view: QuoteView;
 }
 
-export function calculatePrintQuote(options: PrintOptions, now: Date = new Date()): PrintQuote {
+export function calculatePrintQuote(options: PrintOptions, now: Date = new Date(), firstOrderOpen = false): PrintQuote {
   const pages = clamp(options.pages, MIN_PAGES, MAX_PAGES);
   const copies = clamp(options.copies, MIN_COPIES, MAX_COPIES);
   const binding = bindingById(options.binding);
@@ -100,7 +101,8 @@ export function calculatePrintQuote(options: PrintOptions, now: Date = new Date(
   // 여유 제작 특가 할인 기준 = 출력비 + 표지 + 제본비 (배송비·포장비 제외)
   const discountBase = printCost + coverCost + bindingCost;
   const discountRate = isEco ? ECO_DISCOUNT_RATE : 0;
-  const discount = Math.round(discountBase * discountRate);
+  const firstOrder = firstOrderQuote(firstOrderOpen, discountBase, isEco);
+  const discount = isEco ? Math.round(discountBase * discountRate) : firstOrder.amount;
   const parcel = parcelChoice('print', options.pickup, options.packaging, sheets, copies, binding.id === 'none' ? 0 : plan.volumes);
   const fees = parcel.fees;
   const due = dueShipDate(now, options.speed);
@@ -127,6 +129,7 @@ export function calculatePrintQuote(options: PrintOptions, now: Date = new Date(
     bindingCost,
     discountRate,
     discount,
+    firstOrderDiscount: firstOrder.amount > 0,
     shippingFee: fees.shippingFee,
     packagingFee: fees.packagingFee,
     shippingCost: fees.total,
@@ -174,7 +177,9 @@ export function calculatePrintQuote(options: PrintOptions, now: Date = new Date(
             },
           ]
         : []),
+      ...firstOrder.lines,
     ],
+    firstOrderHint: firstOrder.hint,
     total,
     optionRows: [
       { label: '규격 · 색상', value: `${options.size} · 흑백` },

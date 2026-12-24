@@ -199,7 +199,7 @@ VITE_SUPABASE_ANON_KEY=<anon key>
 
 ## 개인정보·보안 기준
 
-- **최소 수집**: 이름·연락처·(택배일 때) 주소만. 주민번호·생년월일·카드번호는 받지 않습니다(결제는 계좌이체·카카오페이 → 추후 PG).
+- **최소 수집**: 이름·연락처·이메일·(택배일 때) 주소만. 주민번호·생년월일·카드번호는 받지 않습니다(결제는 계좌이체·카카오페이 → 추후 PG).
 - **동의 필수**: 주문 화면의 개인정보 수집·이용 동의 체크박스가 없으면 결제 단계로 넘어가지 않습니다.
 - **PDF 자동 파기**: 출고·배송 완료로 바뀌면 `pdf_purge_at = +14일`이 잡히고, 손님·사장님 화면에 파기 예정일이 표시됩니다.
   `copybox_purge_due_pdfs()` 가 파기 대상을 돌려주고, R2 Worker 가 실제 파일을 지웁니다.
@@ -207,13 +207,50 @@ VITE_SUPABASE_ANON_KEY=<anon key>
 - **관리자 인증**: 단순 PIN 대신 사장님 계정 인증 + **MFA(TOTP)** + `staff_members` 권한 검증 + RLS.
   운영 모드에서는 `#/admin` 이 사장님 로그인 화면부터 열립니다(시안 모드는 이 브라우저 데이터만 보이므로 바로 열림).
 
+## 토스페이먼츠 결제창 (지금은 시험용)
+
+- 주문을 저장한 뒤 토스 통합결제창(`src/lib/payment.ts`)을 엽니다. 창을 닫거나 실패하면 접수증·내 주문의 [결제하기]로 다시 엽니다.
+- 키: `VITE_TOSS_CLIENT_KEY`(비우면 토스 공식 샘플에 공개됐던 시험용 키. 토스가 막으면 개발자센터에서 받은 `test_ck_` 키로 바꿉니다). **시크릿 키는 앱에 넣지 않습니다.**
+- 아직 없는 것: 서버에서 주문 금액을 맞춰 보고 결제를 승인하는 단계. 그래서 결제를 마쳐도 '결제 확인 대기'로 남고, 실제(`live_`) 키를 넣으면 결제창이 열리지 않게 막아 두었습니다. 실제 키를 받으면 Worker 에 승인 단계를 먼저 만듭니다.
+- 카드 입력칸을 직접 만들지 않습니다(Cloudflare 무료 약관, 카드 정보 미수집 원칙).
+- 이용약관·배송·취소·환불: `#/terms`, `#/terms?tab=refund` · 문구는 `src/config/terms.ts` (가격·택배비를 바꾸면 여기도 같이)
+- 확인: `node scripts/verify-payment.cjs`(가짜 결제창으로 우리 화면), `node scripts/verify-toss-window.cjs`(진짜 토스 결제창이 뜨는지, 인터넷 필요)
+
+## 우편번호 찾기·내 주소
+
+- 주문서의 [우편번호 찾기]는 카카오 우편번호 서비스(무료, 키 없음)를 주문서 안에 펼칩니다(`src/lib/postcode.ts`). 열리지 않으면 주소를 직접 적습니다. 아래 'Powered by kakao' 표기는 가리지 않습니다.
+- 주문 주소는 `(10364) 도로명 주소 상세 주소` 한 줄로 저장합니다. 반값택배는 GS25 점포 이름, 방문 수령은 빈 값.
+- '내 주소'는 손님이 [내 주소로 저장]을 눌렀을 때만 그 브라우저에 남고(`src/lib/address-book.ts`), ✕·로그아웃·탈퇴로 지워집니다. 서버로 보내지 않습니다.
+- 첫 주문 할인은 우편번호를 빼고 주소를 비교합니다 → `schema_batch20.sql` 을 `schema_batch19.sql` 다음에 실행.
+- 확인: `node scripts/verify-address.cjs`
+
+## 주문 정보 보관 동의·자동 파기
+
+- 손님이 (선택) 보관에 동의하면 마지막 주문일부터 1년, 아니면 출고·배송 완료 14일 뒤에 이름·연락처·이메일·주소·요청사항·명함 정보를 지웁니다. 취소한 주문은 14일, 결제하지 않은 주문은 30일 뒤.
+- 주문번호·상품·금액·날짜는 전자상거래법에 따라 5년, 문의 글은 3년 남깁니다.
+- 지우기: Worker 가 매일 새벽 `copybox_purge_due_personal_info()`(`schema_batch21.sql`)를 부릅니다. **Worker 를 새로 배포하기 전에 `schema_batch21.sql` 을 먼저 실행**합니다.
+- 기간·문구: `src/config/retention.ts` · DB 함수 · 처리방침 세 곳을 함께 고칩니다. 시안(데모) 모드는 손님 브라우저에만 저장하므로 자동으로 지우지 않습니다.
+- 사장님이 [출고]나 [배송 완료]를 눌러야 14일이 시작됩니다.
+- 정보를 지운 손님은 지난 주문을 알아볼 수 없어 첫 주문 할인을 다시 받을 수 있습니다(50가족 한도는 그대로).
+- 시험: `scripts/verify-retention-db.mjs`(로컬 PostgreSQL)
+
+## 첫 주문 할인 켜기 (지금은 꺼짐)
+
+출력·제본비 10,000원 이상이면 2,000원, 가족마다 첫 주문 한 번, 처음 50가족까지. `schema_batch19.sql` 을 실행해도 꺼진 채로 들어갑니다.
+
+- 켜기: Supabase SQL Editor 에서 `update public.first_order_promo set enabled = true;` (끄기는 `false`). 앱을 다시 배포할 필요 없이 바로 바뀝니다.
+- 켜기 전에: 시험 주문을 지우거나 취소하고(지난 주문·50가족에 셈), 개인정보 처리방침의 이용 목적에 '첫 주문 할인 중복 확인(연락처·배송지)'을 넣습니다.
+- 몇 가족이 썼는지: `select count(*) from public.orders where first_order_discount and status <> 'canceled';`
+- 숫자를 바꾸면 `src/config/first-order.ts` 와 DB `copybox_first_order_basis()` 를 함께 고칩니다.
+- 시험: `scripts/verify-first-order.cjs`(화면), `scripts/verify-first-order-db.mjs`(로컬 PostgreSQL)
+
 ## Supabase 적용 순서
 
 1. 카피박스 전용 Supabase 프로젝트 생성 → SQL Editor 에서 아래 순서로 실행 (여러 번 실행해도 안전)
    `supabase/schema.sql` → `supabase/schema_batch4.sql` → `supabase/schema_batch5.sql` → `supabase/schema_batch6.sql` → `supabase/schema_batch7.sql`
    - `schema_batch5.sql` 은 새 주문 금액을 DB가 단가표로 다시 계산해 검증하고(위조 방지), 결제·시안 상태를 초기값으로 고정합니다.
    - `schema_batch7.sql` 은 여러 파일 한 권(본문 순서)·표지 따로(본문과 같은 장당 단가)·스프링 제본만 받도록 검증을 바꿉니다.
-   - **단가를 바꾸면** `src/config/*` 와 `schema_batch7.sql` 의 `copybox_validate_new_order()` 숫자를 함께 고쳐야 합니다.
+   - **단가를 바꾸면** `src/config/*` 와 `copybox_validate_new_order()`(가장 최근 것은 `schema_batch19.sql`) 숫자를 함께 고쳐야 합니다.
 2. Authentication > Sign In / Providers 에서 **Anonymous sign-ins 켜기** — 비회원 손님은 주문 직전에 익명 계정이 자동으로 만들어집니다
    (같은 기기·브라우저에서 주문 이력이 이어짐). 남용 방지를 위해 Rate limits·CAPTCHA 도 켜 두세요.
 3. Authentication > Users 에서 사장님 이메일·비밀번호 계정을 만들고 `staff_members` 에 등록 → `#/admin` 에서 그 계정으로 로그인. **MFA(TOTP)** 권장
@@ -222,9 +259,10 @@ VITE_SUPABASE_ANON_KEY=<anon key>
    나머지 `schema_batch8.sql` 부터는 번호 순서대로 모두 실행합니다. `schema_batch12.sql` 은 DB 백업 기록용(`tools/db-backup/README.md`), `schema_batch13.sql` 은 주문 사본용(`worker/README.md`)입니다.
 5. 앱 환경변수(`VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, `VITE_FILES_API_URL`) 설정 후 배포. 로그인 토큰을 환경변수로 넣지 마세요(공개 사이트에 그대로 노출됩니다).
 
+6. **개인정보 처리방침(`#/privacy`) 맞추기**: `src/config/privacy.ts` 의 `DB_REGION` 을 채우고, 주문 사본(D1)·메일(Resend)을 켤 때 `ORDER_COPY_ON`·`MAIL_ON` 을 `true` 로. 토스페이먼츠·택배사·명함 인쇄소도 쓰기 전에 추가합니다.
+
 ## 시안에서 아직 비어 있는 값 (실제 정보 대기)
 
 - 실제 매장 정보(주소·전화·영업시간·카카오톡 채널): `src/config/store.ts` 의 `STORE`
 - 스프링 사이즈별 세부 단가표: `src/config/pricing.ts` 의 `BINDING_OPTIONS`
 - 카피박스 전용 Supabase 키·R2 버킷: `.env`
-- 입금 계좌·카카오페이 송금 링크: `src/products/shared/OrderPanel.tsx` 결제 안내 문구

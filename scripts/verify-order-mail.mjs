@@ -63,7 +63,7 @@ try {
   const validators = sql(`select tgname from pg_trigger where tgrelid = 'public.orders'::regclass and not tgisinternal
     and tgname not in ('orders_mail_enqueue', 'orders_log_status', 'orders_touch_updated_at')`).split('\n');
   const toggle = (word) => validators.map((name) => `alter table public.orders ${word} trigger ${name};`).join('');
-  const addOrder = (n, who, payment = 'awaiting_deposit') =>
+  const addOrder = (n, who, payment = 'confirmed') =>
     sql(`${toggle('disable')}
       insert into public.orders (id, order_number, customer_id, color_mode, sides, pages, copies, page_unit_price, print_cost, shipping_fee, packaging_fee, total_price, address, customer_request, payment_status, due_ship_date)
       values ('${orderId(n)}', 'CB-TEST-${n}', '${CUSTOMER[who]}', 'mono', 'single', 10, 1, 50, 500, 4000, 800, 5300, '비밀 주소', '비밀 요청', '${payment}', '2027-01-05');
@@ -121,12 +121,13 @@ try {
   check('손님 메일: 금액·문의 버튼·답장 주소', guestMail.html.includes('5,300원') && guestMail.html.includes('이 주문 문의하기') && guestMail.html.includes('history?order=CB-TEST-1&amp;ask=1') && guestMail.reply_to.includes('copybox'));
   check('손님 메일: 이름 속 태그가 글자로만', guestMail.html.includes('김&lt;b&gt;손님'));
   check('다음 1분에 또 보내지 않음', (await minute()).length === 0);
-  sql(`update public.orders set payment_status = 'confirmed' where id = '${orderId(1)}'`);
-  check('결제 확인으로 바뀌어도 접수 메일은 한 번', (await minute()).length === 0);
-  addOrder(2, 'a', 'unpaid');
-  check('미결제 초안은 메일 없음', (await minute()).length === 0);
+  sql(`update public.orders set payment_status = 'awaiting_deposit' where id = '${orderId(1)}';
+       update public.orders set payment_status = 'confirmed' where id = '${orderId(1)}'`);
+  check('결제 확인을 다시 눌러도 접수 메일은 한 번', (await minute()).length === 0);
+  addOrder(2, 'a', 'awaiting_deposit');
+  check('결제를 안 마친 주문은 메일 없음', (await minute()).length === 0);
   sql(`update public.orders set payment_status = 'confirmed' where id = '${orderId(2)}'`);
-  check('초안이 결제되면 그때 감', (await minute()).length === 2);
+  check('결제가 확인되면 그때 감', (await minute()).length === 2);
   addOrder(3, 'b');
   await minute();
   check('메일 주소가 없는 손님은 사장님 메일만', mails.length === 1 && sql(`select result from public.mail_outbox where order_id = '${orderId(3)}' and kind = 'order_customer'`) === 'no_email');

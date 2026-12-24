@@ -81,7 +81,8 @@ create index if not exists mail_outbox_order_idx on public.mail_outbox (order_id
 alter table public.mail_outbox enable row level security;
 revoke all on public.mail_outbox from anon, authenticated;
 
--- 결제까지 마친 주문이 들어오면 사장님·손님 메일을 한 통씩. 미결제 초안은 결제된 때 보냅니다.
+-- 결제가 확인되면(confirmed) 사장님·손님 메일을 한 통씩. 결제창을 닫고 떠난 주문에는 '접수됐어요'를 보내지 않습니다.
+-- 온라인 결제 승인을 붙일 때 승인된 주문의 payment_status 를 confirmed 로 바꾸면 그때 바로 나갑니다.
 create or replace function public.copybox_mail_on_order()
 returns trigger
 language plpgsql
@@ -89,8 +90,8 @@ security definer
 set search_path = public
 as $$
 begin
-  if new.payment_status = 'unpaid' or new.status = 'canceled' then return null; end if;
-  if tg_op = 'UPDATE' and old.payment_status <> 'unpaid' then return null; end if;
+  if new.payment_status <> 'confirmed' or new.status = 'canceled' then return null; end if;
+  if tg_op = 'UPDATE' and old.payment_status = 'confirmed' then return null; end if;
   if exists (select 1 from public.mail_outbox where order_id = new.id and kind = 'order_owner') then return null; end if;
   insert into public.mail_outbox (order_id, kind) values (new.id, 'order_owner'), (new.id, 'order_customer')
   on conflict do nothing;
