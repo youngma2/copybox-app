@@ -10,7 +10,7 @@
  *   · 무게는 주문 내용으로 어림합니다 (estimateParcelGrams): A4 1장 5g · 제본 1권 80g(PP 커버 2장 약 56g + 링) ·
  *     여기에 5% 여유를 더하고(구간 경계에서 실제가 더 나가 모자라지 않게) 봉투 30g(2kg 넘으면 박스 250g).
  *   · 매장 방문 수령(store)도 받습니다 (12-23 영민님 "방문 수령 받자"): 택배비·포장비 0원,
- *     매장에 늘 있지 않아 찾으러 오실 시간은 카톡으로 맞춥니다.
+ *     매장에 늘 있지 않아 찾으러 오실 시간은 주문별 문의로 맞춥니다.
  *   · 제주·도서산간은 별도 안내. 퀵은 착불.
  *
  * 명함은 인쇄소가 손님에게 바로 보내는 택배 배송 3,000원 그대로입니다.
@@ -172,9 +172,9 @@ export function parcelFee(method: 'delivery' | 'gs_half', estimate: ParcelEstima
 /** 새 주문에서 고를 수 있는 수령 방법 — 우체국 기본, 반값택배·방문 수령 선택 */
 export const ORDER_PICKUP_METHODS: PickupMethod[] = ['delivery', 'gs_half', 'store'];
 
-/** 방문 수령 안내 — 택배비·포장비 0원, 시간은 카톡으로 */
+/** 방문 수령 안내 — 택배비·포장비 0원, 시간은 주문별 문의로 */
 export const STORE_PICKUP_NOTE =
-  '매장에서 직접 찾아가시면 택배비·포장비가 없어요. 매장에 늘 있지 않아서, 찾으러 오실 시간은 카톡으로 맞춰요.';
+  '매장에서 직접 찾아가시면 택배비·포장비가 없어요. 매장에 늘 있지 않아서, 찾으러 오실 시간은 주문 뒤 [이 주문 문의하기]로 맞춰요.';
 
 /** 가장 가벼운 주문의 우체국 택배비 (안내용) */
 export const SHIPPING_FEE = POST_PARCEL_TIERS[0].fee;
@@ -228,7 +228,7 @@ export function shippingFeesFor(
 
 const n = (value: number) => value.toLocaleString('ko-KR');
 
-export const SHIPPING_NOTE = `택배비는 무게별 실제 요금 그대로(우체국 3kg까지 ${n(SHIPPING_FEE)}원 · 반값택배 500g까지 ${n(GS_HALF_TIERS[0].fee)}원) + 포장비(안전봉투 ${n(ENVELOPE_PACKAGING_FEE)}원 · 상자마다 ${n(PACKAGING_FEE)}원) · 매장 방문 수령은 0원(시간은 카톡으로) · 제주·도서산간은 별도 안내 · 퀵은 착불`;
+export const SHIPPING_NOTE = `택배비는 무게별 실제 요금 그대로(우체국 3kg까지 ${n(SHIPPING_FEE)}원 · 반값택배 500g까지 ${n(GS_HALF_TIERS[0].fee)}원) + 포장비(안전봉투 ${n(ENVELOPE_PACKAGING_FEE)}원 · 상자마다 ${n(PACKAGING_FEE)}원) · 매장 방문 수령은 0원(시간은 주문 뒤 문의로) · 제주·도서산간은 별도 안내 · 퀵은 착불`;
 
 /** 무게 구간 안내 한 줄 — "~3kg 4,000원 · ~5kg 4,500원 …" */
 export function parcelTierText(tiers: ParcelTier[]): string {

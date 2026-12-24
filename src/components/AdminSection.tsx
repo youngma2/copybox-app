@@ -32,6 +32,8 @@ interface AdminSectionProps {
   onSeed: () => void;
   onSetReviewVisibility: (reviewId: string, visible: boolean) => void;
   onReplyReview: (reviewId: string, reply: string) => void;
+  /** 답글을 달거나 [확인함]을 눌러 답할 문의가 없어진 주문 */
+  onAnswered: (orderId: string) => void;
   onNotice: (message: string) => void;
 }
 
@@ -65,9 +67,11 @@ export default function AdminSection({
   onSeed,
   onSetReviewVisibility,
   onReplyReview,
+  onAnswered,
   onNotice,
 }: AdminSectionProps) {
   const [tab, setTab] = useState<AdminTab>('orders');
+  const waiting = orders.filter((order) => order.needsReply).length;
   const dbBackup = useDbBackupStatus();
   const orderMirror = useOrderMirrorStatus();
 
@@ -121,6 +125,11 @@ export default function AdminSection({
               <span className="hidden sm:inline">{item.label}</span>
               <span className="sm:hidden">{item.short}</span>
               {count > 0 && <span className="num ml-1 text-[10px] font-semibold text-ink-400">{count}</span>}
+              {item.id === 'orders' && waiting > 0 && (
+                <span data-testid="admin-tab-needs-reply" className="ml-1.5 rounded-full bg-rose-600 px-1.5 py-0.5 text-[10px] font-bold text-white">
+                  답 필요 {waiting}
+                </span>
+              )}
             </button>
           );
         })}
@@ -144,10 +153,11 @@ export default function AdminSection({
             onApproveProof={onApproveProof}
             onRefresh={onRefresh}
             onSeed={onSeed}
+            onAnswered={onAnswered}
             onNotice={onNotice}
           />
         )}
-        {tab === 'customers' && <AdminCustomers customers={customers} orders={orders} onNotice={onNotice} />}
+        {tab === 'customers' && <AdminCustomers customers={customers} orders={orders} onAnswered={onAnswered} onNotice={onNotice} />}
         {tab === 'dashboard' && <AdminDashboard orders={orders} />}
         {tab === 'backup' && (
           <AdminBackup

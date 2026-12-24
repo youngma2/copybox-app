@@ -242,7 +242,7 @@ export default function PrintOptionsPanel({
 
         <div className="grid gap-2 text-[11px] leading-relaxed text-ink-600 sm:grid-cols-2">
           <p className="rounded-lg bg-brand-50/60 px-3 py-2 sm:col-span-2">
-            <strong className="font-semibold text-brand-700">택배</strong> · 우체국(집 앞, 보통 다음 날)이 기본이고 GS25 반값택배(편의점에서 찾기, 약 4일)도 고를 수 있어요. 택배비는 무게별 실제 요금 + 포장비(안전봉투 {won(ENVELOPE_PACKAGING_FEE)} · 상자마다 {won(PACKAGING_FEE)}). 매장 방문 수령은 택배비·포장비 0원(찾으러 오실 시간은 카톡으로)
+            <strong className="font-semibold text-brand-700">택배</strong> · 우체국(집 앞, 보통 다음 날)이 기본이고 GS25 반값택배(편의점에서 찾기, 약 4일)도 고를 수 있어요. 택배비는 무게별 실제 요금 + 포장비(안전봉투 {won(ENVELOPE_PACKAGING_FEE)} · 상자마다 {won(PACKAGING_FEE)}). 매장 방문 수령은 택배비·포장비 0원(찾으러 오실 시간은 주문 뒤 문의로)
           </p>
         </div>
       </div>

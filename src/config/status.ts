@@ -65,7 +65,7 @@ export function asPaymentMethod(value: string | null | undefined): PaymentMethod
 
 /** 결제 단계 안내 */
 export const PAYMENT_NOTICE =
-  '카드와 간편결제(카카오페이·네이버페이·토스페이)로 받습니다. 계좌이체·무통장입금은 받지 않아요. 사업자·기관의 세금계산서·계좌이체 주문은 카카오톡이나 메일로 문의해 주세요.';
+  '카드와 간편결제(카카오페이·네이버페이·토스페이)로 받습니다. 계좌이체·무통장입금은 받지 않아요. 사업자·기관의 세금계산서·계좌이체 주문은 메일로 문의해 주세요.';
 
 /** 미성년자 결제 고지 (2026-12-20 영민님 확정) */
 export const MINOR_PAYMENT_NOTICE =

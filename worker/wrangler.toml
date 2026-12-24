@@ -4,7 +4,7 @@ main = "src/index.ts"
 compatibility_date = "2024-12-01"
 
 # 매일 새벽 4시(한국 시간) = UTC 19시 — 파기 예정일이 지난 PDF를 R2에서 지웁니다.
-# 1분마다 — 새로 들어오거나 바뀐 주문의 사본을 D1에 남깁니다.
+# 1분마다 — 새로 들어오거나 바뀐 주문의 사본을 D1에 남기고, 주문·문의 메일을 보냅니다.
 [triggers]
 crons = ["0 19 * * *", "* * * * *"]
 
@@ -27,6 +27,8 @@ SUPABASE_ANON_KEY = "<anon key>"
 
 # 고객 시안 알림 — 사장님이 [고객에게 보내기]를 누를 때만 보냅니다. email(지금) → alimtalk(나중) / off
 NOTIFY_CHANNEL = "email"
+# 주문 접수·문의·답글 메일 — 출시할 때 "on" 으로 바꾸고 배포합니다. "off" 면 한 통도 나가지 않습니다.
+AUTO_MAIL = "off"
 # 알림 링크가 열 사이트 주소 (끝에 / 포함)
 SITE_URL = "https://copybox.newdnp.com/"
 # 보내는 사람 — 메일 서비스(Resend)에서 인증한 도메인 주소
@@ -35,4 +37,4 @@ MAIL_FROM = "카피박스 <proof@example.com>"
 # 아래 값은 공개하면 안 되므로 `wrangler secret put 이름` 으로만 넣습니다.
 #   R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY, SUPABASE_SERVICE_ROLE_KEY
 #   PC_API_KEY (매장 PC 전용 열쇠, 24자 이상 무작위), RESEND_API_KEY (메일 발송),
-#   OWNER_EMAIL (DB 백업·주문 사본이 밀리거나 한 달 주문이 30건을 넘으면 알림 받을 사장님 메일)
+#   OWNER_EMAIL (DB 백업·주문 사본이 밀리거나 한 달 주문이 30건을 넘으면 알림, 새 주문·새 문의 알림 받을 사장님 메일)

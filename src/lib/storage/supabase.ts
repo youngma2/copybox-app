@@ -7,7 +7,7 @@
  * · 사장님 화면 목록은 payment_status <> 'unpaid' 만 조회해 미결제 건을 제외합니다.
  */
 
-import { createOrderNumber, phoneDigits } from '../order';
+import { createOrderNumber, needsReply, phoneDigits } from '../order';
 import { pdfPurgeDate } from '../../config/delivery';
 import { FILES_API_URL, offersFileRetention } from '../../config/files';
 import { asOrderStatus, asPaymentMethod, asPaymentStatus, type OrderStatus } from '../../config/status';
@@ -296,6 +296,7 @@ interface MessageRow {
   author: string;
   body: string;
   created_at: string;
+  checked_at: string | null;
 }
 
 interface ReviewRow {
@@ -479,6 +480,7 @@ function mapMessage(row: MessageRow): OrderMessage {
     author: row.author === 'admin' ? 'admin' : 'customer',
     body: row.body,
     createdAt: row.created_at,
+    checkedAt: row.checked_at,
   };
 }
 
@@ -800,8 +802,20 @@ const supabaseStore: CopyboxStore = {
 
   async listAllOrders() {
     // 사장님 화면 — 결제가 끝난 주문만 (미결제 초안 제외)
-    const rows = await restAll<OrderRow>(`${ORDER_SELECT}&payment_status=neq.unpaid`);
-    return rows.map((row) => ({ ...mapOrder(row), customer: row.customers ? mapCustomer(row.customers) : null }));
+    const select = ORDER_SELECT.replace('customers(*)', 'customers(*),order_messages(author,created_at,checked_at)');
+    const rows = await restAll<OrderRow & { order_messages: Pick<MessageRow, 'author' | 'created_at' | 'checked_at'>[] }>(
+      `${select}&payment_status=neq.unpaid`,
+    );
+    return rows.map((row) => {
+      const customer = row.customers ? mapCustomer(row.customers) : null;
+      const messages = row.order_messages.map((message) => ({
+        author: message.author,
+        createdAt: message.created_at,
+        checkedAt: message.checked_at,
+      }));
+      // 탈퇴한 손님의 글은 내용이 지워져 답할 것이 없습니다.
+      return { ...mapOrder(row), customer, needsReply: !customer?.deletedAt && needsReply(messages) };
+    });
   },
 
   async listCustomers() {
@@ -1015,6 +1029,13 @@ const supabaseStore: CopyboxStore = {
     });
     if (!rows[0]) throw new StoreError('메시지를 저장하지 못했습니다.');
     return mapMessage(rows[0]);
+  },
+
+  async checkQuestion(orderId, until) {
+    await rest<void>('rpc/copybox_check_question', {
+      method: 'POST',
+      body: JSON.stringify({ p_order_id: orderId, p_until: until }),
+    });
   },
 
   async listReviews() {

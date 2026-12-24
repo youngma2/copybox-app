@@ -7,7 +7,7 @@ export type { PickupMethod } from '../config/delivery';
 export interface OrderFormValues {
   name: string;
   phone: string;
-  /** 시안·안내를 받을 이메일 (선택) */
+  /** 주문 접수·시안·문의 답글을 받을 이메일 */
   email: string;
   address: string;
   notes: string;
@@ -45,6 +45,20 @@ export function phoneDigits(raw: string): string {
 
 export function isValidPhone(raw: string): boolean {
   return /^0\d{8,10}$/.test(phoneDigits(raw));
+}
+
+export function isValidEmail(raw: string): boolean {
+  return /^[^\s@,;<>]+@[^\s@,;<>]+\.[^\s@,;<>]+$/.test(raw.trim());
+}
+
+/** [답 필요] — 확인하지 않은 손님 글 뒤에 사장님 답글이 없는지 (DB copybox_needs_reply 와 같은 기준) */
+export function needsReply(messages: { author: string; createdAt: string; checkedAt: string | null }[]): boolean {
+  return messages.some(
+    (question) =>
+      question.author === 'customer' &&
+      !question.checkedAt &&
+      !messages.some((answer) => answer.author === 'admin' && answer.createdAt >= question.createdAt),
+  );
 }
 
 export function formatOrderDate(iso: string): string {

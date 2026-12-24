@@ -235,14 +235,6 @@ export default function App() {
     showToast('A4 흑백 화면의 [출고 · 여유 제작 특가]에서 여유특가를 고르면 출력·제본비가 10% 할인됩니다.');
   }
 
-  function handleKakao() {
-    if (STORE.kakaoUrl) {
-      window.open(STORE.kakaoUrl, '_blank', 'noopener,noreferrer');
-      return;
-    }
-    showToast('카카오톡 채널 링크 연결 전 자리입니다. 준비되면 이 버튼으로 바로 채널이 열립니다.');
-  }
-
   async function handleLogin(provider: LoginProvider) {
     const signedIn = await store.signInDemo(provider);
     setCustomer(signedIn);
@@ -291,7 +283,7 @@ export default function App() {
       await store.startSession(owner.id);
       setCustomer(owner);
     }
-    if (owner.email === null && values.email.trim()) {
+    if (owner.email !== values.email.trim()) {
       owner = await store.ensureCustomer({
         name: owner.name,
         phone: owner.phone,
@@ -597,7 +589,7 @@ export default function App() {
             tab={guideTabFromHash(hash)}
             reviews={publicReviews}
             onChange={(tab) => openHash(`#/guide?tab=${tab}`)}
-            onKakao={handleKakao}
+            onHistory={() => handleNavigate('history')}
             onSampleAction={showToast}
           />
         )}
@@ -650,6 +642,9 @@ export default function App() {
             onSeed={() => void handleSeed()}
             onSetReviewVisibility={(reviewId, visible) => void handleReviewVisibility(reviewId, visible)}
             onReplyReview={(reviewId, reply) => void handleReviewReply(reviewId, reply)}
+            onAnswered={(orderId) =>
+              setAllOrders((current) => current.map((order) => (order.id === orderId ? { ...order, needsReply: false } : order)))
+            }
             onNotice={showToast}
           />
         )}
@@ -706,7 +701,6 @@ export default function App() {
               <div>
                 <p className="font-bold text-white/80">문의</p>
                 <ul className="mt-2.5 space-y-1.5 text-white/50">
-                  <li>카카오톡 {STORE.kakaoChannel}</li>
                   <li className="break-all">{STORE.email}</li>
                   <li className="break-words">{STORE.hoursNote}</li>
                 </ul>

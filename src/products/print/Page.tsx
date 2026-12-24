@@ -172,7 +172,7 @@ export default function PrintProductPage({
 
   const changePickup = useCallback((pickup: PickupMethod) => patch({ pickup }), [patch]);
 
-  // 방문 수령: 택배비·포장비 0원, 찾으러 오실 시간은 카톡으로 맞춥니다 (포장재 고르기 없음).
+  // 방문 수령: 택배비·포장비 0원, 찾으러 오실 시간은 주문별 문의로 맞춥니다 (포장재 고르기 없음).
   const packagingField = <p className="pt-0.5 text-[10px] font-semibold leading-relaxed text-brand-700">{STORE_PICKUP_NOTE}</p>;
   const packagingFieldOrder = (
     <p className="mt-3 rounded-lg bg-brand-50/70 px-3 py-2.5 text-[11px] font-medium leading-relaxed text-brand-700" data-testid="store-pickup-note">

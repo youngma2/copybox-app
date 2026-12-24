@@ -16,6 +16,7 @@ const { chromium } = require('playwright');
   await page.click('[data-testid=pickup-store]');
   await page.fill('[data-testid=order-name]', '홍길동');
   await page.fill('[data-testid=order-phone]', '01012345678');
+  await page.fill('[data-testid=order-email]', 'hong@example.com');
   await page.click('[data-testid=order-agree]');
   await page.click('[data-testid=order-refund-agree]');
   await page.click('[data-testid=submit-order]');

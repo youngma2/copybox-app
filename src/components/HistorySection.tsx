@@ -10,6 +10,7 @@ import { CARD_PROOF } from '../config/business-card';
 import { PDF_RETENTION_DAYS, paymentRecordUntil } from '../config/delivery';
 import type { CardProofLog, Customer, Order, Review, StoreMode } from '../lib/storage/types';
 import { describeOrderOptions, formatDateLabel } from '../lib/describe';
+import { hashParam } from '../lib/hash';
 import StatusBadge, { PaymentBadge } from './StatusBadge';
 import PickupPhotos from './PickupPhotos';
 import OrderMessages from './OrderMessages';
@@ -64,13 +65,15 @@ export default function HistorySection({
     const match = /[?&]order=([^&]+)/.exec(typeof window === 'undefined' ? '' : window.location.hash);
     return match ? decodeURIComponent(match[1]) : null;
   }, []);
+  const [focusAsk] = useState(() => hashParam('ask') !== null);
   useEffect(() => {
-    if (!focusOrder || orders.length === 0) return;
+    // 문의 링크(&ask=1)는 문의 칸이 스스로 그 자리로 옮깁니다.
+    if (!focusOrder || focusAsk || orders.length === 0) return;
     const target = document.querySelector(`[data-order-number="${CSS.escape(focusOrder)}"]`);
     if (!target) return;
     const proof = document.getElementById(`proof-${focusOrder}`) ?? target;
     window.setTimeout(() => proof.scrollIntoView({ behavior: 'smooth', block: 'start' }), 120);
-  }, [focusOrder, orders.length]);
+  }, [focusOrder, focusAsk, orders.length]);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
@@ -100,7 +103,7 @@ export default function HistorySection({
           <p className="text-xs font-bold tracking-[0.18em] text-brand-600">MY ORDERS</p>
           <h1 className="mt-2 text-[26px] font-extrabold tracking-tight text-ink-900 sm:text-[32px]">내 주문 이력</h1>
           <p className="mt-2 max-w-xl text-sm leading-relaxed text-ink-600">
-            손님 ID에 묶인 과거 주문을 최신순으로 모았습니다. 보관 사진·메시지·리뷰까지 한 번에 확인하세요.
+            손님 ID에 묶인 과거 주문을 최신순으로 모았습니다. 궁금한 점은 그 주문의 [이 주문 문의하기]에 남겨 주세요.
           </p>
         </div>
         <span className="rounded-full border border-ink-200 bg-white px-3 py-1 text-[11px] font-semibold text-ink-400">
@@ -396,7 +399,12 @@ export default function HistorySection({
                         </div>
                       </div>
 
-                      <OrderMessages orderId={order.id} role="customer" onNotice={onNotice} />
+                      <OrderMessages
+                        orderId={order.id}
+                        role="customer"
+                        focused={focusAsk && focusOrder === order.orderNumber}
+                        onNotice={onNotice}
+                      />
 
                       {review ? (
                         <div className="rounded-xl border border-ink-100 bg-white px-3 py-2.5" data-testid={`history-review-${order.orderNumber}`}>

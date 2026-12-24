@@ -16,21 +16,21 @@ export default function GuideView({
   tab,
   reviews,
   onChange,
-  onKakao,
+  onHistory,
   onSampleAction,
 }: {
   tab: GuideTab;
   reviews: Review[];
   onChange: (tab: GuideTab) => void;
-  onKakao: () => void;
+  onHistory: () => void;
   onSampleAction: (message: string) => void;
 }) {
   return (
     <div data-testid="page-guide">
       <PageTabs label="안내" testIdPrefix="guide-tab" tabs={TABS} value={tab} onChange={onChange} />
       <div className="page-tab">
-        {tab === 'store' && <StoreInfo onKakao={onKakao} onSampleAction={onSampleAction} />}
-        {tab === 'faq' && <FaqSection onKakao={onKakao} />}
+        {tab === 'store' && <StoreInfo onHistory={onHistory} onSampleAction={onSampleAction} />}
+        {tab === 'faq' && <FaqSection />}
         {tab === 'reviews' && <ReviewSummary reviews={reviews} />}
       </div>
     </div>

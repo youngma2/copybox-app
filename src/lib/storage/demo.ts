@@ -11,7 +11,7 @@
 
 import { isoDate } from '../format';
 import { DEMO_USER_NAME, DEMO_USER_PHONE, type AccountProvider } from '../auth';
-import { createOrderNumber, phoneDigits } from '../order';
+import { createOrderNumber, needsReply, phoneDigits } from '../order';
 import { cardDueShipDate, dueShipDate, pdfPurgeDate } from '../../config/delivery';
 import { asPaymentMethod, type OrderStatus } from '../../config/status';
 import {
@@ -793,6 +793,7 @@ const demoStore: CopyboxStore = {
       ...clone(order),
       pickupPhotos: order.pickupPhotos ?? [],
       customer: clone(db.customers.find((customer) => customer.id === order.customerId) ?? null),
+      needsReply: needsReply(db.messages.filter((message) => message.orderId === order.id)),
     }));
   },
 
@@ -909,10 +910,21 @@ const demoStore: CopyboxStore = {
       author,
       body: trimmed.slice(0, 500),
       createdAt: nowIso(),
+      checkedAt: null,
     };
     db.messages.push(message);
     saveDb(db);
     return clone(message);
+  },
+
+  async checkQuestion(orderId, until) {
+    const db = loadDb();
+    db.messages.forEach((message) => {
+      if (message.orderId === orderId && message.author === 'customer' && message.createdAt <= until) {
+        message.checkedAt ??= nowIso();
+      }
+    });
+    saveDb(db);
   },
 
   async listReviews() {
@@ -1558,6 +1570,7 @@ const demoStore: CopyboxStore = {
           author: 'customer',
           body: '혹시 오늘 저녁 7시까지 찾을 수 있을까요?',
           createdAt: new Date(seed.createdAt.getTime() + 60 * 60 * 1000).toISOString(),
+          checkedAt: null,
         });
         db.messages.push({
           id: uid(),
@@ -1566,6 +1579,7 @@ const demoStore: CopyboxStore = {
           author: 'admin',
           body: '네, 6시까지 준비해 두겠습니다. 보관 사진도 올려 둘게요!',
           createdAt: new Date(seed.createdAt.getTime() + 80 * 60 * 1000).toISOString(),
+          checkedAt: null,
         });
         db.reviews.push({
           id: uid(),
