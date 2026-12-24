@@ -85,7 +85,7 @@ export default function AiProofFields({
             </div>
           )}
 
-          <div className="mt-3 grid items-start gap-2 sm:grid-cols-2">
+          <div className={`mt-3 grid items-start gap-2 ${AI_PROOF.cardPhoto ? 'sm:grid-cols-2' : ''}`}>
             <PicturePicker
               testId="card-ai-logo"
               title="로고"
@@ -95,14 +95,16 @@ export default function AiProofFields({
               value={fileOf('logo')}
               onChange={(file) => setFile('logo', file)}
             />
-            <PicturePicker
-              testId="card-ai-sample"
-              title="지금 쓰는 명함 사진"
-              hint="똑같이 만들어 드리지는 못해요."
-              sources={['camera', 'album']}
-              value={fileOf('sample')}
-              onChange={(file) => setFile('sample', file)}
-            />
+            {AI_PROOF.cardPhoto && (
+              <PicturePicker
+                testId="card-ai-sample"
+                title="지금 쓰는 명함 사진"
+                hint="사진을 올려 주시면 최대한 비슷하게 만들어 드려요."
+                sources={['camera', 'album']}
+                value={fileOf('sample')}
+                onChange={(file) => setFile('sample', file)}
+              />
+            )}
           </div>
 
           <p className="mt-3 rounded-lg bg-brand-50 px-3 py-2 text-[11px] leading-relaxed text-brand-900">

@@ -40,6 +40,9 @@ export const AI_PROOF = {
   pcOfflineAfterMinutes: 10,
   /** 가져간 작업이 이 시간 안에 안 끝나면 다시 내줌 (분) — DB 함수와 같은 값 */
   claimTimeoutMinutes: 15,
+  /** '지금 쓰는 명함 사진' 칸을 보일지 (12-25 영민님). 아직 매장 PC(3060)가 이 사진을 읽지 않으니,
+   *  홈페이지를 열기 전에 비슷하게 만드는지 확인하고 안 되면 false 로 끕니다. */
+  cardPhoto: true as boolean,
   /** 로고·기존 명함 사진 한 개 최대 크기 */
   attachMaxBytes: 30 * 1024 * 1024,
 } as const;
