@@ -67,6 +67,25 @@ export interface OrderFile {
 }
 
 /** 방문 수령 보관 사진 (주문당 최대 2장) */
+/** 부칠 때 적은 실제 택배 기록 + 그때의 어림 (택배 예측 맞추기) */
+export interface ParcelRecord {
+  actualBoxes: number;
+  /** 실제 전체 무게 (g, 상자 모두 더한 것) */
+  actualGrams: number;
+  /** 실제 낸 택배비 (원) */
+  actualFee: number;
+  /** 적을 때의 어림 (그때 기준값으로 계산) */
+  estimate: { boxes: number; perBoxGrams: number; grams: number; envelope: boolean; fee: number };
+  recordedAt: string;
+}
+
+export interface ParcelRecordInput {
+  actualBoxes: number;
+  actualGrams: number;
+  actualFee: number;
+  estimate: ParcelRecord['estimate'];
+}
+
 export interface PickupPhoto {
   id: string;
   orderId: string;
@@ -138,6 +157,8 @@ export interface Order {
   address: string | null;
   /** 출고·배송 완료 뒤 14일 뒤 PDF 원본 파기 예정 시각 */
   pdfPurgeAt: string | null;
+  /** 부칠 때 적은 실제 무게·상자·택배비 (없으면 null) */
+  parcelRecord: ParcelRecord | null;
   /** 방문 수령: 손님이 건네받은 물건 사진을 보고 [받았어요]를 누른 시각 */
   pickupConfirmedAt: string | null;
   /** (명함) 손님이 주문 때 고른 파일·시안 보관 동의 */
@@ -426,6 +447,8 @@ export interface CopyboxStore {
   confirmPayment(orderId: string): Promise<void>;
   addPickupPhoto(orderId: string, photoUrl: string, caption?: string): Promise<PickupPhoto[]>;
   removePickupPhoto(orderId: string, photoId: string): Promise<PickupPhoto[]>;
+  /** 사장님 — 부칠 때 실제 무게·상자 수·낸 택배비 적기 (다시 적으면 바꿈) */
+  recordParcel(orderId: string, input: ParcelRecordInput): Promise<ParcelRecord>;
   /** 손님 — 방문 수령 물건 사진을 보고 [받았어요] (누른 시각을 돌려줌) */
   confirmPickup(orderId: string): Promise<string>;
   listMessages(orderId: string): Promise<OrderMessage[]>;

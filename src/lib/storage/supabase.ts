@@ -39,6 +39,7 @@ import {
   type OrderFileRole,
   type OrderMessage,
   type PickupPhoto,
+  type ParcelRecord,
   type Review,
 } from './types';
 
@@ -268,6 +269,11 @@ interface OrderRow {
   pickup: string | null;
   address: string | null;
   pdf_purge_at: string | null;
+  parcel_actual_boxes?: number | null;
+  parcel_actual_grams?: number | null;
+  parcel_actual_fee?: number | null;
+  parcel_estimate?: ParcelRecord['estimate'] | null;
+  parcel_recorded_at?: string | null;
   pickup_confirmed_at?: string | null;
   file_retention_consent?: boolean | null;
   reorder_of?: string | null;
@@ -461,6 +467,16 @@ function mapOrder(row: OrderRow): Order {
     pickup: row.pickup === 'delivery' || row.pickup === 'gs_half' ? row.pickup : 'store',
     address: row.address,
     pdfPurgeAt: row.pdf_purge_at,
+    parcelRecord:
+      row.parcel_recorded_at && row.parcel_estimate
+        ? {
+            actualBoxes: Number(row.parcel_actual_boxes),
+            actualGrams: Number(row.parcel_actual_grams),
+            actualFee: Number(row.parcel_actual_fee),
+            estimate: row.parcel_estimate,
+            recordedAt: row.parcel_recorded_at,
+          }
+        : null,
     pickupConfirmedAt: row.pickup_confirmed_at ?? null,
     fileRetentionConsent: Boolean(row.file_retention_consent),
     reorderOf: row.reorder_of ?? null,
@@ -971,6 +987,20 @@ const supabaseStore: CopyboxStore = {
       `pickup_photos?select=*&order_id=eq.${encodeURIComponent(orderId)}&order=created_at.asc`,
     );
     return current.map(mapPhoto);
+  },
+
+  async recordParcel(orderId, input) {
+    const at = await rest<string>('rpc/copybox_record_parcel', {
+      method: 'POST',
+      body: JSON.stringify({
+        p_order_id: orderId,
+        p_actual_boxes: input.actualBoxes,
+        p_actual_grams: input.actualGrams,
+        p_actual_fee: input.actualFee,
+        p_estimate: input.estimate,
+      }),
+    });
+    return { ...input, recordedAt: at };
   },
 
   async confirmPickup(orderId) {
