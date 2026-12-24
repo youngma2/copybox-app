@@ -49,6 +49,7 @@ const ok = (label, cond) => {
     ok(`${route} 체크하면 안내 사라짐`, (await p.locator(T('copyright-error')).count()) === 0);
     if (shots) await p.screenshot({ path: `${shots}/copy-${route.slice(2)}-ok.png` });
     await p.click(T('body-remove'));
+    await p.waitForTimeout(200);
     ok(`${route} 파일을 빼면 체크 풀림`, !(await p.isChecked(T('copyright-agree'))));
     // 주소로 단계를 건너뛰어도 주문은 막힙니다.
     await p.setInputFiles(T('body-file-input'), PDF);
@@ -78,7 +79,8 @@ const ok = (label, cond) => {
     await card.waitForTimeout(300);
     await card.screenshot({ path: `${shots}/copy-card.png` });
   }
-  await card.setInputFiles(T('card-ai-logo'), { name: 'logo.png', mimeType: 'image/png', buffer: Buffer.from('89504e47', 'hex') });
+  await card.setInputFiles(T('card-ai-logo-album'), { name: 'logo.png', mimeType: 'image/png', buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64') });
+  await card.waitForSelector(T('card-ai-logo-preview'));
   await card.click(T('step-next'));
   await card.locator(T('copyright-error')).waitFor();
   ok('명함 로고만 올려도 체크 필요', card.url().endsWith('step=3'));

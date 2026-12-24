@@ -62,7 +62,6 @@ export default function PrintOptionsPanel({
             A4 흑백 인쇄 옵션
           </h3>
         </div>
-        <p className="text-[11px] text-ink-400">바꾸는 즉시 견적이 다시 계산돼요</p>
       </div>
 
       <div className="space-y-5 px-4 py-5 sm:px-5 md:px-6 md:py-6">

@@ -1,4 +1,4 @@
-/** 첫 주문 할인 금액 줄 — A4 흑백 · 잉크 방식 계산기가 함께 씁니다. */
+/** 첫 주문 할인 금액 줄 — A4 흑백 · 안료 잉크 계산기가 함께 씁니다. */
 
 import { FIRST_ORDER } from '../../config/first-order';
 import { won } from '../../lib/format';

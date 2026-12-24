@@ -1,7 +1,7 @@
 /**
  * 명함 자동 견적 계산기 (이 메뉴 전용)
  *
- * 판매가 = 지류 기준가(단면 4도) + 면·도수 차액 (200매 1묶음)
+ * 판매가 = 용지 기준가(단면 4도) + 인쇄 면 차액 (200매 1묶음)
  * 인쇄 = 단면 컬러 / 양면 컬러 두 가지만
  * 규격 = 90×50mm(표준) / 86×52mm(카드형) — 규격에 따른 추가 금액 없음
  * 배송 = 택배 배송 3,000원 (포장재비 없음 · 방문 수령 없음)
@@ -20,7 +20,10 @@ import {
   cardSizeOption,
   cardUnitPrice,
   cardUnits,
+  CARD_FILE_USE,
+  CARD_PHOTO_BASE_LABEL,
   type CardInfo,
+  type CardFileUse,
   type CardPaper,
   type CardPrintMode,
   type CardSize,
@@ -56,6 +59,19 @@ export const DEFAULT_CARD_OPTIONS: CardOptions = {
 export interface CardQuote {
   record: Quote;
   view: QuoteView;
+}
+
+/**
+ * 화면에서 고른 방식에 필요한 값만 남깁니다 — 방식을 바꿔도 적어 둔 글자는 화면에 그대로 두고, 주문에는 쓰는 것만 보냅니다.
+ * fileUse: 완성된 파일을 올렸을 때만 / hasPhoto: 지금 쓰는 명함 사진을 올렸을 때만
+ */
+export function cardOrderOptions(options: CardOptions, fileUse: CardFileUse | null, hasPhoto: boolean): CardOptions {
+  const info: CardInfo = { ...options.info, fileUse: fileUse ?? undefined, photoBase: hasPhoto ? options.info.photoBase ?? 'unknown' : undefined };
+  if (fileUse === 'print') {
+    return { ...options, text: '', english: false, info: { ...EMPTY_CARD_INFO, proofSource: 'designer', fileUse } };
+  }
+  if (fileUse === 'edit') return { ...options, info: { ...info, industry: '', brandDescription: '', mood: '', manualRequest: undefined } };
+  return { ...options, info };
 }
 
 function cardInfoLine(info: CardInfo, english: boolean): string {
@@ -133,8 +149,8 @@ export function calculateCardQuote(options: CardOptions, now: Date = new Date())
     ],
     total,
     optionRows: [
-      { label: '지류 · 규격', value: `${paperName} · ${size.short}` },
-      { label: '인쇄 면 · 도수', value: printLabel },
+      { label: '용지 · 규격', value: `${paperName} · ${size.short}` },
+      { label: '인쇄 면', value: printLabel },
       { label: '수량 · 단가', value: `${qty}매 · ${won(unitPrice)}/200매` },
       { label: '출고', value: CARD_PROOF.leadLabel },
     ],
@@ -150,11 +166,14 @@ export function calculateCardQuote(options: CardOptions, now: Date = new Date())
       {
         label: '시안 방식',
         value:
-          info.proofSource === 'ai'
+          info.fileUse
+            ? CARD_FILE_USE[info.fileUse].label
+            : info.proofSource === 'ai'
             ? `${AI_PROOF_MODE_LABEL[info.aiMode ?? 'auto']} (주문당 시안 ${AI_PROOF.credits}회)`
             : '매장 등록 시안 (수정 2회)',
       },
       ...(info.manualRequest ? [{ label: '직접 만들기 요청', value: info.manualRequest }] : []),
+      ...(info.photoBase ? [{ label: '명함 사진 바탕', value: CARD_PHOTO_BASE_LABEL[info.photoBase] }] : []),
     ],
     shipping: {
       deliveryLabel: '배송비 (택배 배송)',
@@ -170,15 +189,16 @@ export function calculateCardQuote(options: CardOptions, now: Date = new Date())
     pickupOptions: ['delivery'],
     lead: {
       headline: `${CARD_PROOF.leadShort} · 시안 확인 필수`,
-      body: `시안 확인 요청 → 시안 확정(OK) 후 인쇄·재단을 시작합니다. (시안 총 ${AI_PROOF.credits}번)`,
+      body: `시안 확인 요청 → 시안 확정(OK) 후 인쇄·재단을 시작합니다.${proofSource === 'ai' ? ` (시안 총 ${AI_PROOF.credits}번)` : ''}`,
     },
-    hasColor: true,
+    // 시안을 만드는 주문은 로고 칸에서 색 차이를 이미 알려 줍니다.
+    hasColor: info.fileUse !== undefined,
     fileHint: `명함은 문구만 적으면 AI가 시안을 만들어요. 지금은 ${qty}매 기준입니다.`,
     notesPlaceholder: '예: 로고는 왼쪽 위에 작게 넣어 주세요 / 뒷면은 비워 주세요',
     emailHint: '주문 접수·시안 확인·문의 답글을 이 메일로 알려 드립니다.',
     steps: [
       '결제 완료 → 사장님 주문 목록에 표시',
-      `시안 확인 요청 → 마음에 드는 시안 고르기 (총 ${AI_PROOF.credits}번까지 받기)`,
+      proofSource === 'ai' ? `시안 확인 요청 → 마음에 드는 시안 고르기 (총 ${AI_PROOF.credits}번까지 받기)` : '올린 파일로 만든 시안 확인하기',
       '[시안 확정(OK)] → 인쇄·재단 → 영업일 2~3일 내 출고',
     ],
     mobileBarTitle: `총 예상 금액 · 명함 ${qty}매`,

@@ -140,7 +140,7 @@ const { chromium } = require('playwright');
     const consent = p.locator(T('order-info-consent-box'));
     const words = await consent.innerText();
     ok(`[${width}] 보관 동의는 선택이고 미리 체크하지 않음`, words.includes('선택') && !(await p.isChecked(T('order-info-consent'))));
-    ok(`[${width}] 동의했을 때·안 했을 때 기간 안내`, words.includes('1년') && words.includes('14일 뒤') && (await p.innerText(T('order-agree-box'))).includes('5년'), words);
+    ok(`[${width}] 동의했을 때·안 했을 때 기간 안내`, words.includes('3년') && words.includes('4개월 뒤') && (await p.innerText(T('order-agree-box'))).includes('5년'), words);
     if (SHOTS) { await consent.scrollIntoViewIfNeeded(); await p.screenshot({ path: `${SHOTS}/consent-${width}.png` }); }
     if (width < 700) await p.check(T('order-info-consent'));
     await p.click(T('submit-order'));
@@ -165,10 +165,10 @@ const { chromium } = require('playwright');
     await p.goto(U + '#/history', { waitUntil: 'networkidle' });
     const until = p.locator(T('history-keep-until'));
     if (width < 700) {
-      const date = await p.evaluate(() => { const d = new Date(); d.setFullYear(d.getFullYear() + 1); return `${d.getFullYear()}년 ${d.getMonth() + 1}월 ${d.getDate()}일`; });
+      const date = await p.evaluate(() => { const d = new Date(); d.setFullYear(d.getFullYear() + 3); return `${d.getFullYear()}년 ${d.getMonth() + 1}월 ${d.getDate()}일`; });
       ok(`[${width}] 동의했으면 내 주문에 지워지는 날짜`, (await until.innerText()).includes(date), await until.innerText());
       if (SHOTS) { await until.scrollIntoViewIfNeeded(); await p.screenshot({ path: `${SHOTS}/keep-until.png` }); }
-    } else ok(`[${width}] 동의 안 했으면 1년 날짜 없음`, !(await until.count()));
+    } else ok(`[${width}] 동의 안 했으면 보관 날짜 없음`, !(await until.count()));
     await p.getByRole('button', { name: '로그아웃' }).first().click();
     await p.waitForTimeout(300);
     ok(`[${width}] 로그아웃하면 모두 지움`, (await p.evaluate(() => localStorage.getItem('copybox.addresses.v1'))) === null);
@@ -183,7 +183,7 @@ const { chromium } = require('playwright');
   ok('직접 적어도 저장 가능', await p.isVisible(T('save-address')));
   await p.goto(U + '#/privacy', { waitUntil: 'networkidle' });
   const policy = await p.innerText(T('page-privacy'));
-  ok('처리방침에 보관 기간', policy.includes('마지막 주문일부터 1년') && policy.includes('출고·배송 완료 14일 뒤까지'));
+  ok('처리방침에 보관 기간', policy.includes('마지막 주문일부터 3년') && policy.includes('출고·배송 완료 4개월 뒤까지'));
   if (SHOTS) { await p.getByText('3. 보관 기간').scrollIntoViewIfNeeded(); await p.screenshot({ path: `${SHOTS}/policy.png` }); }
   ok('처리방침에 카카오 우편번호', (await p.innerText(T('privacy-postcode'))).includes('카카오'));
   await browser.close();

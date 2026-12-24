@@ -40,6 +40,9 @@ export const AI_PROOF = {
   pcOfflineAfterMinutes: 10,
   /** 가져간 작업이 이 시간 안에 안 끝나면 다시 내줌 (분) — DB 함수와 같은 값 */
   claimTimeoutMinutes: 15,
+  /** '지금 쓰는 명함 사진' 칸을 보일지 (12-25 영민님). 아직 매장 PC(3060)가 이 사진을 읽지 않으니,
+   *  홈페이지를 열기 전에 비슷하게 만드는지 확인하고 안 되면 false 로 끕니다. */
+  cardPhoto: true as boolean,
   /** 로고·기존 명함 사진 한 개 최대 크기 */
   attachMaxBytes: 30 * 1024 * 1024,
 } as const;
@@ -59,7 +62,7 @@ export const AI_PROOF_MODE_LABEL: Record<AiProofMode, string> = {
 };
 
 export const AI_PROOF_MODE_HINT: Record<AiProofMode, string> = {
-  manual: '색, 글자 정렬(왼쪽·가운데·오른쪽), 가로·세로를 내가 글로 정하면 AI가 맞춰 그려요. 화면에서 글자를 끌어 옮기는 기능은 아직 없어요.',
+  manual: '색, 글자 정렬, 가로·세로를 글로 정하면 AI가 맞춰 그려요. 화면에서 글자를 끌어 옮기는 기능은 아직 없어요.',
   auto: '분위기만 고르면 AI가 배경과 배치를 알아서 여러 장 만들어요.',
 };
 

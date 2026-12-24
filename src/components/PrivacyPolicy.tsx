@@ -1,5 +1,5 @@
 import { BUSINESS } from '../config/store';
-import { INFO_DROP_LABEL, INFO_KEEP_LABEL } from '../config/retention';
+import { INFO_DROP_LABEL, INFO_KEEP_LABEL, INFO_KEEP_YEARS } from '../config/retention';
 import { ORDERS_LIVE, OVERSEAS_RECIPIENTS, SMS_ON, type OverseasRecipient } from '../config/privacy';
 import { LEGAL_EFFECTIVE_DATE } from '../config/terms';
 import type { LegalTab } from '../lib/routing';
@@ -7,13 +7,13 @@ import LegalPage, { LegalList, LegalSection, LegalTable } from './LegalPage';
 
 const RETENTION: [string, string][] = [
   ['이름·연락처·이메일·배송 주소·요청사항·주문 내역·명함 정보, 확정한 명함 시안', `${INFO_DROP_LABEL}까지`],
-  ['위 정보의 보관에 따로 동의하신 경우', `${INFO_KEEP_LABEL} (다시 주문하시면 그날부터 다시 1년)`],
+  ['위 정보의 보관에 따로 동의하신 경우', `${INFO_KEEP_LABEL} (다시 주문하시면 그날부터 다시 ${INFO_KEEP_YEARS}년)`],
   ['취소한 주문, 결제하지 않고 멈춘 주문의 위 정보', '취소 14일 뒤까지, 결제하지 않은 주문은 30일 뒤까지'],
-  ['인쇄 파일, 완성 사진', '출고·배송 완료 14일 뒤까지'],
+  ['인쇄 파일, 완성 사진', `${INFO_DROP_LABEL}까지`],
   ['고르지 않은 명함 시안', '그 주문의 마지막 시안 작업 14일 뒤까지'],
   ['재주문용 보관에 따로 동의하신 파일·시안', `${INFO_KEEP_LABEL} (위 정보와 함께 지우고, 탈퇴하시면 바로 지웁니다)`],
   ['백업 사본', '만든 날부터 최대 14일'],
-  ['계약·청약철회, 대금 결제 기록 (주문번호·금액·일시)', '5년 (전자상거래법)'],
+  ['계약·청약철회, 대금 결제, 상품 공급 기록 (이름·연락처·주소, 주문번호·상품·금액·일시)', '거래가 끝난 날부터 5년 (전자상거래법)'],
   ['주문 문의 글 등 소비자 불만·분쟁 처리 기록', '3년 (전자상거래법)'],
   ['비회원 주문 조회에 실패한 기록 (주문번호와 알아볼 수 없게 바꾼 연락처, 잠금에만 사용)', '하루'],
   ['후기 글과 사진', '탈퇴하시거나 삭제를 요청하실 때까지'],
@@ -83,8 +83,9 @@ export default function PrivacyPolicy({ onChange }: { onChange: (tab: LegalTab) 
         <p>
           보관 기간이 끝나거나 탈퇴하시면 되살릴 수 없는 방법으로 지웁니다. 이름·연락처·주소는 매일 새벽에 기간이
           끝난 것을 자동으로 지우고, 보관에 동의하신 정보는 지우기 30일 전에 이메일로
-          미리 알려 드립니다. 법에 따라 남겨야 하는 거래 기록은 이름·연락처·이메일·주소를 지운 채 보관합니다. 탈퇴는 언제든 하실 수
-          있고, 그때는 보관 기간이 남았어도 바로 지웁니다.
+          미리 알려 드립니다. 결제한 주문의 거래 기록(이름·연락처·주소, 주문번호·상품·금액·일시)은 법에 따라 다른 정보와
+          나눠 5년 보관하고, 재주문이나 광고에는 쓰지 않습니다. 탈퇴는 언제든 하실 수 있고, 그때는 보관 기간이 남았어도 이 거래 기록만 남기고
+          바로 지웁니다.
         </p>
       </LegalSection>
 
@@ -98,7 +99,7 @@ export default function PrivacyPolicy({ onChange }: { onChange: (tab: LegalTab) 
           손님이 토스페이먼츠 결제창에 직접 입력하며 카피박스는 받지 않습니다.
         </p>
         <p data-testid="privacy-postcode">
-          주문서의 [우편번호 찾기]는 주식회사 카카오의 우편번호 서비스입니다. 이 버튼을 누르면 검색창에 적은 말과 접속 정보(IP 주소,
+          주문서와 명함 정보의 [우편번호 찾기]는 주식회사 카카오의 우편번호 서비스입니다. 이 버튼을 누르면 검색창에 적은 말과 접속 정보(IP 주소,
           브라우저 정보)가 카카오로 바로 전송되고, 카카오가 이용 통계나 광고를 위한 쿠키를 쓸 수 있습니다. 이름, 연락처, 상세 주소는
           보내지 않습니다. 버튼을 쓰지 않고 주소를 직접 적으셔도 됩니다.
         </p>

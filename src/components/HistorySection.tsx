@@ -7,8 +7,8 @@ import { formatOrderDate, formatPhone, pickupText } from '../lib/order';
 import { PROVIDER_LABEL, customerCalled } from '../lib/auth';
 import { PAYMENT_STATUS_LABEL } from '../config/status';
 import { CARD_PROOF } from '../config/business-card';
-import { INFO_KEEP_LABEL, INFO_NOTICE_DAYS, infoKeepUntil } from '../config/retention';
-import { PDF_RETENTION_DAYS, paymentRecordUntil } from '../config/delivery';
+import { INFO_DROP_LABEL, INFO_KEEP_LABEL, INFO_KEEP_YEARS, INFO_NOTICE_DAYS, infoKeepUntil } from '../config/retention';
+import { paymentRecordUntil } from '../config/delivery';
 import type { CardProofLog, Customer, Order, Review, StoreMode } from '../lib/storage/types';
 import { describeOrderOptions, formatDateLabel } from '../lib/describe';
 import StatusBadge, { PaymentBadge } from './StatusBadge';
@@ -251,14 +251,14 @@ export default function HistorySection({
                 className={`mt-3 rounded-xl px-3 py-2.5 text-[12px] leading-relaxed ${endingSoon ? 'bg-amber-50 font-semibold text-amber-800' : 'bg-ink-50/70 text-ink-600'}`}
               >
                 보관에 동의하신 주문 정보는 {formatDateLabel(keepUntil.toISOString())}까지 보관하고 그 뒤 지워요. 그 전에 보관에 동의하고 다시 주문하시면
-                그날부터 1년 더 보관해요.
+                그날부터 {INFO_KEEP_YEARS}년 더 보관해요.
               </p>
             )}
 
             <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-ink-100 px-3 py-2.5">
               <p className="flex min-w-0 items-start gap-1.5 text-[10px] leading-relaxed text-ink-500">
                 <IconShield className="mt-px h-3.5 w-3.5 shrink-0 text-ink-400" />
-                이름·연락처·주소·주문 내역과 인쇄 PDF 원본은 출고·배송 완료 {PDF_RETENTION_DAYS}일 뒤 지웁니다. 주문 때 주문 정보 보관에 동의하셨으면 {INFO_KEEP_LABEL} 뒤에 지웁니다. (재주문용 보관에 동의한 파일은 매장에 보관하며, 요청하시면 바로 삭제해 드려요.)
+                주문 정보와 파일은 {INFO_DROP_LABEL} 지워요. 보관에 동의하셨으면 {INFO_KEEP_LABEL} 뒤에 지우고, 요청하시면 바로 지워 드려요.
               </p>
               <button
                 type="button"
@@ -274,9 +274,9 @@ export default function HistorySection({
               <div className="mt-2 rounded-xl border border-rose-200 bg-rose-50/70 px-3 py-3" data-testid="delete-confirm">
                 <p className="text-[11.5px] font-bold text-rose-800">정말 탈퇴하시겠어요?</p>
                 <ul className="mt-1.5 space-y-0.5 text-[10.5px] leading-relaxed text-rose-700">
-                  <li>· 이름·연락처·주소·인쇄 PDF·보관 사진·메시지는 즉시 파기됩니다.</li>
+                  <li>· 이름·연락처·주소·인쇄 PDF·보관 사진·메시지는 바로 지웁니다.</li>
                   <li>· 재주문용으로 보관하던 파일·시안도 함께 지웁니다.</li>
-                  <li>· 결제 기록(금액·일시)만 전자상거래법에 따라 5년간 비식별로 보관됩니다.</li>
+                  <li>· 결제한 주문의 거래 기록(이름·연락처·주소, 주문번호·상품·금액·일시)만 전자상거래법에 따라 따로 5년 보관하고, 재주문이나 광고에는 쓰지 않습니다.</li>
                   <li>· 보관 만료 예정: {formatDateLabel(paymentRecordUntil(new Date().toISOString()).toISOString())}</li>
                   <li>· 탈퇴 후에는 주문 이력을 다시 볼 수 없습니다.</li>
                 </ul>
@@ -402,7 +402,7 @@ export default function HistorySection({
                                 <FileLink
                                   key={file.id}
                                   file={file}
-                                  label={order.files.length > 1 || file.role === 'cover' ? orderFileLabel(file, order.files.filter((row) => row.role === 'cover').length) : undefined}
+                                  label={order.files.length > 1 || file.role === 'cover' ? orderFileLabel(file, order.files.filter((row) => row.role === 'cover').length, order.product) : undefined}
                                 />
                               ))
                             ) : (
@@ -411,7 +411,7 @@ export default function HistorySection({
                             <span className="mt-1 block text-[10px] text-ink-400">
                               {order.pdfPurgeAt
                                 ? `${formatDateLabel(order.pdfPurgeAt)} 원본 자동 파기 예정`
-                                : `출고·배송 완료 ${PDF_RETENTION_DAYS}일 뒤 원본을 파기합니다.`}
+                                : `${INFO_DROP_LABEL} 원본을 지워요.`}
                             </span>
                           </dd>
                         </div>

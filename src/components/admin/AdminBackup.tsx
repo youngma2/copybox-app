@@ -65,7 +65,7 @@ function ordersCsv(orders: OrderWithCustomer[]): string {
     order.totalPrice,
     order.status === 'canceled' ? 0 : order.totalPrice,
     sortOrderFiles(order.files)
-      .map((file) => `${orderFileLabel(file, order.files.filter((row) => row.role === 'cover').length)}: ${file.fileName}`)
+      .map((file) => `${orderFileLabel(file, order.files.filter((row) => row.role === 'cover').length, order.product)}: ${file.fileName}`)
       .join(' / '),
     order.pdfPurgeAt ? formatDateLabel(order.pdfPurgeAt) : '',
     order.fileRetentionConsent ? '동의' : '',
@@ -181,7 +181,7 @@ export default function AdminBackup({ orders, customers, history, reviews, proof
               접수일 기준으로 기간을 고르면 아직 보관 중인 파일을 ‘주문번호_파일명’으로 받습니다. 내려받기 주소는 1시간 동안 쓸 수 있어요.
             </p>
             <p className="mt-1 rounded-lg bg-amber-50 px-2.5 py-1.5 text-[10.5px] leading-relaxed text-amber-800">
-              손님에게 ‘출고·배송 완료 14일 뒤 원본 파기’로 안내하고 있어요. 받은 사본도 각 파일의 파기 예정일에 함께 지워 주세요. 단, [보관] 표시된 파일은 손님 동의로 계속 보관합니다.
+              손님에게 ‘출고·배송 완료 4개월 뒤 원본 파기’로 안내하고 있어요. 받은 사본도 각 파일의 파기 예정일에 함께 지워 주세요. 단, [보관] 표시된 파일은 손님 동의로 마지막 주문 3년 뒤까지 보관합니다.
             </p>
             <div className="mt-3 flex flex-wrap items-center gap-1.5">
               <input type="date" value={from} onChange={(event) => setFrom(event.target.value)} className="field !w-auto !py-1.5 !text-[11px]" />
@@ -209,7 +209,7 @@ export default function AdminBackup({ orders, customers, history, reviews, proof
                           ? '보관(파기 예외) — 손님 동의로 재주문용 보관'
                           : file.purgeAt
                             ? `${formatDateLabel(file.purgeAt)} 파기 예정`
-                            : '출고·배송 완료 14일 뒤 파기'}
+                            : '출고·배송 완료 4개월 뒤 파기'}
                       </span>
                     </span>
                     <a href={file.url} download={file.downloadName} className="rounded-md border border-ink-200 px-2 py-1 font-bold text-brand-700 hover:bg-ink-50">

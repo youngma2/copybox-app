@@ -54,9 +54,14 @@
   "round": 1, "mode": "auto|manual", "note": "직접 만들기 원문·다시 받기 메모 또는 null",
   "attempt": 1,
   "card": {"size": "standard|mini", "w": 90, "h": 50, "paper": "snow250", "print": "single4|double4", "qty": 200},
-  "files": [{"role": "logo|sample", "name": "logo.ai", "url": "10분짜리 주소"}]
+  "files": [{"role": "logo|sample|body", "name": "logo.ai", "url": "10분짜리 주소"}],
+  "file_use": "edit 또는 null", "fields": {"name": "file_use 가 edit 일 때만"},
+  "photo_base": "white|printed|paper|unknown 또는 null"
 }}
 ```
+
+- `file_use: "edit"`(12-25): 손님이 올린 완성된 명함 파일(`files` 의 `role: "body"`)의 디자인은 그대로 두고 `fields` 의 정보만 바꿔 달라는 주문. 이때만 시안 단계에 진짜 정보가 감. **3060은 아직 안 읽음** — 홈페이지를 열기 전에 확인.
+- `photo_base`(12-25): 지금 쓰는 명함 사진(`role: "sample"`)의 바탕. white 흰 바탕 · printed 색을 인쇄함 · paper 종이 색 · unknown 모름. 색지는 팔지 않아 색은 인쇄로 맞춤.
 
 - 시안 단계엔 **명함에 찍을 진짜 글자(fields)는 안 감** → 3060이 가짜 정보로 그림. `customer`는 폴더·장부용.
 - `hint`는 손님 입력(업종 글·분위기 5종·직접 만들기 원문)에서 카피박스가 골라 채움. 못 고르면 `''`.

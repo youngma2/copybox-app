@@ -4,7 +4,7 @@
  * 근거: 개인정보 보호법 제15조 제2항(항목·목적·기간·거부할 권리), 전자상거래법 제17조 제2항 제6호(주문 제작 환불 제한)
  */
 import type { ProductKind } from './pricing';
-import { INFO_DROP_LABEL, INFO_KEEP_LABEL, INFO_NOTICE_DAYS } from './retention';
+import { INFO_DROP_LABEL, INFO_KEEP_LABEL, INFO_KEEP_YEARS, INFO_NOTICE_DAYS, LAW_KEEP_TEXT } from './retention';
 
 export interface Consent {
   required: boolean;
@@ -14,8 +14,6 @@ export interface Consent {
   /** 마지막 한두 줄 — 동의하지 않으면 어떻게 되는지 */
   note: string;
 }
-
-const LAW_KEEP = '주문번호·상품·금액·날짜는 법에 따라 이름·연락처·이메일·주소를 뺀 채 5년';
 
 export function privacyConsent(product: ProductKind, delivery: boolean): Consent {
   const card = product === 'card';
@@ -31,7 +29,7 @@ export function privacyConsent(product: ProductKind, delivery: boolean): Consent
         label: '목적',
         text: `주문 확인, ${card ? '시안 만들기, ' : ''}제작, ${delivery ? '배송, ' : ''}${card ? '시안 안내' : '완성 안내'}, 접수·문의 답글 메일, 주문 이력 보기`,
       },
-      { label: '기간', text: `${INFO_DROP_LABEL} 지움. ${LAW_KEEP}`, strong: true },
+      { label: '기간', text: `${INFO_DROP_LABEL} 지움. ${LAW_KEEP_TEXT}`, strong: true },
     ],
     note: '동의하지 않으실 수 있지만, 그러면 주문을 받을 수 없어요. 주민번호와 카드번호는 받지 않아요.',
   };
@@ -59,16 +57,16 @@ export function refundConsent(product: ProductKind): Consent {
 
 export const INFO_CONSENT: Consent = {
   required: false,
-  title: '다음 주문을 위해 내 정보를 1년 동안 보관합니다',
+  title: `다음 주문을 위해 내 정보를 ${INFO_KEEP_YEARS}년 동안 보관합니다`,
   rows: [
     { label: '항목', text: '이름, 연락처, 이메일, 주소, 주문 내역' },
     { label: '목적', text: '지난 주문 보기, 다시 주문하기' },
-    { label: '기간', text: `${INFO_KEEP_LABEL}. 다시 주문하시면 그날부터 다시 1년`, strong: true },
+    { label: '기간', text: `${INFO_KEEP_LABEL}. 다시 주문하시면 그날부터 다시 ${INFO_KEEP_YEARS}년`, strong: true },
   ],
   note: `지우기 ${INFO_NOTICE_DAYS}일 전에 메일로 알려 드려요. [내 주문 이력]에서 언제든 바로 지울 수 있어요. 동의하지 않으셔도 주문할 수 있고, ${INFO_DROP_LABEL} 지워요.`,
 };
 
-/** 파일은 주인을 알 수 있을 때만 보관합니다 — 위 정보 보관에 동의해야 고를 수 있습니다 (DB schema_batch25.sql 과 같은 규칙) */
+/** 파일은 주인을 알 수 있을 때만 보관합니다 — 위 정보 보관에 동의해야 고를 수 있습니다 (DB schema_batch25.sql·33 과 같은 규칙) */
 export function fileConsent(product: ProductKind): Consent {
   const what = product === 'card' ? '이번 주문 파일과 확정한 시안' : '이번 주문 파일';
   return {

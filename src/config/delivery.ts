@@ -22,6 +22,7 @@
  */
 
 import type { ProductKind } from './pricing';
+import { INFO_DROP_MONTHS } from './retention';
 
 /** delivery = 우체국 등기소포(집 앞) · gs_half = GS25 반값택배(편의점 수령) · store = 매장 방문 수령 */
 export type PickupMethod = 'store' | 'delivery' | 'gs_half';
@@ -140,7 +141,7 @@ export const PARCEL_BASIS = {
   packagingEnvelopeFee: 800,
 } as const;
 
-/** 포장비 (원, 상자 1개) — A4 출력·잉크 방식, 택배비와 따로 받습니다. 상자가 여러 개면 상자마다 */
+/** 포장비 (원, 상자 1개) — A4 출력·안료 잉크, 택배비와 따로 받습니다. 상자가 여러 개면 상자마다 */
 export const PACKAGING_FEE = PARCEL_BASIS.packagingBoxFee;
 /** 포장비 (원, 안전봉투) */
 export const ENVELOPE_PACKAGING_FEE = PARCEL_BASIS.packagingEnvelopeFee;
@@ -230,7 +231,7 @@ export const CARD_PACKAGING_FEE = 0;
 
 /**
  * 상품별 수령 비용 — 명함은 택배 배송비 3,000원,
- * A4·잉크 방식은 무게별 택배비(우체국/반값택배) + 포장비(안전봉투 800원 · 상자마다 1,000원) / 방문 수령은 택배비 0원, 포장을 고르면 포장비만.
+ * A4·안료 잉크는 무게별 택배비(우체국/반값택배) + 포장비(안전봉투 800원 · 상자마다 1,000원) / 방문 수령은 택배비 0원, 포장을 고르면 포장비만.
  * 반값택배를 고를 수 없는 무게면 우체국 요금으로 계산합니다(화면에서 반값택배 버튼을 막음).
  */
 export function shippingFeesFor(
@@ -322,15 +323,13 @@ export function cardDueShipDate(from: Date | string, businessDays = 3): Date {
   return addBusinessDays(base, businessDays);
 }
 
-/** 출고·배송 완료 후 PDF 원본을 파기하는 날 (14일 뒤) */
-export const PDF_RETENTION_DAYS = 14;
-
+/** 출고·배송 완료 후 동의하지 않은 주문의 정보·파일·사진을 파기하는 날 (4개월 뒤) */
 export function pdfPurgeDate(baseIso: string | null): Date | null {
   if (!baseIso) return null;
   const base = new Date(baseIso);
   if (Number.isNaN(base.getTime())) return null;
   const purge = new Date(base.getTime());
-  purge.setDate(purge.getDate() + PDF_RETENTION_DAYS);
+  purge.setMonth(purge.getMonth() + INFO_DROP_MONTHS);
   return purge;
 }
 

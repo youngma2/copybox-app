@@ -40,7 +40,7 @@ try {
   for (const file of readdirSync(join(root, 'supabase')).filter((name) => /^schema.*\.sql$/.test(name)).sort((a, b) => order(a) - order(b))) {
     sql(readFileSync(join(root, 'supabase', file), 'utf8'));
   }
-  sql(readFileSync(join(root, 'supabase/schema_batch22.sql'), 'utf8'));
+  sql(readFileSync(join(root, 'supabase/schema_batch33.sql'), 'utf8'));
 
   await build({ entryPoints: [join(root, 'worker/src/index.ts')], bundle: true, format: 'esm', outfile: join(folder, 'worker.mjs'), logLevel: 'error' });
   const worker = (await import(pathToFileURL(join(folder, 'worker.mjs')))).default;
@@ -73,7 +73,7 @@ try {
   function newOrder(customer, days, consent) {
     sql(`alter table public.orders disable trigger user;
       insert into public.orders (customer_id, status, color_mode, sides, pages, copies, page_unit_price, print_cost, total_price, payment_status, payment_method, pickup, created_at, info_retention_consent)
-        values ('${customer}', 'delivered', 'mono', 'single', 10, 1, 50, 500, 500, 'confirmed', 'card', 'store', now() - interval '1 year' + interval '${days} days', ${consent});
+        values ('${customer}', 'delivered', 'mono', 'single', 10, 1, 50, 500, 500, 'confirmed', 'card', 'store', now() - interval '3 years' + interval '${days} days', ${consent});
       alter table public.orders enable trigger user;`);
   }
   /** left: 지워질 때까지 남은 날 */
@@ -98,15 +98,15 @@ try {
   const sent = await run();
   check('30일 안에 지워질, 동의한 손님에게만', sent === 'soon', sent);
   const mail = mails[0] ?? {};
-  const until = sql(`select to_char((max(created_at) + interval '1 year') at time zone 'Asia/Seoul', 'YYYY"년 "FMMM"월 "FMDD"일"') from public.orders where customer_id = '${soon}'`);
+  const until = sql(`select to_char((max(created_at) + interval '3 years') at time zone 'Asia/Seoul', 'YYYY"년 "FMMM"월 "FMDD"일"') from public.orders where customer_id = '${soon}'`);
   check('제목과 본문에 지워지는 날짜', mail.subject?.includes(until) && mail.html?.includes(until), { until, subject: mail.subject });
   check('이름의 특수문자를 그대로 넣지 않음', mail.html?.includes('&lt;b&gt;soon'));
   check('연락처·주소·주문 내용은 안 넣음', !/01012345678|CB-/.test(mail.html ?? ''));
   check('사업자 정보와 내 주문 링크', mail.html?.includes('659-28-00335') && mail.html.includes('https://copybox.newdnp.com/#/history'));
   check('아침 10시에 도착', mail.scheduled_at === '2026-12-25T01:00:00.000Z', mail.scheduled_at);
   check('한 번만 보냄', (await run()) === '');
-  sql(`update public.info_notices set sent_at = now() - interval '400 days' where customer_id = '${soon}';`);
-  check('다시 주문한 뒤 새 1년이 끝날 때는 다시 보냄', (await run()) === 'soon');
+  sql(`update public.info_notices set sent_at = now() - interval '1200 days' where customer_id = '${soon}';`);
+  check('다시 주문한 뒤 새 3년이 끝날 때는 다시 보냄', (await run()) === 'soon');
   for (const role of ['anon', 'authenticated']) {
     let denied = 0;
     for (const text of ['select * from public.copybox_info_notices_due()', `select public.copybox_mark_info_notice('${soon}')`, 'select * from public.info_notices']) {

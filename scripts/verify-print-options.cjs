@@ -4,6 +4,19 @@ const { chromium } = require('playwright');
 const PDF = `${__dirname}/sample-6p.pdf`;
 const MIXED = `${__dirname}/sample-mixed.pdf`;
 const DOC = { name: '문서.docx', mimeType: 'application/octet-stream', buffer: Buffer.from('x') };
+/** 쪽마다 그림 명령 하나 — 색이 조금 있는 쪽을 컬러로 세는지 봅니다 */
+const drawPdf = (pages) => {
+  const objects = ['<</Type/Catalog/Pages 2 0 R>>', `<</Type/Pages/Count ${pages.length}/Kids[${pages.map((_, i) => `${3 + i * 2} 0 R`).join(' ')}]>>`];
+  pages.forEach((draw, i) => objects.push(`<</Type/Page/Parent 2 0 R/MediaBox[0 0 595 842]/Resources<<>>/Contents ${4 + i * 2} 0 R>>`, `<</Length ${draw.length}>>\nstream\n${draw}\nendstream`));
+  let text = '%PDF-1.4\n';
+  const at = objects.map((body, i) => {
+    const start = text.length;
+    text += `${i + 1} 0 obj\n${body}\nendobj\n`;
+    return `${String(start).padStart(10, '0')} 00000 n \n`;
+  });
+  const xref = text.length;
+  return Buffer.from(`${text}xref\n0 ${at.length + 1}\n0000000000 65535 f \n${at.join('')}trailer\n<</Root 1 0 R/Size ${at.length + 1}>>\nstartxref\n${xref}\n%%EOF`);
+};
 const T = (id) => `[data-testid=${id}]`;
 const ok = (label, cond, detail = '') => {
   console.log(cond ? 'PASS' : 'FAIL', label, cond ? '' : detail);
@@ -82,6 +95,33 @@ const ok = (label, cond, detail = '') => {
   await color.fill('5');
   await ink.locator(T('ink-pages-manual')).uncheck();
   ok('혼합 · 체크를 풀면 판별 값으로', (await color.inputValue()) === '3');
+  const dots = await open('#/ink');
+  const GRAY = '0.3 g 60 700 400 12 re f 60 660 400 1 re f';
+  await upload(dots, { name: '점.pdf', mimeType: 'application/pdf', buffer: drawPdf([`${GRAY} 1 0 0 rg 300 400 4 4 re f`, `${GRAY} 0 0 1 rg 60 500 120 0.8 re f`, GRAY, '0.96 0.96 0.93 rg 0 0 595 842 re f 0 g 60 700 400 12 re f']) });
+  await dots.click(T('ink-color-mixed'));
+  await dots.waitForFunction(() => document.querySelector('[data-testid=ink-mixed-total]').textContent.includes('4'));
+  const counted = [await dots.locator(T('ink-color-pages-input')).inputValue(), await dots.locator(T('ink-mono-pages-input')).inputValue()].join();
+  ok('빨간 점·파란 밑줄은 컬러, 회색·살짝 누런 바탕은 흑백', counted === '2,2', counted);
+  ok('색이 조금만 있어도 컬러라고 안내', (await dots.innerText(T('ink-color-rule'))).includes('조금만 있어도 컬러 쪽'));
+  // 모두 흑백인 파일 → A4 흑백으로 파일째 넘어감
+  const gray = await open('#/ink');
+  await upload(gray, { name: '흑백.pdf', mimeType: 'application/pdf', buffer: drawPdf([GRAY, GRAY, GRAY]) });
+  await gray.waitForSelector(T('ink-all-mono'));
+  ok('[컬러]로 두면 알려만 주고 넘어감', (await gray.click(T('step-next')), gray.url().includes('step=3')));
+  await gray.goBack();
+  await gray.click(T('ink-color-mixed'));
+  await gray.click(T('step-next'));
+  ok('[혼합]인데 모두 흑백이면 못 넘어감', gray.url().includes('step=2'));
+  const move = await gray.innerText(T('ink-all-mono-price'));
+  ok('값이 어떻게 바뀌는지 보임', move.includes('한 쪽 40원 → 50원'), move);
+  await gray.click(T('ink-all-mono-move'));
+  await gray.waitForSelector(T('body-file-row'));
+  ok('A4 흑백에 파일이 그대로', gray.url().includes('#/a4') && (await gray.innerText(T('body-file-row'))).includes('흑백.pdf'));
+  await gray.check(T('copyright-agree'));
+  await gray.click(T('step-next'));
+  await gray.click(T('step-next'));
+  ok('A4 흑백 3쪽 150원, 안내한 총액과 같음', (await cost(gray, 'print-cost')) === 150 && move.includes((await gray.innerText(T('total-amount'))).trim()), move);
+
   const empty = await open('#/ink');
   await empty.click(T('step-next'));
   await empty.click(T('ink-color-mixed'));
@@ -183,16 +223,14 @@ const ok = (label, cond, detail = '') => {
   await a4.locator(T('admin-order-options')).first().waitFor();
   ok('관리 화면에 용지', (await a4.locator(T('admin-order-options')).first().innerText()).includes('미색 80g/㎡'));
 
-  await ink.click(T('ink-color-mono'));
+  ok('안료 잉크는 컬러·혼합만', (await ink.locator(T('ink-color-mono')).count()) === 0);
   await ink.click(T('ink-sides-double'));
-  await ink.click(T('paper-ivory80'));
-  ok('잉크 흑백 양면 미색 6쪽 240원', (await cost(ink, 'print-cost')) === 240);
+  ok('안료 잉크는 용지를 고르지 않음', (await ink.locator(`${T('paper-field')}, ${T('cover-paper-field')}`).count()) === 0 && (await ink.innerText(T('ink-paper'))) === '용지 일반 A4 용지');
+  ok('혼합 양면 컬러 3·흑백 3쪽 = 270 + 105원', (await cost(ink, 'ink-color-cost')) === 270 && (await cost(ink, 'ink-mono-cost')) === 105);
   await ink.click(T('ink-color-color'));
-  ok('잉크 컬러 양면 미색 6쪽 630원', (await cost(ink, 'print-cost')) === 630);
+  ok('안료 잉크 컬러 양면 6쪽 540원', (await cost(ink, 'print-cost')) === 540);
   const noted = async (p) => (await p.locator(T('color-note')).count()) === 1;
   ok('컬러면 색 차이 안내', await noted(ink));
-  await ink.click(T('ink-color-mono'));
-  ok('흑백이면 색 차이 안내 없음', !(await noted(ink)));
   const plain = await open('#/a4');
   ok('A4 흑백은 색 차이 안내 없음', !(await noted(plain)));
   await plain.check(T('cover-toggle'));

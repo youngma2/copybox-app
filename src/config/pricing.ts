@@ -6,7 +6,7 @@
  *
  * - 판형: A4 한 가지
  * - A4 출력: **흑백 전용** — 단면 50원/페이지, 양면 40원/페이지 (컬러 선택·컬러 단가 없음)
- *   컬러 출력은 별도 상품인 `잉크 방식`(config/inkjet.ts)이 맡습니다.
+ *   컬러 출력은 별도 상품인 `안료 잉크`(config/inkjet.ts)가 맡습니다.
  * - 알뜰 출고: A4 흑백 화면 안의 출고 옵션입니다(독립 탭 없음).
  *   출력비+제본비에서 10% 할인하고 배송비는 그대로 둡니다.
  * - 제본 (2026-12-23 영민 확정 B안, PP 커버 앞뒤 2장 포함 · 1권 금액):
@@ -24,11 +24,11 @@
 import { IVORY_PAGE_PRICE, type BodyPaper } from './paper';
 
 export type PaperSize = 'A4';
-/** 'mixed' = 잉크 방식의 혼합(컬러·흑백 페이지 자동 판별) — A4 출력은 항상 'mono' 입니다. */
+/** 'mixed' = 안료 잉크의 혼합(컬러·흑백 페이지 자동 판별) — A4 출력은 항상 'mono' 입니다. */
 export type ColorMode = 'mono' | 'color' | 'mixed';
 export type Sides = 'single' | 'double';
 export type BindingId = 'none' | 'coil' | 'wire';
-/** 상품 종류 — A4 흑백 출력 / 명함 / 잉크 방식 / (예전 주문 기록용) 알뜰 출고 */
+/** 상품 종류 — A4 흑백 출력 / 명함 / 안료 잉크 / (예전 주문 기록용) 알뜰 출고 */
 export type ProductKind = 'print' | 'card' | 'ink' | 'eco';
 
 /** A4 흑백 1페이지(1면)당 인쇄 단가 (원) — 흑백 전용 */

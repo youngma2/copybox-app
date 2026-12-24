@@ -6,7 +6,6 @@ import {
   CARD_MIN_UNITS,
   CARD_MOOD_CUSTOM,
   CARD_MOOD_OPTIONS,
-  CARD_NOTICE,
   CARD_OPEN_BADGE,
   CARD_PAPER_OPTIONS,
   CARD_PRINT_OPTIONS,
@@ -14,8 +13,6 @@ import {
   CARD_SHEETS_PER_UNIT,
   CARD_SIZE_OPTIONS,
   cardPaperPhotoUrl,
-  cardPrintOption,
-  cardSizeOption,
   cardUnitPrice,
   type CardInfo,
   type CardPaper,
@@ -24,6 +21,7 @@ import {
 } from '../../config/business-card';
 import { CARD_SHIPPING_FEE } from '../../config/delivery';
 import { Segmented, Stepper, type SegmentedOption } from '../shared/Fields';
+import CardAddressField from './CardAddressField';
 import type { CardOptions } from './quote';
 import { AI_CREDIT_NOTICE, AI_PROOF, EXTRA_CONTACT_LABEL, EXTRA_CONTACT_MAX, type ExtraContact, type ExtraContactKind } from '../../config/ai-proof';
 
@@ -80,7 +78,7 @@ function ExtraContactsEditor({ value, onChange }: { value: ExtraContact[]; onCha
   );
 }
 
-/** 지류 샘플북 사진 슬롯 — 사진을 넣은 지류에만 보입니다. */
+/** 용지 샘플 사진 — 사진을 넣은 용지에만 보입니다. */
 function PaperSample({ paperId }: { paperId: CardPaper }) {
   const option = CARD_PAPER_OPTIONS.find((row) => row.id === paperId) ?? CARD_PAPER_OPTIONS[0];
   const photo = cardPaperPhotoUrl(option);
@@ -95,7 +93,7 @@ function PaperSample({ paperId }: { paperId: CardPaper }) {
   );
 }
 
-type CardTextField = Exclude<keyof CardInfo, 'proofSource' | 'extraContacts' | 'aiMode' | 'manualRequest'>;
+type CardTextField = Exclude<keyof CardInfo, 'proofSource' | 'extraContacts' | 'aiMode' | 'manualRequest' | 'fileUse' | 'photoBase'>;
 
 const CARD_INFO_FIELDS: { key: CardTextField; label: string; placeholder: string; testId: string }[] = [
   { key: 'name', label: '성함', placeholder: CARD_DUMMY.name, testId: 'card-info-name' },
@@ -104,7 +102,6 @@ const CARD_INFO_FIELDS: { key: CardTextField; label: string; placeholder: string
   { key: 'industry', label: '업종', placeholder: CARD_DUMMY.industry, testId: 'card-info-industry' },
   { key: 'phone', label: '연락처', placeholder: CARD_DUMMY.phone, testId: 'card-info-phone' },
   { key: 'email', label: '이메일', placeholder: CARD_DUMMY.email, testId: 'card-info-email' },
-  { key: 'address', label: '주소 (선택)', placeholder: CARD_DUMMY.address, testId: 'card-info-address' },
 ];
 
 /** 명함 옵션 — 이 화면에는 명함 값만 있습니다. */
@@ -112,10 +109,13 @@ export default function CardOptionsPanel({
   value,
   onChange,
   mobilePart,
+  infoFor = 'design',
 }: {
   value: CardOptions;
   /** 폰·태블릿에서 보여 줄 부분 — 종이·수량 / 명함에 넣을 내용 (PC는 모두) */
   mobilePart: 'spec' | 'info';
+  /** 명함 글자 칸 — design 시안에 넣을 내용 / edit 올린 파일에서 바꿀 정보만 / none 필요 없음(올린 파일 그대로) */
+  infoFor?: 'design' | 'edit' | 'none';
   onChange: (patch: Partial<CardOptions>) => void;
 }) {
   const printOptions: SegmentedOption<CardPrintMode>[] = CARD_PRINT_OPTIONS.map((option) => ({
@@ -132,8 +132,6 @@ export default function CardOptionsPanel({
     onChange({ info: { ...value.info, ...patch } });
   }
 
-  const size = cardSizeOption(value.size);
-
   return (
     <section className="card" aria-labelledby="card-options-title">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-ink-100 px-4 py-4 max-lg:hidden sm:px-5 md:px-6">
@@ -148,7 +146,6 @@ export default function CardOptionsPanel({
             명함 옵션
           </h3>
         </div>
-        <p className="text-[11px] text-ink-400">바꾸는 즉시 견적이 다시 계산돼요</p>
       </div>
 
       <div className={`space-y-5 px-4 py-5 sm:px-5 md:px-6 md:py-6 ${mobilePart === 'spec' ? '' : 'max-lg:hidden'}`}>
@@ -156,7 +153,6 @@ export default function CardOptionsPanel({
         <div>
           <div className="mb-2 flex flex-wrap items-center justify-between gap-1">
             <span className="text-[13px] font-bold text-ink-800">명함 규격</span>
-            <span className="text-[10px] font-medium text-ink-400">대표 2종</span>
           </div>
           <div role="group" aria-label="명함 규격" className="grid grid-cols-2 gap-2">
             {CARD_SIZE_OPTIONS.map((option) => {
@@ -168,36 +164,46 @@ export default function CardOptionsPanel({
                   aria-pressed={selected}
                   data-testid={`card-size-${option.id}`}
                   onClick={() => onChange({ size: option.id as CardSize })}
-                  className={`min-w-0 rounded-xl border px-2 py-3 text-center transition ${
+                  className={`relative grid min-h-[112px] min-w-0 place-items-center rounded-xl border text-center transition ${
                     selected
                       ? 'border-brand-600 bg-brand-50 ring-1 ring-brand-600'
-                      : 'border-ink-100 bg-white hover:border-ink-200 hover:bg-ink-50/60'
+                      : 'border-ink-100 bg-ink-50/60 hover:border-ink-200'
                   }`}
                 >
-                  <span className={`block truncate text-[13px] font-bold ${selected ? 'text-brand-700' : 'text-ink-900'}`}>
-                    {option.short}
+                  {/* 실제 비율 그대로, 두 칸을 같은 배율로 그린 명함 */}
+                  <span
+                    aria-hidden="true"
+                    data-testid={`card-shape-${option.id}`}
+                    style={{ width: `${option.widthMm * 0.98}%`, aspectRatio: `${option.widthMm} / ${option.heightMm}` }}
+                    className={`absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-[3px] border bg-white shadow-card ${
+                      selected ? 'border-brand-300' : 'border-ink-200'
+                    }`}
+                  />
+                  <span className="relative">
+                    <span className={`block truncate text-[13px] font-bold ${selected ? 'text-brand-700' : 'text-ink-900'}`}>
+                      {option.short}
+                    </span>
+                    <span className={`text-[10px] font-semibold ${selected ? 'text-brand-600' : 'text-ink-400'}`}>
+                      {option.caption}
+                    </span>
                   </span>
-                  <span className={`text-[10px] font-semibold ${selected ? 'text-brand-600' : 'text-ink-400'}`}>
-                    {option.caption}
-                  </span>
-                  <span className="mt-0.5 block truncate text-[9px] text-ink-400">{option.best}</span>
                 </button>
               );
             })}
           </div>
-          <p className="mt-1.5 break-words text-[10px] leading-relaxed text-ink-400">
-            {size.note}
-          </p>
         </div>
 
         <div className="h-px bg-ink-100" />
 
         <div>
           <div className="mb-2 flex flex-wrap items-center justify-between gap-1">
-            <span className="text-[13px] font-bold text-ink-800">지류</span>
-            <span className="rounded-full bg-sun/70 px-2 py-0.5 text-[10px] font-bold text-ink-900">{CARD_OPEN_BADGE}</span>
+            <span className="text-[13px] font-bold text-ink-800">용지</span>
+            <span className="flex items-center gap-2 text-[11px] text-ink-600">
+              {CARD_SHEETS_PER_UNIT}매 가격
+              <span className="rounded-full bg-sun/70 px-2 py-0.5 text-[10px] font-bold text-ink-900">{CARD_OPEN_BADGE}</span>
+            </span>
           </div>
-          <div className="grid gap-2" role="group" aria-label="명함 지류">
+          <div className="grid gap-2" role="group" aria-label="명함 용지">
             {CARD_PAPER_OPTIONS.map((option) => {
               const selected = option.id === value.paper;
               return (
@@ -224,37 +230,30 @@ export default function CardOptionsPanel({
                   </span>
                   <span className={`num shrink-0 text-right text-[12px] font-extrabold ${selected ? 'text-brand-700' : 'text-ink-900'}`}>
                     {won(cardUnitPrice(option.id, value.print))}
-                    <span className="block text-[9px] font-semibold text-ink-400">/200매</span>
                   </span>
                 </button>
               );
             })}
           </div>
-          <p className="mt-1.5 text-[10px] leading-relaxed text-ink-400">{CARD_NOTICE}</p>
         </div>
 
         <div>
           <div className="mb-2 flex items-center justify-between">
-            <span className="text-[13px] font-bold text-ink-800">인쇄 면 · 도수</span>
-            <span className="text-[10px] font-medium text-ink-400">단면 컬러 / 양면 컬러</span>
+            <span className="text-[13px] font-bold text-ink-800">인쇄 면</span>
           </div>
           <Segmented
-            label="인쇄 면·도수"
+            label="인쇄 면"
             testIdPrefix="card-print"
             columns="grid-cols-2"
             value={value.print}
             options={printOptions}
             onChange={(print) => onChange({ print })}
           />
-          <p className="mt-1.5 text-[10px] leading-relaxed text-ink-400">
-            {cardPrintOption(value.print).note} 견적은 지류 기준가에 면·도수 차액을 더해 계산합니다.
-          </p>
         </div>
 
         <div>
           <div className="mb-2 flex items-center justify-between">
             <span className="text-[13px] font-bold text-ink-800">수량</span>
-            <span className="text-[10px] font-medium text-ink-400">200매 단위</span>
           </div>
           <Stepper
             value={value.units}
@@ -273,14 +272,16 @@ export default function CardOptionsPanel({
       </div>
 
       <div className={`space-y-5 px-4 py-5 sm:px-5 md:px-6 md:py-6 lg:pt-0 ${mobilePart === 'info' ? '' : 'max-lg:hidden'}`}>
-        <div className="rounded-xl border border-ink-100 bg-ink-50/40 px-3 py-3">
+        {infoFor !== 'none' && (
+        <>
+        <div className="rounded-xl border border-ink-100 bg-ink-50/40 px-3 py-3" data-testid="card-info">
           <div className="flex flex-wrap items-center justify-between gap-1">
-            <span className="text-[13px] font-bold text-ink-800">명함에 넣을 정보</span>
-            <span className="text-[10px] font-medium text-ink-400">시안 제작에 쓰입니다</span>
+            <span className="text-[13px] font-bold text-ink-800">{infoFor === 'edit' ? '바꿀 정보' : '명함에 넣을 정보'}</span>
+            {infoFor === 'edit' && <span className="text-[12px] text-ink-600">바꿀 것만 적어 주세요.</span>}
           </div>
           <div className="mt-2.5 grid gap-2.5 sm:grid-cols-2">
-            {CARD_INFO_FIELDS.map((field) => (
-              <div key={field.key} className={field.key === 'address' ? 'sm:col-span-2' : undefined}>
+            {CARD_INFO_FIELDS.filter((field) => infoFor === 'design' || field.key !== 'industry').map((field) => (
+              <div key={field.key}>
                 <label htmlFor={`card-info-${field.key}`} className="mb-1 block text-[11px] font-semibold text-ink-700">
                   {field.label}
                 </label>
@@ -295,6 +296,9 @@ export default function CardOptionsPanel({
                 />
               </div>
             ))}
+            <div className="sm:col-span-2">
+              <CardAddressField value={value.info.address} onChange={(address) => patchCardInfo({ address })} />
+            </div>
           </div>
 
           <ExtraContactsEditor value={value.info.extraContacts ?? []} onChange={(extraContacts) => patchCardInfo({ extraContacts })} />
@@ -329,6 +333,8 @@ export default function CardOptionsPanel({
             )}
           </div>
 
+          {infoFor === 'design' && (
+          <>
           <div className="mt-2.5">
             <label htmlFor="card-info-brand" className="mb-1 block text-[11px] font-semibold text-ink-700">
               회사 · 브랜드 대략적인 설명
@@ -389,6 +395,8 @@ export default function CardOptionsPanel({
               />
             )}
           </div>
+          </>
+          )}
           <p className="mt-2 text-[10px] leading-relaxed text-ink-400">
             비워 두셔도 됩니다. 예시 문구(홍길동 · 010-0000-0000 · hong@example.com)는 입력 예시일 뿐 저장되지 않습니다.
           </p>
@@ -407,8 +415,9 @@ export default function CardOptionsPanel({
             placeholder={'예) 앞면은 이름·연락처, 뒷면은 계좌와 영업시간을 넣고 싶어요.'}
             className="field resize-none text-[13px]"
           />
-          <p className="mt-1 text-[10px] text-ink-400">디자인 파일이 없어도 문구만 적으면 AI가 시안을 만들어요.</p>
         </div>
+        </>
+        )}
 
         <div className="space-y-2 rounded-xl border border-sun/60 bg-sun/10 px-3 py-3 max-lg:hidden text-[11px] leading-relaxed text-ink-700">
           <p className="font-bold text-ink-900">🕒 명함은 {CARD_PROOF.leadLabel}입니다.</p>

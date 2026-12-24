@@ -433,7 +433,7 @@ function AdminOrderCard({
                   <FileLink
                     key={file.id}
                     file={file}
-                    label={orderFileLabel(file, order.files.filter((row) => row.role === 'cover').length)}
+                    label={orderFileLabel(file, order.files.filter((row) => row.role === 'cover').length, order.product)}
                     admin={{ consent: order.fileRetentionConsent, onChanged: onRefresh, onNotice }}
                   />
                 ))
@@ -446,7 +446,7 @@ function AdminOrderCard({
               <span className="mt-1 block text-[10px] text-ink-400">
                 {order.pdfPurgeAt
                   ? `${formatDateLabel(order.pdfPurgeAt)} PDF 원본 자동 파기 예정`
-                  : '출고·배송 완료 후 14일 뒤 원본을 파기합니다. [보관] 체크한 파일은 마지막 주문 1년 뒤에 지웁니다.'}
+                  : '출고·배송 완료 4개월 뒤 원본을 파기합니다. [보관]된 파일은 마지막 주문 3년 뒤에 지웁니다.'}
               </span>
             </dd>
           </div>
@@ -532,7 +532,7 @@ function AdminOrderCard({
         <p className="text-[10px] text-ink-400">
           {proofLocked
             ? '명함 주문은 고객 [시안 확정(OK)] 후에 인쇄중으로 바꿀 수 있습니다.'
-            : '출고·배송 완료로 바꾸면 PDF 원본 파기 예정일(14일 뒤)이 자동으로 잡힙니다.'}
+            : '출고·배송 완료로 바꾸면 PDF 원본 파기 예정일(4개월 뒤)이 자동으로 잡힙니다.'}
         </p>
 
         {isCard && (

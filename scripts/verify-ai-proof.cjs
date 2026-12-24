@@ -25,15 +25,16 @@ ok("'사람이 만들어 준다'로 읽히는 문구 없음", !/디자이너|시
 ok("없는 '글자 끌어 옮기기'를 된다고 적지 않음", !/직접 옮길 수 있어요|비슷한 배치로 만들어요/.test(cardText) && cardText.includes('끌어 옮기는 기능은 아직 없어요'));
 ok('시안 횟수 안내는 총 3번 하나만', !/수정은? ?최대|2회 초과/.test(cardText) && cardText.includes('총 3번'));
 const next = async (n = 1) => { if (MOBILE) for (let i = 0; i < n; i += 1) { await page.click('[data-testid=step-next]'); await page.waitForTimeout(150); } };
+await page.click('[data-testid=card-ai-mode-manual]');
 await next();
 await page.fill('[data-testid=card-info-name]', '홍길동');
 await page.fill('[data-testid=card-info-phone]', '010-1111-2222');
 await page.click('[data-testid=card-extra-contact-add]');
 await page.fill('[data-testid=card-extra-contact-0]', '02-333-4444');
 await next();
-await page.click('[data-testid=card-ai-mode-manual]');
 await page.fill('[data-testid=card-ai-manual]', '남색 바탕, 이름 왼쪽 위');
-await page.setInputFiles('[data-testid=card-ai-logo]', { name: 'logo.png', mimeType: 'image/png', buffer: Buffer.from('89504e47', 'hex') });
+await page.setInputFiles('[data-testid=card-ai-logo-album]', { name: 'logo.png', mimeType: 'image/png', buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64') });
+await page.waitForSelector('[data-testid=card-ai-logo-preview]');
 await page.check('[data-testid=copyright-agree]');
 await next(2);
 await page.locator('#order').scrollIntoViewIfNeeded();
