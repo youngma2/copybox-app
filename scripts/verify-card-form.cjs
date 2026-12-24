@@ -1,4 +1,4 @@
-// 명함 주문 화면: 규격 그림 비율, 용지 표기, 주소 찾기 — 사용: npm run build && npx vite preview --port 4175 후 node scripts/verify-card-form.cjs [BASE]
+// 명함 주문 화면: 규격 그림 비율, 용지 표기, 주소 찾기, 로고·사진 넣기 — 사용: npm run build && npx vite preview --port 4175 후 node scripts/verify-card-form.cjs [BASE]
 const { chromium } = require('playwright');
 (async () => {
   const U = process.argv[2] || 'http://127.0.0.1:4175/';
@@ -44,6 +44,43 @@ const { chromium } = require('playwright');
     await page.waitForTimeout(300);
     ok(`${tag} 뒤로가기는 검색만 닫음`, !(await page.locator(T('postcode-search')).count()) && (await page.isVisible(T('card-info-address'))));
     ok(`${tag} 옆으로 넘치지 않음`, await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    // 로고·명함 사진 넣기
+    while (!(await page.isVisible(T('card-ai-logo')))) await page.click(T('step-next'));
+    const draw = (w, h, type, clear) => page.evaluate(async ([w, h, type, clear]) => {
+      const canvas = document.createElement('canvas');
+      canvas.width = w; canvas.height = h;
+      const context = canvas.getContext('2d');
+      const pixels = context.createImageData(w, h);
+      for (let i = 0; i < pixels.data.length; i += 4) { pixels.data[i] = Math.random() * 255; pixels.data[i + 1] = Math.random() * 255; pixels.data[i + 2] = Math.random() * 255; pixels.data[i + 3] = clear && i % 8 ? 0 : 255; }
+      context.putImageData(pixels, 0, 0);
+      const bytes = new Uint8Array(await new Promise((done) => canvas.toBlob((blob) => blob.arrayBuffer().then(done), type, 1)));
+      let text = ''; for (let i = 0; i < bytes.length; i += 8192) text += String.fromCharCode(...bytes.subarray(i, i + 8192));
+      return btoa(text);
+    }, [w, h, type, clear]).then((data) => Buffer.from(data, 'base64'));
+    const put = async (id, name, mimeType, buffer) => { await page.setInputFiles(T(id), { name, mimeType, buffer }); };
+    const accept = (id) => page.getAttribute(T(id), 'accept');
+    ok(`${tag} 사진첩은 그림만, 사진 찍기는 카메라`, (await accept('card-ai-logo-album')) === 'image/*' && (await page.getAttribute(T('card-ai-sample-camera'), 'capture')) === 'environment');
+    await page.click(T('card-ai-logo-skip'));
+    ok(`${tag} 로고 없이 하기`, (await page.innerText(T('card-ai-logo'))).includes('로고 없이 만들어요'));
+    await page.click(T('card-ai-logo-unskip'));
+    const big = await draw(2000, 1500, 'image/png', true);
+    await put('card-ai-logo-album', '큰로고.png', 'image/png', big);
+    await page.waitForSelector(T('card-ai-logo-preview'), { timeout: 20000 });
+    const shown = await page.innerText(T('card-ai-logo-preview'));
+    ok(`${tag} 5MB 넘는 투명 PNG는 PNG로 줄임`, big.length > 5 * 1024 * 1024 && shown.includes('큰로고.png') && parseFloat(shown.match(/([\d.]+)MB/)?.[1] ?? '0') <= 5, `${big.length} → ${shown.replace(/\n/g, ' ')}`);
+    ok(`${tag} 큰 그림은 흐림 안내 없음`, (await page.locator(T('card-ai-logo-small')).count()) === 0);
+    await page.click(T('card-ai-logo-change'));
+    await put('card-ai-logo-album', '작은로고.webp', 'image/webp', await draw(200, 100, 'image/webp'));
+    await page.waitForSelector(T('card-ai-logo-small'));
+    ok(`${tag} 작은 그림은 안내만 하고 받음 · WebP는 JPG로`, (await page.innerText(T('card-ai-logo-preview'))).includes('작은로고.jpg'));
+    await page.click(T('card-ai-logo-remove'));
+    await put('card-ai-logo-files', '로고.ai', 'application/octet-stream', Buffer.from('%PDF-1.5'));
+    await page.waitForSelector(T('card-ai-logo-preview'));
+    ok(`${tag} AI 파일은 그대로`, (await page.innerText(T('card-ai-logo-preview'))).includes('로고.ai'));
+    await put('card-ai-sample-camera', 'IMG_1.HEIC', 'image/heic', Buffer.from('heic'));
+    await page.waitForSelector(T('card-ai-sample-error'));
+    ok(`${tag} HEIC는 이유를 알려 줌`, (await page.innerText(T('card-ai-sample-error'))).includes('HEIC'));
+    ok(`${tag} 로고 칸도 옆으로 넘치지 않음`, await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     blocked = true;
     await page.reload();
     if (!(await page.isVisible(T('card-info-address')))) { await page.waitForTimeout(500); while (!(await page.isVisible(T('card-info-address')))) await page.click(T('step-next')); }
