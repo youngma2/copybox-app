@@ -7,6 +7,7 @@
  *   메일은 `mailto:` 링크로 작성 창만 열고 절대 자동 발송하지 않습니다.
  */
 
+import { BUSINESS } from '../config/store';
 import {
   CARD_PROOF,
   CARD_PROOF_STATUS_LABEL,
@@ -101,7 +102,9 @@ export function buildCardProofMail(order: OrderLike, logs: CardProofLog[]): { to
     `· 규격: ${spaceSpec(order)}`,
     '',
     '감사합니다.',
-    '카피박스',
+    '',
+    `${BUSINESS.brand} (운영: ${BUSINESS.company}) · 대표 ${BUSINESS.ceo} · 사업자등록번호 ${BUSINESS.bizNo}`,
+    `${BUSINESS.address} · 전화 ${BUSINESS.phone} · 메일 ${BUSINESS.email}`,
   ].join('\n');
   return { to, subject, body };
 }

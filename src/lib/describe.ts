@@ -1,6 +1,6 @@
 import { cardPrintOption, cardSheetLabel, cardSizeOption } from '../config/business-card';
 import { BINDING_OPTIONS, COLOR_LABEL, COVER_COLOR_LABEL, LEGACY_BINDING_OPTIONS, SIDES_LABEL, bindingPlan, sheetsPerCopy } from '../config/pricing';
-import type { Order } from './storage';
+import type { Order } from './storage/types';
 import { POST_PARCEL_TIERS, GS_HALF_TIERS, parcelFee } from '../config/delivery';
 import { orderParcelEstimate } from './parcel-accuracy';
 

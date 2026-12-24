@@ -177,6 +177,8 @@ export interface Order {
 
 export interface OrderWithCustomer extends Order {
   customer: Customer | null;
+  /** 아직 답하지 않은 손님 문의가 있는지 */
+  needsReply: boolean;
 }
 
 /** 손님 ↔ 사장님 짧은 메시지 (주문별 보존) */
@@ -187,6 +189,8 @@ export interface OrderMessage {
   author: 'customer' | 'admin';
   body: string;
   createdAt: string;
+  /** 손님 글: 사장님이 답글 없이 [확인함]을 누른 시각 */
+  checkedAt: string | null;
 }
 
 /**
@@ -416,7 +420,7 @@ export interface CopyboxStore {
     name: string;
     phone: string;
     provider: AccountProvider;
-    /** 시안·안내를 받을 이메일 (선택) */
+    /** 주문 접수·시안·문의 답글을 받을 이메일 */
     email?: string | null;
   }): Promise<Customer>;
   startSession(customerId: string): Promise<void>;
@@ -460,7 +464,11 @@ export interface CopyboxStore {
   /** 손님 — 방문 수령 물건 사진을 보고 [받았어요] (누른 시각을 돌려줌) */
   confirmPickup(orderId: string): Promise<string>;
   listMessages(orderId: string): Promise<OrderMessage[]>;
+  /** 문의 게시판 — 그 손님의 모든 글. 손님을 정하지 않으면 전체(사장님 화면). 오래된 글부터. */
+  listQuestions(customerId?: string): Promise<OrderMessage[]>;
   addMessage(input: { orderId: string; author: 'customer' | 'admin'; body: string }): Promise<OrderMessage>;
+  /** 사장님 [확인함] — 답글이 필요 없는 문의를 until(화면에서 본 마지막 글 시각)까지 확인한 것으로 남깁니다. */
+  checkQuestion(orderId: string, until: string): Promise<void>;
   listReviews(): Promise<Review[]>;
   listReviewsForCustomer(customerId: string): Promise<Review[]>;
   saveReview(input: ReviewInput): Promise<Review>;

@@ -111,9 +111,10 @@ export function startNav(home: string, productRoutes: string[]) {
   if (products.includes(hashPath(hash)) && hash.includes('?')) navigate(hash.split('?')[0]);
 }
 
-/** 같은 화면 안에서 얼마나 깊이 들어갔는지 (단계 < 우편번호 찾기 < 결제 < 로그인 창) */
+/** 같은 화면 안에서 얼마나 깊이 들어갔는지 (단계 < 우편번호 찾기 < 결제 < 로그인 창, 문의 목록 < 펼친 문의) */
 function depth(hash: string): number {
-  return Number(hashParam('step', hash) ?? 1) * 4 + (hashParam('pay', hash) ? 2 : 0) + (hashParam('login', hash) || hashParam('zip', hash) ? 1 : 0);
+  const opened = hashPath(hash) === 'ask' && hashParam('order', hash) ? 2 : 0;
+  return Number(hashParam('step', hash) ?? 1) * 4 + opened + (hashParam('pay', hash) ? 2 : 0) + (hashParam('login', hash) || hashParam('zip', hash) ? 1 : 0);
 }
 
 export function navigate(target: string) {
@@ -135,8 +136,10 @@ export function navigate(target: string) {
     return;
   }
 
+  // 내 주문에서 [이 주문 문의하기]로 가면 뒤로가기로 그 주문에 돌아옵니다.
+  const asking = hashPath(here) === 'history' && hashPath(target) === 'ask' && hashParam('order', target) !== null;
   const forward =
-    hashPath(target) === hashPath(here) ? depth(target) > depth(here) : isProduct(target) || isProduct(here);
+    hashPath(target) === hashPath(here) ? depth(target) > depth(here) : asking || isProduct(target) || isProduct(here);
   if (forward) push(target);
   else replace(target);
 }

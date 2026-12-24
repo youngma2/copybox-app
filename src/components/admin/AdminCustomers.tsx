@@ -11,6 +11,7 @@ import { IconChevron, IconFile, IconUser } from '../Icons';
 interface AdminCustomersProps {
   customers: Customer[];
   orders: OrderWithCustomer[];
+  onAnswered: (orderId: string) => void;
   onNotice: (message: string) => void;
 }
 
@@ -22,7 +23,7 @@ interface CustomerStat {
   lastAt: string | null;
 }
 
-export default function AdminCustomers({ customers, orders, onNotice }: AdminCustomersProps) {
+export default function AdminCustomers({ customers, orders, onAnswered, onNotice }: AdminCustomersProps) {
   const [query, setQuery] = useState('');
   const [selectedId, setSelectedId] = useState<string | null>(null);
 
@@ -180,9 +181,15 @@ export default function AdminCustomers({ customers, orders, onNotice }: AdminCus
                         </p>
                       )}
                       <details className="mt-1.5">
-                        <summary className="cursor-pointer text-[10px] font-semibold text-brand-700">주문 메시지 보기</summary>
+                        <summary className="cursor-pointer text-[10px] font-semibold text-brand-700">{order.needsReply ? '문의 보기 · 답변 대기' : '문의 보기'}</summary>
                         <div className="mt-1.5">
-                          <OrderMessages orderId={order.id} role="admin" onNotice={onNotice} />
+                          <OrderMessages
+                            orderId={order.id}
+                            role="admin"
+                            needsReply={order.needsReply}
+                            onAnswered={() => onAnswered(order.id)}
+                            onNotice={onNotice}
+                          />
                         </div>
                       </details>
                     </div>

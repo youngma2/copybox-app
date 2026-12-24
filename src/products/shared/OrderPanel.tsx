@@ -14,7 +14,7 @@ import {
   type PaymentMethod,
 } from '../../config/status';
 import { emptyAddress, formatAddress, savedAddresses } from '../../lib/address-book';
-import { formatPhone, isValidPhone, type OrderFormValues } from '../../lib/order';
+import { formatPhone, isValidEmail, isValidPhone, type OrderFormValues } from '../../lib/order';
 import { FILE_RETENTION_DETAIL, FILE_RETENTION_LABEL, offersFileRetention } from '../../config/files';
 import { INFO_DROP_LABEL, INFO_RETENTION_DETAIL, INFO_RETENTION_LABEL } from '../../config/retention';
 import type { Customer, Order, StoreMode } from '../../lib/storage/types';
@@ -121,6 +121,7 @@ export default function OrderPanel({
 
   const nameError = name.trim() === '' ? '받으실 분 성함을 입력해 주세요.' : null;
   const phoneError = !isValidPhone(phone) ? '휴대폰 번호를 정확히 입력해 주세요.' : null;
+  const emailError = !isValidEmail(email) ? '메일 주소를 정확히 입력해 주세요. 주문 접수와 문의 답글을 보내 드려요.' : null;
   const addressError =
     pickup === 'store'
       ? null
@@ -134,7 +135,7 @@ export default function OrderPanel({
   const agreeError = !agree ? '개인정보 수집·이용에 동의해 주세요.' : null;
   const refundError = !refundAgree ? '주문 제작 취소·환불 기준에 동의해 주세요.' : null;
   const extraAgreeError = missingAgreement ? '아래 확인 사항에 동의해 주세요.' : null;
-  const hasError = Boolean(nameError || phoneError || addressError || agreeError || refundError || extraAgreeError);
+  const hasError = Boolean(nameError || phoneError || emailError || addressError || agreeError || refundError || extraAgreeError);
   const step: Step = checked && !hasError && hashParam('pay', hash) ? 'pay' : 'form';
 
   // 결제 단계를 벗어나면 확인을 무효로 해서, 앞으로가기로는 다시 열리지 않고 주문 정보를 다시 확인해야 합니다.
@@ -285,7 +286,7 @@ export default function OrderPanel({
 
                   <div className="sm:col-span-2">
                     <label htmlFor="order-email" className="mb-1.5 block text-[13px] font-bold text-ink-800">
-                      이메일 <span className="text-[11px] font-medium text-ink-400">(선택 · 시안·안내 받으실 곳)</span>
+                      이메일 <span className="text-brand-600">*</span>
                     </label>
                     <input
                       id="order-email"
@@ -295,8 +296,10 @@ export default function OrderPanel({
                       value={email}
                       onChange={(event) => setEmail(event.target.value)}
                       placeholder="hong@example.com"
+                      aria-invalid={Boolean(touched && emailError)}
                       className="field"
                     />
+                    {touched && emailError && <p className="mt-1 text-[11px] font-medium text-rose-600">{emailError}</p>}
                     <p className="mt-1 text-[11px] text-ink-400">{view.emailHint}</p>
                   </div>
                 </div>
@@ -391,7 +394,7 @@ export default function OrderPanel({
                     />
                     <span>
                       <strong className="font-semibold text-ink-800">[필수]</strong> 개인정보 수집·이용에 동의합니다.
-                      (성함·연락처·배송지 수집 / 주문 확인·이력 조회 / 이메일을 적으면 시안·주문 안내 메일 발송 / 명함에 넣을 글자·로고는 시안 제작을 위해 매장 컴퓨터로만 보냄 / 주문 정보와 인쇄 PDF는 {INFO_DROP_LABEL} 파기(아래에서 보관에 따로 동의하면 제외) / 주민번호·카드번호는 받지 않습니다)
+                      (성함·연락처·이메일·배송지 수집 / 주문 확인·이력 조회 / 이메일로 주문 접수·문의 답글·시안·보관 기간 안내 발송 / 명함에 넣을 글자·로고는 시안 제작을 위해 매장 컴퓨터로만 보냄 / 주문 정보와 인쇄 PDF는 {INFO_DROP_LABEL} 파기(아래에서 보관에 따로 동의하면 제외) / 주민번호·카드번호는 받지 않습니다)
                     </span>
                   </label>
                   <a

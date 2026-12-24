@@ -15,10 +15,9 @@ import StatusBadge, { PaymentBadge } from './StatusBadge';
 import { canPay, type PaymentReturn } from '../lib/payment';
 import { PAYMENT_WINDOW_NOTE } from '../config/payment';
 import PickupPhotos from './PickupPhotos';
-import OrderMessages from './OrderMessages';
 import { ReviewForm, Stars } from './Reviews';
 import { CardProofCustomer } from './CardProof';
-import { IconArrowRight, IconRefresh, IconShield, IconUser } from './Icons';
+import { IconArrowRight, IconChat, IconRefresh, IconShield, IconUser } from './Icons';
 
 interface HistorySectionProps {
   customer: Customer | null;
@@ -43,7 +42,8 @@ interface HistorySectionProps {
   payResult: PaymentReturn | null;
   payingOrderId: string | null;
   onPay: (order: Order) => void;
-  onNotice: (message: string) => void;
+  /** 문의 게시판에서 그 주문의 글 열기 */
+  onAsk: (order: Order) => void;
 }
 
 /** 결제창에서 돌아온 뒤 안내. 결제 승인(서버) 전이라 성공해도 '결제 완료'로 바꾸지 않습니다. */
@@ -98,7 +98,7 @@ export default function HistorySection({
   payResult,
   payingOrderId,
   onPay,
-  onNotice,
+  onAsk,
 }: HistorySectionProps) {
   // 알림 메일·알림톡 링크(#/history?order=접수번호) — 그 주문의 시안 화면으로 바로 이동합니다.
   const focusOrder = useMemo(() => {
@@ -143,7 +143,7 @@ export default function HistorySection({
           <p className="text-xs font-bold tracking-[0.18em] text-brand-600">MY ORDERS</p>
           <h1 className="mt-2 text-[26px] font-extrabold tracking-tight text-ink-900 sm:text-[32px]">내 주문 이력</h1>
           <p className="mt-2 max-w-xl text-sm leading-relaxed text-ink-600">
-            손님 ID에 묶인 과거 주문을 최신순으로 모았습니다. 보관 사진·메시지·리뷰까지 한 번에 확인하세요.
+            손님 ID에 묶인 과거 주문을 최신순으로 모았습니다. 궁금한 점은 그 주문의 [이 주문 문의하기]에 남겨 주세요.
           </p>
         </div>
         <span className="rounded-full border border-ink-200 bg-white px-3 py-1 text-[11px] font-semibold text-ink-400">
@@ -462,7 +462,14 @@ export default function HistorySection({
                         </div>
                       </div>
 
-                      <OrderMessages orderId={order.id} role="customer" onNotice={onNotice} />
+                      <button
+                        type="button"
+                        data-testid={`ask-${order.orderNumber}`}
+                        onClick={() => onAsk(order)}
+                        className="inline-flex w-full items-center justify-center gap-2 rounded-xl border border-ink-200 bg-white px-3 py-2.5 text-[12px] font-bold text-brand-700 transition hover:border-brand-300 hover:bg-brand-50"
+                      >
+                        <IconChat className="h-4 w-4" />이 주문 문의하기
+                      </button>
 
                       {review ? (
                         <div className="rounded-xl border border-ink-100 bg-white px-3 py-2.5" data-testid={`history-review-${order.orderNumber}`}>

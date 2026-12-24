@@ -1,13 +1,14 @@
 import type { ReactNode } from 'react';
 import { isProductView, type View } from '../lib/routing';
-import { IconFile, IconPrinter, IconStore, IconUser } from './Icons';
+import { IconChat, IconFile, IconPrinter, IconStore, IconUser } from './Icons';
 
-type Tab = 'order' | 'price' | 'history' | 'guide';
+type Tab = 'order' | 'price' | 'history' | 'ask' | 'guide';
 
 const TABS: { id: Tab; label: string; icon: ReactNode }[] = [
   { id: 'order', label: '주문', icon: <IconPrinter className="h-[22px] w-[22px]" /> },
   { id: 'price', label: '가격표', icon: <IconFile className="h-[22px] w-[22px]" /> },
   { id: 'history', label: '내 주문', icon: <IconUser className="h-[22px] w-[22px]" /> },
+  { id: 'ask', label: '문의', icon: <IconChat className="h-[22px] w-[22px]" /> },
   { id: 'guide', label: '안내', icon: <IconStore className="h-[22px] w-[22px]" /> },
 ];
 
@@ -27,7 +28,7 @@ export default function BottomNav({
       aria-label="아래 메뉴"
       className="fixed inset-x-0 bottom-0 z-40 border-t border-ink-100 bg-white pb-[env(safe-area-inset-bottom)] lg:hidden"
     >
-      <div className="mx-auto grid h-14 max-w-lg grid-cols-4">
+      <div className="mx-auto grid h-14 max-w-lg grid-cols-5">
         {TABS.map((tab) => {
           const active = tab.id === 'order' ? isProductView(view) : tab.id === view;
           return (

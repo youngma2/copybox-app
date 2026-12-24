@@ -9,6 +9,7 @@ import PrivacyPolicy from './components/PrivacyPolicy';
 import TermsView from './components/TermsView';
 import LoginModal from './components/LoginModal';
 import HistorySection from './components/HistorySection';
+import QuestionBoard from './components/QuestionBoard';
 import AdminSection from './components/AdminSection';
 import StaffLogin from './components/StaffLogin';
 import NoticePopup from './components/NoticePopup';
@@ -35,6 +36,8 @@ import {
   type StatusHistory,
 } from './lib/storage';
 import type { CardProofLog, CardProofUploadInput } from './lib/storage/types';
+
+const askHash = (orderNumber: string) => withParam('#/ask', 'order', orderNumber);
 
 function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : '잠시 후 다시 시도해 주세요.';
@@ -220,7 +223,7 @@ export default function App() {
         alive = false;
       };
     }
-    if (view === 'history' && customer) void refreshHistory(customer.id);
+    if ((view === 'history' || view === 'ask') && customer) void refreshHistory(customer.id);
     return undefined;
   }, [view, customer, refreshAdmin, refreshHistory]);
 
@@ -240,14 +243,6 @@ export default function App() {
     // 여유 제작 특가는 따로 탭을 두지 않고 A4 흑백 화면 안의 출고 옵션으로 고릅니다.
     if (view !== 'print') handleNavigate('print');
     showToast('A4 흑백 화면의 [출고 · 여유 제작 특가]에서 여유특가를 고르면 출력·제본비가 10% 할인됩니다.');
-  }
-
-  function handleKakao() {
-    if (STORE.kakaoUrl) {
-      window.open(STORE.kakaoUrl, '_blank', 'noopener,noreferrer');
-      return;
-    }
-    showToast('카카오톡 채널 링크 연결 전 자리입니다. 준비되면 이 버튼으로 바로 채널이 열립니다.');
   }
 
   async function handleLogin(provider: LoginProvider) {
@@ -299,7 +294,7 @@ export default function App() {
       await store.startSession(owner.id);
       setCustomer(owner);
     }
-    if (owner.email === null && values.email.trim()) {
+    if (owner.email !== values.email.trim()) {
       owner = await store.ensureCustomer({
         name: owner.name,
         phone: owner.phone,
@@ -626,7 +621,7 @@ export default function App() {
             tab={guideTabFromHash(hash)}
             reviews={publicReviews}
             onChange={(tab) => openHash(`#/guide?tab=${tab}`)}
-            onKakao={handleKakao}
+            onAsk={() => handleNavigate('ask')}
             onSampleAction={showToast}
           />
         )}
@@ -662,6 +657,19 @@ export default function App() {
             payResult={payResult}
             payingOrderId={payingOrderId}
             onPay={(order) => void handlePay(order)}
+            onAsk={(order) => openHash(askHash(order.orderNumber))}
+          />
+        )}
+
+        {view === 'ask' && (
+          <QuestionBoard
+            customer={customer}
+            orders={orders}
+            loading={loading}
+            openOrder={hashParam('order', hash)}
+            onOpen={(orderNumber) => navigate(orderNumber ? askHash(orderNumber) : '#/ask')}
+            onLoginClick={openLogin}
+            onNewOrder={() => handleNavigate(PRODUCT_MODULES[0].meta.id)}
             onNotice={showToast}
           />
         )}
@@ -691,6 +699,9 @@ export default function App() {
             onSeed={() => void handleSeed()}
             onSetReviewVisibility={(reviewId, visible) => void handleReviewVisibility(reviewId, visible)}
             onReplyReview={(reviewId, reply) => void handleReviewReply(reviewId, reply)}
+            onAnswered={(orderId) =>
+              setAllOrders((current) => current.map((order) => (order.id === orderId ? { ...order, needsReply: false } : order)))
+            }
             onNotice={showToast}
           />
         )}
@@ -738,6 +749,11 @@ export default function App() {
                     </button>
                   </li>
                   <li>
+                    <button type="button" onClick={() => handleNavigate('ask')} className="transition hover:text-white">
+                      문의 게시판
+                    </button>
+                  </li>
+                  <li>
                     <button type="button" onClick={() => handleNavigate('admin')} className="transition hover:text-white">
                       관리자
                     </button>
@@ -747,7 +763,6 @@ export default function App() {
               <div>
                 <p className="font-bold text-white/80">문의</p>
                 <ul className="mt-2.5 space-y-1.5 text-white/50">
-                  <li>카카오톡 {STORE.kakaoChannel}</li>
                   <li className="break-all">{STORE.email}</li>
                   <li className="break-words">{STORE.hoursNote}</li>
                 </ul>

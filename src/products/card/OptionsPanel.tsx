@@ -415,7 +415,7 @@ export default function CardOptionsPanel({
             rows={3}
             value={value.text}
             onChange={(event) => onChange({ text: event.target.value })}
-            placeholder={'예) 앞면은 이름·연락처, 뒷면은 계좌와 영업시간을 넣고 싶어요.\n로고 파일은 카톡으로 보내 드릴게요.'}
+            placeholder={'예) 앞면은 이름·연락처, 뒷면은 계좌와 영업시간을 넣고 싶어요.'}
             className="field resize-none text-[13px]"
           />
           <p className="mt-1 text-[10px] text-ink-400">디자인 파일이 없어도 문구만 적으면 AI가 시안을 만들어요.</p>
