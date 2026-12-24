@@ -25,6 +25,10 @@ const { chromium } = require('playwright');
     const [a, b] = [await shape('standard'), await shape('mini')];
     ok(`${tag} 명함 그림이 실제 비율`, Math.abs(a.width / a.height - 90 / 50) < 0.03 && Math.abs(b.width / b.height - 86 / 52) < 0.03);
     ok(`${tag} 두 그림이 같은 배율`, Math.abs(a.width / b.width - 90 / 86) < 0.02);
+    for (const id of ['standard', 'mini']) {
+      const [cell, card] = [await page.locator(T(`card-size-${id}`)).boundingBox(), await shape(id)];
+      ok(`${tag} 명함 그림이 칸 안에 여백을 두고 들어감 (${id})`, card.x - cell.x >= 6 && card.y - cell.y >= 6 && cell.x + cell.width - card.x - card.width >= 6 && cell.y + cell.height - card.y - card.height >= 6);
+    }
     const text = await page.locator('main').innerText();
     ok(`${tag} 지류·도수·임시 단가·계산 안내 문구 없음`, !/지류|도수|임시 단가|바로 계산|즉시 견적|대표 2종|표준 규격/.test(text));
     ok(`${tag} 오픈 특가는 그대로`, text.includes('오픈 특가'));
