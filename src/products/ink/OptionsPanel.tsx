@@ -1,26 +1,28 @@
 import { won } from '../../lib/format';
+import type { Quote } from '../../lib/quote';
 import {
-  BINDING_NOTE,
-  BINDING_OPTIONS,
   MAX_COPIES,
   MAX_PAGES,
   MIN_COPIES,
-  MIN_PAGES,
   PAPER_NOTE,
   SIDES_LABEL,
-  type BindingId,
   type Sides,
 } from '../../config/pricing';
 import {
   INK_COLOR_LABEL,
   INK_FEATURES,
-  INK_MIXED_AGREEMENT,
   INK_MIXED_NOTICE,
   inkUnitPrice,
   type InkColor,
 } from '../../config/inkjet';
-import { ENVELOPE_PACKAGING_FEE, PACKAGING_FEE } from '../../config/delivery';
+import { ORDER_PICKUP_METHODS } from '../../config/delivery';
 import { Segmented, Stepper, type SegmentedOption } from '../shared/Fields';
+import PagesField, { ManualPagesCheck, PagesBadge } from '../shared/PagesField';
+import DeliveryLines from '../shared/DeliveryLines';
+import PaperField from '../shared/PaperField';
+import BindingPicker from '../shared/BindingPicker';
+import BindingSplitField, { type FileRange } from '../shared/BindingSplitField';
+import type { ShippingView } from '../types';
 import type { InkOptions } from './quote';
 
 export interface InkScanState {
@@ -33,6 +35,9 @@ export interface InkScanState {
 /** 잉크 방식 옵션 — 색상 메뉴 3종(컬러·흑백·혼합)과 제본. */
 export default function InkOptionsPanel({
   value,
+  quote,
+  shipping,
+  files,
   pagesAuto,
   fileName,
   scan,
@@ -40,6 +45,10 @@ export default function InkOptionsPanel({
   onChange,
 }: {
   value: InkOptions;
+  quote: Quote;
+  shipping: ShippingView;
+  /** 본문 파일이 여러 개일 때 파일마다의 쪽 범위 */
+  files: FileRange[];
   pagesAuto: boolean;
   fileName: string | null;
   scan: InkScanState;
@@ -51,9 +60,9 @@ export default function InkOptionsPanel({
     label: INK_COLOR_LABEL[color],
     sub:
       color === 'color'
-        ? `${won(inkUnitPrice('color', 'single'))}/쪽`
+        ? `${won(inkUnitPrice('color', 'single', value.paper))}/쪽`
         : color === 'mono'
-          ? `${won(inkUnitPrice('mono', 'single'))}/쪽`
+          ? `${won(inkUnitPrice('mono', 'single', value.paper))}/쪽`
           : '자동 판별',
   }));
 
@@ -62,13 +71,13 @@ export default function InkOptionsPanel({
     label: SIDES_LABEL[sides],
     sub:
       value.color === 'mixed'
-        ? `${won(inkUnitPrice('color', sides))} / ${won(inkUnitPrice('mono', sides))}`
-        : `${won(inkUnitPrice(value.color === 'mono' ? 'mono' : 'color', sides))}/쪽`,
+        ? `${won(inkUnitPrice('color', sides, value.paper))} / ${won(inkUnitPrice('mono', sides, value.paper))}`
+        : `${won(inkUnitPrice(value.color === 'mono' ? 'mono' : 'color', sides, value.paper))}/쪽`,
   }));
 
   const mixed = value.color === 'mixed';
   const mixedTotal = Math.max(0, value.colorPages) + Math.max(0, value.monoPages);
-  const mixedLocked = mixed && pagesAuto && !value.pagesManual;
+  const mixedLocked = !value.pagesManual;
 
   return (
     <section className="card" aria-labelledby="ink-options-title">
@@ -158,10 +167,8 @@ export default function InkOptionsPanel({
                   <span className="rounded-full bg-brand-50 px-2 py-0.5 text-[10px] font-bold text-brand-700">
                     분석 중 {scan.done}/{scan.total}
                   </span>
-                ) : mixedLocked ? (
-                  <span className="rounded-full bg-mint/10 px-2 py-0.5 text-[10px] font-bold text-mint">자동 판별</span>
                 ) : (
-                  <span className="rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-bold text-amber-600">직접 입력</span>
+                  <PagesBadge manual={value.pagesManual} auto={scan.status === 'done'} autoLabel="자동 판별" />
                 )}
               </div>
               <div className="grid grid-cols-2 gap-2">
@@ -193,17 +200,11 @@ export default function InkOptionsPanel({
                 </div>
               </div>
               <div className="mt-2 flex flex-wrap items-center gap-2">
-                <label htmlFor="ink-pages-manual" className="inline-flex cursor-pointer items-center gap-1.5 text-[11px] font-semibold text-ink-700">
-                  <input
-                    id="ink-pages-manual"
-                    data-testid="ink-pages-manual"
-                    type="checkbox"
-                    checked={value.pagesManual}
-                    onChange={(event) => onChange({ pagesManual: event.target.checked })}
-                    className="h-3.5 w-3.5 shrink-0 rounded border-ink-200 text-brand-600 focus:ring-brand-500"
-                  />
-                  직접 입력
-                </label>
+                <ManualPagesCheck
+                  id="ink-pages-manual"
+                  checked={value.pagesManual}
+                  onChange={(pagesManual) => onChange({ pagesManual })}
+                />
                 <button
                   type="button"
                   data-testid="ink-rescan"
@@ -224,32 +225,44 @@ export default function InkOptionsPanel({
                     ? scan.status === 'done'
                       ? `컬러 ${value.colorPages}쪽 · 흑백 ${value.monoPages}쪽으로 판별했어요. 다르면 직접 입력을 체크해 고쳐 주세요.`
                       : 'PDF를 올리면 페이지별 색을 자동으로 판별합니다.'
-                    : 'PDF를 올리면 페이지별 색을 자동으로 판별합니다. PDF가 아니면 직접 입력해 주세요.'}
+                    : 'PDF를 올리면 페이지별 색을 자동으로 판별합니다. PDF가 아니면 [직접 입력]을 체크하고 적어 주세요.'}
               </p>
             </div>
           ) : (
-            <div>
-              <div className="mb-2 flex items-center justify-between gap-2">
-                <span className="text-[13px] font-bold text-ink-800">페이지 수</span>
-                {pagesAuto ? (
-                  <span className="rounded-full bg-mint/10 px-2 py-0.5 text-[10px] font-bold text-mint">자동 인식</span>
-                ) : (
-                  <span className="rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-bold text-amber-600">직접 입력</span>
-                )}
-              </div>
-              <Stepper
-                value={value.pages}
-                min={MIN_PAGES}
-                max={MAX_PAGES}
-                onChange={(pages) => onChange({ pages })}
-                label="페이지 수"
-                testId="ink-pages-input"
-              />
-              <p className="mt-1.5 truncate text-[10px] text-ink-400">
-                {fileName ? `${fileName} · 1페이지 = 1면` : '파일을 올리면 자동으로 채워져요'}
-              </p>
-            </div>
+            <PagesField
+              testIdPrefix="ink-"
+              pages={value.pages}
+              manual={value.pagesManual}
+              auto={pagesAuto}
+              hasFile={fileName !== null}
+              onPages={(pages) => onChange({ pages })}
+              onManual={(pagesManual) => onChange({ pagesManual })}
+            />
           )}
+
+          <PaperField
+            value={value.paper}
+            priceText={(paper) =>
+              mixed
+                ? `컬러 ${inkUnitPrice('color', value.sides, paper)} · 흑백 ${inkUnitPrice('mono', value.sides, paper)}원`
+                : `${won(inkUnitPrice(value.color === 'mono' ? 'mono' : 'color', value.sides, paper))}/쪽`
+            }
+            onChange={(paper) => onChange({ paper })}
+          />
+
+          <div>
+            <p className="mb-2 text-[13px] font-bold text-ink-800">부수</p>
+            <Stepper
+              value={value.copies}
+              min={MIN_COPIES}
+              max={MAX_COPIES}
+              onChange={(copies) => onChange({ copies })}
+              label="부수"
+              testId="ink-copies-input"
+              unit="부"
+            />
+            <p className="mt-1.5 text-[11px] text-ink-500">제본비는 부수마다 더해져요.</p>
+          </div>
         </div>
 
         {mixed && (
@@ -258,8 +271,6 @@ export default function InkOptionsPanel({
             className="rounded-xl border border-amber-200 bg-amber-50/70 px-3 py-2.5 text-[10.5px] leading-relaxed text-amber-900"
           >
             {INK_MIXED_NOTICE}
-            <br />
-            <strong className="font-bold">주문 전 “{INK_MIXED_AGREEMENT}”에 체크해야 접수됩니다.</strong>
           </p>
         )}
 
@@ -270,66 +281,18 @@ export default function InkOptionsPanel({
             <span className="text-[13px] font-bold text-ink-800">제본 방식</span>
             <span className="text-[10px] font-medium text-ink-400">3종 · 1부 기준 · A4 흑백과 같은 금액</span>
           </div>
-          <div className="grid grid-cols-3 gap-2">
-            {BINDING_OPTIONS.map((option) => {
-              const selected = option.id === value.binding;
-              return (
-                <button
-                  key={option.id}
-                  type="button"
-                  aria-pressed={selected}
-                  data-testid={`ink-binding-${option.id}`}
-                  onClick={() => onChange({ binding: option.id as BindingId })}
-                  className={`min-w-0 rounded-xl border px-1.5 py-2.5 text-center transition ${
-                    selected
-                      ? 'border-brand-600 bg-brand-50 ring-1 ring-brand-600'
-                      : 'border-ink-100 bg-white hover:border-ink-200 hover:bg-ink-50/60'
-                  }`}
-                >
-                  <span className={`block truncate text-[13px] font-bold ${selected ? 'text-brand-700' : 'text-ink-900'}`}>
-                    {option.label}
-                  </span>
-                  <span className={`mt-0.5 block truncate text-[10px] ${selected ? 'text-brand-600' : 'text-ink-400'}`}>
-                    {option.price === 0 ? '0원' : `${won(option.price)}~`}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-          <p className="mt-1.5 text-[10px] leading-relaxed text-ink-400">{BINDING_NOTE}</p>
+          <BindingPicker value={value.binding} testIdPrefix="ink-binding" onChange={(binding) => onChange({ binding })} />
+          <BindingSplitField
+            quote={quote}
+            value={value}
+            files={files}
+            onChange={onChange}
+          />
         </div>
 
         <div className="h-px bg-ink-100" />
 
-        <div className="flex flex-wrap items-end justify-between gap-3">
-          <div className="w-full sm:w-48">
-            <div className="mb-2 flex items-center justify-between">
-              <span className="text-[13px] font-bold text-ink-800">부수</span>
-              <span className="text-[10px] font-medium text-ink-400">같은 내용 몇 부</span>
-            </div>
-            <Stepper
-              value={value.copies}
-              min={MIN_COPIES}
-              max={MAX_COPIES}
-              onChange={(copies) => onChange({ copies })}
-              label="부수"
-              testId="ink-copies-input"
-              unit="부"
-            />
-          </div>
-          <p className="max-w-full text-[10px] leading-relaxed text-ink-400">
-            A4 {INK_COLOR_LABEL[value.color]} {SIDES_LABEL[value.sides]} · {mixed ? '컬러·흑백 쪽수 합산' : `${value.pages}페이지`} ×{' '}
-            {value.copies}부
-            <br />
-            제본비는 부수마다 더해지고, 1권 최대 장수를 넘으면 권마다 더해져요
-          </p>
-        </div>
-
-        <div className="grid gap-2 text-[11px] leading-relaxed text-ink-600 sm:grid-cols-2">
-          <p className="rounded-lg bg-brand-50/60 px-3 py-2 sm:col-span-2">
-            <strong className="font-semibold text-brand-700">택배</strong> · 우체국(집 앞, 보통 다음 날)이 기본이고 GS25 반값택배(편의점에서 찾기, 약 4일)도 고를 수 있어요. 택배비는 무게별 실제 요금 + 포장비(안전봉투 {won(ENVELOPE_PACKAGING_FEE)} · 상자마다 {won(PACKAGING_FEE)}). 매장 방문 수령은 택배비·포장비 0원(찾으러 오실 시간은 주문 뒤 문의로)
-          </p>
-        </div>
+        <DeliveryLines methods={ORDER_PICKUP_METHODS} shipping={shipping} />
 
         <div className="rounded-xl border border-brand-100 bg-brand-50/40 px-3 py-3">
           <p className="text-[12px] font-bold text-brand-700">왜 안료 잉크인가요?</p>

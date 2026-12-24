@@ -8,6 +8,7 @@ import {
 } from '../config/business-card';
 import type { CardProofLog, CardProofUploadInput, Order, OrderWithCustomer } from '../lib/storage/types';
 import { store } from '../lib/storage';
+import { COLOR_NOTE } from '../config/store';
 import RetainToggle from './admin/RetainToggle';
 import { formatOrderDate } from '../lib/order';
 import { copyText } from '../lib/clipboard';
@@ -345,6 +346,7 @@ function AiProofCustomer({
           {canPick && (<>
           <div className="mt-2.5 rounded-lg border border-rose-200 bg-rose-50/80 px-2.5 py-2 text-[10.5px] leading-relaxed text-rose-800">
             {CARD_PROOF.confirmWarning}
+            <span className="mt-1 block">{COLOR_NOTE}</span>
           </div>
           {confirmOpen && pickedLog ? (
             <div className="mt-2 rounded-lg border border-ink-300 bg-white px-2.5 py-2.5" data-testid="card-proof-confirm-panel">
@@ -581,6 +583,7 @@ function UploadedProofCustomer({
 
           <div className="mt-2.5 rounded-lg border border-rose-200 bg-rose-50/80 px-2.5 py-2 text-[10.5px] leading-relaxed text-rose-800">
             {CARD_PROOF.confirmWarning}
+            <span className="mt-1 block">{COLOR_NOTE}</span>
           </div>
 
           {confirmOpen ? (

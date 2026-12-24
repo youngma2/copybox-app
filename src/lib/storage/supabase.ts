@@ -8,6 +8,11 @@
  */
 
 import { createOrderNumber, needsReply, phoneDigits } from '../order';
+import { asBodyPaper } from '../../config/paper';
+import { asCoverPaper, asCoverSides } from '../../config/cover';
+import { asVolumeEnds } from '../volumes';
+import { PICKUP_PHOTO_MAX } from '../../config/store';
+import { COPYRIGHT_VERSION } from '../../config/copyright';
 import { orderLinkUrl } from '../order-link';
 import { pdfPurgeDate } from '../../config/delivery';
 import { FILES_API_URL, offersFileRetention } from '../../config/files';
@@ -255,6 +260,11 @@ interface OrderRow {
   pc_received_at?: string | null;
   page_unit_price: number;
   binding_unit_price: number;
+  single_volume?: boolean | null;
+  volume_ends?: number[] | null;
+  cover_paper?: string | null;
+  cover_sides?: string | null;
+  body_paper?: string | null;
   cover_color?: string | null;
   cover_pages?: number | null;
   cover_cost?: number | null;
@@ -279,6 +289,8 @@ interface OrderRow {
   parcel_estimate?: ParcelRecord['estimate'] | null;
   parcel_recorded_at?: string | null;
   pickup_confirmed_at?: string | null;
+  pickup_photo_at?: string | null;
+  ready_notice_at?: string | null;
   file_retention_consent?: boolean | null;
   info_retention_consent?: boolean | null;
   reorder_of?: string | null;
@@ -456,7 +468,12 @@ function mapOrder(row: OrderRow): Order {
     pcReceivedAt: row.pc_received_at ?? null,
     pageUnitPrice: row.page_unit_price,
     bindingUnitPrice: row.binding_unit_price,
+    singleVolume: row.single_volume === true,
+    volumeEnds: asVolumeEnds(row.volume_ends),
+    bodyPaper: asBodyPaper(row.body_paper),
     coverColor: row.cover_color === 'color' || row.cover_color === 'mono' ? row.cover_color : 'none',
+    coverPaper: asCoverPaper(row.cover_paper),
+    coverSides: asCoverSides(row.cover_sides),
     coverPages: Number(row.cover_pages ?? 0),
     coverCost: Number(row.cover_cost ?? 0),
     printCost: row.print_cost ?? row.page_unit_price * row.pages * row.copies,
@@ -485,6 +502,8 @@ function mapOrder(row: OrderRow): Order {
           }
         : null,
     pickupConfirmedAt: row.pickup_confirmed_at ?? null,
+    pickupPhotoAt: row.pickup_photo_at ?? null,
+    readyNoticeAt: row.ready_notice_at ?? null,
     fileRetentionConsent: Boolean(row.file_retention_consent),
     infoRetentionConsent: Boolean(row.info_retention_consent),
     reorderOf: row.reorder_of ?? null,
@@ -798,6 +817,21 @@ const supabaseStore: CopyboxStore = {
     );
   },
 
+  async saveLoginProfile(customer, info) {
+    const body = { name: info.name.trim(), phone: phoneDigits(info.phone), email: info.email.trim() || customer.email };
+    // 처음 로그인한 손님은 연락처를 받은 뒤에야 손님 기록을 만들 수 있습니다 (customers.phone 필수).
+    const session = await ensureSession();
+    const own = await ownCustomer(session.userId);
+    const rows = own
+      ? await rest<CustomerRow[]>(`customers?id=eq.${encodeURIComponent(own.id)}`, { method: 'PATCH', body: JSON.stringify(body) })
+      : await rest<CustomerRow[]>('customers', {
+          method: 'POST',
+          body: JSON.stringify({ ...body, auth_user_id: session.userId, provider: customer.provider }),
+        });
+    if (!rows[0]) throw new StoreError('손님 정보를 저장하지 못했습니다.');
+    return mapCustomer(rows[0]);
+  },
+
   async signOut() {
     await signOutSession();
   },
@@ -909,7 +943,12 @@ const supabaseStore: CopyboxStore = {
         proof_status: quote.product === 'card' ? 'not_requested' : 'confirmed',
         page_unit_price: quote.unitPrice,
         binding_unit_price: quote.bindingUnitPrice,
+        single_volume: quote.singleVolume,
+        volume_ends: quote.volumeEnds,
+        body_paper: quote.bodyPaper,
         cover_color: quote.coverColor,
+        cover_paper: quote.coverPaper,
+        cover_sides: quote.coverSides,
         cover_pages: quote.coverPages,
         cover_cost: quote.coverCost,
         print_cost: quote.printCost,
@@ -923,10 +962,12 @@ const supabaseStore: CopyboxStore = {
         payment_status: 'awaiting_deposit',
         payment_method: input.paymentMethod,
         refund_consent_at: input.refundConsentAt || null,
+        copyright_confirmed_at: input.copyrightConfirmedAt || null,
+        copyright_version: input.copyrightConfirmedAt ? COPYRIGHT_VERSION : null,
         customer_request: input.customerRequest.trim() || null,
         pickup: quote.pickup,
         address: quote.pickup !== 'store' ? input.address.trim() || null : null,
-        file_retention_consent: offersFileRetention(quote.product) && Boolean(input.fileRetentionConsent),
+        file_retention_consent: offersFileRetention(quote.product) && Boolean(input.infoRetentionConsent && input.fileRetentionConsent),
         info_retention_consent: Boolean(input.infoRetentionConsent),
         // 같은 손님·보관된 시안이 아니면 DB 트리거가 비웁니다.
         reorder_of: quote.product === 'card' ? input.reorderOf ?? null : null,
@@ -1030,8 +1071,8 @@ const supabaseStore: CopyboxStore = {
     );
     const order = orderRows[0];
     if (!order) throw new StoreError('해당 주문을 찾을 수 없습니다.');
-    if ((order.pickup_photos ?? []).length >= 2) {
-      throw new StoreError('보관 사진은 주문당 최대 2장까지 올릴 수 있어요.');
+    if ((order.pickup_photos ?? []).length >= PICKUP_PHOTO_MAX) {
+      throw new StoreError(`완성 사진은 주문당 ${PICKUP_PHOTO_MAX}장까지 올릴 수 있어요.`);
     }
     await rest<PickupPhotoRow[]>('pickup_photos', {
       method: 'POST',
@@ -1046,6 +1087,10 @@ const supabaseStore: CopyboxStore = {
       `pickup_photos?select=*&order_id=eq.${encodeURIComponent(orderId)}&order=created_at.asc`,
     );
     return current.map(mapPhoto);
+  },
+
+  async markReadyNotice(orderId) {
+    await rest<string>('rpc/copybox_mark_ready_notice', { method: 'POST', body: JSON.stringify({ p_order_id: orderId }) });
   },
 
   async recordParcel(orderId, input) {

@@ -54,6 +54,8 @@ export interface ShippingView {
   summaryNote: string;
   /** 방문 수령 안내 */
   storeNote: string;
+  /** 이 주문을 포장할 때 금액 (방문 수령에서 고르기) */
+  wrapFee?: number;
   /** 어림 무게 (g, 포장 포함) — 무게별 택배비 기준 */
   weightGrams?: number;
   /** 상자 수 (택배) */
@@ -62,13 +64,6 @@ export interface ShippingView {
   methodFees?: Partial<Record<PickupMethod, number | null>>;
   /** 수령 방법별 안내 (예: 반값택배 약 4일) */
   methodNotes?: Partial<Record<PickupMethod, string>>;
-}
-
-/** 주문 전 반드시 체크해야 하는 동의 (상품이 다르면 다른 동의를 붙입니다) */
-export interface QuoteAgreement {
-  id: string;
-  label: string;
-  testId: string;
 }
 
 /**
@@ -80,7 +75,12 @@ export interface QuoteView {
   /** 'A4 출력 · 제본' / '명함' */
   productName: string;
   orderTitle: string;
+  /** 금액 줄 — perCopy 가 있으면 1부 기준, 없으면(명함) 주문 전체 */
   lines: QuoteLine[];
+  /** 한 권(한 부) 금액 × 부수 */
+  perCopy?: { label: string; amount: number; copies: number };
+  /** 부수를 곱한 뒤 빼는 할인 (첫 주문 할인) */
+  orderDiscounts?: QuoteLine[];
   total: number;
   /** 접수 내용 요약 — 고른 옵션 그대로 */
   optionRows: { label: string; value: string }[];
@@ -95,14 +95,14 @@ export interface QuoteView {
   lead: { headline: string; body: string };
   /** 파일이 없을 때 요약 카드 문구 */
   fileHint: string;
+  /** 컬러가 들어간 주문 — 색 차이 안내를 보여 줍니다 */
+  hasColor: boolean;
   notesPlaceholder: string;
   emailHint: string;
   /** '이렇게 진행돼요' 3단계 */
   steps: string[];
   /** 폰·태블릿 아래 금액 바 제목 */
   mobileBarTitle: string;
-  /** 주문 접수 전 필수 동의 (예: 혼합 자동 판별 기준 인쇄·정산 동의) */
-  agreements?: QuoteAgreement[];
 }
 
 /** 다시 주문 — 이력에서 옵션을 불러올 때 */
@@ -118,6 +118,8 @@ export interface ProductOrderDraft {
   quote: Quote;
   /** 저장소에 넘기는 파일 — 본문(순서대로) + 표지 */
   files: OrderFileInput[];
+  /** 파일 저작권 확인에 체크했는지 — 파일이 있으면 꼭 필요합니다. */
+  copyrightConfirmed: boolean;
   /** 명함 재주문 — 지난 확정 시안을 다시 쓸 원래 주문 id */
   reorderOf?: string | null;
 }

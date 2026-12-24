@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { fileExtension, fileSize } from '../lib/format';
 import { IconClose, IconFile, IconUpload } from './Icons';
 import { countPdfPages } from '../lib/pdf';
@@ -25,6 +25,8 @@ interface UploaderProps {
   onRawFile?: (file: File | null) => void;
   /** print: 페이지 수 자동 인식 / card: 디자인 파일(페이지 개념 없음) */
   variant?: 'print' | 'card';
+  /** 칸 맨 아래에 붙이는 내용 (저작권 확인) */
+  footer?: ReactNode;
 }
 
 const ACCEPT =
@@ -44,7 +46,7 @@ const KIND_STYLE: Record<FileKind, { badge: string; label: string }> = {
   image: { badge: 'bg-amber-50 text-amber-600', label: '이미지' },
 };
 
-export default function Uploader({ file, pages, onFileChange, onPagesChange, onRawFile, variant = 'print' }: UploaderProps) {
+export default function Uploader({ file, pages, onFileChange, onPagesChange, onRawFile, variant = 'print', footer }: UploaderProps) {
   const isCard = variant === 'card';
   const inputRef = useRef<HTMLInputElement>(null);
   const dragDepth = useRef(0);
@@ -288,6 +290,7 @@ export default function Uploader({ file, pages, onFileChange, onPagesChange, onR
           </p>
         ) : null}
       </div>
+      {footer}
     </section>
   );
 }

@@ -3,6 +3,7 @@
  * 실제 저장 위치(localStorage 시안 / Supabase+R2)는 lib/storage/index.ts 가 고릅니다.
  */
 
+import type { BodyPaper } from '../../config/paper';
 import type { AccountProvider } from '../auth';
 import type { Quote } from '../quote';
 import type { OrderStatus, PaymentMethod, PaymentStatus } from '../../config/status';
@@ -15,7 +16,7 @@ import type {
   CardSize,
 } from '../../config/business-card';
 import type { AiProofJobKind, AiProofJobStatus, AiProofMode } from '../../config/ai-proof';
-import type { BindingId, ColorMode, CoverColor, PaperSize, ProductKind, Sides } from '../../config/pricing';
+import type { BindingId, ColorMode, CoverColor, CoverPaper, PaperSize, ProductKind, Sides } from '../../config/pricing';
 
 export type { CardInfo, CardPaper, CardPrintMode, CardProofStatus, CardSize };
 
@@ -61,7 +62,7 @@ export interface OrderFile {
   role: OrderFileRole;
   /** 한 권으로 묶는 순서 (본문 1, 2, 3… · 표지는 표지끼리 1, 2…) */
   sortOrder: number;
-  /** 사장님 [보관] 체크 — 14일 파기·탈퇴 삭제에서 제외 */
+  /** 사장님 [보관] 체크 — 14일 파기에서 제외, 마지막 주문 1년 뒤·탈퇴 때 지움 */
   retain: boolean;
   createdAt: string;
 }
@@ -136,15 +137,25 @@ export interface Order {
   pcReceivedAt?: string | null;
   pageUnitPrice: number;
   bindingUnitPrice: number;
+  /** 한 권 최대를 넘지만 손님이 [한 권으로 만들기]를 고른 주문 */
+  singleVolume: boolean;
+  /** 여러 권으로 나눌 때 마지막 권을 뺀 권마다 끝쪽 — 한 권이면 null */
+  volumeEnds: number[] | null;
+  /** 본문 용지 — 명함과 용지를 고르기 전의 옛 주문은 null */
+  bodyPaper: BodyPaper | null;
   /** 표지 따로 — none / color / mono */
   coverColor: CoverColor;
+  /** 표지 용지 — 표지 없음과 표지 용지를 고르기 전의 옛 주문은 null */
+  coverPaper: CoverPaper | null;
+  /** 표지 단면·양면 — 표지 없음과 옛 주문은 null */
+  coverSides: Sides | null;
   /** 표지 쪽수 (1부 기준) */
   coverPages: number;
   /** 표지 금액 합계 */
   coverCost: number;
   printCost: number;
   discount: number;
-  /** 할인 금액이 첫 주문 할인인지 (아니면 여유 제작 특가) */
+  /** 할인 금액이 첫 주문 할인인지 (아니면 알뜰 출고) */
   firstOrderDiscount: boolean;
   shippingFee: number;
   packagingFee: number;
@@ -163,6 +174,10 @@ export interface Order {
   parcelRecord: ParcelRecord | null;
   /** 방문 수령: 손님이 건네받은 물건 사진을 보고 [받았어요]를 누른 시각 */
   pickupConfirmedAt: string | null;
+  /** 완성 사진을 마지막으로 올린 시각 (사진이 파기돼도 남음) */
+  pickupPhotoAt: string | null;
+  /** 사장님이 [찾으러 오세요 알리기]를 마지막으로 누른 시각 */
+  readyNoticeAt: string | null;
   /** (명함) 손님이 주문 때 고른 파일·시안 보관 동의 */
   fileRetentionConsent: boolean;
   /** 손님이 주문 때 고른 (선택) 주문 정보 보관 동의 */
@@ -233,7 +248,7 @@ export interface CardProofLog {
   proofFileName: string | null;
   /** image | pdf */
   proofFileType: string | null;
-  /** 사장님 [보관] 체크 — 탈퇴해도 시안 파일을 지우지 않음 */
+  /** 사장님 [보관] 체크 — 마지막 주문 1년 뒤·탈퇴 때 지움 */
   retain: boolean;
   /** AI 시안 — 같은 버전 안의 몇 번째 시안인지 (1~4). 예전 방식은 null */
   variant: number | null;
@@ -323,7 +338,9 @@ export interface CreateOrderInput {
   paymentMethod: PaymentMethod;
   /** 주문 제작 취소·환불 제한에 동의한 시각 (ISO) — 주문서 [필수] 체크 */
   refundConsentAt: string;
-  /** (명함만) 파일·시안 보관 동의 — 재주문 양식 보관, 탈퇴 후에도 보관될 수 있음 */
+  /** 파일 저작권 확인에 체크한 시각 (ISO) — 파일이 있으면 [필수], 없으면 빈 값 */
+  copyrightConfirmedAt?: string;
+  /** (명함만) 파일·시안 보관 동의 — 재주문용, 정보 보관(infoRetentionConsent)에도 동의했을 때만 */
   fileRetentionConsent?: boolean;
   /** (선택) 이름·연락처·주소·주문 내역 보관 동의 */
   infoRetentionConsent?: boolean;
@@ -435,7 +452,13 @@ export interface CopyboxStore {
     email?: string | null;
   }): Promise<Customer>;
   startSession(customerId: string): Promise<void>;
+  /**
+   * 시험용 간편 로그인. 업체에서 받은 정보가 없으므로 이름·연락처·이메일을 비워 돌려줍니다(가짜 값을 채우지 않음).
+   * 진짜 로그인을 붙이면 업체가 준 값만 채운 손님을 돌려주면 되고, 주문서가 그 값을 그대로 채웁니다.
+   */
   signInDemo(provider: 'kakao' | 'naver' | 'google'): Promise<Customer>;
+  /** 간편 로그인한 손님이 주문서에 적은 이름·연락처·이메일을 그 계정에 저장 (다음 주문 때 채워짐) */
+  saveLoginProfile(customer: Customer, info: { name: string; phone: string; email: string }): Promise<Customer>;
   signOut(): Promise<void>;
   /** 사장님 로그인 (운영 모드: 이메일·비밀번호 + staff_members 등록 확인). 시안 모드는 바로 통과합니다. */
   signInStaff(email: string, password: string): Promise<void>;
@@ -481,6 +504,8 @@ export interface CopyboxStore {
   updateOrderStatus(orderId: string, status: OrderStatus): Promise<void>;
   confirmPayment(orderId: string): Promise<void>;
   addPickupPhoto(orderId: string, photoUrl: string, caption?: string): Promise<PickupPhoto[]>;
+  /** [찾으러 오세요 알리기]를 누른 시각 남기기 (사장님만, 발송은 하지 않음) */
+  markReadyNotice(orderId: string): Promise<void>;
   removePickupPhoto(orderId: string, photoId: string): Promise<PickupPhoto[]>;
   /** 사장님 — 부칠 때 실제 무게·상자 수·낸 택배비 적기 (다시 적으면 바꿈) */
   recordParcel(orderId: string, input: ParcelRecordInput): Promise<ParcelRecord>;

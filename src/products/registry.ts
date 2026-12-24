@@ -4,7 +4,7 @@
  *   import { posterModule } from './poster';
  *   export const PRODUCT_MODULES = [printModule, cardModule, inkModule, posterModule];
  *
- * 여유 제작 특가는 독립 탭이 아니라 A4 흑백 화면 안의 출고 옵션입니다(4차 통합).
+ * 알뜰 출고는 독립 탭이 아니라 A4 흑백 화면 안의 출고 옵션입니다(4차 통합).
  *
  * 탭·해시 주소·헤더·푸터·견적이 이 목록을 그대로 따라갑니다.
  * 각 상품 폴더는 자기 계산기·옵션·단가표·설명만 가지며, 계산기 안에 다른 상품으로 넘어가는

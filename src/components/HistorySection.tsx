@@ -3,8 +3,8 @@ import FileLink from './FileLink';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import type { AiProofMode } from '../config/ai-proof';
 import { won } from '../lib/format';
-import { formatOrderDate, formatPhone, PICKUP_LABEL } from '../lib/order';
-import { PROVIDER_LABEL } from '../lib/auth';
+import { formatOrderDate, formatPhone, pickupText } from '../lib/order';
+import { PROVIDER_LABEL, customerCalled } from '../lib/auth';
 import { PAYMENT_STATUS_LABEL } from '../config/status';
 import { CARD_PROOF } from '../config/business-card';
 import { INFO_KEEP_LABEL, INFO_NOTICE_DAYS, infoKeepUntil } from '../config/retention';
@@ -37,7 +37,7 @@ interface HistorySectionProps {
   onRequestRevision: (orderId: string, body: string) => Promise<void>;
   onConfirmProof: (orderId: string, variant?: number | null, version?: number | null) => Promise<void>;
   onRequestAiRound: (orderId: string, mode: AiProofMode, note: string) => Promise<void>;
-  /** 방문 수령 — 물건 사진 보고 [받았어요] */
+  /** 완성 사진 보고 [받았어요] */
   onConfirmPickup: (orderId: string) => Promise<void>;
   /** 토스 결제창에서 돌아온 결과 */
   payResult: PaymentReturn | null;
@@ -195,12 +195,12 @@ export default function HistorySection({
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div className="flex min-w-0 items-center gap-3">
                 <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-brand-50 text-lg font-extrabold text-brand-700">
-                  {customer.name.slice(0, 1)}
+                  {(customer.name || PROVIDER_LABEL[customer.provider]).slice(0, 1)}
                 </span>
                 <div className="min-w-0">
                   <p className="flex flex-wrap items-center gap-2">
                     <span data-testid="history-customer-name" className="text-[16px] font-extrabold text-ink-900">
-                      {customer.name}님
+                      {customerCalled(customer)}
                     </span>
                     <span className="rounded-full bg-ink-50 px-2 py-0.5 text-[10px] font-bold text-ink-600">
                       {PROVIDER_LABEL[customer.provider]}
@@ -275,7 +275,7 @@ export default function HistorySection({
                 <p className="text-[11.5px] font-bold text-rose-800">정말 탈퇴하시겠어요?</p>
                 <ul className="mt-1.5 space-y-0.5 text-[10.5px] leading-relaxed text-rose-700">
                   <li>· 이름·연락처·주소·인쇄 PDF·보관 사진·메시지는 즉시 파기됩니다.</li>
-                  <li>· 주문 때 재주문용 보관에 동의해 매장이 보관 중인 파일·시안은 남습니다. 함께 지우려면 매장에 요청해 주세요.</li>
+                  <li>· 재주문용으로 보관하던 파일·시안도 함께 지웁니다.</li>
                   <li>· 결제 기록(금액·일시)만 전자상거래법에 따라 5년간 비식별로 보관됩니다.</li>
                   <li>· 보관 만료 예정: {formatDateLabel(paymentRecordUntil(new Date().toISOString()).toISOString())}</li>
                   <li>· 탈퇴 후에는 주문 이력을 다시 볼 수 없습니다.</li>
@@ -340,7 +340,7 @@ export default function HistorySection({
                             data-testid="history-eco-badge"
                             className="rounded-full bg-mint/10 px-2 py-1 text-[10px] font-bold text-mint"
                           >
-                            🌿 여유특가 · 출고마감 {formatDateLabel(order.dueShipDate)}
+                            🌿 알뜰 출고 · 출고마감 {formatDateLabel(order.dueShipDate)}
                           </span>
                         )}
                         <PaymentBadge status={order.paymentStatus} />
@@ -418,7 +418,7 @@ export default function HistorySection({
                         <div className="min-w-0 rounded-lg bg-ink-50/70 px-3 py-2">
                           <dt className="font-semibold text-ink-400">수령 방법</dt>
                           <dd className="mt-0.5 text-ink-800">
-                            {PICKUP_LABEL[order.pickup]}
+                            {pickupText(order)}
                             {order.address ? ` · ${order.address}` : ''}
                           </dd>
                         </div>
@@ -451,13 +451,8 @@ export default function HistorySection({
                       )}
 
                       <div className="grid gap-2 sm:grid-cols-2">
-                        {order.pickup === 'store' ? (
-                          <PickupPhotos
-                            photos={order.pickupPhotos}
-                            editable={false}
-                            confirmedAt={order.pickupConfirmedAt}
-                            onConfirm={() => onConfirmPickup(order.id)}
-                          />
+                        {order.product !== 'card' ? (
+                          <PickupPhotos order={order} editable={false} onConfirm={() => onConfirmPickup(order.id)} />
                         ) : (
                           <span className="hidden sm:block" />
                         )}
@@ -477,7 +472,7 @@ export default function HistorySection({
                               </p>
                               <p className="mt-1">
                                 출고는 택배 접수 완료 또는 방문 수령 준비 완료를 뜻합니다.
-                                {order.deliverySpeed === 'eco' ? ' (여유특가 · 영업일 4일 이내)' : ' (일반 · 영업일 1~2일)'}
+                                {order.deliverySpeed === 'eco' ? ' (알뜰 출고 · 영업일 4일 이내)' : ' (일반 출고 · 영업일 1~2일)'}
                               </p>
                             </>
                           )}

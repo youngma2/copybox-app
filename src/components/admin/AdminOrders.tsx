@@ -6,7 +6,7 @@ import { won } from '../../lib/format';
 import { formatOrderDate, formatPhone } from '../../lib/order';
 import { hashParam } from '../../lib/hash';
 import { useHash } from '../../lib/nav';
-import { PICKUP_LABEL } from '../../config/delivery';
+import { pickupText } from '../../config/delivery';
 import { copyText } from '../../lib/clipboard';
 import { PAYMENT_METHOD_LABEL, PAYMENT_STATUS_LABEL, ORDER_STATUS_FLOW, ORDER_STATUS_LABEL } from '../../config/status';
 import type { OrderStatus } from '../../config/status';
@@ -14,6 +14,7 @@ import type { CardProofLog, CardProofUploadInput, OrderWithCustomer, StatusHisto
 import { describeOrderOptions, formatDateLabel, orderParcelText } from '../../lib/describe';
 import StatusBadge, { PaymentBadge } from '../StatusBadge';
 import PickupPhotos from '../PickupPhotos';
+import ReadyNotice from './ReadyNotice';
 import ParcelRecordForm from './ParcelRecordForm';
 import { CardProofAdmin, type LastProofReuse } from '../CardProof';
 import OrderMessages from '../OrderMessages';
@@ -27,7 +28,8 @@ interface AdminOrdersProps {
   busyOrderId: string | null;
   onStatusChange: (orderId: string, status: OrderStatus) => void;
   onConfirmPayment: (orderId: string) => void;
-  onAddPhoto: (orderId: string, dataUrl: string) => Promise<void>;
+  onAddPhoto: (orderId: string, dataUrls: string[]) => Promise<void>;
+  onReadyNotice: (orderId: string) => Promise<void>;
   onRemovePhoto: (orderId: string, photoId: string) => Promise<void>;
   proofLogs: CardProofLog[];
   onUploadProof: (orderId: string, input: CardProofUploadInput) => Promise<void>;
@@ -59,6 +61,7 @@ export default function AdminOrders({
   onStatusChange,
   onConfirmPayment,
   onAddPhoto,
+  onReadyNotice,
   onRemovePhoto,
   proofLogs,
   onUploadProof,
@@ -278,6 +281,7 @@ export default function AdminOrders({
               onStatusChange={onStatusChange}
               onConfirmPayment={onConfirmPayment}
               onAddPhoto={onAddPhoto}
+              onReadyNotice={onReadyNotice}
               onRemovePhoto={onRemovePhoto}
               proofLogs={proofLogs.filter((log) => log.orderId === order.id)}
               reuse={reuseFor(order, orders, proofLogs)}
@@ -302,6 +306,7 @@ function AdminOrderCard({
   onStatusChange,
   onConfirmPayment,
   onAddPhoto,
+  onReadyNotice,
   onRemovePhoto,
   proofLogs,
   onUploadProof,
@@ -320,7 +325,8 @@ function AdminOrderCard({
   busy: boolean;
   onStatusChange: (orderId: string, status: OrderStatus) => void;
   onConfirmPayment: (orderId: string) => void;
-  onAddPhoto: (orderId: string, dataUrl: string) => Promise<void>;
+  onAddPhoto: (orderId: string, dataUrls: string[]) => Promise<void>;
+  onReadyNotice: (orderId: string) => Promise<void>;
   onRemovePhoto: (orderId: string, photoId: string) => Promise<void>;
   proofLogs: CardProofLog[];
   onUploadProof: (orderId: string, input: CardProofUploadInput) => Promise<void>;
@@ -349,9 +355,9 @@ function AdminOrderCard({
             <span
               data-testid="admin-eco-badge"
               className="rounded-full bg-mint/10 px-2 py-1 text-[10px] font-bold text-mint"
-              title={`여유특가 출고마감일 ${order.dueShipDate}`}
+              title={`알뜰 출고 출고마감일 ${order.dueShipDate}`}
             >
-              🌿 여유특가 · 출고마감 {formatDateLabel(order.dueShipDate)}
+              🌿 알뜰 출고 · 출고마감 {formatDateLabel(order.dueShipDate)}
             </span>
           )}
           <PaymentBadge status={order.paymentStatus} />
@@ -367,7 +373,7 @@ function AdminOrderCard({
           </span>
           <span className="num text-ink-600">{order.customer ? formatPhone(order.customer.phone) : '-'}</span>
           <span className="rounded-full bg-ink-50 px-2 py-0.5 text-[10px] font-semibold text-ink-500">
-            {PICKUP_LABEL[order.pickup]}
+            {pickupText(order)}
           </span>
           {!order.customer?.email && (
             <span data-testid="admin-no-email" className="rounded-full bg-rose-50 px-2 py-0.5 text-[10px] font-semibold text-rose-700">
@@ -440,7 +446,7 @@ function AdminOrderCard({
               <span className="mt-1 block text-[10px] text-ink-400">
                 {order.pdfPurgeAt
                   ? `${formatDateLabel(order.pdfPurgeAt)} PDF 원본 자동 파기 예정`
-                  : '출고·배송 완료 후 14일 뒤 원본을 파기합니다. [보관] 체크한 파일은 제외됩니다.'}
+                  : '출고·배송 완료 후 14일 뒤 원본을 파기합니다. [보관] 체크한 파일은 마지막 주문 1년 뒤에 지웁니다.'}
               </span>
             </dd>
           </div>
@@ -542,14 +548,16 @@ function AdminOrderCard({
           />
         )}
 
-        {order.pickup === 'store' && (
-          <PickupPhotos
-            photos={order.pickupPhotos}
-            editable
-            confirmedAt={order.pickupConfirmedAt}
-            onAdd={(dataUrl) => onAddPhoto(order.id, dataUrl)}
-            onRemove={(photoId) => onRemovePhoto(order.id, photoId)}
-          />
+        {!isCard && order.status !== 'canceled' && (
+          <>
+            <PickupPhotos
+              order={order}
+              editable
+              onAdd={(dataUrls) => onAddPhoto(order.id, dataUrls)}
+              onRemove={(photoId) => onRemovePhoto(order.id, photoId)}
+            />
+            <ReadyNotice order={order} onMark={onReadyNotice} onNotice={onNotice} />
+          </>
         )}
 
         <OrderMessages

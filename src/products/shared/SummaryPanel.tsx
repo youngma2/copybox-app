@@ -1,8 +1,9 @@
-import { won } from '../../lib/format';
-import { PICKUP_SHORT, type PickupMethod } from '../../config/delivery';
 import type { ReactNode } from 'react';
+import { COLOR_NOTE } from '../../config/store';
+import { vatSplitText, won } from '../../lib/format';
+import { PICKUP_SHORT, type PickupMethod } from '../../config/delivery';
 import type { UploadedFileMeta } from '../../components/Uploader';
-import type { QuoteView } from '../types';
+import type { QuoteLine, QuoteView } from '../types';
 import { IconArrowRight, IconClock, IconFile, IconPrinter, IconShield } from '../../components/Icons';
 
 /** 자동 견적 요약 카드 — 상품 모듈이 만든 숫자(QuoteView)만 그립니다. */
@@ -19,7 +20,7 @@ export default function SummaryPanel({
   file: UploadedFileMeta | null;
   onOrder: () => void;
   onChangePickup: (pickup: PickupMethod) => void;
-  /** 방문 수령일 때 수령 방법 아래에 그릴 상품 전용 입력(포장재 드롭박스) */
+  /** 방문 수령일 때 포장 고르기 */
   pickupExtra?: ReactNode;
 }) {
   const isDelivery = pickup !== 'store';
@@ -60,22 +61,18 @@ export default function SummaryPanel({
 
           <dl className="mt-4 space-y-3">
             {view.lines.map((line) => (
-              <div
-                key={line.label}
-                className="flex items-start justify-between gap-3"
-                data-testid={line.testId}
-              >
-                <dt className="min-w-0">
-                  <span className={`text-[13px] font-semibold ${line.tone === 'discount' ? 'text-mint' : 'text-ink-800'}`}>
-                    {line.label}
-                  </span>
-                  <span className="mt-0.5 block text-[11px] leading-relaxed text-ink-400">{line.detail}</span>
+              <Line key={line.label} line={line} />
+            ))}
+            {view.perCopy && (
+              <div className="flex flex-wrap items-baseline justify-between gap-x-3 border-t border-ink-100 pt-3 text-[14px] font-bold text-ink-900" data-testid="per-copy">
+                <dt className="num">
+                  {view.perCopy.label} {won(view.perCopy.amount)} × {view.perCopy.copies}부
                 </dt>
-                <dd className={`num shrink-0 text-[13px] font-bold ${line.tone === 'discount' ? 'text-mint' : 'text-ink-900'}`}>
-                  {line.tone === 'discount' ? '-' : ''}
-                  {won(line.amount)}
-                </dd>
+                <dd className="num ml-auto">{won(view.perCopy.amount * view.perCopy.copies)}</dd>
               </div>
+            )}
+            {view.orderDiscounts?.map((line) => (
+              <Line key={line.label} line={line} />
             ))}
             {view.firstOrderHint && (
               <p data-testid="first-order-hint" className="text-[11px] font-medium leading-relaxed text-mint">
@@ -126,7 +123,7 @@ export default function SummaryPanel({
               ) : (
                 <div className="mt-2 space-y-1 text-[11px]">
                   <div className="flex justify-between gap-2 text-ink-600">
-                    <span>배송비 (방문 수령)</span>
+                    <span>택배비 (방문 수령)</span>
                     <span className="num font-semibold text-ink-800">{won(view.shipping.deliveryFee)}</span>
                   </div>
                   {view.shipping.packagingFee > 0 && (
@@ -135,7 +132,6 @@ export default function SummaryPanel({
                       <span className="num font-semibold text-ink-800">{won(view.shipping.packagingFee)}</span>
                     </div>
                   )}
-                  <p className="pt-0.5 text-[10px] leading-relaxed text-ink-400">{view.shipping.storeNote}</p>
                   {pickupExtra}
                 </div>
               )}
@@ -146,7 +142,6 @@ export default function SummaryPanel({
             <div className="flex items-end justify-between gap-3">
               <div>
                 <p className="text-[12px] font-semibold text-ink-600">총 예상 금액</p>
-                <p className="mt-0.5 text-[10px] text-ink-400">부가세 포함 · 결제 전 매장 확인</p>
               </div>
               <p
                 data-testid="total-amount"
@@ -156,6 +151,9 @@ export default function SummaryPanel({
                 {won(view.total)}
               </p>
             </div>
+            <p data-testid="total-vat" className="num mt-2 text-right text-[11px] text-ink-600">
+              {vatSplitText(view.total)}
+            </p>
           </div>
 
           <div className="mt-3 flex items-start gap-2 rounded-xl bg-mint/5 px-3 py-2.5 text-[10px] leading-relaxed text-ink-600">
@@ -166,6 +164,12 @@ export default function SummaryPanel({
               {view.lead.body}
             </p>
           </div>
+
+          {view.hasColor && (
+            <p data-testid="color-note" className="mt-3 rounded-xl bg-ink-50 px-3 py-2.5 text-[12px] leading-relaxed text-ink-600">
+              {COLOR_NOTE}
+            </p>
+          )}
 
           <button type="button" data-testid="goto-order" onClick={onOrder} className="btn-sun mt-4 w-full !py-4 !text-base max-lg:hidden">
             이 견적으로 주문 접수
@@ -186,5 +190,21 @@ export default function SummaryPanel({
         </p>
       </div>
     </aside>
+  );
+}
+
+function Line({ line }: { line: QuoteLine }) {
+  const discount = line.tone === 'discount';
+  return (
+    <div className="flex items-start justify-between gap-3" data-testid={line.testId}>
+      <dt className="min-w-0">
+        <span className={`text-[13px] font-bold ${discount ? 'text-mint' : 'text-ink-900'}`}>{line.label}</span>
+        <span className="num mt-0.5 block text-[12px] leading-relaxed text-ink-600">{line.detail}</span>
+      </dt>
+      <dd className={`num shrink-0 text-[13px] font-semibold ${discount ? 'text-mint' : 'text-ink-900'}`}>
+        {discount ? '-' : ''}
+        {won(line.amount)}
+      </dd>
+    </div>
   );
 }

@@ -1,22 +1,26 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { won } from '../../lib/format';
+import { withVolumeNote } from '../../lib/volumes';
 import { A4_MONO_PRICE, bindingPlan, sheetsPerCopy } from '../../config/pricing';
-import { STORE_PICKUP_NOTE, estimateParcel, shippingFeesFor, type PickupMethod } from '../../config/delivery';
+import { estimateParcel, shippingFeesFor, type PickupMethod } from '../../config/delivery';
 
 /** 첫 화면 예시 견적 — 24페이지 양면 × 2부 · 크리스탈링 */
 const HERO_PAGES = 24;
 const HERO_COPIES = 2;
 const HERO_PRINT = A4_MONO_PRICE.double * HERO_PAGES * HERO_COPIES;
-const HERO_BINDING = bindingPlan('coil', sheetsPerCopy(HERO_PAGES, 0, 'double'));
+const HERO_BINDING = bindingPlan('coil', sheetsPerCopy({ pages: HERO_PAGES, sides: 'double', coverPages: 0, coverPaper: null, coverSides: null }));
 const HERO_SHIP = shippingFeesFor(
   'print',
   'delivery',
   'none',
-  estimateParcel(sheetsPerCopy(HERO_PAGES, 0, 'double'), HERO_COPIES, HERO_BINDING.volumes),
+  estimateParcel(sheetsPerCopy({ pages: HERO_PAGES, sides: 'double', coverPages: 0, coverPaper: null, coverSides: null }), HERO_COPIES, HERO_BINDING.volumes),
 ).total;
 const HERO_TOTAL = HERO_PRINT + HERO_BINDING.unitPrice * HERO_COPIES + HERO_SHIP;
 import FileListUploader, { summarizeFiles, sumPages, type ListedFile } from '../../components/FileListUploader';
 import CoverField from '../shared/CoverField';
+import { fileRanges, splitCheck } from '../shared/BindingSplitField';
+import PickupPackagingField from '../shared/PickupPackagingField';
+import { useCopyrightCheck } from '../shared/copyright-check';
 import { IconShield } from '../../components/Icons';
 import HeroLayout from '../shared/HeroLayout';
 import SummaryPanel from '../shared/SummaryPanel';
@@ -130,6 +134,14 @@ export default function PrintProductPage({
     () => calculatePrintQuote(options, undefined, firstOrder.open),
     [options, firstOrder.open],
   );
+  const split = splitCheck({ quote: record, optionStep: 2, current: steps.current, go: steps.go });
+  const copyright = useCopyrightCheck({
+    kind: 'print',
+    hasFiles: bodyFiles.length > 0 || (options.cover !== 'none' && coverFiles.length > 0),
+    fileStep: 1,
+    current: steps.current,
+    go: split.go,
+  });
 
   // 탭을 오가도 이 상품에서 고른 값이 남도록
   useEffect(() => {
@@ -156,14 +168,20 @@ export default function PrintProductPage({
     setOptions({
       size: order.paperSize,
       sides: order.sides,
+      paper: order.bodyPaper ?? 'white80',
       pages: order.pages,
       copies: order.copies,
       binding: order.binding,
+      singleVolume: order.singleVolume,
+      volumeEnds: order.volumeEnds,
+      volumeNote: '',
       pickup: order.pickup,
       packaging: 'none',
       speed: order.deliverySpeed,
       pagesManual: true,
       cover: order.coverColor,
+      coverPaper: order.coverPaper ?? 'plain80',
+      coverSides: order.coverSides ?? order.sides,
       coverPages: Math.max(1, order.coverPages),
     });
     setBodyFiles([]);
@@ -177,19 +195,17 @@ export default function PrintProductPage({
     setOptions((current) => ({ ...current, ...next }));
   }, []);
 
+  /** [직접 입력] 체크를 풀면 파일에서 센 쪽수로 돌아갑니다 (파일이 없으면 1쪽). */
+  function changeOptions(next: Partial<PrintOptions>) {
+    patch(next.pagesManual === false ? { ...next, pages: Math.max(1, bodyCount.pages) } : next);
+  }
+
   const changePickup = useCallback((pickup: PickupMethod) => patch({ pickup }), [patch]);
 
-  // 방문 수령: 택배비·포장비 0원, 찾으러 오실 시간은 주문별 문의로 맞춥니다 (포장재 고르기 없음).
-  const packagingField = <p className="pt-0.5 text-[10px] font-semibold leading-relaxed text-brand-700">{STORE_PICKUP_NOTE}</p>;
-  const packagingFieldOrder = (
-    <p className="mt-3 rounded-lg bg-brand-50/70 px-3 py-2.5 text-[11px] font-medium leading-relaxed text-brand-700" data-testid="store-pickup-note">
-      {STORE_PICKUP_NOTE}
-    </p>
-  );
-
   async function handleSubmit(values: OrderFormValues) {
-    await onSubmit(values, {
+    await onSubmit(record.volumeEnds ? { ...values, notes: withVolumeNote(values.notes, options.volumeNote) } : values, {
       quote: record,
+      copyrightConfirmed: copyright.confirmed,
       files: [
         ...bodyFiles.map((item) => ({ name: item.name, size: item.size, pages: item.pages, raw: item.raw, role: 'body' as const })),
         ...(options.cover === 'none' ? [] : coverFiles).map((item) => ({
@@ -218,7 +234,7 @@ export default function PrintProductPage({
       <div className={steps.only(1)}>
         <HeroLayout product="print" content={PRINT_HERO} visual={<PrintVisual />} onQuote={() => scrollTo('quote')} onViewPrice={onViewPrice} />
       </div>
-      {!receipt && <OrderStepHeader steps={STEPS} current={steps.current} onGo={steps.go} />}
+      {!receipt && <OrderStepHeader steps={STEPS} current={steps.current} onGo={copyright.goStep} />}
 
       <section id="quote" className={`container-page pt-3 max-lg:pb-6 lg:pt-16 ${steps.only(1, 2, 3)}`}>
         <div className="flex flex-wrap items-end justify-between gap-3 max-lg:hidden">
@@ -245,16 +261,21 @@ export default function PrintProductPage({
                 title="인쇄할 파일 (본문)"
                 subtitle="여러 파일을 순서대로 한 권으로 묶어 드려요 · PDF는 페이지 수를 자동으로 세요"
                 emptyTitle="한 권으로 만들고 싶은 파일을 올려 주세요"
+                footer={copyright.field}
                 files={bodyFiles}
                 onChange={(next) => {
                   setBodyFiles(next);
+                  patch({ volumeEnds: null });
                   if (next.length === 0) patch({ pages: 1, pagesManual: false });
                 }}
               />
               <CoverField
                 product="print"
-                sides={options.sides}
+                sides={options.coverSides}
                 cover={options.cover}
+                paper={options.coverPaper}
+                onPaperChange={(coverPaper) => patch({ coverPaper })}
+                onSidesChange={(coverSides) => patch({ coverSides })}
                 files={coverFiles}
                 onCoverChange={(cover) => patch({ cover })}
                 onFilesChange={setCoverFiles}
@@ -263,9 +284,12 @@ export default function PrintProductPage({
             <div className={steps.only(2)}>
               <PrintOptionsPanel
                 value={options}
+                quote={record}
+                shipping={view.shipping}
+                files={!options.pagesManual && bodyCount.complete ? fileRanges(bodyFiles) : []}
                 pagesAuto={bodyFiles.length > 0 && bodyCount.complete}
                 fileName={file?.name ?? null}
-                onChange={patch}
+                onChange={changeOptions}
               />
             </div>
           </div>
@@ -276,7 +300,13 @@ export default function PrintProductPage({
               file={file}
               onOrder={() => scrollTo('order')}
               onChangePickup={changePickup}
-              pickupExtra={packagingField}
+              pickupExtra={
+                <PickupPackagingField
+                  value={options.packaging}
+                  fee={view.shipping.wrapFee ?? 0}
+                  onChange={(packaging) => patch({ packaging })}
+                />
+              }
             />
           </div>
         </div>
@@ -286,22 +316,21 @@ export default function PrintProductPage({
         <OrderPanel
           view={view}
           pickup={record.pickup}
-          pickupExtra={packagingFieldOrder}
           file={file}
           customer={customer}
           receipt={receipt}
           storeMode={storeMode}
-          onPickupChange={changePickup}
           onLoginClick={onLoginClick}
           onSubmit={(values) => firstOrder.guard(() => handleSubmit(values))}
           onReset={handleReset}
           onViewHistory={onViewHistory}
           onPay={onPay}
           payingOrderId={payingOrderId}
+          fileIssue={copyright.issue ?? split.issue}
         />
       </div>
 
-      {!receipt && <OrderStepBar steps={STEPS} current={steps.current} title={view.mobileBarTitle} total={record.total} onGo={steps.go} />}
+      {!receipt && <OrderStepBar steps={STEPS} current={steps.current} title={view.mobileBarTitle} total={record.total} onGo={copyright.goStep} />}
     </div>
   );
 }

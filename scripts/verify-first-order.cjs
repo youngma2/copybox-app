@@ -26,6 +26,7 @@ const { chromium } = require('playwright');
   /** 6페이지 × 3부 + 크리스탈링 = 출력·제본비 8,400원 / 4부 = 11,200원 */
   async function choose(page, copies) {
     await page.setInputFiles(T('body-file-input'), `${__dirname}/sample-6p.pdf`);
+    await page.check('[data-testid=copyright-agree]');
     await page.waitForSelector(T('body-file-row'));
     await page.click(T('binding-coil'));
     await page.fill(T('copies-input'), String(copies));
@@ -59,13 +60,13 @@ const { chromium } = require('playwright');
   await page.waitForSelector(discount);
   ok('1만 원 넘으면 2,000원 할인', (await total(page)) === full - 2000, `${await total(page)} / ${full}`);
   await page.click(T('speed-eco'));
-  ok('여유 제작 특가와 겹치지 않음', !(await page.locator(discount).count()) && (await page.locator(hint).innerText()).includes('함께 쓸 수 없어요'));
+  ok('알뜰 출고와 겹치지 않음', !(await page.locator(discount).count()) && (await page.locator(hint).innerText()).includes('함께 쓸 수 없어요'));
   await page.click(T('speed-normal'));
   await toPay(page, '01012345678', '시험시 시험로 1, 101동 202호');
   await page.click(T('confirm-payment'));
   await page.waitForSelector(T('receipt'));
   const receipt = await page.innerText(T('receipt'));
-  ok('접수증에 첫 주문 할인', receipt.includes('첫 주문 할인') && !receipt.includes('여유 제작 특가 (') && Number((await page.innerText(T('receipt-total'))).replace(/\D/g, '')) === full - 2000);
+  ok('접수증에 첫 주문 할인', receipt.includes('첫 주문 할인') && !receipt.includes('알뜰 출고 (') && Number((await page.innerText(T('receipt-total'))).replace(/\D/g, '')) === full - 2000);
   await page.click(T('tab-admin'));
   ok('관리 화면에 첫 주문 할인', (await page.locator(T('admin-order')).first().innerText()).includes('첫 주문 할인'));
 
@@ -98,6 +99,7 @@ const { chromium } = require('playwright');
   for (const width of [360, 390]) {
     const phone = await visit(ON, 'print', width);
     await phone.setInputFiles(T('body-file-input'), `${__dirname}/sample-6p.pdf`);
+    await phone.check('[data-testid=copyright-agree]');
     await phone.waitForSelector(T('body-file-row'));
     await phone.click(T('step-next'));
     await phone.click(T('binding-coil'));

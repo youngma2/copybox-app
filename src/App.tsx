@@ -6,6 +6,7 @@ import GuideView from './components/GuideView';
 import Header from './components/Header';
 import PriceView from './components/PriceView';
 import PrivacyPolicy from './components/PrivacyPolicy';
+import SiteFooter from './components/SiteFooter';
 import TermsView from './components/TermsView';
 import LoginModal from './components/LoginModal';
 import HistorySection from './components/HistorySection';
@@ -16,14 +17,14 @@ import StaffLogin from './components/StaffLogin';
 import NoticePopup from './components/NoticePopup';
 import { PROVIDER_LABEL, type LoginProvider } from './lib/auth';
 import { clearAddresses } from './lib/address-book';
+import { rememberLastLogin } from './lib/last-login';
 import { phoneDigits, type OrderFormValues } from './lib/order';
 import type { ProductKind } from './config/pricing';
-import { STORE, BUSINESS } from './config/store';
 import { hashParam, hashPath, withParam } from './lib/hash';
 import { navigate, useHash } from './lib/nav';
 import { saveGuestOrder, savedGuestOrder } from './lib/order-link';
 import { openPaymentWindow, paymentReturn, type PaymentReturn } from './lib/payment';
-import { guideTabFromHash, hashForView, isProductView, priceItemFromHash, termsTabFromHash, viewFromHash, type View } from './lib/routing';
+import { guideTabFromHash, hashForLegalTab, hashForView, isProductView, priceItemFromHash, termsTabFromHash, viewFromHash, type View } from './lib/routing';
 import { PRODUCT_MODULES, productMeta, productModule } from './products/registry';
 import type { ProductOrderDraft, ReorderSignal } from './products/types';
 import {
@@ -289,18 +290,17 @@ export default function App() {
     showToast('사장님 계정으로 로그인했어요.');
   }
 
-  function handleEcoQuote() {
-    // 여유 제작 특가는 따로 탭을 두지 않고 A4 흑백 화면 안의 출고 옵션으로 고릅니다.
-    if (view !== 'print') handleNavigate('print');
-    showToast('A4 흑백 화면의 [출고 · 여유 제작 특가]에서 여유특가를 고르면 출력·제본비가 10% 할인됩니다.');
+  async function handleLogin(provider: LoginProvider) {
+    await finishLogin(await store.signInDemo(provider), provider);
   }
 
-  async function handleLogin(provider: LoginProvider) {
-    const signedIn = await store.signInDemo(provider);
+  /** 간편 로그인을 마친 뒤 할 일 — 실제 카카오·네이버·구글 로그인을 연결해도 로그인이 끝난 자리에서 이 함수를 부릅니다. */
+  async function finishLogin(signedIn: Customer, provider: LoginProvider) {
+    rememberLastLogin(provider);
     setCustomer(signedIn);
     closeLogin();
     await refreshHistory(signedIn.id);
-    showToast(`${signedIn.name}님으로 로그인했어요 (${PROVIDER_LABEL[provider]}). 내 주문 이력에서 지난 주문을 확인하세요.`);
+    showToast(`${PROVIDER_LABEL[provider]}로 로그인했어요. ${signedIn.name ? `${signedIn.name}님, ` : ''}반가워요!`);
   }
 
   function showGuest(next: GuestOrder | null) {
@@ -343,11 +343,18 @@ export default function App() {
   async function handleOrder(values: OrderFormValues, draft: ProductOrderDraft) {
     // 조회·로그인된 손님과 주문서의 성함·연락처가 다르면 다른 손님으로 보고 새로 접수합니다
     // (매장 공용 PC 등에서 앞사람 이름으로 주문이 들어가는 것을 막습니다).
-    const sameCustomer =
+    // 간편 로그인한 손님은 계정이 본인을 가리키므로, 고쳐 적은 값을 그 계정에 저장합니다.
+    const member = customer !== null && customer.provider !== 'guest' ? customer : null;
+    const matches =
       customer !== null &&
       customer.name.trim() === values.name.trim() &&
       customer.phone === phoneDigits(values.phone);
+    const sameCustomer = member !== null || matches;
     let owner = sameCustomer ? customer : null;
+    if (member && (!matches || (values.email.trim() && values.email.trim() !== member.email))) {
+      owner = await store.saveLoginProfile(member, values);
+      setCustomer(owner);
+    }
     if (!owner) {
       owner = await store.ensureCustomer({
         name: values.name,
@@ -376,6 +383,7 @@ export default function App() {
       files: draft.files,
       paymentMethod: values.paymentMethod,
       refundConsentAt: values.refundAgree ? new Date().toISOString() : '',
+      copyrightConfirmedAt: draft.copyrightConfirmed ? new Date().toISOString() : '',
       fileRetentionConsent: values.retainConsent,
       infoRetentionConsent: values.infoConsent,
       // 주문서의 성함·연락처가 바뀌어 다른 손님으로 접수되면 지난 시안 연결은 하지 않습니다.
@@ -453,12 +461,22 @@ export default function App() {
     }
   }
 
-  async function handleAddPhoto(orderId: string, dataUrl: string) {
+  async function handleReadyNotice(orderId: string) {
     try {
-      await store.addPickupPhoto(orderId, dataUrl);
+      await store.markReadyNotice(orderId);
       await refreshAdmin();
       if (customer) await refreshHistory(customer.id);
-      showToast('방문 수령 사진을 올렸어요. 손님 내 주문 이력에서 바로 보이고, 손님이 [받았어요]를 누를 수 있어요.');
+    } catch (error) {
+      showToast(errorMessage(error));
+    }
+  }
+
+  async function handleAddPhoto(orderId: string, dataUrls: string[]) {
+    try {
+      for (const dataUrl of dataUrls) await store.addPickupPhoto(orderId, dataUrl);
+      await refreshAdmin();
+      if (customer) await refreshHistory(customer.id);
+      showToast('완성 사진을 올렸어요. 손님 내 주문 이력에서 바로 보여요.');
     } catch (error) {
       showToast(errorMessage(error));
       throw error;
@@ -707,18 +725,19 @@ export default function App() {
           <GuideView
             tab={guideTabFromHash(hash)}
             reviews={publicReviews}
+            modeNote={STORE_MODE_LABEL[storeMode]}
             onChange={(tab) => openHash(`#/guide?tab=${tab}`)}
             onAsk={() => handleNavigate('ask')}
             onSampleAction={showToast}
           />
         )}
 
-        {view === 'privacy' && <PrivacyPolicy />}
+        {view === 'privacy' && <PrivacyPolicy onChange={(tab) => openHash(hashForLegalTab(tab))} />}
 
         {view === 'terms' && (
           <TermsView
             tab={termsTabFromHash(hash)}
-            onChange={(tab) => openHash(tab === 'refund' ? '#/terms?tab=refund' : '#/terms')}
+            onChange={(tab) => openHash(hashForLegalTab(tab))}
           />
         )}
 
@@ -798,6 +817,7 @@ export default function App() {
             onStatusChange={(orderId, status) => void handleStatusChange(orderId, status)}
             onConfirmPayment={(orderId) => void handleConfirmPayment(orderId)}
             onAddPhoto={handleAddPhoto}
+            onReadyNotice={handleReadyNotice}
             onRemovePhoto={handleRemovePhoto}
             proofLogs={proofLogs}
             onUploadProof={handleUploadProof}
@@ -815,126 +835,11 @@ export default function App() {
         )}
       </main>
 
-      <footer className={`mt-auto border-t border-ink-100 bg-ink-900 pt-6 text-white lg:pb-10 lg:pt-10 ${isProductView(view) ? 'pb-[calc(9rem+env(safe-area-inset-bottom))]' : 'pb-[calc(5rem+env(safe-area-inset-bottom))]'}`}>
-        <div className="container-page">
-          <div className="flex flex-col justify-between gap-8 max-lg:hidden sm:flex-row">
-            <div className="min-w-0">
-              <div className="flex items-center gap-2.5">
-                <span className="grid h-8 w-8 place-items-center rounded-lg bg-white/10 text-white">
-                  <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" aria-hidden="true">
-                    <path d="M7 3.5h7L18.5 8v12.5h-11z" fill="currentColor" />
-                    <path d="M14 3.5V8h4.5" fill="none" stroke="#1E4FD8" strokeWidth="1.4" />
-                  </svg>
-                </span>
-                <span className="text-[15px] font-extrabold tracking-tight">카피박스</span>
-                <span className="text-[10px] font-semibold tracking-[0.2em] text-white/40">COPYBOX</span>
-              </div>
-              <p className="mt-3 max-w-xs text-[12px] leading-relaxed text-white/50">
-                일산 복사·출력·제본 전문점.
-                <br />
-                파일만 보내면 나머지는 저희가 준비합니다.
-              </p>
-            </div>
-
-            <div className="grid grid-cols-2 gap-8 text-[12px] sm:gap-14">
-              <div>
-                <p className="font-bold text-white/80">상품</p>
-                <ul className="mt-2.5 space-y-1.5 text-white/50">
-                  {PRODUCT_MODULES.map((module) => (
-                    <li key={module.meta.id}>
-                      <button
-                        type="button"
-                        onClick={() => handleNavigate(module.meta.id)}
-                        className="transition hover:text-white"
-                      >
-                        {module.meta.navLabel}
-                      </button>
-                    </li>
-                  ))}
-                  <li>
-                    <button type="button" onClick={() => handleNavigate('history')} className="transition hover:text-white">
-                      내 주문 이력
-                    </button>
-                  </li>
-                  <li>
-                    <button type="button" onClick={() => handleNavigate('ask')} className="transition hover:text-white">
-                      문의 게시판
-                    </button>
-                  </li>
-                  <li>
-                    <button type="button" onClick={() => handleNavigate('admin')} className="transition hover:text-white">
-                      관리자
-                    </button>
-                  </li>
-                </ul>
-              </div>
-              <div>
-                <p className="font-bold text-white/80">문의</p>
-                <ul className="mt-2.5 space-y-1.5 text-white/50">
-                  <li className="break-all">{STORE.email}</li>
-                  <li className="break-words">{STORE.hoursNote}</li>
-                </ul>
-              </div>
-            </div>
-          </div>
-
-          <div className="flex flex-col gap-2 text-[10px] leading-relaxed text-white/50 lg:mt-8 lg:flex-row lg:items-center lg:justify-between lg:border-t lg:border-white/10 lg:pt-5 lg:text-white/35">
-            <p className="break-words" data-testid="business-info">
-              {BUSINESS.brand} (운영: {BUSINESS.company}) · 대표 {BUSINESS.ceo} · 사업자등록번호{' '}
-              <span className="num">{BUSINESS.bizNo}</span> · 통신판매업 신고 {BUSINESS.mailOrderNo} (
-              {BUSINESS.mailOrderAgency}) ·{' '}
-              <a
-                href={BUSINESS.ftcUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                data-testid="ftc-link"
-                className="underline underline-offset-2 hover:text-white"
-              >
-                사업자정보 확인
-              </a>
-              <br />
-              {BUSINESS.address} · 전화 <span className="num">{BUSINESS.phone}</span> · 메일 {BUSINESS.email} · 호스팅 서비스 제공: {BUSINESS.hosting}
-              <br />
-              결제: 신용·체크카드·간편결제(토스페이먼츠) · 만 14세 미만은 보호자 명의로 주문해 주세요
-              <br />
-              {STORE_MODE_LABEL[storeMode]} · 인쇄 PDF는 출고·배송 완료 14일 뒤 파기(보관 동의 파일 제외) · 주민번호·카드번호 미수집 ·{' '}
-              {activeMeta.navShort} 상품 탭 운영
-            </p>
-            <div className="flex shrink-0 flex-wrap gap-x-4 self-start text-[11px] text-white/80 lg:self-auto">
-              {(
-                [
-                  ['terms-link', '이용약관', '#/terms'],
-                  ['refund-link', '배송·취소·환불', '#/terms?tab=refund'],
-                  ['privacy-link', '개인정보 처리방침', '#/privacy'],
-                ] as const
-              ).map(([id, label, to]) => (
-                <button
-                  key={id}
-                  type="button"
-                  data-testid={id}
-                  onClick={() => openHash(to)}
-                  className={`py-1 underline underline-offset-4 hover:text-white ${id === 'privacy-link' ? 'font-bold' : ''}`}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
-            <p className="shrink-0">© 2026 COPYBOX. All rights reserved.</p>
-            <button
-              type="button"
-              data-testid="mtab-admin"
-              onClick={() => handleNavigate('admin')}
-              className="self-start py-1 text-[11px] underline underline-offset-4 lg:hidden"
-            >
-              관리자
-            </button>
-          </div>
-        </div>
-      </footer>
+      <SiteFooter productBar={isProductView(view)} onOpen={openHash} />
 
       <BottomNav view={view} onOrder={handleOrderTab} onNavigate={handleNavigate} />
 
-      <NoticePopup onEcoQuote={handleEcoQuote} ecoAvailable={view !== 'print'} />
+      <NoticePopup onOrder={() => !isProductView(view) && handleNavigate('print')} />
 
       <LoginModal
         open={loginOpen}

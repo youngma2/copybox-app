@@ -6,7 +6,7 @@ import { describeOrderOptions, formatDateLabel } from '../../lib/describe';
 import { formatOrderDate } from '../../lib/order';
 import { orderFileLabel, sortOrderFiles } from '../../lib/order-files';
 import { ORDER_STATUS_LABEL, PAYMENT_STATUS_LABEL } from '../../config/status';
-import { PICKUP_LABEL } from '../../config/delivery';
+import { pickupText } from '../../config/delivery';
 import { store, type BackupFile, type CardProofLog, type Customer, type OrderWithCustomer, type Review, type StatusHistory } from '../../lib/storage';
 
 interface AdminBackupProps {
@@ -50,7 +50,7 @@ function ordersCsv(orders: OrderWithCustomer[]): string {
     ORDER_STATUS_LABEL[order.status],
     PAYMENT_STATUS_LABEL[order.paymentStatus],
     describeOrderOptions(order),
-    PICKUP_LABEL[order.pickup],
+    pickupText(order),
     order.address ?? '',
     order.customerRequest ?? '',
     order.customer?.name ?? '',

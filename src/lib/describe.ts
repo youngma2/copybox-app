@@ -1,8 +1,11 @@
 import { cardPrintOption, cardSheetLabel, cardSizeOption } from '../config/business-card';
-import { BINDING_OPTIONS, COLOR_LABEL, COVER_COLOR_LABEL, LEGACY_BINDING_OPTIONS, SIDES_LABEL, bindingPlan, sheetsPerCopy } from '../config/pricing';
+import { BINDING_OPTIONS, COLOR_LABEL, LEGACY_BINDING_OPTIONS, SIDES_LABEL, bindingPlan, sheetsPerCopy } from '../config/pricing';
+import { coverText } from '../config/cover';
+import { bodyPaperText } from '../config/paper';
 import type { Order } from './storage/types';
 import { POST_PARCEL_TIERS, GS_HALF_TIERS, parcelFee } from '../config/delivery';
-import { orderParcelEstimate } from './parcel-accuracy';
+import { orderBook, orderParcelEstimate } from './parcel-accuracy';
+import { volumeRangesText } from './volumes';
 
 type OrderOptionFields = Pick<
   Order,
@@ -21,24 +24,31 @@ type OrderOptionFields = Pick<
   | 'cardSize'
   | 'cardQty'
 > &
-  Partial<Pick<Order, 'coverColor' | 'coverPages'>>;
+  Partial<Pick<Order, 'bodyPaper' | 'coverColor' | 'coverPaper' | 'coverSides' | 'coverPages' | 'singleVolume' | 'volumeEnds'>>;
 
-/** "컬러 표지 2쪽" — 표지 없으면 빈 배열 */
+/** "미색 80g/㎡" — 용지를 고르기 전의 옛 주문은 빈 배열 */
+function paperPart(order: OrderOptionFields): string[] {
+  return order.bodyPaper ? [bodyPaperText(order.bodyPaper)] : [];
+}
+
+/** "컬러 표지 · 단면 · 아트지 200g/㎡ 2쪽" — 표지 없으면 빈 배열 */
 function coverPart(order: OrderOptionFields): string[] {
   if (!order.coverColor || order.coverColor === 'none') return [];
-  return [`${COVER_COLOR_LABEL[order.coverColor]} ${order.coverPages ?? 1}쪽`];
+  return [`${coverText(order.coverColor, order.coverPaper, order.coverSides)} ${order.coverPages ?? 1}쪽`];
 }
 
 export function bindingLabel(id: OrderOptionFields['binding']): string {
   return [...BINDING_OPTIONS, ...LEGACY_BINDING_OPTIONS].find((option) => option.id === id)?.label ?? '제본 없음';
 }
 
-/** 제본 이름 + 분권이면 권수 — "크리스탈링" / "와이어링 2권 분권" */
-function bindingPart(order: OrderOptionFields): string {
+/** 제본 이름 + 권수 — "크리스탈링" / "와이어링 2권 분권(1권 1~162쪽 / 2권 163~400쪽)" / "크리스탈링 한 권으로(손님 요청)" */
+export function bindingPart(order: OrderOptionFields): string {
   const label = bindingLabel(order.binding);
   if (order.binding === 'none') return label;
-  const plan = bindingPlan(order.binding, sheetsPerCopy(order.pages, order.coverPages ?? 0, order.sides));
-  return plan.volumes > 1 ? `${label} ${plan.volumes}권 분권` : label;
+  const book = orderBook(order);
+  const plan = bindingPlan(order.binding, sheetsPerCopy(book), order.singleVolume);
+  if (plan.singleVolume) return `${label} 한 권으로(손님 요청)`;
+  return plan.volumes > 1 ? `${label} ${plan.volumes}권 분권${order.volumeEnds ? `(${volumeRangesText(book, order.volumeEnds)})` : ''}` : label;
 }
 
 /** "A4 흑백 · 단면 · 3페이지 × 1부 · 크리스탈링" / "잉크 방식 A4 컬러 단면 · …" / "명함 …" */
@@ -56,22 +66,24 @@ export function describeOrderOptions(order: OrderOptionFields): string {
     return [
       `잉크 방식 A4 ${mode} ${SIDES_LABEL[order.sides]}`,
       `${order.pages}페이지 × ${order.copies}부`,
+      ...paperPart(order),
       ...coverPart(order),
       ...(order.binding === 'none' ? [] : [bindingPart(order)]),
     ].join(' · ');
   }
   if (order.product === 'eco') {
     return [
-      '여유 제작 특가',
+      '알뜰 출고',
       `A4 흑백 ${SIDES_LABEL[order.sides]}`,
       `${order.pages}페이지 × ${order.copies}부`,
       bindingLabel(order.binding),
     ].join(' · ');
   }
   return [
-    order.deliverySpeed === 'eco' ? 'A4 흑백 · 여유 제작 특가' : 'A4 흑백',
+    order.deliverySpeed === 'eco' ? 'A4 흑백 · 알뜰 출고' : 'A4 흑백',
     `${SIDES_LABEL[order.sides]}`,
     `${order.pages}페이지 × ${order.copies}부`,
+    ...paperPart(order),
     ...coverPart(order),
     bindingPart(order),
   ].join(' · ');
@@ -98,7 +110,7 @@ export { kgText };
  * 부치실 때 실제 무게와 맞춰 보는 용도입니다. 방문 수령·명함은 null.
  */
 export function orderParcelText(
-  order: Pick<Order, 'product' | 'pickup' | 'pages' | 'sides' | 'copies' | 'binding'> & Partial<Pick<Order, 'coverPages'>>,
+  order: Pick<Order, 'product' | 'pickup' | 'pages' | 'sides' | 'copies' | 'binding'> & Partial<Pick<Order, 'coverPaper' | 'coverSides' | 'coverPages' | 'singleVolume'>>,
 ): string | null {
   const parcel = orderParcelEstimate(order);
   if (!parcel) return null;

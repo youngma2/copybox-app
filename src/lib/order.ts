@@ -1,7 +1,7 @@
 import { formatDateTime, todayCode } from './format';
 import type { PaymentMethod } from '../config/status';
 
-export { PICKUP_LABEL } from '../config/delivery';
+export { pickupText } from '../config/delivery';
 export type { PickupMethod } from '../config/delivery';
 
 export interface OrderFormValues {
@@ -52,7 +52,8 @@ export function phoneDigits(raw: string): string {
 }
 
 export function isValidPhone(raw: string): boolean {
-  return /^0\d{8,10}$/.test(phoneDigits(raw));
+  // 휴대폰은 10~11자리, 지역번호 전화는 9~11자리
+  return /^0(1\d{8,9}|[2-9]\d{7,9})$/.test(phoneDigits(raw));
 }
 
 export function isValidEmail(raw: string): boolean {

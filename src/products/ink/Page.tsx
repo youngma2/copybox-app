@@ -1,15 +1,19 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { STORE_PICKUP_NOTE, type PickupMethod } from '../../config/delivery';
+import { type PickupMethod } from '../../config/delivery';
 import { won } from '../../lib/format';
+import { withVolumeNote } from '../../lib/volumes';
 import { INK_PAGE_PRICE } from '../../config/inkjet';
 import { bindingPlan, sheetsPerCopy } from '../../config/pricing';
 
 /** 첫 화면 예시 견적 — 컬러 4쪽 + 흑백 6쪽 단면 · 크리스탈링 1부 */
 const HERO_PRINT = INK_PAGE_PRICE.color.single * 4 + INK_PAGE_PRICE.mono.single * 6;
-const HERO_BINDING = bindingPlan('coil', sheetsPerCopy(10, 0, 'single')).unitPrice;
+const HERO_BINDING = bindingPlan('coil', sheetsPerCopy({ pages: 10, sides: 'single', coverPages: 0, coverPaper: null, coverSides: null })).unitPrice;
 import { scanPdfColors } from '../../lib/pdf';
 import FileListUploader, { summarizeFiles, sumPages, type ListedFile } from '../../components/FileListUploader';
 import CoverField from '../shared/CoverField';
+import { fileRanges, splitCheck } from '../shared/BindingSplitField';
+import PickupPackagingField from '../shared/PickupPackagingField';
+import { useCopyrightCheck } from '../shared/copyright-check';
 import { IconShield } from '../../components/Icons';
 import HeroLayout from '../shared/HeroLayout';
 import SummaryPanel from '../shared/SummaryPanel';
@@ -128,6 +132,14 @@ export default function InkProductPage({
     () => calculateInkQuote(options, undefined, firstOrder.open),
     [options, firstOrder.open],
   );
+  const split = splitCheck({ quote: record, optionStep: 2, current: steps.current, go: steps.go });
+  const copyright = useCopyrightCheck({
+    kind: 'print',
+    hasFiles: bodyFiles.length > 0 || (options.cover !== 'none' && coverFiles.length > 0),
+    fileStep: 1,
+    current: steps.current,
+    go: split.go,
+  });
 
   useEffect(() => {
     writeDraft('ink', options);
@@ -187,19 +199,24 @@ export default function InkProductPage({
           status: 'error',
           done,
           total,
-          message: `PDF가 아닌 파일(${unreadable.map((item) => item.name).join(', ')})은 색을 판별하지 못했어요. 컬러·흑백 쪽수를 직접 입력해 주세요.`,
+          message: `PDF가 아닌 파일(${unreadable.map((item) => item.name).join(', ')})은 색을 판별하지 못했어요. [직접 입력]을 체크하고 컬러·흑백 쪽수를 적어 주세요.`,
         });
       } else {
         setScan({ status: 'done', done, total: done });
       }
-      setOptions((current) => ({ ...current, colorPages: color, monoPages: mono, pages: color + mono }));
+      // 직접 적은 쪽수는 덮어쓰지 않습니다.
+      setOptions((current) =>
+        current.pagesManual && current.colorPages + current.monoPages > 0
+          ? current
+          : { ...current, colorPages: color, monoPages: mono, pages: Math.max(1, color + mono) },
+      );
     })().catch((error: unknown) => {
       if (!alive) return;
       setScan({
         status: 'error',
         done: 0,
         total: 0,
-        message: `PDF 색을 자동으로 판별하지 못했어요. 컬러·흑백 쪽수를 직접 입력해 주세요. (${
+        message: `PDF 색을 자동으로 판별하지 못했어요. [직접 입력]을 체크하고 컬러·흑백 쪽수를 적어 주세요. (${
           error instanceof Error ? error.message : '알 수 없는 오류'
         })`,
       });
@@ -218,15 +235,21 @@ export default function InkProductPage({
       size: order.paperSize,
       color: mixed ? 'mixed' : order.colorMode === 'color' ? 'color' : 'mono',
       sides: order.sides,
+      paper: order.bodyPaper ?? 'white80',
       pages: order.pages,
       colorPages: order.colorPages ?? 0,
       monoPages: order.monoPages ?? 0,
       copies: order.copies,
       binding: order.binding,
+      singleVolume: order.singleVolume,
+      volumeEnds: order.volumeEnds,
+      volumeNote: '',
       pickup: order.pickup,
       packaging: 'none',
       pagesManual: true,
       cover: order.coverColor,
+      coverPaper: order.coverPaper ?? 'plain80',
+      coverSides: order.coverSides ?? order.sides,
       coverPages: Math.max(1, order.coverPages),
     });
     setBodyFiles([]);
@@ -240,22 +263,30 @@ export default function InkProductPage({
     setOptions((current) => ({ ...current, ...next }));
   }, []);
 
-  const changePickup = useCallback((pickup: PickupMethod) => patch({ pickup }), [patch]);
+  /** [직접 입력] 체크를 풀면 파일에서 센(판별한) 쪽수로 돌아갑니다. */
+  function changeOptions(next: Partial<InkOptions>) {
+    if (next.pagesManual !== false) {
+      patch(next);
+      return;
+    }
+    const scanned = bodyFiles.map((item) => scanCache.current.get(item.id));
+    patch({
+      ...next,
+      pages: Math.max(1, bodyCount.pages),
+      colorPages: scanned.reduce((sum, row) => sum + (row?.colorPages ?? 0), 0),
+      monoPages: scanned.reduce((sum, row) => sum + (row?.monoPages ?? 0), 0),
+    });
+  }
 
-  // 방문 수령: 택배비·포장비 0원, 찾으러 오실 시간은 주문별 문의로 맞춥니다 (포장재 고르기 없음).
-  const packagingField = <p className="pt-0.5 text-[10px] font-semibold leading-relaxed text-brand-700">{STORE_PICKUP_NOTE}</p>;
-  const packagingFieldOrder = (
-    <p className="mt-3 rounded-lg bg-brand-50/70 px-3 py-2.5 text-[11px] font-medium leading-relaxed text-brand-700" data-testid="store-pickup-note">
-      {STORE_PICKUP_NOTE}
-    </p>
-  );
+  const changePickup = useCallback((pickup: PickupMethod) => patch({ pickup }), [patch]);
 
   async function handleSubmit(values: OrderFormValues) {
     if (options.color === 'mixed' && options.colorPages + options.monoPages === 0) {
       throw new Error('컬러·흑백 쪽수가 0쪽입니다. PDF를 올리거나 직접 입력으로 쪽수를 확인해 주세요.');
     }
-    await onSubmit(values, {
+    await onSubmit(record.volumeEnds ? { ...values, notes: withVolumeNote(values.notes, options.volumeNote) } : values, {
       quote: record,
+      copyrightConfirmed: copyright.confirmed,
       files: [
         ...bodyFiles.map((item) => ({ name: item.name, size: item.size, pages: item.pages, raw: item.raw, role: 'body' as const })),
         ...(options.cover === 'none' ? [] : coverFiles).map((item) => ({
@@ -286,7 +317,7 @@ export default function InkProductPage({
       <div className={steps.only(1)}>
         <HeroLayout product="ink" content={INK_HERO} visual={<InkVisual />} onQuote={() => scrollTo('quote')} onViewPrice={onViewPrice} />
       </div>
-      {!receipt && <OrderStepHeader steps={STEPS} current={steps.current} onGo={steps.go} />}
+      {!receipt && <OrderStepHeader steps={STEPS} current={steps.current} onGo={copyright.goStep} />}
 
       <section id="quote" className={`container-page pt-3 max-lg:pb-6 lg:pt-16 ${steps.only(1, 2, 3)}`}>
         <div className="flex flex-wrap items-end justify-between gap-3 max-lg:hidden">
@@ -313,16 +344,21 @@ export default function InkProductPage({
                 title="인쇄할 파일 (본문)"
                 subtitle="여러 파일을 순서대로 한 권으로 묶어 드려요 · PDF는 페이지 수를 자동으로 세요"
                 emptyTitle="한 권으로 만들고 싶은 파일을 올려 주세요"
+                footer={copyright.field}
                 files={bodyFiles}
                 onChange={(next) => {
                   setBodyFiles(next);
+                  patch({ volumeEnds: null });
                   if (next.length === 0) patch({ pages: 1, colorPages: 0, monoPages: 0, pagesManual: false });
                 }}
               />
               <CoverField
                 product="ink"
-                sides={options.sides}
+                sides={options.coverSides}
                 cover={options.cover}
+                paper={options.coverPaper}
+                onPaperChange={(coverPaper) => patch({ coverPaper })}
+                onSidesChange={(coverSides) => patch({ coverSides })}
                 files={coverFiles}
                 onCoverChange={(cover) => patch({ cover })}
                 onFilesChange={setCoverFiles}
@@ -331,11 +367,17 @@ export default function InkProductPage({
             <div className={steps.only(2)}>
               <InkOptionsPanel
                 value={options}
+                quote={record}
+                shipping={view.shipping}
+                files={!options.pagesManual && bodyCount.complete ? fileRanges(bodyFiles) : []}
                 pagesAuto={bodyFiles.length > 0 && bodyCount.complete}
                 fileName={file?.name ?? null}
                 scan={scan}
-                onRescan={() => setScanToken((token) => token + 1)}
-                onChange={patch}
+                onRescan={() => {
+                  patch({ pagesManual: false });
+                  setScanToken((token) => token + 1);
+                }}
+                onChange={changeOptions}
               />
             </div>
           </div>
@@ -346,7 +388,13 @@ export default function InkProductPage({
               file={file}
               onOrder={() => scrollTo('order')}
               onChangePickup={changePickup}
-              pickupExtra={packagingField}
+              pickupExtra={
+                <PickupPackagingField
+                  value={options.packaging}
+                  fee={view.shipping.wrapFee ?? 0}
+                  onChange={(packaging) => patch({ packaging })}
+                />
+              }
             />
           </div>
         </div>
@@ -356,22 +404,21 @@ export default function InkProductPage({
         <OrderPanel
           view={view}
           pickup={record.pickup}
-          pickupExtra={packagingFieldOrder}
           file={file}
           customer={customer}
           receipt={receipt}
           storeMode={storeMode}
-          onPickupChange={changePickup}
           onLoginClick={onLoginClick}
           onSubmit={(values) => firstOrder.guard(() => handleSubmit(values))}
           onReset={handleReset}
           onViewHistory={onViewHistory}
           onPay={onPay}
           payingOrderId={payingOrderId}
+          fileIssue={copyright.issue ?? split.issue}
         />
       </div>
 
-      {!receipt && <OrderStepBar steps={STEPS} current={steps.current} title={view.mobileBarTitle} total={record.total} onGo={steps.go} />}
+      {!receipt && <OrderStepBar steps={STEPS} current={steps.current} title={view.mobileBarTitle} total={record.total} onGo={copyright.goStep} />}
     </div>
   );
 }

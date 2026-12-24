@@ -1,11 +1,13 @@
-import { won } from '../../lib/format';
-import { BINDING_OPTIONS, COLOR_LABEL, COVER_COLOR_LABEL, LEGACY_BINDING_OPTIONS, SIDES_LABEL, bindingPlan, sheetsPerCopy } from '../../config/pricing';
+import { vatSplitText, won } from '../../lib/format';
+import { COLOR_LABEL, SIDES_LABEL } from '../../config/pricing';
+import { coverText } from '../../config/cover';
 import { CARD_PROOF, CARD_PROOF_STATUS_LABEL, cardPrintOption, cardSheetLabel, cardSizeOption, type CardInfo } from '../../config/business-card';
-import { PICKUP_LABEL, deliverySpeedOption } from '../../config/delivery';
+import { pickupText, deliverySpeedOption } from '../../config/delivery';
 import { ORDER_STATUS_LABEL, PAYMENT_METHOD_LABEL, PAYMENT_STATUS_LABEL } from '../../config/status';
 import { STORE } from '../../config/store';
 import { formatOrderDate, formatPhone } from '../../lib/order';
-import { formatDateLabel } from '../../lib/describe';
+import { bodyPaperText } from '../../config/paper';
+import { bindingPart, formatDateLabel } from '../../lib/describe';
 import { AI_CREDIT_NOTICE, AI_PROOF, AI_PROOF_MODE_LABEL, EXTRA_CONTACT_LABEL } from '../../config/ai-proof';
 import type { Customer, Order, StoreMode } from '../../lib/storage/types';
 import { canPay } from '../../lib/payment';
@@ -45,17 +47,15 @@ export default function ReceiptView({
   onPay: (order: Order) => void;
   paying: boolean;
 }) {
-  const binding = [...BINDING_OPTIONS, ...LEGACY_BINDING_OPTIONS].find((option) => option.id === record.binding) ?? BINDING_OPTIONS[0];
   const isCard = record.product === 'card';
   const unpaid = canPay(record);
-  const bindingVolumes =
-    record.binding === 'none' ? 1 : bindingPlan(binding, sheetsPerCopy(record.pages, record.coverPages, record.sides)).volumes;
-  const bindingText = bindingVolumes > 1 ? `${binding.label} ${bindingVolumes}권 분권` : binding.label;
+  const bindingText = bindingPart(record);
   const isInk = record.product === 'ink';
   const isEco = record.product === 'eco' || record.deliverySpeed === 'eco';
   const inkMixed = isInk && record.colorMode === 'mixed';
   const speed = deliverySpeedOption(record.deliverySpeed);
   const size = cardSizeOption(record.cardSize);
+  const paperText = record.bodyPaper ? ` · ${bodyPaperText(record.bodyPaper)}` : '';
   const productLine = isCard
     ? `명함 ${cardSheetLabel(record.cardPaper)} · ${size.short} · ${cardPrintOption(record.cardPrint).label} · ${record.cardQty}매`
     : isInk
@@ -63,8 +63,8 @@ export default function ReceiptView({
           inkMixed
             ? `혼합 (컬러 ${record.colorPages ?? 0}쪽 · 흑백 ${record.monoPages ?? 0}쪽)`
             : COLOR_LABEL[record.colorMode]
-        } ${SIDES_LABEL[record.sides]} · ${record.pages}페이지 × ${record.copies}부 · ${bindingText}`
-      : `${isEco ? '여유 제작 특가 · ' : ''}A4 흑백 ${SIDES_LABEL[record.sides]} · ${record.pages}페이지 × ${record.copies}부 · ${bindingText}`;
+        } ${SIDES_LABEL[record.sides]} · ${record.pages}페이지 × ${record.copies}부${paperText} · ${bindingText}`
+      : `${isEco ? '알뜰 출고 · ' : ''}A4 흑백 ${SIDES_LABEL[record.sides]} · ${record.pages}페이지 × ${record.copies}부${paperText} · ${bindingText}`;
 
   return (
     <div data-testid="receipt" className="mx-auto max-w-[560px] animate-pop">
@@ -123,7 +123,7 @@ export default function ReceiptView({
             </div>
             <div className="flex justify-between gap-4">
               <dt className="text-ink-400">수령 방법</dt>
-              <dd className="font-semibold text-ink-900">{PICKUP_LABEL[record.pickup]}</dd>
+              <dd className="font-semibold text-ink-900">{pickupText(record)}</dd>
             </div>
             {record.pickup !== 'store' && record.address && (
               <div className="flex justify-between gap-4">
@@ -231,7 +231,7 @@ export default function ReceiptView({
               {record.coverCost > 0 && (
                 <div className="flex justify-between gap-3">
                   <span>
-                    {COVER_COLOR_LABEL[record.coverColor]} {record.coverPages}쪽 × {record.copies}부
+                    {coverText(record.coverColor, record.coverPaper, record.coverSides)} {record.coverPages}쪽 × {record.copies}부
                   </span>
                   <span className="num font-semibold text-ink-800">{won(record.coverCost)}</span>
                 </div>
@@ -246,7 +246,7 @@ export default function ReceiptView({
               )}
               {record.discount > 0 && (
                 <div className="flex justify-between gap-3 text-mint">
-                  <span>{record.firstOrderDiscount ? '첫 주문 할인' : '🌿 여유 제작 특가 (출력·제본 10%, 배송비 제외)'}</span>
+                  <span>{record.firstOrderDiscount ? '첫 주문 할인' : '🌿 알뜰 출고 (출력·제본 10%, 배송비 제외)'}</span>
                   <span className="num font-semibold">-{won(record.discount)}</span>
                 </div>
               )}
@@ -257,7 +257,7 @@ export default function ReceiptView({
                       ? '배송비 (택배 배송)'
                       : record.pickup !== 'store'
                         ? `택배비 (${record.pickup === 'gs_half' ? 'GS25 반값택배' : '우체국'}) + 포장비 ${won(record.packagingFee)}`
-                        : '포장재비 (방문 수령 박스)'}
+                        : '포장비 (방문 수령)'}
                   </span>
                   <span className="num font-semibold text-ink-800">
                     {won(record.shippingFee + record.packagingFee)}
@@ -266,11 +266,14 @@ export default function ReceiptView({
               )}
             </div>
             <div className="mt-2.5 flex items-end justify-between border-t border-dashed border-ink-200 pt-2.5">
-              <span className="text-[11px] font-semibold text-ink-600">총 결제 금액 (VAT 포함)</span>
+              <span className="text-[11px] font-semibold text-ink-600">총 결제 금액</span>
               <span data-testid="receipt-total" className="num text-xl font-extrabold text-ink-900">
                 {won(record.totalPrice)}
               </span>
             </div>
+            <p data-testid="receipt-vat" className="num mt-1 text-right text-[11px] text-ink-600">
+              {vatSplitText(record.totalPrice)}
+            </p>
           </div>
 
           <p className="mt-4 break-words rounded-lg bg-amber-50 px-3 py-2.5 text-[11px] leading-relaxed text-amber-800">

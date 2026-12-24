@@ -15,7 +15,7 @@ export interface FirstOrderQuote {
 /** base = 출력비 + 표지 + 제본비 */
 export function firstOrderQuote(open: boolean, base: number, isEco: boolean): FirstOrderQuote {
   if (!open) return { amount: 0, lines: [] };
-  if (isEco) return { amount: 0, lines: [], hint: '첫 주문 할인은 여유 제작 특가와 함께 쓸 수 없어요.' };
+  if (isEco) return { amount: 0, lines: [], hint: '첫 주문 할인은 알뜰 출고와 함께 쓸 수 없어요.' };
   if (base < FIRST_ORDER.minAmount) {
     return {
       amount: 0,

@@ -42,6 +42,7 @@ const { chromium } = require('playwright');
   }
   async function pay(p) {
     await p.setInputFiles(T('body-file-input'), `${__dirname}/sample-6p.pdf`);
+    await p.check('[data-testid=copyright-agree]');
     await p.waitForSelector(T('body-file-row'));
     if (await p.isVisible(T('order-step-4'))) await p.click(T('order-step-4'));
     await p.fill(T('order-name'), '홍길동');
@@ -108,7 +109,7 @@ const { chromium } = require('playwright');
   for (const width of [360, 1280]) {
     p = await open('success', width);
     await p.click(T('terms-link'));
-    ok(`${width} 이용약관`, (await p.innerText(T('page-terms'))).includes('제10조'));
+    ok(`${width} 이용약관`, (await p.innerText(T('page-terms'))).includes('10. 분쟁 해결'));
     await p.click(T('refund-link'));
     ok(`${width} 배송·취소·환불`, (await p.innerText(T('page-terms'))).includes('불량·오타·누락'));
     ok(`${width} 가로 넘침 없음`, await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));

@@ -47,8 +47,8 @@ PDF를 끌어다 놓으면 브라우저 안에서 페이지 수를 세고, 옵�
 
 | 구분 | 단면 | 양면 | 기준 |
 | --- | --- | --- | --- |
-| 컬러 | 100원 | 90원 | 2026-11-26 조사: 문서 위주 시세 60~100원, 4색 안료 실원가 25~35원 → 권장 90~100원/80~90원 구간 |
-| 흑백 | 40원 | 35원 | 잉크젯 흑백 잉크 원가가 낮아 A4 흑백(50/40)보다 조금 낮게 임시 적용 |
+| 컬러 | 100원 | 90원 | 문서 전체 컬러 |
+| 흑백 | 40원 | 35원 | 문서 전체 흑백 |
 | 혼합 | 자동 | 자동 | 컬러 쪽수 × 컬러 단가 + 흑백 쪽수 × 흑백 단가 (양면은 양면 단가) |
 
 ## 2026-11-29 3차 일괄 수정 (1~8번)
@@ -68,10 +68,9 @@ PDF를 끌어다 놓으면 브라우저 안에서 페이지 수를 세고, 옵�
 
 | 구분 | 단면 | 양면 | 기준 |
 | --- | --- | --- | --- |
-| 컬러 | 100원 | 90원 | 2026-11-26 조사: 문서 위주 시세 60~100원, 4색 안료 실원가 25~35원 → 권장 90~100원/80~90원 구간 |
-| 흑백 | 40원 | 35원 | 잉크젯 흑백 잉크 원가가 낮아 A4 흑백(50/40)보다 조금 낮게 임시 적용 |
+| 컬러 | 100원 | 90원 | 문서 전체 컬러 |
+| 흑백 | 40원 | 35원 | 문서 전체 흑백 |
 
-기종(엡손 L6460·L6490, 캐논 GX2090·GX6090)을 정한 뒤 `src/config/inkjet.ts` 한 곳에서 조정합니다.
 
 ## 2026-11-28 2차 일괄 수정 (1~3번)
 
@@ -93,9 +92,9 @@ PDF를 끌어다 놓으면 브라우저 안에서 페이지 수를 세고, 옵�
 | 방문 수령 보관 사진 | 주문별 최대 2장 업로드/삭제, 손님 내 주문 이력에서 확인 |
 | 주문 메시지 | 손님 ↔ 사장님 짧은 메모를 `order_id`·`customer_id` 에 묶어 보존 |
 | 택배비 | 기본 택배비 4,000원 + 박스·포장재비 1,000원 = **5,000원** (방문 수령 0원, 퀵 착불, 제주·도서산간 별도) |
-| 여유 제작 특가 | 영업일 4일 이내 **출고** 기준 · **인쇄비 10% 자동 할인** · 관리자 출고마감일 배지 |
+| 알뜰 출고 | 영업일 4일 이내 **출고** 기준 · **인쇄비 10% 자동 할인** · 관리자 출고마감일 배지 |
 | 명함 | 코팅·비코팅·수입지 200매 15,000원(임시) · 90×50mm · 문구 입력·파일 업로드 · 오픈 특가 배지 |
-| 첫 화면 공지 | 오픈 인사 팝업 + 여유특가 배너 + `오늘 하루 보지 않기` · `여유특가 바로 견적` |
+| 첫 화면 공지 | 오픈 인사 팝업 + 알뜰 출고 배너 + `오늘 하루 보지 않기` · `알뜰 출고 바로 견적` |
 | 고객 DB | 전체 고객 목록 + 이름/연락처/고객 ID 검색 + 누적 주문·총 결제·최근 주문일 + 클릭 시 전체 이력 |
 | 매출 대시보드 | 일/주/월/연/기간 지정 · 총 결제금액·주문량·평균 객단가 · 요일·시간대 추이 · 옵션 조합 순위 |
 | 리뷰 | 배송 완료 주문에만 별점(1~5)·한줄 후기·사진 · 메인 평균 별점 노출 · 관리자 답글/숨김 |
@@ -241,9 +240,28 @@ VITE_SUPABASE_ANON_KEY=<anon key>
 - 지우기: Worker 가 매일 새벽 `copybox_purge_due_personal_info()`(`schema_batch21.sql`)를 부릅니다. **Worker 를 새로 배포하기 전에 `schema_batch21.sql`·`schema_batch22.sql` 을 먼저 실행**합니다.
 - 기간·문구: `src/config/retention.ts` · DB 함수 · 처리방침 세 곳을 함께 고칩니다. 시안(데모) 모드는 손님 브라우저에만 저장하므로 자동으로 지우지 않습니다.
 - 1년이 되기 30일 전에 손님께 메일로 한 번 알립니다(`schema_batch22.sql`, `worker/src/info-notice.ts`). Worker 의 `AUTO_MAIL` 이 `on` 이고 `RESEND_API_KEY`·`MAIL_FROM` 이 있을 때만 보냅니다. 이메일이 없는 손님은 내 주문 화면의 날짜로만 봅니다. 시험: `scripts/verify-info-notice.mjs`
+- 재주문용 파일·시안: 손님이 정보 보관과 파일 보관에 모두 동의하고 사장님이 [보관]에 체크한 것만 마지막 주문 1년 뒤까지 두고 손님 정보와 함께 지웁니다. 탈퇴하면 바로 지웁니다(`schema_batch25.sql`, Worker 배포 전에 실행). 동의 문구는 `src/config/consents.ts`.
 - 사장님이 [출고]나 [배송 완료]를 눌러야 14일이 시작됩니다.
 - 정보를 지운 손님은 지난 주문을 알아볼 수 없어 첫 주문 할인을 다시 받을 수 있습니다(50가족 한도는 그대로).
 - 시험: `scripts/verify-retention-db.mjs`(로컬 PostgreSQL)
+
+## 제본·표지·포장·무게 (24차)
+
+금액이 걸린 값은 앱과 DB(`schema_batch24.sql`)를 **함께** 고칩니다.
+
+- 한 권 최대 162장: `src/config/pricing.ts` 의 `BINDING_BOOK_MAX` 와 `copybox_binding_volumes()`. 손님이 [한 권으로 만들기]를 고르면 링 한계(크리스탈링 252장, 와이어링 225장)까지 한 권입니다. 나눌 쪽은 `orders.volume_ends`, 메모는 요청 사항 앞에 붙습니다.
+- 표지: 일반 종이 80g / 아트지 200g, 단면 / 양면. 단가는 `src/config/cover.ts` 와 `copybox_cover_price()`.
+- 무게 여유 8%: `src/config/delivery.ts` 의 `marginPercent` 와 `copybox_parcel_basis()`.
+- 방문 수령 포장: 처음은 [포장 없이](0원), 고르면 택배와 같은 포장비(봉투 800원, 상자마다 1,000원).
+- 완성 사진 5장, [찾으러 오세요 알리기]: 문구는 `src/lib/ready-notice.ts`. 자동으로 보내지 않고 문자 앱을 열거나 복사만 합니다. 캐비닛 위치·비밀번호는 저장하지 않습니다. 사진 올린 시각·알린 시각·받은 시각만 주문에 남습니다.
+- 제본 실물 사진: `src/assets/binding/` 에 `coil.jpg`·`wire.jpg` 를 넣고 배포하면 그림 대신 사진이 나옵니다.
+- 시험: `scripts/verify-print-options.cjs`, `scripts/verify-pickup-confirm.cjs`(화면), `scripts/verify-first-order-db.mjs`(앱과 DB 금액 비교)
+
+## 파일 저작권 확인
+
+- 파일을 올리면 파일 칸 맨 아래 [필수] 체크를 해야 다음 단계와 주문으로 넘어갑니다. 문구와 버전은 `src/config/copyright.ts`, 책임 조항은 `src/config/terms.ts` 의 '이용자가 올린 파일'입니다. 문구를 고치면 버전 날짜도 바꿉니다.
+- 체크한 시각은 DB가 찍어 `orders.copyright_confirmed_at`·`copyright_version` 에 남깁니다(`schema_batch23.sql`). 체크 없는 주문에는 DB가 손님 파일을 붙이지 않습니다. **앱을 Supabase 에 연결하기 전에 먼저 실행**합니다.
+- 시험: `scripts/verify-copyright.cjs`(화면), `scripts/verify-copyright-db.mjs`(로컬 PostgreSQL)
 
 ## 첫 주문 할인 켜기 (지금은 꺼짐)
 
@@ -261,7 +279,7 @@ VITE_SUPABASE_ANON_KEY=<anon key>
    `supabase/schema.sql` → `supabase/schema_batch4.sql` → `supabase/schema_batch5.sql` → `supabase/schema_batch6.sql` → `supabase/schema_batch7.sql`
    - `schema_batch5.sql` 은 새 주문 금액을 DB가 단가표로 다시 계산해 검증하고(위조 방지), 결제·시안 상태를 초기값으로 고정합니다.
    - `schema_batch7.sql` 은 여러 파일 한 권(본문 순서)·표지 따로(본문과 같은 장당 단가)·스프링 제본만 받도록 검증을 바꿉니다.
-   - **단가를 바꾸면** `src/config/*` 와 `copybox_validate_new_order()`(가장 최근 것은 `schema_batch19.sql`) 숫자를 함께 고쳐야 합니다.
+   - **단가를 바꾸면** `src/config/*` 와 `copybox_validate_new_order()`(가장 최근 것은 `schema_batch24.sql`) 숫자를 함께 고쳐야 합니다.
 2. Authentication > Sign In / Providers 에서 **Anonymous sign-ins 켜기** — 비회원 손님은 주문 직전에 익명 계정이 자동으로 만들어집니다
    (같은 기기·브라우저에서 주문 이력이 이어짐). 남용 방지를 위해 Rate limits·CAPTCHA 도 켜 두세요.
 3. Authentication > Users 에서 사장님 이메일·비밀번호 계정을 만들고 `staff_members` 에 등록 → `#/admin` 에서 그 계정으로 로그인. **MFA(TOTP)** 권장

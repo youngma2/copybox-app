@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { won } from '../../lib/format';
 import { formatOrderDate, formatPhone, revenueOf } from '../../lib/order';
-import { PICKUP_LABEL } from '../../config/delivery';
+import { pickupText } from '../../config/delivery';
 import type { Customer, OrderWithCustomer } from '../../lib/storage/types';
 import { describeOrderOptions, formatDateLabel } from '../../lib/describe';
 import StatusBadge, { PaymentBadge } from '../StatusBadge';
@@ -171,7 +171,7 @@ export default function AdminCustomers({ customers, orders, onAnswered, onNotice
                       </div>
                       <p className="mt-1 break-words text-[11px] text-ink-700">{describeOrderOptions(order)}</p>
                       <div className="mt-1 flex flex-wrap items-center justify-between gap-1 text-[10px] text-ink-400">
-                        <span>{PICKUP_LABEL[order.pickup]} · {order.deliverySpeed === 'eco' ? '🌿 여유특가' : '🚀 일반 출고'}</span>
+                        <span>{pickupText(order)} · {order.deliverySpeed === 'eco' ? '🌿 알뜰 출고' : '🚀 일반 출고'}</span>
                         <span className="num font-bold text-ink-800">{won(order.totalPrice)}</span>
                       </div>
                       {order.files.length > 0 && (

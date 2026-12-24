@@ -55,8 +55,8 @@ const VALIDATORS = sql(`select tgname from pg_trigger where tgrelid = 'public.or
 const toggle = (word) => VALIDATORS.map((name) => `alter table public.orders ${word} trigger ${name};`).join('');
 const addOrder = (n, who) =>
   sql(`${toggle('disable')}
-    insert into public.orders (id, order_number, customer_id, color_mode, sides, pages, copies, page_unit_price, print_cost, total_price, address)
-    values ('${orderId(n)}', 'CB-TEST-${n}', '${customer(who)}', 'mono', 'single', 10, 1, 50, 500, 500, '비밀 주소 ${n}');
+    insert into public.orders (id, order_number, customer_id, color_mode, sides, pages, copies, page_unit_price, print_cost, total_price, address, copyright_confirmed_at, copyright_version)
+    values ('${orderId(n)}', 'CB-TEST-${n}', '${customer(who)}', 'mono', 'single', 10, 1, 50, 500, 500, '비밀 주소 ${n}', now(), '2026-12-24');
     ${toggle('enable')}
     insert into public.order_files (order_id, customer_id, file_name) values ('${orderId(n)}', '${customer(who)}', '파일 ${n}.pdf');`);
 

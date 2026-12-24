@@ -3,9 +3,9 @@
  *
  * 판매가 = 지류 기준가(단면 4도) + 면·도수 차액 (200매 1묶음)
  * 인쇄 = 단면 컬러 / 양면 컬러 두 가지만
- * 규격 = 90×50mm(표준) / 86×52mm(카드형) — 규격에 따른 추가 금액 없음(임시 단가)
+ * 규격 = 90×50mm(표준) / 86×52mm(카드형) — 규격에 따른 추가 금액 없음
  * 배송 = 택배 배송 3,000원 (포장재비 없음 · 방문 수령 없음)
- * 출고 = 시안 확정 후 영업일 2~3일 (여유특가 할인 없음)
+ * 출고 = 시안 확정 후 영업일 2~3일 (알뜰 출고 할인 없음)
  */
 
 import { won, isoDate } from '../../lib/format';
@@ -172,6 +172,7 @@ export function calculateCardQuote(options: CardOptions, now: Date = new Date())
       headline: `${CARD_PROOF.leadShort} · 시안 확인 필수`,
       body: `시안 확인 요청 → 시안 확정(OK) 후 인쇄·재단을 시작합니다. (시안 총 ${AI_PROOF.credits}번)`,
     },
+    hasColor: true,
     fileHint: `명함은 문구만 적으면 AI가 시안을 만들어요. 지금은 ${qty}매 기준입니다.`,
     notesPlaceholder: '예: 로고는 왼쪽 위에 작게 넣어 주세요 / 뒷면은 비워 주세요',
     emailHint: '주문 접수·시안 확인·문의 답글을 이 메일로 알려 드립니다.',

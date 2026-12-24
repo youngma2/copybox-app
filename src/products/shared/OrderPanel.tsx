@@ -1,26 +1,26 @@
-import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { PROVIDER_LABEL } from '../../lib/auth';
 import { won } from '../../lib/format';
 import { hashParam, withParam } from '../../lib/hash';
 import { navigate, useHash } from '../../lib/nav';
-import { PICKUP_LABEL, PICKUP_SHORT, type PickupMethod } from '../../config/delivery';
+import { PICKUP_LABEL, type PickupMethod } from '../../config/delivery';
 import {
   MINOR_PAYMENT_NOTICE,
   PAYMENT_METHOD_LABEL,
   PAYMENT_METHODS,
   PAYMENT_NOTICE,
-  REFUND_CONSENT_DETAIL,
-  REFUND_CONSENT_LABEL,
   type PaymentMethod,
 } from '../../config/status';
 import { emptyAddress, formatAddress, savedAddresses } from '../../lib/address-book';
 import { formatPhone, isValidEmail, isValidPhone, type OrderFormValues } from '../../lib/order';
-import { FILE_RETENTION_DETAIL, FILE_RETENTION_LABEL, offersFileRetention } from '../../config/files';
-import { INFO_DROP_LABEL, INFO_RETENTION_DETAIL, INFO_RETENTION_LABEL } from '../../config/retention';
+import { offersFileRetention } from '../../config/files';
+import { INFO_CONSENT, fileConsent, privacyConsent, refundConsent } from '../../config/consents';
+import ConsentField from './ConsentField';
+import MissingList, { type MissingItem } from './MissingList';
 import type { Customer, Order, StoreMode } from '../../lib/storage/types';
 import type { UploadedFileMeta } from '../../components/Uploader';
 import type { QuoteView } from '../types';
-import { IconArrowRight, IconStore, IconTruck, IconUser } from '../../components/Icons';
+import { IconArrowRight, IconUser } from '../../components/Icons';
 import { PAYMENT_WINDOW_NOTE } from '../../config/payment';
 import AddressField from './AddressField';
 import ReceiptView from './ReceiptView';
@@ -32,15 +32,14 @@ interface OrderPanelProps {
   customer: Customer | null;
   receipt: Order | null;
   storeMode: StoreMode;
-  onPickupChange: (pickup: PickupMethod) => void;
-  /** 방문 수령일 때 수령 방법 아래에 그릴 상품 전용 입력(포장재 드롭박스) */
-  pickupExtra?: ReactNode;
   onLoginClick: () => void;
   onSubmit: (values: OrderFormValues) => Promise<void>;
   onReset: () => void;
   onViewHistory: () => void;
   onPay: (order: Order) => void;
   payingOrderId: string | null;
+  /** 파일 올리기 단계에서 빠뜨린 확인 — 있으면 주문을 막고 그 자리로 보냅니다. */
+  fileIssue?: { message: string; onFix: () => void } | null;
 }
 
 type Step = 'form' | 'pay';
@@ -53,14 +52,13 @@ export default function OrderPanel({
   customer,
   receipt,
   storeMode,
-  onPickupChange,
-  pickupExtra,
   onLoginClick,
   onSubmit,
   onReset,
   onViewHistory,
   onPay,
   payingOrderId,
+  fileIssue = null,
 }: OrderPanelProps) {
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
@@ -78,8 +76,9 @@ export default function OrderPanel({
   const [refundAgree, setRefundAgree] = useState(false);
   const [retainConsent, setRetainConsent] = useState(false);
   const [infoConsent, setInfoConsent] = useState(false);
-  const [extraAgreed, setExtraAgreed] = useState<Record<string, boolean>>({});
   const [touched, setTouched] = useState(false);
+  /** 빠진 곳이 있는 채로 [결제하기]를 누른 횟수 */
+  const [tries, setTries] = useState(0);
   // 결제 단계도 주소에 남겨 뒤로가기로 주문 정보에 돌아옵니다. 주문 정보를 확인한 뒤에만 열립니다.
   const hash = useHash();
   const [checked, setChecked] = useState(false);
@@ -110,18 +109,13 @@ export default function OrderPanel({
     navigate(withParam(hash, 'pay', null));
   }
 
-  const agreements = view.agreements ?? [];
-  const missingAgreement = agreements.find((item) => !extraAgreed[item.id]);
-
-  // 색상 메뉴가 바뀌어 동의 항목이 달라지면 다시 체크하게 합니다.
-  const agreementKey = agreements.map((item) => item.id).join('|');
-  useEffect(() => {
-    setExtraAgreed({});
-  }, [agreementKey]);
-
   const nameError = name.trim() === '' ? '받으실 분 성함을 입력해 주세요.' : null;
-  const phoneError = !isValidPhone(phone) ? '휴대폰 번호를 정확히 입력해 주세요.' : null;
-  const emailError = !isValidEmail(email) ? '메일 주소를 정확히 입력해 주세요. 주문 접수와 문의 답글을 보내 드려요.' : null;
+  const phoneError = isValidPhone(phone)
+    ? null
+    : phone.trim() === ''
+      ? '연락처를 적어 주세요. 완성 안내를 이 번호로 드려요.'
+      : '번호가 맞는지 확인해 주세요. 예: 010-1234-5678';
+  const emailError = isValidEmail(email) ? null : '메일 주소를 확인해 주세요. 주문 접수와 문의 답글을 보내 드려요.';
   const addressError =
     pickup === 'store'
       ? null
@@ -132,23 +126,53 @@ export default function OrderPanel({
         : addresses[place].apartment && addresses[place].detail.trim() === ''
           ? '상세 주소에 동·호수를 적어 주세요.'
           : null;
-  const agreeError = !agree ? '개인정보 수집·이용에 동의해 주세요.' : null;
-  const refundError = !refundAgree ? '주문 제작 취소·환불 기준에 동의해 주세요.' : null;
-  const extraAgreeError = missingAgreement ? '아래 확인 사항에 동의해 주세요.' : null;
-  const hasError = Boolean(nameError || phoneError || emailError || addressError || agreeError || refundError || extraAgreeError);
+  /** 빠진 곳으로 옮겨 커서를 둡니다 */
+  function goTo(testId: string) {
+    const element = document.querySelector<HTMLElement>(`#order [data-testid=${testId}]`);
+    element?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    element?.focus({ preventScroll: true });
+  }
+  const missing: MissingItem[] = [
+    ...(fileIssue ? [{ id: 'file', label: fileIssue.message, onFix: fileIssue.onFix }] : []),
+    ...(nameError ? [{ id: 'name', label: '주문자 성함', onFix: () => goTo('order-name') }] : []),
+    ...(phoneError ? [{ id: 'phone', label: phone.trim() ? '연락처 (번호 확인)' : '연락처', onFix: () => goTo('order-phone') }] : []),
+    ...(emailError ? [{ id: 'email', label: email.trim() ? '이메일 (주소 확인)' : '이메일', onFix: () => goTo('order-email') }] : []),
+    ...(addressError
+      ? [
+          {
+            id: 'address',
+            label: pickup === 'gs_half' ? '받으실 GS25 편의점' : addresses[place].base.trim() ? '상세 주소 (동·호수)' : '배송지 주소',
+            onFix: () => goTo(addresses[place].base.trim() ? 'order-address-detail' : 'order-address'),
+          },
+        ]
+      : []),
+    ...(agree ? [] : [{ id: 'agree', label: '[필수] 개인정보 수집·이용 동의', consent: true, onFix: () => goTo('order-agree') }]),
+    ...(refundAgree ? [] : [{ id: 'refund', label: '[필수] 취소·환불 제한 동의', consent: true, onFix: () => goTo('order-refund-agree') }]),
+  ];
+  const hasError = missing.length > 0;
   const step: Step = checked && !hasError && hashParam('pay', hash) ? 'pay' : 'form';
 
   // 결제 단계를 벗어나면 확인을 무효로 해서, 앞으로가기로는 다시 열리지 않고 주문 정보를 다시 확인해야 합니다.
   useEffect(() => {
     if (checked && step === 'form') setChecked(false);
   }, [checked, step]);
-  const discountLines = view.lines.filter((line) => line.tone === 'discount');
+  // 알뜰 출고 할인 줄은 한 부 기준이라 부수를 곱해 주문 전체 할인으로 보여 줍니다.
+  const discountLines = [
+    ...view.lines
+      .filter((line) => line.tone === 'discount')
+      .map((line) => ({ ...line, amount: line.amount * (view.perCopy?.copies ?? 1) })),
+    ...(view.orderDiscounts ?? []),
+  ];
 
   function goPay(event: FormEvent) {
     event.preventDefault();
     setTouched(true);
     setSubmitError(null);
-    if (hasError) return;
+    if (hasError) {
+      setTries((count) => count + 1);
+      return;
+    }
+    setTries(0);
     navigate(withParam(hash, 'pay', '1'));
     setChecked(true);
     window.setTimeout(() => {
@@ -160,6 +184,7 @@ export default function OrderPanel({
     if (submitting) return;
     if (hasError) {
       setTouched(true);
+      setTries((count) => count + 1);
       setSubmitError('빈칸과 필수 동의를 확인해야 주문할 수 있습니다.');
       backToForm();
       return;
@@ -198,7 +223,7 @@ export default function OrderPanel({
               <p className="text-xs font-bold tracking-[0.18em] text-brand-600">ORDER</p>
               <h2 className="mt-2 text-[26px] font-extrabold tracking-tight text-ink-900 sm:text-[32px]">{view.orderTitle}</h2>
               <p className="mt-2 text-sm leading-relaxed text-ink-600">
-                연락처와 수령 방법만 남겨 주세요. 결제까지 마치면 사장님 주문 목록에 바로 올라갑니다.
+                연락처와 받으실 곳만 남겨 주세요. 결제까지 마치면 사장님 주문 목록에 바로 올라갑니다.
               </p>
             </div>
             <span className="rounded-full border border-ink-200 bg-white px-3 py-1 text-[11px] font-semibold text-ink-400">
@@ -224,10 +249,18 @@ export default function OrderPanel({
                   <p className="flex min-w-0 items-center gap-2 text-[12px] font-semibold text-brand-700">
                     <IconUser className="h-4 w-4 shrink-0" />
                     <span className="min-w-0 truncate">
-                      {customer.name}님 · {PROVIDER_LABEL[customer.provider]} 주문으로 접수합니다
+                      {customer.name ? `${customer.name}님 · ` : ''}
+                      {PROVIDER_LABEL[customer.provider]} 주문으로 접수합니다
                     </span>
                   </p>
                   <span className="text-[10px] text-brand-600">내 주문 이력에 쌓여요</span>
+                  {customer.provider !== 'guest' && (
+                    <p data-testid="login-fill-note" className="w-full text-[11px] leading-relaxed text-ink-600">
+                      {customer.name && customer.phone && customer.email
+                        ? '로그인 정보로 채웠어요. 바꿔 적으셔도 돼요.'
+                        : '로그인에서 받지 못한 칸은 직접 적어 주세요. 다음 주문부터 채워져요.'}
+                    </p>
+                  )}
                 </div>
               ) : (
                 <div className="mb-5 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-dashed border-ink-200 bg-ink-50/60 px-3.5 py-2.5">
@@ -262,7 +295,7 @@ export default function OrderPanel({
                       aria-invalid={Boolean(touched && nameError)}
                       className="field"
                     />
-                    {touched && nameError && <p className="mt-1 text-[11px] font-medium text-rose-600">{nameError}</p>}
+                    {touched && nameError && <p role="alert" data-testid="name-error" className="mt-1 text-[11px] font-medium text-rose-600">{nameError}</p>}
                   </div>
 
                   <div>
@@ -281,7 +314,7 @@ export default function OrderPanel({
                       aria-invalid={Boolean(touched && phoneError)}
                       className="field num"
                     />
-                    {touched && phoneError && <p className="mt-1 text-[11px] font-medium text-rose-600">{phoneError}</p>}
+                    {touched && phoneError && <p role="alert" data-testid="phone-error" className="mt-1 text-[11px] font-medium text-rose-600">{phoneError}</p>}
                   </div>
 
                   <div className="sm:col-span-2">
@@ -304,69 +337,18 @@ export default function OrderPanel({
                   </div>
                 </div>
 
-                <fieldset className="mt-5">
-                  <legend className="mb-1.5 text-[13px] font-bold text-ink-800">
-                    수령 방법 <span className="text-brand-600">*</span>
-                  </legend>
-                  <div className={`grid gap-2 ${view.pickupOptions.length > 2 ? 'grid-cols-1 sm:grid-cols-3' : view.pickupOptions.length > 1 ? 'grid-cols-1 min-[400px]:grid-cols-2' : 'grid-cols-1'}`}>
-                    {view.pickupOptions.map((method) => {
-                      const selected = pickup === method;
-                      const methodFee = view.shipping.methodFees?.[method];
-                      const unavailable = methodFee === null;
-                      const single = view.pickupOptions.length === 1;
-                      return (
-                        <button
-                          key={method}
-                          type="button"
-                          aria-pressed={selected}
-                          disabled={unavailable}
-                          data-testid={`pickup-${method}`}
-                          onClick={() => onPickupChange(method)}
-                          className={`flex min-w-0 items-center gap-2.5 rounded-xl border px-3 py-3 text-left transition disabled:cursor-not-allowed disabled:opacity-50 ${
-                            selected
-                              ? 'border-brand-600 bg-brand-50 ring-1 ring-brand-600'
-                              : 'border-ink-100 bg-white hover:border-ink-200 hover:bg-ink-50/60'
-                          }`}
-                        >
-                          <span
-                            className={`grid h-8 w-8 shrink-0 place-items-center rounded-lg ${
-                              selected ? 'bg-brand-600 text-white' : 'bg-ink-50 text-ink-600'
-                            }`}
-                          >
-                            {method === 'store' ? <IconStore className="h-4 w-4" /> : <IconTruck className="h-4 w-4" />}
-                          </span>
-                          <span className="min-w-0">
-                            <span className={`block truncate text-[13px] font-bold ${selected ? 'text-brand-700' : 'text-ink-900'}`}>
-                              {method === 'store'
-                                ? `${PICKUP_SHORT.store} ${won(0)}`
-                                : single
-                                  ? '택배 · 퀵'
-                                  : `${PICKUP_SHORT[method]}${typeof methodFee === 'number' ? ` ${won(methodFee)}` : ''}`}
-                            </span>
-                            <span className="block truncate text-[10px] text-ink-400">
-                              {method === 'store'
-                                ? view.shipping.methodNotes?.store ?? '택배비·포장비 없음'
-                                : single
-                                  ? view.shipping.chip
-                                  : view.shipping.methodNotes?.[method] ?? view.shipping.chip}
-                            </span>
-                          </span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                  {/* 명함처럼 직배송만 있는 상품은 방문 수령 없이 배송지만 받습니다. */}
-                  {pickup === 'store' && pickupExtra}
-                  {pickup !== 'store' && (
+                {/* 받는 방법과 포장은 금액이 바뀌므로 견적(금액 단계)에서만 고릅니다. 여기는 그에 맞는 주소 칸만 받습니다. */}
+                {pickup !== 'store' && (
+                  <div className="mt-5">
                     <AddressField
                       key={place}
                       value={addresses[place]}
                       error={touched ? addressError : null}
-                      note={view.shipping.deliveryNote}
+                      note={view.pickupOptions.length > 1 ? undefined : view.shipping.deliveryNote}
                       onChange={(value) => setAddresses((current) => ({ ...current, [value.kind]: value }))}
                     />
-                  )}
-                </fieldset>
+                  </div>
+                )}
 
                 <div className="mt-5">
                   <label htmlFor="order-notes" className="mb-1.5 block text-[13px] font-bold text-ink-800">
@@ -383,130 +365,55 @@ export default function OrderPanel({
                   />
                 </div>
 
-                <div className="mt-4">
-                  <label className="flex cursor-pointer items-start gap-2.5 text-[12px] leading-relaxed text-ink-600">
-                    <input
-                      type="checkbox"
-                      checked={agree}
-                      onChange={(event) => setAgree(event.target.checked)}
-                      data-testid="order-agree"
-                      className="mt-0.5 h-4 w-4 shrink-0 rounded border-ink-200 text-brand-600 focus:ring-brand-500"
-                    />
-                    <span>
-                      <strong className="font-semibold text-ink-800">[필수]</strong> 개인정보 수집·이용에 동의합니다.
-                      (성함·연락처·이메일·배송지 수집 / 주문 확인·이력 조회 / 이메일로 주문 접수·문의 답글·시안·보관 기간 안내 발송 / 명함에 넣을 글자·로고는 시안 제작을 위해 매장 컴퓨터로만 보냄 / 주문 정보와 인쇄 PDF는 {INFO_DROP_LABEL} 파기(아래에서 보관에 따로 동의하면 제외) / 주민번호·카드번호는 받지 않습니다)
-                    </span>
-                  </label>
-                  <a
-                    href="#/privacy"
-                    target="_blank"
-                    rel="noopener"
-                    className="ml-6 mt-1 inline-block text-[11px] font-semibold text-ink-600 underline underline-offset-4"
-                  >
-                    개인정보 처리방침 보기
-                  </a>
-                  {touched && agreeError && <p className="mt-1 text-[11px] font-medium text-rose-600">{agreeError}</p>}
+                <div className="mt-5 space-y-2.5">
+                  <p className="text-[13px] font-bold text-ink-800">꼭 필요한 동의</p>
+                  <ConsentField
+                    consent={privacyConsent(view.product, pickup !== 'store')}
+                    checked={agree}
+                    testId="order-agree"
+                    missing={touched && !agree}
+                    link={{ href: '#/privacy', label: '개인정보 처리방침 보기' }}
+                    onChange={setAgree}
+                  />
+                  <ConsentField
+                    consent={refundConsent(view.product)}
+                    checked={refundAgree}
+                    testId="order-refund-agree"
+                    missing={touched && !refundAgree}
+                    link={{ href: '#/terms?tab=refund', label: '배송·취소·환불 안내 보기' }}
+                    onChange={setRefundAgree}
+                  />
                 </div>
 
-                <div className="mt-3">
-                  <label className="flex cursor-pointer items-start gap-2.5 text-[12px] leading-relaxed text-ink-600">
-                    <input
-                      type="checkbox"
-                      checked={refundAgree}
-                      onChange={(event) => setRefundAgree(event.target.checked)}
-                      data-testid="order-refund-agree"
-                      className="mt-0.5 h-4 w-4 shrink-0 rounded border-ink-200 text-brand-600 focus:ring-brand-500"
+                <div className="mt-5 space-y-2.5">
+                  <p className="text-[13px] font-bold text-ink-800">
+                    선택 동의 <span className="text-[12px] font-medium text-ink-600">체크하지 않으셔도 주문할 수 있어요</span>
+                  </p>
+                  <ConsentField
+                    consent={INFO_CONSENT}
+                    checked={infoConsent}
+                    testId="order-info-consent"
+                    onChange={(checked) => {
+                      setInfoConsent(checked);
+                      if (!checked) setRetainConsent(false);
+                    }}
+                  />
+                  {offersFileRetention(view.product) && (
+                    <ConsentField
+                      consent={fileConsent(view.product)}
+                      checked={retainConsent}
+                      testId="order-retain-consent"
+                      disabledNote={infoConsent ? undefined : '바로 위 정보 보관에 동의하시면 고를 수 있어요.'}
+                      onChange={setRetainConsent}
                     />
-                    <span>
-                      <strong className="font-semibold text-ink-800">[필수]</strong> {REFUND_CONSENT_LABEL}
-                      <ul className="mt-1 list-disc space-y-0.5 pl-4 text-[11px] text-ink-500">
-                        {REFUND_CONSENT_DETAIL.map((line) => (
-                          <li key={line}>{line}</li>
-                        ))}
-                      </ul>
-                    </span>
-                  </label>
-                  {touched && refundError && <p className="mt-1 text-[11px] font-medium text-rose-600">{refundError}</p>}
+                  )}
                 </div>
-
-                {agreements.length > 0 && (
-                  <div className="mt-3 rounded-xl border border-amber-200 bg-amber-50/70 px-3 py-3" data-testid="order-agreements">
-                    {agreements.map((item) => (
-                      <label
-                        key={item.id}
-                        htmlFor={`order-agree-${item.id}`}
-                        className="flex cursor-pointer items-start gap-2.5 text-[12px] leading-relaxed text-amber-900"
-                      >
-                        <input
-                          id={`order-agree-${item.id}`}
-                          data-testid={item.testId}
-                          type="checkbox"
-                          checked={Boolean(extraAgreed[item.id])}
-                          onChange={(event) =>
-                            setExtraAgreed((current) => ({ ...current, [item.id]: event.target.checked }))
-                          }
-                          className="mt-0.5 h-4 w-4 shrink-0 rounded border-amber-300 text-amber-600 focus:ring-amber-500"
-                        />
-                        <span>
-                          <strong className="font-bold">[필수 확인]</strong> {item.label}
-                        </span>
-                      </label>
-                    ))}
-                    {touched && extraAgreeError && (
-                      <p className="mt-1 text-[11px] font-medium text-rose-600">{extraAgreeError}</p>
-                    )}
-                  </div>
-                )}
-
-                <div className="mt-3 rounded-xl border border-ink-100 bg-ink-50/60 px-3 py-3" data-testid="order-info-retain">
-                  <label className="flex cursor-pointer items-start gap-2.5 text-[12px] leading-relaxed text-ink-700">
-                    <input
-                      type="checkbox"
-                      checked={infoConsent}
-                      onChange={(event) => setInfoConsent(event.target.checked)}
-                      data-testid="order-info-consent"
-                      className="mt-0.5 h-4 w-4 shrink-0 rounded border-ink-200 text-brand-600 focus:ring-brand-500"
-                    />
-                    <span>
-                      <strong className="font-semibold text-ink-800">{INFO_RETENTION_LABEL}</strong>
-                      <ul className="mt-1 list-disc space-y-0.5 pl-4 text-[11px] text-ink-500">
-                        {INFO_RETENTION_DETAIL.map((line) => (
-                          <li key={line}>{line}</li>
-                        ))}
-                      </ul>
-                    </span>
-                  </label>
-                </div>
-
-                {offersFileRetention(view.product) && (
-                  <div className="mt-3 rounded-xl border border-ink-100 bg-ink-50/60 px-3 py-3" data-testid="order-retain">
-                    <label className="flex cursor-pointer items-start gap-2.5 text-[12px] leading-relaxed text-ink-700">
-                      <input
-                        type="checkbox"
-                        checked={retainConsent}
-                        onChange={(event) => setRetainConsent(event.target.checked)}
-                        data-testid="order-retain-consent"
-                        className="mt-0.5 h-4 w-4 shrink-0 rounded border-ink-200 text-brand-600 focus:ring-brand-500"
-                      />
-                      <span>
-                        <strong className="font-semibold text-ink-800">{FILE_RETENTION_LABEL}</strong>
-                        <ul className="mt-1 list-disc space-y-0.5 pl-4 text-[11px] text-ink-500">
-                          {FILE_RETENTION_DETAIL.map((line) => (
-                            <li key={line}>{line}</li>
-                          ))}
-                        </ul>
-                      </span>
-                    </label>
-                  </div>
-                )}
 
                 <button type="submit" data-testid="submit-order" className="btn-primary mt-5 w-full !py-4">
-                  결제 방법 확인하기
+                  결제하기
                   <IconArrowRight className="h-4 w-4" />
                 </button>
-                <p className="mt-2.5 text-center text-[11px] text-ink-400">
-                  다음 단계에서 결제를 마치면 주문이 사장님 화면에 올라갑니다.
-                </p>
+                <MissingList items={missing} shown={tries} />
               </fieldset>
             </form>
 

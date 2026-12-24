@@ -6,9 +6,10 @@
  * 손님 화면에서는 상품별 옵션 타입만 쓰고, 다른 상품의 입력 필드는 보이지 않습니다.
  */
 
-import { BINDING_OPTIONS, type BindingId, type BindingOption, type ColorMode, type CoverColor, type PaperSize, type ProductKind, type Sides } from '../config/pricing';
+import { BINDING_OPTIONS, type BindingId, type BindingOption, type ColorMode, type CoverColor, type CoverPaper, type PaperSize, type ProductKind, type Sides } from '../config/pricing';
 import type { CardInfo, CardPaper, CardPrintMode, CardSize } from '../config/business-card';
 import { EMPTY_CARD_INFO } from '../config/business-card';
+import type { BodyPaper } from '../config/paper';
 import type { DeliverySpeed, PickupMethod, PickupPackaging } from '../config/delivery';
 
 export interface Quote {
@@ -23,8 +24,14 @@ export interface Quote {
   /** 잉크 방식 혼합일 때 흑백 쪽수 (1부 기준) — 그 외에는 0 */
   monoPages: number;
   binding: BindingOption;
+  /** 본문 용지 — 명함은 null */
+  bodyPaper: BodyPaper | null;
   /** 표지 따로 — none / 컬러 / 흑백 */
   coverColor: CoverColor;
+  /** 표지 용지 — 표지 없으면 null */
+  coverPaper: CoverPaper | null;
+  /** 표지 단면·양면 — 표지 없으면 null */
+  coverSides: Sides | null;
   /** 표지 쪽수 (1부 기준, 표지 없으면 0) */
   coverPages: number;
   /** 표지 금액 합계 (A4: 1권당 금액 × 부수 / 잉크: 단가 × 표지 쪽수 × 부수) */
@@ -45,11 +52,15 @@ export interface Quote {
   bindingUnitPrice: number;
   /** 1부를 나눈 권수 (분권 — 제본 없으면 1) */
   bindingVolumes: number;
+  /** 한 권 최대를 넘지만 손님이 원해서 한 권으로 만드는지 */
+  singleVolume: boolean;
+  /** 나눌 때 마지막 권을 뺀 권마다 끝쪽 (본문 기준, lib/volumes.ts) — 한 권이면 null */
+  volumeEnds: number[] | null;
   /** 제본비 합계 (부수 × 1부 제본비) */
   bindingCost: number;
-  /** 여유 제작 특가 할인율 (A4만) */
+  /** 알뜰 출고 할인율 (A4만) */
   discountRate: number;
-  /** 할인 금액 (여유 제작 특가 또는 첫 주문 할인 — 둘은 함께 쓰지 않음) */
+  /** 할인 금액 (알뜰 출고 또는 첫 주문 할인 — 둘은 함께 쓰지 않음) */
   discount: number;
   /** 할인 금액이 첫 주문 할인인지 */
   firstOrderDiscount: boolean;
@@ -83,7 +94,10 @@ export const QUOTE_FALLBACK: Quote = {
   colorPages: 0,
   monoPages: 0,
   binding: BINDING_OPTIONS[0],
+  bodyPaper: null,
   coverColor: 'none',
+  coverPaper: null,
+  coverSides: null,
   coverPages: 0,
   coverCost: 0,
   cardPaper: 'snow250',
@@ -97,6 +111,8 @@ export const QUOTE_FALLBACK: Quote = {
   printCost: 0,
   bindingUnitPrice: 0,
   bindingVolumes: 1,
+  singleVolume: false,
+  volumeEnds: null,
   bindingCost: 0,
   discountRate: 0,
   discount: 0,

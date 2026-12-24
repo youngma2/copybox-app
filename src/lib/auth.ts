@@ -10,6 +10,11 @@ export const PROVIDER_LABEL: Record<AccountProvider, string> = {
   guest: '비회원',
 };
 
-/** 시안용 데모 계정 — 실제 OAuth 연동 전에는 이 이름/번호로 손님이 만들어집니다. */
+/** 화면에서 부르는 말 — 로그인 업체가 이름을 주지 않았으면 이름 대신 로그인한 곳으로 부릅니다. */
+export function customerCalled(customer: { name: string; provider: AccountProvider }): string {
+  return customer.name ? `${customer.name}님` : `${PROVIDER_LABEL[customer.provider]} 로그인 손님`;
+}
+
+/** 시안 예시 주문([예시 넣기])의 손님 */
 export const DEMO_USER_NAME = '홍길동';
 export const DEMO_USER_PHONE = '010-0000-0000';

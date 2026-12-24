@@ -23,7 +23,7 @@ const { chromium } = require('playwright');
     await page.fill(T('order-phone'), '01012345678');
     await page.fill(T('order-email'), 'hong@example.com');
     await page.fill(T('order-address'), '경기도 고양시 일산동구 중앙로 1');
-    for (const id of ['order-agree', 'order-refund-agree', 'order-retain-consent']) {
+    for (const id of ['order-agree', 'order-refund-agree', 'order-info-consent', 'order-retain-consent']) {
       if (!(await page.isChecked(T(id)))) await page.click(T(id));
     }
     await page.click(T('submit-order'));

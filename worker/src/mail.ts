@@ -8,7 +8,9 @@
 
 import { CARD_PROOF } from '../../src/config/business-card';
 import { PICKUP_LABEL } from '../../src/config/delivery';
-import { PAYMENT_METHOD_LABEL, PAYMENT_STATUS_LABEL, REFUND_CONSENT_DETAIL, REFUND_CONSENT_LABEL, asPaymentMethod, asPaymentStatus } from '../../src/config/status';
+import { refundConsent } from '../../src/config/consents';
+import { vatSplitText } from '../../src/lib/format';
+import { PAYMENT_METHOD_LABEL, PAYMENT_STATUS_LABEL, asPaymentMethod, asPaymentStatus } from '../../src/config/status';
 import { BUSINESS } from '../../src/config/store';
 import { describeOrderOptions, formatDateLabel } from '../../src/lib/describe';
 import type { Rpc } from './mirror';
@@ -149,6 +151,7 @@ function productText(row: OrderRow): string {
 }
 
 function orderMailBody(name: string, row: OrderRow): string {
+  const refund = refundConsent(row.product as 'print' | 'card' | 'ink');
   const binding = row.binding_unit_price * row.copies;
   const shipping = (row.shipping_fee ?? 0) + (row.packaging_fee ?? 0);
   const lines: [string, string][] = [
@@ -159,7 +162,7 @@ function orderMailBody(name: string, row: OrderRow): string {
     ...(binding ? [['제본비', won(binding)] as [string, string]] : []),
     ...(row.discount_amount ? [['할인', `-${won(row.discount_amount)}`] as [string, string]] : []),
     ...(shipping ? [['택배비 + 포장비', won(shipping)] as [string, string]] : []),
-    ['총 금액 (VAT 포함)', won(row.total_price)],
+    ['총 금액', `${won(row.total_price)} (${vatSplitText(row.total_price)})`],
     ['결제', `${PAYMENT_METHOD_LABEL[asPaymentMethod(row.payment_method)]} · ${PAYMENT_STATUS_LABEL[asPaymentStatus(row.payment_status)]}`],
     ['수령 방법', PICKUP_LABEL[row.pickup as keyof typeof PICKUP_LABEL] ?? row.pickup],
     ['출고 예정', row.product === 'card' ? CARD_PROOF.leadLabel : `${formatDateLabel(row.due_ship_date)}까지`],
@@ -169,7 +172,7 @@ function orderMailBody(name: string, row: OrderRow): string {
 ${lines.map(([label, value]) => `<tr><td style="padding:4px 14px 4px 0;color:#666;white-space:nowrap;vertical-align:top">${label}</td><td style="padding:4px 0">${escapeHtml(value)}</td></tr>`).join('\n')}
 </table>
 <p>궁금한 점은 아래 버튼으로 주문을 열고 글로 남겨 주세요. 순서대로 답글을 드리고, 답글이 달리면 메일로 알려 드려요.</p>
-<p style="color:#666;font-size:12px"><b>취소·환불</b><br>${[REFUND_CONSENT_LABEL.replace(/에 동의합니다\.$/, '을 확인하고 동의하셨습니다.'), ...REFUND_CONSENT_DETAIL].map((line) => `· ${escapeHtml(line)}`).join('<br>')}</p>`;
+<p style="color:#666;font-size:12px"><b>취소·환불</b><br>${[refund.title.replace(/에 동의합니다$/, '을 확인하고 동의하셨습니다.'), ...refund.rows.map((item) => item.text)].map((line) => `· ${escapeHtml(line)}`).join('<br>')}</p>`;
 }
 
 function findOrdersHtml(env: MailEnv, name: string, orders: NonNullable<OrderRow['found']>): string {

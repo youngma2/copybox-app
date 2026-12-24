@@ -38,9 +38,17 @@ const { chromium } = require('playwright');
   }
   async function toForm(p) {
     await p.setInputFiles(T('body-file-input'), `${__dirname}/sample-6p.pdf`);
+    await p.check('[data-testid=copyright-agree]');
     await p.waitForSelector(T('body-file-row'));
     if (await p.isVisible(T('order-step-4'))) await p.click(T('order-step-4'));
     await p.waitForSelector(T('order-name'));
+  }
+  /** 받는 방법은 금액 단계에서만 고릅니다 */
+  async function pickup(p, method) {
+    const phone = await p.isVisible(T('order-step-3'));
+    if (phone) await p.click(T('order-step-3'));
+    await p.click(T(`summary-pickup-${method}`));
+    if (phone) await p.click(T('order-step-4'));
   }
   const wide = (p) => p.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
   const shot = async (p, name) => {
@@ -66,15 +74,42 @@ const { chromium } = require('playwright');
     await p.waitForTimeout(400);
     ok(`[${width}] 상세 주소로 커서 이동`, await p.locator(T('order-address-detail')).evaluate((el) => el === document.activeElement));
 
+    ok(`[${width}] 주문 정보 칸에 수령 방법이 또 나오지 않음`, !(await p.locator(T('pickup-store')).count()) && (await p.locator(T('summary-pickup-store')).count()) === 1);
+    await p.click(T('submit-order'));
+    await p.waitForTimeout(700);
+    const hidden = (id) => p.locator(T(id)).evaluate((el) => {
+      const r = el.getBoundingClientRect();
+      const top = document.elementFromPoint(r.left + r.width / 2, r.top + 12);
+      return !el.contains(top) && !top?.contains(el);
+    });
+    ok(`[${width}] 버튼 바로 밑에 빠진 곳 안내, 고정 막대에 안 가림`, (await p.innerText(T('order-missing'))).includes('빠진 곳을 확인해 주세요') && !(await hidden('order-missing')) && (await p.locator('[data-testid^=missing-]').count()) === 6);
+    if (SHOTS) await p.screenshot({ path: `${SHOTS}/missing-${width}.png` });
+    await p.click(T('missing-phone'));
+    ok(`[${width}] 누르면 그 칸으로, 칸 밑에도 안내`, (await p.locator(T('order-phone')).evaluate((el) => el === document.activeElement)) && (await p.innerText(T('phone-error'))).includes('연락처를 적어'));
+    ok(`[${width}] 동의는 하나도 미리 체크하지 않음`, (await p.locator('#order input[type=checkbox]:checked').count()) === 0);
     await p.fill(T('order-name'), '홍길동');
+    await p.fill(T('order-phone'), '01012345678');
+    ok(`[${width}] 파일 보관은 정보 보관에 동의해야 고름`, await p.isDisabled(T('order-retain-consent')));
+    await p.fill(T('order-name'), '홍길동');
+    await p.fill(T('order-phone'), '010123456');
+    await p.click(T('submit-order'));
+    ok(`[${width}] 번호가 짧으면 안 넘어감`, (await p.innerText(T('phone-error'))).includes('번호가 맞는지') && !(await p.isVisible(T('payment-step'))));
     await p.fill(T('order-phone'), '01012345678');
     if (await p.locator(T('order-email')).count()) await p.fill(T('order-email'), 'hong@example.com');
     await p.click(T('order-agree'));
     await p.click(T('order-refund-agree'));
     await p.click(T('submit-order'));
-    ok(`[${width}] 아파트인데 동·호수가 없으면 막음`, (await p.getByText('동·호수를 적어 주세요.').count()) === 1 && !(await p.isVisible(T('payment-step'))));
+    ok(`[${width}] 아파트인데 동·호수가 없으면 막음`, (await p.getByText('상세 주소에 동·호수를 적어 주세요.').count()) === 1 && !(await p.isVisible(T('payment-step'))));
     ok(`[${width}] 동·호수가 없으면 저장 단추 없음`, !(await p.locator(T('save-address')).count()));
     await p.fill(T('order-address-detail'), '101동 101호');
+    ok(`[${width}] 다 채우면 안내 사라짐`, !(await p.locator(T('order-missing')).count()));
+    await p.uncheck(T('order-agree'));
+    await p.click(T('submit-order'));
+    ok(`[${width}] 동의만 빠지면 "필수 항목에 동의해 주세요"`, (await p.innerText(T('order-missing'))).includes('필수 항목에 동의해 주세요') && (await p.locator('[data-testid^=missing-]').count()) === 1);
+    await p.waitForTimeout(700);
+    if (SHOTS) await p.screenshot({ path: `${SHOTS}/consent-missing-${width}.png` });
+    await p.click(T('missing-agree'));
+    await p.check(T('order-agree'));
     await shot(p, `address-filled-${width}`);
     await p.click(T('save-address'));
     ok(`[${width}] 내 주소에 저장`, (await p.locator(T('saved-address')).innerText()).trim() === `(10364) ${APT.roadAddress} 101동 101호`);
@@ -82,19 +117,19 @@ const { chromium } = require('playwright');
     await shot(p, `address-saved-${width}`);
     ok(`[${width}] 옆으로 넘치지 않음`, !(await wide(p)));
 
-    await p.click(T('pickup-gs_half'));
+    await pickup(p, 'gs_half');
     ok(`[${width}] 반값택배에 집 주소가 안 들어감`, (await p.inputValue(T('order-address'))) === '' && !(await p.locator(T('find-postcode')).count()) && !(await p.locator(T('saved-address')).count()));
     await p.fill(T('order-address'), 'GS25 일산중산점');
     await p.click(T('save-address'));
-    await p.click(T('pickup-store'));
+    await pickup(p, 'store');
     ok(`[${width}] 방문 수령은 주소 칸 없음`, !(await p.locator(T('order-address')).count()));
-    await p.click(T('pickup-delivery'));
+    await pickup(p, 'delivery');
     ok(`[${width}] 택배로 돌아오면 집 주소 그대로`, (await p.inputValue(T('order-address-detail'))) === '101동 101호');
 
-    const consent = p.locator(T('order-info-retain'));
+    const consent = p.locator(T('order-info-consent-box'));
     const words = await consent.innerText();
-    ok(`[${width}] 보관 동의는 선택이고 미리 체크하지 않음`, words.includes('(선택)') && !(await p.isChecked(T('order-info-consent'))));
-    ok(`[${width}] 동의했을 때·안 했을 때 기간 안내`, words.includes('1년') && words.includes('14일 뒤') && words.includes('5년'), words);
+    ok(`[${width}] 보관 동의는 선택이고 미리 체크하지 않음`, words.includes('선택') && !(await p.isChecked(T('order-info-consent'))));
+    ok(`[${width}] 동의했을 때·안 했을 때 기간 안내`, words.includes('1년') && words.includes('14일 뒤') && (await p.innerText(T('order-agree-box'))).includes('5년'), words);
     if (SHOTS) { await consent.scrollIntoViewIfNeeded(); await p.screenshot({ path: `${SHOTS}/consent-${width}.png` }); }
     if (width < 700) await p.check(T('order-info-consent'));
     await p.click(T('submit-order'));

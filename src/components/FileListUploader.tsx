@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import { fileExtension, fileSize } from '../lib/format';
 import { countPdfPages } from '../lib/pdf';
 import { FILES_API_URL, MAX_FILE_BYTES, MAX_FILE_MB } from '../config/files';
@@ -57,6 +57,7 @@ export default function FileListUploader({
   files,
   onChange,
   maxFiles = MAX_ORDER_FILES,
+  footer,
 }: {
   role: 'body' | 'cover';
   title: string;
@@ -65,6 +66,8 @@ export default function FileListUploader({
   files: ListedFile[];
   onChange: (files: ListedFile[]) => void;
   maxFiles?: number;
+  /** 칸 맨 아래에 붙이는 내용 (저작권 확인) */
+  footer?: ReactNode;
 }) {
   const inputRef = useRef<HTMLInputElement>(null);
   const dragDepth = useRef(0);
@@ -281,6 +284,7 @@ export default function FileListUploader({
           </p>
         )}
       </div>
+      {footer}
     </section>
   );
 }

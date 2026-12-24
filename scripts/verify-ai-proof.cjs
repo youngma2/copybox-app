@@ -34,6 +34,7 @@ await next();
 await page.click('[data-testid=card-ai-mode-manual]');
 await page.fill('[data-testid=card-ai-manual]', '남색 바탕, 이름 왼쪽 위');
 await page.setInputFiles('[data-testid=card-ai-logo]', { name: 'logo.png', mimeType: 'image/png', buffer: Buffer.from('89504e47', 'hex') });
+await page.check('[data-testid=copyright-agree]');
 await next(2);
 await page.locator('#order').scrollIntoViewIfNeeded();
 await page.fill('[data-testid=order-name]', '홍길동');

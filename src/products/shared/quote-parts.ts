@@ -5,18 +5,20 @@
 
 import type { BindingOption, BindingPlan } from '../../config/pricing';
 import {
+  ECO_DISCOUNT_RATE,
   PACKAGING_FEE,
   ENVELOPE_PACKAGING_FEE,
   STORE_PICKUP_NOTE,
-  POST_PARCEL_NOTE,
+  PARCEL_FEE_NOTE,
   estimateParcel,
+  packagingFeeFor,
   parcelFee,
   shippingFeesFor,
   type PickupMethod,
   type PickupPackaging,
 } from '../../config/delivery';
 import type { ProductKind } from '../../config/pricing';
-import type { QuoteLine, ShippingView } from '../types';
+import type { QuoteLine, QuoteView, ShippingView } from '../types';
 
 const n = (value: number) => value.toLocaleString('ko-KR');
 
@@ -26,21 +28,37 @@ export function bindingSummary(binding: BindingOption, plan: BindingPlan): strin
   if (plan.volumes > 1) {
     return `${binding.label} · ${plan.volumes}권으로 나눔 (권당 약 ${plan.sheetsPerVolume}장 · ${n(plan.pricePerVolume)}원)`;
   }
+  if (plan.singleVolume) return `${binding.label} · 한 권으로(손님 요청) · ${plan.sheetsPerVolume}장 ${n(plan.pricePerVolume)}원`;
   return `${binding.label} · ${plan.sheetsPerVolume}장 ${n(plan.pricePerVolume)}원`;
 }
 
-/** 견적 금액표의 제본 줄 */
-export function bindingQuoteLine(binding: BindingOption, plan: BindingPlan, copies: number): QuoteLine {
-  const volumeText = plan.volumes > 1 ? ` × ${plan.volumes}권(분권)` : '';
+/** 1부 금액표의 쪽당 줄 — "컬러 표지 · 단면 · 아트지 200g/㎡" / "500원 × 1쪽" */
+export function pageLine(label: string, unit: number, pages: number, testId: string): QuoteLine {
+  return { label, detail: `${n(unit)}원 × ${pages}쪽`, amount: unit * pages, testId };
+}
+
+/** 1부 금액표의 제본 줄 */
+export function bindingQuoteLine(binding: BindingOption, plan: BindingPlan): QuoteLine {
+  if (binding.id === 'none') return { label: '제본 없음', detail: '낱장 출력', amount: 0, testId: 'binding-cost' };
   return {
-    label: binding.id === 'none' ? '제본' : `${binding.label} 제본`,
+    label: `${binding.label} 제본`,
     detail:
-      binding.id === 'none'
-        ? '낱장 출력 · 추가 비용 없음'
-        : `${n(plan.pricePerVolume)}원 (1권 ${plan.sheetsPerVolume}장 · PP 커버 포함)${volumeText} × ${copies}부`,
-    amount: plan.unitPrice * copies,
+      plan.volumes > 1
+        ? `${plan.volumes}권 × ${n(plan.pricePerVolume)}원 (권당 약 ${plan.sheetsPerVolume}장)`
+        : `${plan.sheetsPerVolume}장${plan.singleVolume ? ' · 한 권으로' : ''} · PP 커버 포함`,
+    amount: plan.unitPrice,
     testId: 'binding-cost',
   };
+}
+
+/** 알뜰 출고 1부 할인 — 1부 금액에서 원 단위로 반올림한 뒤 부수를 곱합니다 (DB copybox_validate_new_order() 와 같은 순서) */
+export function ecoUnitDiscount(unitCost: number): number {
+  return Math.round((unitCost * Math.round(ECO_DISCOUNT_RATE * 100)) / 100);
+}
+
+/** 한 권(한 부) 금액 × 부수 — 제본 없음이나 여러 권으로 나눈 주문은 "한 부" */
+export function perCopyView(binding: BindingOption, plan: BindingPlan, amount: number, copies: number): QuoteView['perCopy'] {
+  return { label: binding.id !== 'none' && plan.volumes === 1 ? '한 권' : '한 부', amount, copies };
 }
 
 /** 무게(g) 안내 — 980g / 2.8kg */
@@ -65,6 +83,8 @@ export interface ParcelChoice {
   perBoxGrams: number;
   fees: { shippingFee: number; packagingFee: number; total: number };
   methodFees: Partial<Record<PickupMethod, number | null>>;
+  /** 이 주문을 포장할 때 금액 — 방문 수령 포장 고르기에 씁니다 */
+  wrapFee: number;
 }
 
 /** A4·잉크 공통 — 어림 무게로 우체국/반값택배 요금을 계산하고, 고른 방법을 확정합니다 */
@@ -75,8 +95,9 @@ export function parcelChoice(
   sheets: number,
   copies: number,
   bindingVolumes: number,
+  artSheets: number,
 ): ParcelChoice {
-  const parcel = estimateParcel(sheets, copies, bindingVolumes);
+  const parcel = estimateParcel(sheets, copies, bindingVolumes, artSheets);
   const half = parcelFee('gs_half', parcel);
   const pickup: PickupMethod = requested === 'gs_half' && half === null ? 'delivery' : requested;
   return {
@@ -86,27 +107,27 @@ export function parcelChoice(
     perBoxGrams: parcel.perBoxGrams,
     fees: shippingFeesFor(product, pickup, packaging, parcel),
     methodFees: { delivery: parcelFee('delivery', parcel), gs_half: half, store: 0 },
+    wrapFee: packagingFeeFor(parcel),
   };
 }
 
-/** 무게별 택배(우체국 기본 · 반값택배 선택) + 포장비 안내 — 방문 수령은 택배비·포장비 0원 */
+/** 무게별 택배(우체국 기본 · 반값택배 선택) + 포장비 안내 — 방문 수령은 택배비 0원, 포장은 고를 때만 */
 export function parcelShippingView(
   fees: { shippingFee: number; packagingFee: number; total: number },
-  isStore: boolean,
-  choice?: Pick<ParcelChoice, 'pickup' | 'grams' | 'boxes' | 'perBoxGrams' | 'methodFees'>,
+  choice?: Pick<ParcelChoice, 'pickup' | 'grams' | 'boxes' | 'perBoxGrams' | 'methodFees' | 'wrapFee'>,
 ): ShippingView {
   const isHalf = choice?.pickup === 'gs_half';
-  const weight = choice ? ` · ${parcelSizeText(choice)}` : '';
   return {
     deliveryLabel: isHalf ? '택배비 (GS25 반값택배)' : '택배비 (우체국)',
     deliveryFee: fees.shippingFee,
-    packagingLabel: isStore ? '포장재비 (박스)' : '포장비 (봉투·박스)',
+    packagingLabel: '포장비 (봉투·박스)',
     packagingFee: fees.packagingFee,
     total: fees.total,
     chip: `택배비 무게별 + 포장비 ${n(ENVELOPE_PACKAGING_FEE)}~${n(PACKAGING_FEE)}원`,
-    deliveryNote: `${isHalf ? '' : `${POST_PARCEL_NOTE} `}택배비는 무게별 실제 요금 그대로${weight} · 포장비(안전봉투 ${n(ENVELOPE_PACKAGING_FEE)}원 · 상자마다 ${n(PACKAGING_FEE)}원) 따로 · 제주·도서산간은 별도 안내 · 퀵은 착불`,
-    summaryNote: `${isHalf ? '반값택배는 접수 후 약 4일, 고르신 GS25에서 찾기' : '우체국 등기소포, 보통 다음 날 도착'}${weight} · 제주·도서산간은 별도 안내`,
+    deliveryNote: `${PARCEL_FEE_NOTE} 퀵은 착불이에요.`,
+    summaryNote: `${choice ? `${parcelSizeText(choice)} · ` : ''}제주·도서산간은 추가 요금을 따로 안내해요.`,
     storeNote: STORE_PICKUP_NOTE,
+    wrapFee: choice?.wrapFee,
     weightGrams: choice?.grams,
     boxes: choice?.boxes,
     methodFees: choice?.methodFees,
@@ -118,7 +139,7 @@ export function parcelShippingView(
             ? '상자가 여러 개라 고를 수 없어요'
             : '5kg 넘어 고를 수 없어요'
           : '편의점에서 찾기 · 약 4일',
-      store: '매장에서 찾기 · 시간은 주문 뒤 문의로',
+      store: '매장 앞 캐비닛에서 · 다 되면 알림',
     },
   };
 }

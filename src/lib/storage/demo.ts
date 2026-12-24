@@ -28,11 +28,16 @@ import {
 } from '../../config/business-card';
 import { BINDING_OPTIONS, isProductKind } from '../../config/pricing';
 import { offersFileRetention } from '../../config/files';
+import { asBodyPaper } from '../../config/paper';
+import { asCoverPaper, asCoverSides } from '../../config/cover';
+import { asVolumeEnds } from '../volumes';
+import { PICKUP_PHOTO_MAX } from '../../config/store';
+import { COPYRIGHT_ERROR } from '../../config/copyright';
 import { reusableProof } from '../reorder';
 import { orderLinkUrl } from '../order-link';
 import { orderFilePrefix } from '../order-files';
 import type { Quote } from '../quote';
-import { calculatePrintQuote } from '../../products/print/quote';
+import { DEFAULT_PRINT_OPTIONS, calculatePrintQuote } from '../../products/print/quote';
 import { calculateCardQuote } from '../../products/card/quote';
 import {
   AI_PROOF,
@@ -196,6 +201,11 @@ function migrateOrder(raw: Partial<Order> & Record<string, unknown>): Order {
     pcReceivedAt: (raw.pcReceivedAt as string | null) ?? null,
     pageUnitPrice: Number(raw.pageUnitPrice ?? 0),
     bindingUnitPrice: Number(raw.bindingUnitPrice ?? bindingOption.price),
+    singleVolume: raw.singleVolume === true,
+    volumeEnds: asVolumeEnds(raw.volumeEnds),
+    coverPaper: asCoverPaper(raw.coverPaper),
+    coverSides: asCoverSides(raw.coverSides),
+    bodyPaper: asBodyPaper(raw.bodyPaper),
     coverColor: (raw.coverColor as Order['coverColor']) ?? 'none',
     coverPages: Number(raw.coverPages ?? 0),
     coverCost: Number(raw.coverCost ?? 0),
@@ -219,6 +229,8 @@ function migrateOrder(raw: Partial<Order> & Record<string, unknown>): Order {
       (shippedAt ? pdfPurgeDate(shippedAt.toISOString())?.toISOString() ?? null : null),
     parcelRecord: (raw.parcelRecord as Order['parcelRecord']) ?? null,
     pickupConfirmedAt: (raw.pickupConfirmedAt as string | null) ?? null,
+    pickupPhotoAt: (raw.pickupPhotoAt as string | null) ?? null,
+    readyNoticeAt: (raw.readyNoticeAt as string | null) ?? null,
     createdAt,
     updatedAt: String(raw.updatedAt ?? createdAt),
     fileRetentionConsent: Boolean(raw.fileRetentionConsent),
@@ -391,6 +403,11 @@ function buildOrder(
     pcReceivedAt: null,
     pageUnitPrice: quote.unitPrice,
     bindingUnitPrice: quote.bindingUnitPrice,
+    singleVolume: quote.singleVolume,
+    volumeEnds: quote.volumeEnds,
+    coverPaper: quote.coverPaper,
+    coverSides: quote.coverSides,
+    bodyPaper: quote.bodyPaper,
     coverColor: quote.coverColor,
     coverPages: quote.coverPages,
     coverCost: quote.coverCost,
@@ -412,7 +429,9 @@ function buildOrder(
     pdfPurgeAt: null,
     parcelRecord: null,
     pickupConfirmedAt: null,
-    fileRetentionConsent: offersFileRetention(quote.product) && Boolean(input.fileRetentionConsent),
+    pickupPhotoAt: null,
+    readyNoticeAt: null,
+    fileRetentionConsent: offersFileRetention(quote.product) && Boolean(input.infoRetentionConsent && input.fileRetentionConsent),
     infoRetentionConsent: Boolean(input.infoRetentionConsent),
     reorderOf: (() => {
       // DB 트리거와 같은 규칙 — 같은 손님의 명함 주문이고 보관된 시안이 있어야 연결합니다.
@@ -664,6 +683,7 @@ function seedQuote(input: SeedQuoteInput, at: Date): Quote {
   }
   return calculatePrintQuote(
     {
+      ...DEFAULT_PRINT_OPTIONS,
       size: input.size,
       sides: input.sides,
       pages: input.pages,
@@ -673,8 +693,6 @@ function seedQuote(input: SeedQuoteInput, at: Date): Quote {
       packaging: input.packaging,
       speed: input.deliverySpeed,
       pagesManual: true,
-      cover: 'none',
-      coverPages: 1,
     },
     at,
   ).record;
@@ -741,15 +759,39 @@ const demoStore: CopyboxStore = {
   },
 
   async signInDemo(provider) {
-    const customer = await demoStore.ensureCustomer({
-      name: DEMO_USER_NAME,
-      phone: DEMO_USER_PHONE,
-      provider,
-    });
     const db = loadDb();
+    const accountId = `demo-${provider}`;
+    let customer = db.customers.find((row) => !row.deletedAt && row.authUserId === accountId);
+    if (!customer) {
+      const createdAt = nowIso();
+      customer = {
+        id: uid(),
+        authUserId: accountId,
+        name: '',
+        phone: '',
+        email: null,
+        provider,
+        createdAt,
+        updatedAt: createdAt,
+        deletedAt: null,
+      };
+      db.customers.unshift(customer);
+    }
     db.sessionCustomerId = customer.id;
     saveDb(db);
-    return customer;
+    return clone(customer);
+  },
+
+  async saveLoginProfile(customer, info) {
+    const db = loadDb();
+    const row = db.customers.find((item) => item.id === customer.id);
+    if (!row) throw new StoreError('손님 정보를 찾을 수 없습니다.');
+    row.name = normalizeName(info.name);
+    row.phone = phoneDigits(info.phone);
+    row.email = info.email.trim() || row.email;
+    row.updatedAt = nowIso();
+    saveDb(db);
+    return clone(row);
   },
 
   async signOut() {
@@ -885,6 +927,7 @@ const demoStore: CopyboxStore = {
     const customer = db.customers.find((row) => row.id === input.customerId && !row.deletedAt);
     if (!customer) throw new StoreError('손님 정보를 찾을 수 없습니다. 다시 로그인해 주세요.');
     if (input.quote.firstOrderDiscount && !canUseFirstOrder(db, customer, input)) throw new StoreError(FIRST_ORDER_REJECTED);
+    if (input.files.length > 0 && !input.copyrightConfirmedAt) throw new StoreError(COPYRIGHT_ERROR);
     const { customerId: _customerId, ...rest } = input;
     void _customerId;
     const order = buildOrder(db, customer, rest, nowIso());
@@ -924,8 +967,9 @@ const demoStore: CopyboxStore = {
     const order = db.orders.find((row) => row.id === orderId);
     if (!order) throw new StoreError('해당 주문을 찾을 수 없습니다.');
     order.pickupPhotos = order.pickupPhotos ?? [];
-    if (order.pickupPhotos.length >= 2) {
-      throw new StoreError('보관 사진은 주문당 최대 2장까지 올릴 수 있어요.');
+    if (order.product === 'card') throw new StoreError('명함은 인쇄소에서 바로 보내 드려 완성 사진을 올리지 않아요.');
+    if (order.pickupPhotos.length >= PICKUP_PHOTO_MAX) {
+      throw new StoreError(`완성 사진은 주문당 ${PICKUP_PHOTO_MAX}장까지 올릴 수 있어요.`);
     }
     order.pickupPhotos.push({
       id: uid(),
@@ -935,9 +979,21 @@ const demoStore: CopyboxStore = {
       caption: caption ?? null,
       createdAt: nowIso(),
     });
-    order.updatedAt = nowIso();
+    order.pickupPhotoAt = nowIso();
+    order.updatedAt = order.pickupPhotoAt;
     saveDb(db);
     return clone(order.pickupPhotos);
+  },
+
+  async markReadyNotice(orderId) {
+    // DB copybox_mark_ready_notice() 와 같은 규칙
+    const db = loadDb();
+    const order = db.orders.find((row) => row.id === orderId);
+    if (!order) throw new StoreError('해당 주문을 찾을 수 없습니다.');
+    if (!['done', 'shipped', 'delivered'].includes(order.status)) throw new StoreError('완료로 바꾼 주문만 알릴 수 있어요.');
+    order.readyNoticeAt = nowIso();
+    order.updatedAt = order.readyNoticeAt;
+    saveDb(db);
   },
 
   async recordParcel(orderId, input) {
@@ -959,9 +1015,11 @@ const demoStore: CopyboxStore = {
     const db = loadDb();
     const order = db.orders.find((row) => row.id === orderId);
     if (!order) throw new StoreError('주문을 찾을 수 없어요.');
-    if (order.pickup !== 'store') throw new StoreError('방문 수령 주문만 [받았어요]를 누를 수 있어요.');
     if (order.status === 'canceled') throw new StoreError('취소된 주문이에요.');
-    if ((order.pickupPhotos ?? []).length === 0) throw new StoreError('사장님이 건넨 물건 사진을 올린 뒤에 누를 수 있어요.');
+    if (order.pickup !== 'store' && order.status !== 'shipped' && order.status !== 'delivered') {
+      throw new StoreError('택배를 부친 뒤에 누를 수 있어요.');
+    }
+    if ((order.pickupPhotos ?? []).length === 0) throw new StoreError('사장님이 완성 사진을 올린 뒤에 누를 수 있어요.');
     if (order.pickupConfirmedAt) return order.pickupConfirmedAt;
     const at = nowIso();
     if (order.status === 'done' || order.status === 'shipped') updateDemoStatus(db, orderId, 'delivered');
@@ -1413,8 +1471,8 @@ const demoStore: CopyboxStore = {
     db.orders
       .filter((order) => order.customerId === customerId)
       .forEach((order) => {
-        // 사장님이 [보관] 체크한 파일(재주문 양식)만 남기고 나머지는 파기합니다.
-        order.files = order.files.filter((file) => file.retain);
+        // 재주문용으로 [보관]한 파일도 주인을 알 수 없게 되므로 함께 파기합니다.
+        order.files = [];
         order.pickupPhotos = [];
         order.address = null;
         order.customerRequest = null;
@@ -1427,10 +1485,9 @@ const demoStore: CopyboxStore = {
       .filter((log) => log.customerId === customerId)
       .forEach((log) => {
         // 시안 파일에도 성함·연락처가 들어가므로 탈퇴 시 파기하고, 기록(종류·시각·버전)만 남깁니다.
-        if (!log.retain) {
-          log.proofUrl = null;
-          log.proofFileName = null;
-        }
+        log.proofUrl = null;
+        log.proofFileName = null;
+        log.retain = false;
         log.body = log.kind === 'note' || log.kind === 'revision' ? '(탈퇴로 삭제됨)' : log.body;
       });
     db.reviews
@@ -1691,7 +1748,7 @@ const demoStore: CopyboxStore = {
           body: '깔끔하게 잘 나왔고 보관 사진까지 확인할 수 있어서 좋았어요.',
           photoUrl: null,
           visible: true,
-          adminReply: '감사합니다! 다음에도 정성껏 준비해 두겠습니다.',
+          adminReply: '감사합니다! 다음에도 찾아 주세요.',
           adminReplyAt: new Date(seed.createdAt.getTime() + 3 * 24 * 60 * 60 * 1000).toISOString(),
           createdAt: new Date(seed.createdAt.getTime() + 2 * 24 * 60 * 60 * 1000).toISOString(),
         });

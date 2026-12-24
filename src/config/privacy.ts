@@ -6,7 +6,7 @@
  *  - 주문 사본(D1)·메일(Resend): 실제로 켤 때 아래 값을 true 로 바꿉니다.
  *  - 국내 업체(토스페이먼츠, 카카오 우편번호 서비스)는 components/PrivacyPolicy.tsx 6번에 적습니다.
  *  - 아직 없는 것(출시 전에 추가): 토스페이먼츠, 택배사, 명함 인쇄소, 카카오·네이버·구글 로그인
- * 내용이 바뀌면 PRIVACY_EFFECTIVE_DATE 도 고칩니다.
+ * 내용이 바뀌면 config/terms.ts 의 LEGAL_EFFECTIVE_DATE 도 고칩니다.
  *
  * 근거: 개인정보 보호법 제26조·제28조의8·제30조, 시행령 제31조
  * 업체 이름·주소·연락처: 각 업체의 개인정보 처리방침·약관·DPA (2026-12-24 확인)
@@ -14,7 +14,6 @@
 
 import { storeMode } from '../lib/storage';
 
-export const PRIVACY_EFFECTIVE_DATE = '2026년 12월 24일';
 
 /** 운영 저장소를 켜서 주문이 실제로 서버에 저장되는 상태 */
 export const ORDERS_LIVE = storeMode === 'supabase';
