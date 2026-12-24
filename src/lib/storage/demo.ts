@@ -150,7 +150,7 @@ function emptyDb(): DemoDb {
 
 let memoryDb: DemoDb | null = null;
 
-/** v2/v3/v4 → v5 마이그레이션: 명함 지류·면도수·시안 상태·잉크 혼합 쪽수 컬럼을 채웁니다. */
+/** v2/v3/v4 → v5 마이그레이션: 명함 용지·인쇄 면·시안 상태·잉크 혼합 쪽수 컬럼을 채웁니다. */
 function migrateOrder(raw: Partial<Order> & Record<string, unknown>): Order {
   const createdAt = String(raw.createdAt ?? nowIso());
   const binding = (raw.binding as Order['binding']) ?? 'none';

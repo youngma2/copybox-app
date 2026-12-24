@@ -28,7 +28,7 @@ export const INK_HERO: HeroContent = {
     {
       no: '02',
       title: '색상·제본 고르기',
-      body: '컬러/흑백/혼합과 단면/양면, 부수, 제본(크리스탈링·와이어링)을 고르면 금액이 바로 나옵니다.',
+      body: '컬러/흑백/혼합과 단면/양면, 부수, 제본(크리스탈링·와이어링)을 골라 주세요.',
     },
     {
       no: '03',
@@ -45,7 +45,7 @@ export const INK_HERO: HeroContent = {
 };
 
 export const INK_QUOTE_INTRO =
-  '안료 잉크로 컬러·흑백·혼합을 뽑는 A4 출력입니다. 색상과 제본을 고르면 금액이 바로 계산돼요.';
+  '안료 잉크로 컬러·흑백·혼합을 뽑는 A4 출력입니다.';
 
 export const INK_NAME = '잉크 방식 · A4';
 export const INK_ORDER_TITLE = '잉크 방식 주문 접수';

@@ -11,6 +11,7 @@
 
 import type { KakaoHours } from '../lib/kakao';
 import { won } from '../lib/format';
+import { CARD_SIZE_OPTIONS } from './business-card';
 import { ECO_DISCOUNT_RATE, deliverySpeedOption } from './delivery';
 import { A4_MONO_PRICE, BINDING_BOOK_MAX, BINDING_OPTIONS, bindingById, bindingTierText } from './pricing';
 
@@ -95,7 +96,7 @@ export const FAQ_ITEMS: FaqItem[] = [
     id: 'file-format',
     question: '어떤 파일을 올리면 되나요?',
     answer:
-      'PDF를 권장합니다. HWP·DOCX·이미지도 접수할 수 있지만, PDF가 아닌 파일은 페이지 수를 직접 입력해 주세요. 인쇄는 A4 규격으로 진행되며, 여백·재단이 중요한 파일은 PDF로 저장해 주시면 가장 정확합니다.',
+      `PDF를 권장합니다. HWP·DOCX·이미지도 접수할 수 있지만, PDF가 아닌 파일은 페이지 수를 직접 입력해 주세요. 인쇄는 A4 규격으로 진행되며, 여백·재단이 중요한 파일은 PDF로 저장해 주시면 가장 정확합니다. 명함 파일을 직접 만드실 때는 사방 1mm씩 크게(${CARD_SIZE_OPTIONS.map((size) => `${size.widthMm}×${size.heightMm}mm는 ${size.workWidthMm}×${size.workHeightMm}mm`).join(', ')}), CMYK 색으로 만들어 주세요. 글자와 로고는 가장자리에서 조금 안쪽에 두세요.`,
   },
   {
     id: 'shipping',
