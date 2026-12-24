@@ -10,6 +10,7 @@ import {
   ENVELOPE_PACKAGING_FEE,
   STORE_PICKUP_NOTE,
   PARCEL_FEE_NOTE,
+  FAR_FEE_NOTE,
   estimateParcel,
   packagingFeeFor,
   parcelFee,
@@ -96,16 +97,18 @@ export function parcelChoice(
   copies: number,
   bindingVolumes: number,
   artSheets: number,
+  /** 받을 GS25 가 제주·섬 점포 */
+  gsFar = false,
 ): ParcelChoice {
   const parcel = estimateParcel(sheets, copies, bindingVolumes, artSheets);
-  const half = parcelFee('gs_half', parcel);
+  const half = parcelFee('gs_half', parcel, gsFar);
   const pickup: PickupMethod = requested === 'gs_half' && half === null ? 'delivery' : requested;
   return {
     pickup,
     grams: parcel.grams,
     boxes: parcel.boxes,
     perBoxGrams: parcel.perBoxGrams,
-    fees: shippingFeesFor(product, pickup, packaging, parcel),
+    fees: shippingFeesFor(product, pickup, packaging, parcel, gsFar),
     methodFees: { delivery: parcelFee('delivery', parcel), gs_half: half, store: 0 },
     wrapFee: packagingFeeFor(parcel),
   };
@@ -125,7 +128,7 @@ export function parcelShippingView(
     total: fees.total,
     chip: `택배비 무게별 + 포장비 ${n(ENVELOPE_PACKAGING_FEE)}~${n(PACKAGING_FEE)}원`,
     deliveryNote: `${PARCEL_FEE_NOTE} 퀵은 착불이에요.`,
-    summaryNote: `${choice ? `${parcelSizeText(choice)} · ` : ''}제주·도서산간은 추가 요금을 따로 안내해요.`,
+    summaryNote: `${choice ? `${parcelSizeText(choice)} · ` : ''}${FAR_FEE_NOTE}`,
     storeNote: STORE_PICKUP_NOTE,
     wrapFee: choice?.wrapFee,
     weightGrams: choice?.grams,

@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react';
+import { isGsFarStore } from '../config/delivery';
 
 /**
  * 내 주소 — 손님이 [내 주소로 저장]을 눌렀을 때만 이 브라우저(localStorage)에 남깁니다.
@@ -18,10 +19,17 @@ export interface DeliveryAddress {
   detail: string;
   /** 공동주택이면 동·호수를 꼭 받습니다. */
   apartment: boolean;
+  /** 제주·섬 GS25 점포라고 손님이 체크 (점포 이름에 드러나면 체크와 상관없이 제주·섬) */
+  far?: boolean;
 }
 
 export function emptyAddress(kind: DeliveryAddress['kind']): DeliveryAddress {
   return { kind, zonecode: '', base: '', detail: '', apartment: false };
+}
+
+/** 반값택배 제주·섬 요금을 내는 점포인지 */
+export function isFarAddress(address: DeliveryAddress): boolean {
+  return address.kind === 'gs_half' && (address.far === true || isGsFarStore(formatAddress(address)));
 }
 
 /** 주문에 저장하는 한 줄 주소 — '(10364) 경기 고양시 일산동구 중앙로 1234 101동 101호' */
@@ -42,6 +50,7 @@ function read(): DeliveryAddress[] {
         base: row.base,
         detail: String(row.detail ?? ''),
         apartment: row.apartment === true,
+        far: row.far === true,
       }));
   } catch {
     return [];

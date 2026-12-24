@@ -3,7 +3,7 @@ import { BINDING_OPTIONS, COLOR_LABEL, LEGACY_BINDING_OPTIONS, SIDES_LABEL, bind
 import { coverText } from '../config/cover';
 import { bodyPaperText } from '../config/paper';
 import type { Order } from './storage/types';
-import { POST_PARCEL_TIERS, GS_HALF_TIERS, parcelFee } from '../config/delivery';
+import { POST_PARCEL_TIERS, GS_HALF_TIERS, isGsFarOrder, parcelFee } from '../config/delivery';
 import { orderBook, orderParcelEstimate } from './parcel-accuracy';
 import { volumeRangesText } from './volumes';
 
@@ -110,7 +110,7 @@ export { kgText };
  * 부치실 때 실제 무게와 맞춰 보는 용도입니다. 방문 수령·명함은 null.
  */
 export function orderParcelText(
-  order: Pick<Order, 'product' | 'pickup' | 'pages' | 'sides' | 'copies' | 'binding'> & Partial<Pick<Order, 'coverPaper' | 'coverSides' | 'coverPages' | 'singleVolume'>>,
+  order: Pick<Order, 'product' | 'pickup' | 'pages' | 'sides' | 'copies' | 'binding'> & Partial<Pick<Order, 'coverPaper' | 'coverSides' | 'coverPages' | 'singleVolume' | 'shippingFee'>>,
 ): string | null {
   const parcel = orderParcelEstimate(order);
   if (!parcel) return null;
@@ -118,7 +118,7 @@ export function orderParcelText(
   const tier = tiers.find((item) => parcel.perBoxGrams <= item.maxGrams) ?? tiers[tiers.length - 1];
   const halfOk = parcel.method !== 'gs_half' || parcelFee('gs_half', parcel) !== null;
   const size = parcel.boxes > 1 ? `상자 ${parcel.boxes}개 · 상자당 약 ${kgText(parcel.perBoxGrams)}` : `어림 ${kgText(parcel.grams)}${parcel.envelope ? ' · 봉투' : ' · 상자'}`;
-  const tierText = `${parcel.method === 'gs_half' ? '반값택배' : '우체국'} ~${kgText(tier.maxGrams)} 구간 ${tier.fee.toLocaleString('ko-KR')}원${
+  const tierText = `${parcel.method === 'gs_half' ? '반값택배' : '우체국'} ~${kgText(tier.maxGrams)} 구간 ${(parcel.fee / parcel.boxes).toLocaleString('ko-KR')}원${isGsFarOrder(order) ? '(제주·섬)' : ''}${
     parcel.boxes > 1 ? ` × ${parcel.boxes}` : ''
   }`;
   return halfOk ? `${size} · ${tierText}` : `${size} · 반값택배 불가(우체국으로)`;

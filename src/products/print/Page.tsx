@@ -177,6 +177,7 @@ export default function PrintProductPage({
       volumeNote: '',
       pickup: order.pickup,
       packaging: 'none',
+      gsFar: false,
       speed: order.deliverySpeed,
       pagesManual: true,
       cover: order.coverColor,
@@ -200,6 +201,7 @@ export default function PrintProductPage({
     patch(next.pagesManual === false ? { ...next, pages: Math.max(1, bodyCount.pages) } : next);
   }
 
+  const changeGsFar = useCallback((gsFar: boolean) => patch({ gsFar }), [patch]);
   const changePickup = useCallback((pickup: PickupMethod) => patch({ pickup }), [patch]);
 
   async function handleSubmit(values: OrderFormValues) {
@@ -316,6 +318,7 @@ export default function PrintProductPage({
         <OrderPanel
           view={view}
           pickup={record.pickup}
+          onGsFar={changeGsFar}
           file={file}
           customer={customer}
           receipt={receipt}

@@ -25,7 +25,7 @@ import {
   type CardPrintMode,
   type CardSize,
 } from '../../config/business-card';
-import { CARD_SHIPPING_FEE, cardDueShipDate, shippingFeesFor } from '../../config/delivery';
+import { CARD_FAR_NOTE, CARD_SHIPPING_FEE, cardDueShipDate, shippingFeesFor } from '../../config/delivery';
 import { makeQuote, type Quote } from '../../lib/quote';
 import { AI_PROOF, AI_PROOF_MODE_LABEL, EXTRA_CONTACT_LABEL, cleanExtraContacts } from '../../config/ai-proof';
 import type { QuoteView } from '../types';
@@ -163,8 +163,8 @@ export function calculateCardQuote(options: CardOptions, now: Date = new Date())
       packagingFee: fees.packagingFee,
       total: fees.total,
       chip: `택배 배송비 ${won(CARD_SHIPPING_FEE)}`,
-      deliveryNote: '명함은 택배 배송이라 배송비 3,000원만 받습니다 (포장재비 없음) · 제주·도서산간은 별도 · 퀵은 착불',
-      summaryNote: '명함은 포장재비 없이 배송비만 받습니다 · 제주·도서산간은 별도 · 퀵은 착불',
+      deliveryNote: `명함은 택배 배송이라 배송비 3,000원만 받습니다 (포장재비 없음) · 퀵은 착불. ${CARD_FAR_NOTE}`,
+      summaryNote: `명함은 포장재비 없이 배송비만 받습니다 · 퀵은 착불. ${CARD_FAR_NOTE}`,
       storeNote: '명함은 택배 배송만 가능합니다 (방문 수령 없음)',
     },
     pickupOptions: ['delivery'],
