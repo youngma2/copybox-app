@@ -76,6 +76,8 @@ const { chromium } = require('playwright');
     await page.click(T('card-ai-logo-remove'));
     await put('card-ai-logo-files', '로고.ai', 'application/octet-stream', Buffer.from('%PDF-1.5'));
     await page.waitForSelector(T('card-ai-logo-preview'));
+    ok(`${tag} AI 파일은 JPG·PNG로 올려 달라고 안내`, (await page.innerText(T('card-ai-logo-unreadable'))).includes('JPG·PNG'));
+    ok(`${tag} '매장에서 확인' 같은 말 없음`, !(await page.innerText(T('card-ai-proof'))).includes('매장에서'));
     ok(`${tag} AI 파일은 그대로`, (await page.innerText(T('card-ai-logo-preview'))).includes('로고.ai'));
     await put('card-ai-sample-camera', 'IMG_1.HEIC', 'image/heic', Buffer.from('heic'));
     await page.waitForSelector(T('card-ai-sample-error'));

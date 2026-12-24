@@ -97,7 +97,7 @@ export default function AiProofFields({
             <PicturePicker
               testId="card-ai-logo"
               title="로고"
-              hint="JPG·PNG는 시안에 바로 들어가고, PDF·AI·SVG는 매장에서 확인해요."
+              hint="JPG·PNG로 올려 주세요."
               sources={['album', 'files']}
               skipLabel="로고 없이 하기"
               value={fileOf('logo')}
@@ -116,7 +116,7 @@ export default function AiProofFields({
             <PicturePicker
               testId="card-ai-sample"
               title="지금 쓰는 명함 사진"
-              hint="매장에서 확인할 때 참고해요. 똑같이 만들어 드리지는 못해요."
+              hint="똑같이 만들어 드리지는 못해요."
               sources={['camera', 'album']}
               value={fileOf('sample')}
               onChange={(file) => setFile('sample', file)}
@@ -126,7 +126,7 @@ export default function AiProofFields({
           {logoMaker.open && <LogoMaker maker={logoMaker} businessName={businessName} industry={industry} onDone={(file) => setFile('logo', file)} />}
 
           <p className="mt-3 rounded-lg bg-brand-50 px-3 py-2 text-[11px] leading-relaxed text-brand-900">
-            {AI_CREDIT_NOTICE} 매장에서 시안을 확인한 뒤 메일로 알려 드리고, 링크를 누르면 시안 고르는 화면으로 바로 들어가요.
+            {AI_CREDIT_NOTICE} 시안이 나오면 메일로 알려 드리고, 링크를 누르면 시안 고르는 화면으로 바로 들어가요.
           </p>
           <p className="mt-1.5 text-[10px] leading-relaxed text-ink-400">
             명함에 넣을 글자·로고는 시안을 만들기 위해 매장 컴퓨터로만 보내고, 다른 곳으로 내보내지 않아요.
