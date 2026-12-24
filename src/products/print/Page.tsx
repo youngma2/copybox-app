@@ -164,6 +164,7 @@ export default function PrintProductPage({
     setOptions({
       size: order.paperSize,
       sides: order.sides,
+      paper: order.bodyPaper ?? 'white80',
       pages: order.pages,
       copies: order.copies,
       binding: order.binding,
@@ -184,6 +185,11 @@ export default function PrintProductPage({
   const patch = useCallback((next: Partial<PrintOptions>) => {
     setOptions((current) => ({ ...current, ...next }));
   }, []);
+
+  /** [직접 입력] 체크를 풀면 파일에서 센 쪽수로 돌아갑니다 (파일이 없으면 1쪽). */
+  function changeOptions(next: Partial<PrintOptions>) {
+    patch(next.pagesManual === false ? { ...next, pages: Math.max(1, bodyCount.pages) } : next);
+  }
 
   const changePickup = useCallback((pickup: PickupMethod) => patch({ pickup }), [patch]);
 
@@ -275,7 +281,7 @@ export default function PrintProductPage({
                 value={options}
                 pagesAuto={bodyFiles.length > 0 && bodyCount.complete}
                 fileName={file?.name ?? null}
-                onChange={patch}
+                onChange={changeOptions}
               />
             </div>
           </div>

@@ -5,6 +5,7 @@ import { PICKUP_LABEL, deliverySpeedOption } from '../../config/delivery';
 import { ORDER_STATUS_LABEL, PAYMENT_METHOD_LABEL, PAYMENT_STATUS_LABEL } from '../../config/status';
 import { STORE } from '../../config/store';
 import { formatOrderDate, formatPhone } from '../../lib/order';
+import { bodyPaperText } from '../../config/paper';
 import { formatDateLabel } from '../../lib/describe';
 import { AI_CREDIT_NOTICE, AI_PROOF, AI_PROOF_MODE_LABEL, EXTRA_CONTACT_LABEL } from '../../config/ai-proof';
 import type { Customer, Order, StoreMode } from '../../lib/storage/types';
@@ -56,6 +57,7 @@ export default function ReceiptView({
   const inkMixed = isInk && record.colorMode === 'mixed';
   const speed = deliverySpeedOption(record.deliverySpeed);
   const size = cardSizeOption(record.cardSize);
+  const paperText = record.bodyPaper ? ` · ${bodyPaperText(record.bodyPaper)}` : '';
   const productLine = isCard
     ? `명함 ${cardSheetLabel(record.cardPaper)} · ${size.short} · ${cardPrintOption(record.cardPrint).label} · ${record.cardQty}매`
     : isInk
@@ -63,8 +65,8 @@ export default function ReceiptView({
           inkMixed
             ? `혼합 (컬러 ${record.colorPages ?? 0}쪽 · 흑백 ${record.monoPages ?? 0}쪽)`
             : COLOR_LABEL[record.colorMode]
-        } ${SIDES_LABEL[record.sides]} · ${record.pages}페이지 × ${record.copies}부 · ${bindingText}`
-      : `${isEco ? '여유 제작 특가 · ' : ''}A4 흑백 ${SIDES_LABEL[record.sides]} · ${record.pages}페이지 × ${record.copies}부 · ${bindingText}`;
+        } ${SIDES_LABEL[record.sides]} · ${record.pages}페이지 × ${record.copies}부${paperText} · ${bindingText}`
+      : `${isEco ? '알뜰 출고 · ' : ''}A4 흑백 ${SIDES_LABEL[record.sides]} · ${record.pages}페이지 × ${record.copies}부${paperText} · ${bindingText}`;
 
   return (
     <div data-testid="receipt" className="mx-auto max-w-[560px] animate-pop">
@@ -244,7 +246,7 @@ export default function ReceiptView({
               )}
               {record.discount > 0 && (
                 <div className="flex justify-between gap-3 text-mint">
-                  <span>{record.firstOrderDiscount ? '첫 주문 할인' : '🌿 여유 제작 특가 (출력·제본 10%, 배송비 제외)'}</span>
+                  <span>{record.firstOrderDiscount ? '첫 주문 할인' : '🌿 알뜰 출고 (출력·제본 10%, 배송비 제외)'}</span>
                   <span className="num font-semibold">-{won(record.discount)}</span>
                 </div>
               )}

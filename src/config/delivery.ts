@@ -15,7 +15,7 @@
  *
  * 명함은 인쇄소가 손님에게 바로 보내는 택배 배송 3,000원 그대로입니다.
  *
- * ⚠ 금액을 바꾸면 supabase/schema_batch11.sql 의 copybox_parcel_fee()·copybox_validate_new_order() 숫자도 같이 고쳐야 합니다
+ * ⚠ 금액을 바꾸면 supabase/schema_batch11.sql 의 copybox_parcel_fee()·schema_batch24.sql 의 copybox_validate_new_order() 숫자도 같이 고쳐야 합니다
  *   (DB가 새 주문 금액을 다시 계산해 검증하므로, 둘이 다르면 주문이 거절됩니다).
  */
 
@@ -246,7 +246,7 @@ export const SHIPPING_DETAIL = [
 export const SHIPPING_EXTRA_NOTE =
   '제주 +3,000~4,000원 · 도서산간 +4,000원은 따로 안내드립니다.';
 
-/** 여유 제작 특가 할인율 — 출력비 + 제본비에서 10% (배송비·포장비 제외) */
+/** 알뜰 출고 할인율 — 출력비 + 제본비에서 10% (배송비·포장비 제외) */
 export const ECO_DISCOUNT_RATE = 0.1;
 
 export interface DeliverySpeedOption {
@@ -273,8 +273,8 @@ export const DELIVERY_SPEED_OPTIONS: DeliverySpeedOption[] = [
   {
     id: 'eco',
     emoji: '🌿',
-    label: '여유 제작 특가 (영업일 4일 내 출고 · 출력·제본비 10% 할인)',
-    short: '여유 제작 특가',
+    label: '알뜰 출고 (영업일 4일 내 출고 · 출력·제본비 10% 할인)',
+    short: '알뜰 출고',
     sub: '영업일 4일 내 출고 · 출력·제본비 10% 할인',
     businessDays: 4,
     note: '급하지 않은 주문을 모아 정성껏 인쇄합니다. 할인은 배송비(포장·배송비)를 뺀 출력비·제본비에만 적용되고, 작업 일정에 따라 조기 출고될 수 있습니다.',

@@ -1,6 +1,7 @@
 import { won } from '../../lib/format';
+import PaperCoverPrices from '../shared/PaperCoverPrices';
 import ShippingTable from '../shared/ShippingTable';
-import { A4_MONO_PRICE, BINDING_NOTE, BINDING_OPTIONS, bindingTierText } from '../../config/pricing';
+import { A4_MONO_PRICE, BINDING_NOTE, BINDING_OPTIONS, a4MonoUnitPrice, bindingTierText } from '../../config/pricing';
 
 /** A4 흑백 출력 단가표 + 제본 + 택배비 — A4 화면 전용 (흑백 단가만) */
 export default function PrintPriceSection() {
@@ -23,7 +24,7 @@ export default function PrintPriceSection() {
         <div className="card overflow-hidden">
           <div className="border-b border-ink-100 px-4 py-3.5 sm:px-5">
             <p className="text-[13px] font-bold text-ink-900">A4 흑백 인쇄 단가</p>
-            <p className="mt-0.5 text-[11px] text-ink-400">1페이지 = 1면 · 할인 공식 없이 페이지당 단가 그대로</p>
+            <p className="mt-0.5 text-[11px] text-ink-400">1페이지 = 1면 · 백색 80g/㎡ 기준</p>
           </div>
 
           <div className="grid grid-cols-2 gap-2 p-4 sm:gap-3 sm:p-5">
@@ -48,6 +49,11 @@ export default function PrintPriceSection() {
               <p className="mt-0.5 text-[10px] text-brand-600">페이지당</p>
             </div>
           </div>
+
+          <PaperCoverPrices
+            rows={[{ label: '본문 미색 80g/㎡', single: a4MonoUnitPrice('single', 'ivory80'), double: a4MonoUnitPrice('double', 'ivory80') }]}
+            product="print"
+          />
 
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-ink-100 bg-white px-4 py-3 text-[11px] text-ink-400 sm:px-5">
             <span>· A4 한 가지 규격만 운영</span>
@@ -105,8 +111,8 @@ export default function PrintPriceSection() {
           {won(A4_MONO_PRICE.single)} · 양면 {won(A4_MONO_PRICE.double)}으로 계산됩니다. 인쇄는 고품질 레이저 방식입니다.
         </p>
         <p>
-          <strong className="font-semibold text-ink-800">여유 제작 특가</strong>를 고르면 배송비를 뺀 출력·제본 금액에서 10%를
-          할인하고 영업일 4일 이내에 출고합니다(일반 출고는 영업일 1~2일).
+          <strong className="font-semibold text-ink-800">알뜰 출고</strong>는 영업일 4일 이내에 출고하는 대신 출력·제본비를 10% 깎아 드려요.
+          택배비와 포장비는 할인되지 않아요. 일반 출고는 영업일 1~2일입니다.
         </p>
       </div>
     </section>

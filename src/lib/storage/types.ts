@@ -3,6 +3,7 @@
  * 실제 저장 위치(localStorage 시안 / Supabase+R2)는 lib/storage/index.ts 가 고릅니다.
  */
 
+import type { BodyPaper } from '../../config/paper';
 import type { AccountProvider } from '../auth';
 import type { Quote } from '../quote';
 import type { OrderStatus, PaymentMethod, PaymentStatus } from '../../config/status';
@@ -136,6 +137,8 @@ export interface Order {
   pcReceivedAt?: string | null;
   pageUnitPrice: number;
   bindingUnitPrice: number;
+  /** 본문 용지 — 명함과 용지를 고르기 전의 옛 주문은 null */
+  bodyPaper: BodyPaper | null;
   /** 표지 따로 — none / color / mono */
   coverColor: CoverColor;
   /** 표지 쪽수 (1부 기준) */
@@ -144,7 +147,7 @@ export interface Order {
   coverCost: number;
   printCost: number;
   discount: number;
-  /** 할인 금액이 첫 주문 할인인지 (아니면 여유 제작 특가) */
+  /** 할인 금액이 첫 주문 할인인지 (아니면 알뜰 출고) */
   firstOrderDiscount: boolean;
   shippingFee: number;
   packagingFee: number;

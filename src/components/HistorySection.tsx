@@ -320,7 +320,7 @@ export default function HistorySection({
                             data-testid="history-eco-badge"
                             className="rounded-full bg-mint/10 px-2 py-1 text-[10px] font-bold text-mint"
                           >
-                            🌿 여유특가 · 출고마감 {formatDateLabel(order.dueShipDate)}
+                            🌿 알뜰 출고 · 출고마감 {formatDateLabel(order.dueShipDate)}
                           </span>
                         )}
                         <PaymentBadge status={order.paymentStatus} />
@@ -455,7 +455,7 @@ export default function HistorySection({
                               </p>
                               <p className="mt-1">
                                 출고는 택배 접수 완료 또는 방문 수령 준비 완료를 뜻합니다.
-                                {order.deliverySpeed === 'eco' ? ' (여유특가 · 영업일 4일 이내)' : ' (일반 · 영업일 1~2일)'}
+                                {order.deliverySpeed === 'eco' ? ' (알뜰 출고 · 영업일 4일 이내)' : ' (일반 출고 · 영업일 1~2일)'}
                               </p>
                             </>
                           )}

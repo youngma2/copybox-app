@@ -8,6 +8,7 @@
  */
 
 import { createOrderNumber, phoneDigits } from '../order';
+import { asBodyPaper } from '../../config/paper';
 import { COPYRIGHT_VERSION } from '../../config/copyright';
 import { pdfPurgeDate } from '../../config/delivery';
 import { FILES_API_URL, offersFileRetention } from '../../config/files';
@@ -253,6 +254,7 @@ interface OrderRow {
   pc_received_at?: string | null;
   page_unit_price: number;
   binding_unit_price: number;
+  body_paper?: string | null;
   cover_color?: string | null;
   cover_pages?: number | null;
   cover_cost?: number | null;
@@ -453,6 +455,7 @@ function mapOrder(row: OrderRow): Order {
     pcReceivedAt: row.pc_received_at ?? null,
     pageUnitPrice: row.page_unit_price,
     bindingUnitPrice: row.binding_unit_price,
+    bodyPaper: asBodyPaper(row.body_paper),
     coverColor: row.cover_color === 'color' || row.cover_color === 'mono' ? row.cover_color : 'none',
     coverPages: Number(row.cover_pages ?? 0),
     coverCost: Number(row.cover_cost ?? 0),
@@ -862,6 +865,7 @@ const supabaseStore: CopyboxStore = {
         proof_status: quote.product === 'card' ? 'not_requested' : 'confirmed',
         page_unit_price: quote.unitPrice,
         binding_unit_price: quote.bindingUnitPrice,
+        body_paper: quote.bodyPaper,
         cover_color: quote.coverColor,
         cover_pages: quote.coverPages,
         cover_cost: quote.coverCost,

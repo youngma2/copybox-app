@@ -238,9 +238,9 @@ export default function App() {
   }
 
   function handleEcoQuote() {
-    // 여유 제작 특가는 따로 탭을 두지 않고 A4 흑백 화면 안의 출고 옵션으로 고릅니다.
+    // 알뜰 출고는 따로 탭을 두지 않고 A4 흑백 화면 안의 출고 옵션으로 고릅니다.
     if (view !== 'print') handleNavigate('print');
-    showToast('A4 흑백 화면의 [출고 · 여유 제작 특가]에서 여유특가를 고르면 출력·제본비가 10% 할인됩니다.');
+    showToast('A4 흑백 화면의 [출고]에서 알뜰 출고를 고르면 출력·제본비가 10% 할인됩니다.');
   }
 
   function handleKakao() {

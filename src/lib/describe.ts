@@ -1,5 +1,6 @@
 import { cardPrintOption, cardSheetLabel, cardSizeOption } from '../config/business-card';
 import { BINDING_OPTIONS, COLOR_LABEL, COVER_COLOR_LABEL, LEGACY_BINDING_OPTIONS, SIDES_LABEL, bindingPlan, sheetsPerCopy } from '../config/pricing';
+import { bodyPaperText } from '../config/paper';
 import type { Order } from './storage';
 import { POST_PARCEL_TIERS, GS_HALF_TIERS, parcelFee } from '../config/delivery';
 import { orderParcelEstimate } from './parcel-accuracy';
@@ -21,7 +22,12 @@ type OrderOptionFields = Pick<
   | 'cardSize'
   | 'cardQty'
 > &
-  Partial<Pick<Order, 'coverColor' | 'coverPages'>>;
+  Partial<Pick<Order, 'bodyPaper' | 'coverColor' | 'coverPages'>>;
+
+/** "미색 80g/㎡" — 용지를 고르기 전의 옛 주문은 빈 배열 */
+function paperPart(order: OrderOptionFields): string[] {
+  return order.bodyPaper ? [bodyPaperText(order.bodyPaper)] : [];
+}
 
 /** "컬러 표지 2쪽" — 표지 없으면 빈 배열 */
 function coverPart(order: OrderOptionFields): string[] {
@@ -56,22 +62,24 @@ export function describeOrderOptions(order: OrderOptionFields): string {
     return [
       `잉크 방식 A4 ${mode} ${SIDES_LABEL[order.sides]}`,
       `${order.pages}페이지 × ${order.copies}부`,
+      ...paperPart(order),
       ...coverPart(order),
       ...(order.binding === 'none' ? [] : [bindingPart(order)]),
     ].join(' · ');
   }
   if (order.product === 'eco') {
     return [
-      '여유 제작 특가',
+      '알뜰 출고',
       `A4 흑백 ${SIDES_LABEL[order.sides]}`,
       `${order.pages}페이지 × ${order.copies}부`,
       bindingLabel(order.binding),
     ].join(' · ');
   }
   return [
-    order.deliverySpeed === 'eco' ? 'A4 흑백 · 여유 제작 특가' : 'A4 흑백',
+    order.deliverySpeed === 'eco' ? 'A4 흑백 · 알뜰 출고' : 'A4 흑백',
     `${SIDES_LABEL[order.sides]}`,
     `${order.pages}페이지 × ${order.copies}부`,
+    ...paperPart(order),
     ...coverPart(order),
     bindingPart(order),
   ].join(' · ');

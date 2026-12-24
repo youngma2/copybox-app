@@ -28,6 +28,7 @@ import {
 } from '../../config/business-card';
 import { BINDING_OPTIONS, isProductKind } from '../../config/pricing';
 import { offersFileRetention } from '../../config/files';
+import { asBodyPaper } from '../../config/paper';
 import { COPYRIGHT_ERROR } from '../../config/copyright';
 import { reusableProof } from '../reorder';
 import { orderFilePrefix } from '../order-files';
@@ -194,6 +195,7 @@ function migrateOrder(raw: Partial<Order> & Record<string, unknown>): Order {
     pcReceivedAt: (raw.pcReceivedAt as string | null) ?? null,
     pageUnitPrice: Number(raw.pageUnitPrice ?? 0),
     bindingUnitPrice: Number(raw.bindingUnitPrice ?? bindingOption.price),
+    bodyPaper: asBodyPaper(raw.bodyPaper),
     coverColor: (raw.coverColor as Order['coverColor']) ?? 'none',
     coverPages: Number(raw.coverPages ?? 0),
     coverCost: Number(raw.coverCost ?? 0),
@@ -382,6 +384,7 @@ function buildOrder(
     pcReceivedAt: null,
     pageUnitPrice: quote.unitPrice,
     bindingUnitPrice: quote.bindingUnitPrice,
+    bodyPaper: quote.bodyPaper,
     coverColor: quote.coverColor,
     coverPages: quote.coverPages,
     coverCost: quote.coverCost,
@@ -657,6 +660,7 @@ function seedQuote(input: SeedQuoteInput, at: Date): Quote {
     {
       size: input.size,
       sides: input.sides,
+      paper: 'white80',
       pages: input.pages,
       copies: input.copies,
       binding: input.binding,

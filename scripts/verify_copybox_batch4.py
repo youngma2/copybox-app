@@ -1,6 +1,6 @@
 """카피박스 4차(1~10번) 통합 검증.
 
-① 여유 제작 특가 탭 삭제 → A4 흑백 안의 출고 옵션 (배송비 제외 10% 할인)
+① 알뜰 출고 탭 삭제 → A4 흑백 안의 출고 옵션 (배송비 제외 10% 할인)
 ② A4 흑백 설명에 '고품질 레이저 방식'
 ③ A4 페이지 수 자동 반영 + '직접 입력' 체크박스
 ④ 명함 설명에서 거래처명 전면 삭제·일반 표현 대체
@@ -144,7 +144,7 @@ with sync_playwright() as p:
     # ==================================================================
     print('--- ①⑧⑨⑩ 구조 검증 (소스) ---', flush=True)
     registry = (SRC / 'products' / 'registry.ts').read_text()
-    check('① 구조 · 여유특가 독립 탭(eco 폴더) 삭제', not (SRC / 'products' / 'eco').exists())
+    check('① 구조 · 알뜰 출고 독립 탭(eco 폴더) 삭제', not (SRC / 'products' / 'eco').exists())
     check('① 구조 · 등록부에 3개 상품만 등록', 'ecoModule' not in registry and all(
         name in registry for name in ('printModule', 'cardModule', 'inkModule')
     ))
@@ -158,7 +158,7 @@ with sync_playwright() as p:
     check('① 구조 · 할인 기준 = 출력비 + 제본비', 'const discountBase = printCost + bindingCost;' in print_quote)
     check('① 구조 · ECO_DISCOUNT_RATE 10%', 'ECO_DISCOUNT_RATE = 0.1' in (SRC / 'config' / 'delivery.ts').read_text())
     check('① 구조 · 견적에 할인 줄(discount-row)', "testId: 'discount-row'" in print_quote)
-    check('① 구조 · 옵션에 여유 제작 특가 버튼', 'testIdPrefix="speed"' in print_panel and "'eco'" in print_panel)
+    check('① 구조 · 옵션에 알뜰 출고 버튼', 'testIdPrefix="speed"' in print_panel and "'eco'" in print_panel)
     check('② 구조 · 설명에 고품질 레이저', '고품질 레이저' in print_config and '고품질 레이저' in print_price)
     check('③ 구조 · PrintOptions 에 pagesManual', 'pagesManual: boolean' in print_quote)
     check('③ 구조 · 직접 입력 체크박스', 'data-testid="pages-manual"' in print_panel)
@@ -228,7 +228,7 @@ with sync_playwright() as p:
 
     tabs = [page.inner_text(f'[data-testid=tab-{t}]').strip() for t in ('print', 'card', 'ink', 'history', 'admin')]
     check('탭 5개 · 상품 3 + 이력 + 관리자', tabs == ['A4 흑백 출력', '명함', '잉크 방식', '내 주문 이력', '관리자'], str(tabs))
-    check('여유특가 탭 없음', count(page, '[data-testid=tab-eco]') == 0 and count(page, '[data-testid=mtab-eco]') == 0)
+    check('알뜰 출고 탭 없음', count(page, '[data-testid=tab-eco]') == 0 and count(page, '[data-testid=mtab-eco]') == 0)
     check('첫 화면 = A4 상품 페이지', count(page, '[data-testid=product-page-print]') == 1)
     check('A4 해시 #/a4', page.evaluate('location.hash') == '#/a4')
 
@@ -238,17 +238,17 @@ with sync_playwright() as p:
     check('② A4 단가표에 고품질 레이저 방식', '고품질 레이저' in text(page, '#price'))
     check('A4 · 흑백 단면 50원/양면 40원', '50원' in text(page, '#price') and '40원' in text(page, '#price'))
 
-    # ---------------- ① 여유 제작 특가가 A4 안으로 ----------------
-    check('① A4 · 일반/여유 제작 특가 선택 버튼', count(page, '[data-testid=speed-normal]') == 1 and count(page, '[data-testid=speed-eco]') == 1)
-    check('① A4 · 여유 제작 특가 설명(영업일 4일)', '영업일 4일' in text(page, '[data-testid=print-speed-options]'))
+    # ---------------- ① 알뜰 출고가 A4 안으로 ----------------
+    check('① A4 · 일반/알뜰 출고 선택 버튼', count(page, '[data-testid=speed-normal]') == 1 and count(page, '[data-testid=speed-eco]') == 1)
+    check('① A4 · 알뜰 출고 설명(영업일 4일)', '영업일 4일' in text(page, '[data-testid=print-speed-options]'))
     check('① A4 기본 = 일반 출고', page.get_attribute('[data-testid=speed-normal]', 'aria-pressed') == 'true')
     check('① A4 기본 견적 1,050원 (50 + 박스 1,000)', total(page) == 1050, f'{total(page)}원')
     page.click('[data-testid=speed-eco]')
     page.wait_for_timeout(250)
-    check('① 여유특가 선택 시 할인 줄 표시', count(page, '[data-testid=discount-row]') == 1)
-    check('① 여유특가 1페이지 1,045원 (50 - 5 + 1,000)', total(page) == 1045, f'{total(page)}원')
+    check('① 알뜰 출고 선택 시 할인 줄 표시', count(page, '[data-testid=discount-row]') == 1)
+    check('① 알뜰 출고 1페이지 1,045원 (50 - 5 + 1,000)', total(page) == 1045, f'{total(page)}원')
     check('① 할인은 배송비 제외 문구', '배송비' in text(page, '[data-testid=discount-row]'))
-    check('① 여유특가 출고 안내', '영업일 4일' in text(page, '#quote'))
+    check('① 알뜰 출고 출고 안내', '영업일 4일' in text(page, '#quote'))
 
     # ---------------- ③ 페이지 자동 인식 + 직접 입력 ----------------
     check('③ 파일 없으면 페이지 직접 입력 가능', not page.is_disabled('[data-testid=pages-input]'))
@@ -266,7 +266,7 @@ with sync_playwright() as p:
     page.click('[data-testid=binding-coil]')
     page.wait_for_timeout(250)
     # 4p 단면 200 + 스프링 1,500 = 1,700 → 10% = 170 → +박스 1,000 = 2,530
-    check('① 여유특가 4p 스프링 2,530원 (출력+제본 10%)', total(page) == 2530, f'{total(page)}원')
+    check('① 알뜰 출고 4p 스프링 2,530원 (출력+제본 10%)', total(page) == 2530, f'{total(page)}원')
     page.click('[data-testid=summary-pickup-delivery]')
     page.wait_for_timeout(250)
     # 1,700 - 170 + 5,000 = 6,530 (배송비 5,000은 할인 대상 아님)
@@ -278,7 +278,7 @@ with sync_playwright() as p:
     scroll_to(page, '#quote')
     page.screenshot(path=str(DOWNLOADS / 'copybox-batch4-a4-1280.png'))
 
-    # A4 여유특가 주문 → 접수증 할인 표시
+    # A4 알뜰 출고 주문 → 접수증 할인 표시
     scroll_to(page, '#order')
     page.fill('[data-testid=order-name]', '한여유')
     page.fill('[data-testid=order-phone]', '01077778888')
@@ -291,14 +291,14 @@ with sync_playwright() as p:
     eco_no = text(page, '[data-testid=receipt-order-no]').strip()
     receipt = text(page, '[data-testid=receipt]')
     check('A4 접수번호 형식', bool(re.fullmatch(r'CB-\d{6}-\d{6}', eco_no)), eco_no)
-    check('① 접수증에 여유 제작 특가 할인', '여유 제작 특가' in receipt and '-170원' in receipt)
+    check('① 접수증에 알뜰 출고 할인', '알뜰 출고' in receipt and '-170원' in receipt)
     check('① 접수증 할인 기준 표시', '출력·제본 10%' in receipt)
     check('① 접수증 총액 2,530원', text(page, '[data-testid=receipt-total]').strip() == '2,530원')
     page.click('[data-testid=tab-admin]')
     page.wait_for_selector(f'[data-testid=admin-order][data-order-number="{eco_no}"]', timeout=8000)
     eco_admin = f'[data-testid=admin-order][data-order-number="{eco_no}"]'
-    check('① 관리자 주문에 여유특가 배지', count(page, f'{eco_admin} [data-testid=admin-eco-badge]') == 1)
-    check('① 관리자 주문 옵션에 여유 제작 특가', '여유 제작 특가' in text(page, f'{eco_admin} [data-testid=admin-order-options]'))
+    check('① 관리자 주문에 알뜰 출고 배지', count(page, f'{eco_admin} [data-testid=admin-eco-badge]') == 1)
+    check('① 관리자 주문 옵션에 알뜰 출고', '알뜰 출고' in text(page, f'{eco_admin} [data-testid=admin-order-options]'))
     page.click('[data-testid=tab-print]')
     page.wait_for_timeout(500)
     page.click('[data-testid=reset-quote]')

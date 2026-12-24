@@ -49,7 +49,7 @@ const order = (name) => Number(name.replace(/\D/g, '') || 0);
 for (const file of readdirSync(join(root, 'supabase')).filter((name) => /^schema.*\.sql$/.test(name)).sort((a, b) => order(a) - order(b))) {
   sql(readFileSync(join(root, 'supabase', file), 'utf8'));
 }
-const last = ['schema_batch19.sql', 'schema_batch20.sql'].map((name) => readFileSync(join(root, 'supabase', name), 'utf8')).join('\n');
+const last = ['schema_batch19.sql', 'schema_batch20.sql', 'schema_batch24.sql'].map((name) => readFileSync(join(root, 'supabase', name), 'utf8')).join('\n');
 
 /* ---- 앱 저장 코드가 부르는 Supabase 흉내: 손님 권한(authenticated)·비로그인(anon)으로 실제로 바꿔 부릅니다 ---- */
 let tamper = (row) => row;
@@ -127,7 +127,7 @@ try {
   check('꺼져 있으면 화면에 안 보임', (await store.isFirstOrderOpen()) === false);
   check('꺼져 있으면 할인 주문을 보내도 저장 안 됨', rejected(await attempt(() => newOrder(books()))));
   check('할인 없는 주문은 그대로 접수', !(await attempt(() => newOrder(books({}, false)))).error);
-  check('여유 제작 특가도 그대로 접수', (await attempt(() => newOrder(books({ speed: 'eco' }, false)))).value?.discount === 1300);
+  check('알뜰 출고도 그대로 접수', (await attempt(() => newOrder(books({ speed: 'eco' }, false)))).value?.discount === 1300);
   reset();
 
   /* 2) 켜기 */
@@ -154,12 +154,28 @@ try {
     check(`금액 일치 · ${label}`, result.value?.totalPrice === record.total && result.value?.discount === 2000, result);
   }
 
+  /* 3-1) 용지·표지·면·색·출고 모든 조합 */
+  const combos = [];
+  for (const sides of ['single', 'double'])
+    for (const paper of ['white80', 'ivory80'])
+      for (const cover of ['none', 'color', 'mono']) {
+        for (const speed of ['normal', 'eco']) combos.push(books({ pages: 7, copies: 3, sides, paper, cover, coverPages: 2, speed }, false));
+        for (const color of ['color', 'mono', 'mixed'])
+          combos.push(app.calculateInkQuote({ ...app.DEFAULT_INK_OPTIONS, pages: 7, colorPages: 3, monoPages: 4, copies: 3, color, sides, paper, cover, coverPages: 2, binding: 'wire' }).record);
+      }
+  const wrong = [];
+  for (const record of combos) {
+    const result = await attempt(() => newOrder(record));
+    if (result.value?.totalPrice !== record.total || result.value?.bodyPaper !== record.bodyPaper) wrong.push([record, result.error]);
+  }
+  check(`금액 일치 · 용지·표지 조합 ${combos.length}가지`, wrong.length === 0, wrong[0]);
+
   /* 4) 1만 원 기준은 출력비+제본비만 */
   const exact = books({ pages: 200, copies: 1, sides: 'single', binding: 'none' });
   check('정확히 10,000원이면 할인', exact.printCost === 10000 && exact.firstOrderDiscount);
   const under = books({ pages: 199, copies: 1, sides: 'single', binding: 'none' });
   check('9,950원은 택배비를 더해 넘어도 할인 없음', under.printCost === 9950 && under.total > 10000 && !under.firstOrderDiscount);
-  check('여유 제작 특가와 겹치지 않음', !books({ speed: 'eco' }).firstOrderDiscount && books({ speed: 'eco' }).discount === 1300);
+  check('알뜰 출고와 겹치지 않음', !books({ speed: 'eco' }).firstOrderDiscount && books({ speed: 'eco' }).discount === 1300);
 
   /* 5) 금액·조건 위조 */
   const forge = async (label, record, reason, change) => {
@@ -168,10 +184,12 @@ try {
     tamper = (row) => row;
     check(`위조 거절 · ${label}`, Boolean(result.error?.includes(reason)), result);
   };
+  await forge('미색을 백색 값으로', books({ paper: 'ivory80' }, false), '매장 단가와 다릅니다', (row) => ({ ...row, body_paper: 'ivory80', print_cost: 8000, page_unit_price: 40, total_price: row.total_price - 1000 }));
+  await forge('없는 용지', books({}, false), '용지 종류', (row) => ({ ...row, body_paper: 'gold' }));
   await forge('할인 5,000원', books(), '매장 단가와 다릅니다', (row) => ({ ...row, discount_amount: 5000, total_price: row.total_price - 3000 }));
   await forge('기준 미만인데 할인', under, '이상일 때', (row) => ({ ...row, first_order_discount: true, discount_amount: 2000, total_price: row.total_price - 2000 }));
   await forge('표시 없이 금액만 할인', books({}, false), '매장 단가와 다릅니다', (row) => ({ ...row, discount_amount: 2000, total_price: row.total_price - 2000 }));
-  await forge('여유 특가와 함께', books({ speed: 'eco' }), '여유 제작 특가와 함께', (row) => ({ ...row, first_order_discount: true }));
+  await forge('여유 특가와 함께', books({ speed: 'eco' }), '알뜰 출고와 함께', (row) => ({ ...row, first_order_discount: true }));
   await forge('명함에 할인', app.calculateCardQuote(app.DEFAULT_CARD_OPTIONS).record, '출력·제본 주문만', (row) => ({ ...row, first_order_discount: true, discount_amount: 2000, total_price: row.total_price - 2000 }));
 
   /* 6) 가족마다 한 번 */

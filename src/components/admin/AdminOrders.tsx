@@ -312,9 +312,9 @@ function AdminOrderCard({
             <span
               data-testid="admin-eco-badge"
               className="rounded-full bg-mint/10 px-2 py-1 text-[10px] font-bold text-mint"
-              title={`여유특가 출고마감일 ${order.dueShipDate}`}
+              title={`알뜰 출고 출고마감일 ${order.dueShipDate}`}
             >
-              🌿 여유특가 · 출고마감 {formatDateLabel(order.dueShipDate)}
+              🌿 알뜰 출고 · 출고마감 {formatDateLabel(order.dueShipDate)}
             </span>
           )}
           <PaymentBadge status={order.paymentStatus} />

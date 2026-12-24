@@ -13,7 +13,7 @@
  * · 직접 촬영한 샘플북 사진은 `public/samples/card-paper/{지류 id}.jpg` 규칙으로 넣으면
  *   해당 지류 카드에 사진이 표시되고, 없으면 준비 중 안내가 나옵니다.
  *
- * ⚠ 금액을 바꾸면 supabase/schema_batch11.sql 의 copybox_validate_new_order()·copybox_binding_price() 숫자도 같이 고쳐야 합니다
+ * ⚠ 금액을 바꾸면 supabase/schema_batch24.sql 의 copybox_validate_new_order()·schema_batch11.sql 의 copybox_binding_price() 숫자도 같이 고쳐야 합니다
  *   (DB가 새 주문 금액을 다시 계산해 검증하므로, 둘이 다르면 주문이 거절됩니다).
  */
 

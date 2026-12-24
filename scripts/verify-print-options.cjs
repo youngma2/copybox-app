@@ -1,0 +1,126 @@
+// 쪽수 잠금·용지·표지 단가·알뜰 출고 확인(데모) — 사용: npm run build && npx vite preview 후 node scripts/verify-print-options.cjs [주소]
+
+const { chromium } = require('playwright');
+const PDF = `${__dirname}/sample-6p.pdf`;
+const MIXED = `${__dirname}/sample-mixed.pdf`;
+const DOC = { name: '문서.docx', mimeType: 'application/octet-stream', buffer: Buffer.from('x') };
+const T = (id) => `[data-testid=${id}]`;
+const ok = (label, cond, detail = '') => {
+  console.log(cond ? 'PASS' : 'FAIL', label, cond ? '' : detail);
+  if (!cond) process.exitCode = 1;
+};
+(async () => {
+  const U = process.argv[2] || 'http://127.0.0.1:4175/';
+  const browser = await chromium.launch();
+  async function open(route) {
+    const ctx = await browser.newContext({ viewport: { width: 360, height: 740 }, isMobile: true, hasTouch: true });
+    await ctx.route('https://js.tosspayments.com/**', (r) => r.abort());
+    const p = await ctx.newPage();
+    p.setDefaultTimeout(8000);
+    p.on('pageerror', (e) => ok(String(e), false));
+    await p.addInitScript(() => localStorage.setItem('copybox.notice.dismissUntil', String(Date.now() + 9e9)));
+    await p.goto(U + route);
+    return p;
+  }
+  const upload = async (p, file) => {
+    await p.click(T('order-step-1'));
+    await p.setInputFiles(T('body-file-input'), file);
+    await p.waitForSelector(T('body-file-row'));
+    await p.check(T('copyright-agree'));
+    await p.click(T('step-next'));
+  };
+  const cost = async (p, id) => Number((await p.locator(T(id)).first().textContent()).match(/([\d,]+)원?$/)[1].replace(/,/g, ''));
+  const summary = (p) => p.locator('#quote').textContent();
+
+  for (const [route, x] of [['#/a4', ''], ['#/ink', 'ink-']]) {
+    const p = await open(route);
+    const input = p.locator(T(`${x}pages-input`));
+    const manual = p.locator(T(`${x}pages-manual`));
+    const plus = p.getByRole('button', { name: '페이지 수 늘리기' });
+    await p.click(T('step-next'));
+    ok(`${route} 파일 없음 · 잠김`, (await input.isDisabled()) && (await plus.isDisabled()));
+    ok(`${route} 파일 없음 · 안내`, (await p.innerText(T(`${x}pages-hint`))).includes('[직접 입력]'));
+    await manual.check();
+    await input.fill('24');
+    ok(`${route} 체크하면 고침`, (await input.inputValue()) === '24' && (await plus.isEnabled()));
+    await manual.uncheck();
+    ok(`${route} 체크를 풀면 1쪽으로`, (await input.inputValue()) === '1');
+    await upload(p, PDF);
+    ok(`${route} PDF · 6쪽에 잠김`, (await input.inputValue()) === '6' && (await input.isDisabled()) && (await plus.isDisabled()));
+    await manual.check();
+    await input.fill('9');
+    await manual.uncheck();
+    ok(`${route} 체크를 풀면 파일 쪽수로`, (await input.inputValue()) === '6');
+    await p.click(T('order-step-1'));
+    await p.click(T('body-remove'));
+    await upload(p, DOC);
+    ok(`${route} 못 세는 파일 · 잠기고 안내`, (await input.isDisabled()) && (await p.innerText(T(`${x}pages-hint`))).includes('쪽수를 세지 못한'));
+  }
+
+  const ink = await open('#/ink');
+  await upload(ink, MIXED);
+  await ink.click(T('ink-color-mixed'));
+  const color = ink.locator(T('ink-color-pages-input'));
+  const mono = ink.locator(T('ink-mono-pages-input'));
+  await ink.waitForFunction(() => document.querySelector('[data-testid=ink-mixed-total]').textContent.includes('6'));
+  const auto = [await color.inputValue(), await mono.inputValue()].join();
+  ok('혼합 · 판별 값에 잠김', auto === '3,3' && (await color.isDisabled()) && (await mono.isDisabled()), auto);
+  await ink.locator(T('ink-pages-manual')).check();
+  await color.fill('5');
+  await ink.locator(T('ink-pages-manual')).uncheck();
+  ok('혼합 · 체크를 풀면 판별 값으로', (await color.inputValue()) === '3');
+  const empty = await open('#/ink');
+  await empty.click(T('step-next'));
+  await empty.click(T('ink-color-mixed'));
+  ok('혼합 · 파일 없음 잠김', await empty.locator(T('ink-color-pages-input')).isDisabled());
+
+  // 금액: 6쪽 1부
+  const a4 = await open('#/a4');
+  await a4.check(T('cover-toggle'));
+  ok('표지 인쇄 버튼', (await a4.innerText(T('cover-color-color'))) === '컬러 300원' && (await a4.innerText(T('cover-color-mono'))) === '흑백 50원');
+  await upload(a4, PDF);
+  for (const [sides, paper, want, cover] of [['single', 'white80', 300, 300], ['single', 'ivory80', 360, 300], ['double', 'ivory80', 270, 300], ['double', 'white80', 240, 300]]) {
+    await a4.click(T(`sides-${sides}`));
+    await a4.click(T(`paper-${paper}`));
+    ok(`A4 ${sides} ${paper} ${want}원 · 표지 ${cover}원`, (await cost(a4, 'print-cost')) === want && (await cost(a4, 'cover-cost')) === cover, await cost(a4, 'print-cost'));
+  }
+  await a4.click(T('order-step-1'));
+  await a4.click(T('cover-color-mono'));
+  await a4.click(T('order-step-2'));
+  await a4.click(T('paper-ivory80'));
+  ok('미색이어도 흑백 표지는 양면 40원', (await cost(a4, 'cover-cost')) === 40);
+  const speed = await a4.innerText(T('print-speed-options'));
+  ok('출고 칸 · 이름과 조건', speed.includes('알뜰 출고') && speed.includes('영업일 4일 · 10% 할인') && !speed.includes('할인 없음') && !speed.includes('여유'), speed);
+  await a4.click(T('speed-eco'));
+  // (미색 양면 45 × 6쪽 + 흑백 표지 40) × 10%
+  ok('알뜰 출고 10% = 31원', (await cost(a4, 'discount-row')) === 31, await a4.locator(T('discount-row')).textContent());
+  const order = await a4.locator('#quote').innerText();
+  ok('옵션 순서', ['인쇄 방식', '페이지 수', '용지 종류', '부수', '제본 방식', '출고\n'].map((t) => order.indexOf(t)).every((n, i, all) => n >= 0 && (i === 0 || n > all[i - 1])), order);
+  await a4.click(T('order-step-3'));
+  ok('견적에 용지 표시', (await summary(a4)).includes('미색 80g/㎡'));
+  await a4.click(T('order-step-4'));
+  await a4.fill(T('order-name'), '홍길동');
+  await a4.fill(T('order-phone'), '01012345678');
+  await a4.fill(T('order-address'), '서울');
+  await a4.click(T('order-agree'));
+  await a4.click(T('order-refund-agree'));
+  await a4.click(T('submit-order'));
+  await a4.locator(T('payment-step')).waitFor();
+  await a4.click(T('confirm-payment'));
+  await a4.waitForSelector(T('receipt'));
+  ok('접수증에 용지·알뜰 출고', /미색 80g\/㎡/.test(await a4.innerText(T('receipt'))) && (await a4.innerText(T('receipt'))).includes('알뜰 출고'));
+  await a4.click(T('mtab-history'));
+  await a4.waitForTimeout(500);
+  ok('내 주문에 용지', (await a4.innerText('body')).includes('미색 80g/㎡'));
+  await a4.goto(`${U}#/admin`);
+  await a4.locator(T('admin-order-options')).first().waitFor();
+  ok('관리 화면에 용지', (await a4.locator(T('admin-order-options')).first().innerText()).includes('미색 80g/㎡'));
+
+  await ink.click(T('ink-color-mono'));
+  await ink.click(T('ink-sides-double'));
+  await ink.click(T('paper-ivory80'));
+  ok('잉크 흑백 양면 미색 6쪽 240원', (await cost(ink, 'print-cost')) === 240);
+  await ink.click(T('ink-color-color'));
+  ok('잉크 컬러 양면 미색 6쪽 630원', (await cost(ink, 'print-cost')) === 630);
+  await browser.close();
+})();

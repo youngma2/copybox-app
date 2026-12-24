@@ -195,19 +195,24 @@ export default function InkProductPage({
           status: 'error',
           done,
           total,
-          message: `PDF가 아닌 파일(${unreadable.map((item) => item.name).join(', ')})은 색을 판별하지 못했어요. 컬러·흑백 쪽수를 직접 입력해 주세요.`,
+          message: `PDF가 아닌 파일(${unreadable.map((item) => item.name).join(', ')})은 색을 판별하지 못했어요. [직접 입력]을 체크하고 컬러·흑백 쪽수를 적어 주세요.`,
         });
       } else {
         setScan({ status: 'done', done, total: done });
       }
-      setOptions((current) => ({ ...current, colorPages: color, monoPages: mono, pages: color + mono }));
+      // 직접 적은 쪽수는 덮어쓰지 않습니다.
+      setOptions((current) =>
+        current.pagesManual && current.colorPages + current.monoPages > 0
+          ? current
+          : { ...current, colorPages: color, monoPages: mono, pages: Math.max(1, color + mono) },
+      );
     })().catch((error: unknown) => {
       if (!alive) return;
       setScan({
         status: 'error',
         done: 0,
         total: 0,
-        message: `PDF 색을 자동으로 판별하지 못했어요. 컬러·흑백 쪽수를 직접 입력해 주세요. (${
+        message: `PDF 색을 자동으로 판별하지 못했어요. [직접 입력]을 체크하고 컬러·흑백 쪽수를 적어 주세요. (${
           error instanceof Error ? error.message : '알 수 없는 오류'
         })`,
       });
@@ -226,6 +231,7 @@ export default function InkProductPage({
       size: order.paperSize,
       color: mixed ? 'mixed' : order.colorMode === 'color' ? 'color' : 'mono',
       sides: order.sides,
+      paper: order.bodyPaper ?? 'white80',
       pages: order.pages,
       colorPages: order.colorPages ?? 0,
       monoPages: order.monoPages ?? 0,
@@ -247,6 +253,21 @@ export default function InkProductPage({
   const patch = useCallback((next: Partial<InkOptions>) => {
     setOptions((current) => ({ ...current, ...next }));
   }, []);
+
+  /** [직접 입력] 체크를 풀면 파일에서 센(판별한) 쪽수로 돌아갑니다. */
+  function changeOptions(next: Partial<InkOptions>) {
+    if (next.pagesManual !== false) {
+      patch(next);
+      return;
+    }
+    const scanned = bodyFiles.map((item) => scanCache.current.get(item.id));
+    patch({
+      ...next,
+      pages: Math.max(1, bodyCount.pages),
+      colorPages: scanned.reduce((sum, row) => sum + (row?.colorPages ?? 0), 0),
+      monoPages: scanned.reduce((sum, row) => sum + (row?.monoPages ?? 0), 0),
+    });
+  }
 
   const changePickup = useCallback((pickup: PickupMethod) => patch({ pickup }), [patch]);
 
@@ -344,8 +365,11 @@ export default function InkProductPage({
                 pagesAuto={bodyFiles.length > 0 && bodyCount.complete}
                 fileName={file?.name ?? null}
                 scan={scan}
-                onRescan={() => setScanToken((token) => token + 1)}
-                onChange={patch}
+                onRescan={() => {
+                  patch({ pagesManual: false });
+                  setScanToken((token) => token + 1);
+                }}
+                onChange={changeOptions}
               />
             </div>
           </div>

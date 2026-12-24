@@ -124,9 +124,9 @@ export default function StoreInfo({ onKakao, onSampleAction }: StoreInfoProps) {
               <div className="flex items-start gap-2 rounded-lg bg-ink-50/70 p-3">
                 <IconClock className="mt-0.5 h-4 w-4 shrink-0 text-ink-400" />
                 <p className="text-[11px] leading-relaxed text-ink-600">
-                  <strong className="font-semibold text-ink-800">🌿 여유 제작 특가</strong>
+                  <strong className="font-semibold text-ink-800">🌿 알뜰 출고</strong>
                   <br />
-                  영업일 4일 이내 출고 · 인쇄비 10% 할인
+                  영업일 4일 이내 출고 · 출력·제본비 10% 할인
                 </p>
               </div>
             </div>

@@ -9,7 +9,7 @@
  *
  * 인쇄비 = 컬러 단가 × 컬러 쪽수 × 부수 + 흑백 단가 × 흑백 쪽수 × 부수
  * 제본비 = 1부 제본비 × 부수 (A4 흑백 제본비와 같은 금액)
- * 표지(선택) = 본문과 같은 잉크 단가(컬러 또는 흑백) × 표지 쪽수 × 부수
+ * 표지(선택) = 표지 단가(컬러 300원 · 흑백은 잉크 흑백 단가, config/cover.ts) × 표지 쪽수 × 부수
  * 수령 = 우체국 택배(기본) / GS25 반값택배 — 무게별 실제 요금 + 포장비(안전봉투 800원 · 상자마다 1,000원) / 방문 수령 0원
  * 출고 = 영업일 1~2일
  */
@@ -46,6 +46,7 @@ import {
   type PickupMethod,
   type PickupPackaging,
 } from '../../config/delivery';
+import { bodyPaperText, type BodyPaper } from '../../config/paper';
 import { coverUnitPrice } from '../../config/cover';
 import { makeQuote, type Quote } from '../../lib/quote';
 import { formatDateLabel } from '../../lib/describe';
@@ -59,6 +60,8 @@ export interface InkOptions {
   size: PaperSize;
   color: InkColor;
   sides: Sides;
+  /** 본문 용지 — 백색 / 미색 */
+  paper: BodyPaper;
   /** 컬러·흑백일 때 전체 페이지 수. 혼합일 때는 자동 판별된 전체 쪽수(읽기용)입니다. */
   pages: number;
   /** 혼합 — 자동 판별된 컬러 쪽수 */
@@ -71,7 +74,7 @@ export interface InkOptions {
   packaging: PickupPackaging;
   /** 쪽수 직접 입력 체크 — 자동 판별값을 고칠 수 있습니다. */
   pagesManual: boolean;
-  /** 표지 따로 넣기 — none / 컬러 / 흑백 (본문과 같은 단가) */
+  /** 표지 따로 넣기 — none / 컬러 / 흑백 (단가는 config/cover.ts) */
   cover: CoverColor;
   /** 표지 쪽수 (표지 파일에서 자동으로 셉니다) */
   coverPages: number;
@@ -81,6 +84,7 @@ export const DEFAULT_INK_OPTIONS: InkOptions = {
   size: 'A4',
   color: 'color',
   sides: 'single',
+  paper: 'white80',
   pages: 1,
   colorPages: 0,
   monoPages: 0,
@@ -113,8 +117,8 @@ export function calculateInkQuote(options: InkOptions, now: Date = new Date(), f
   const counts = inkPages(options);
   const usesPages = counts.total > 0 ? counts.total : 1;
   const copies = clamp(options.copies, MIN_COPIES, MAX_COPIES);
-  const colorUnit = inkUnitPrice('color', options.sides);
-  const monoUnit = inkUnitPrice('mono', options.sides);
+  const colorUnit = inkUnitPrice('color', options.sides, options.paper);
+  const monoUnit = inkUnitPrice('mono', options.sides, options.paper);
   const colorCost = colorUnit * counts.color * copies;
   const monoCost = monoUnit * counts.mono * copies;
   const printCost = colorCost + monoCost;
@@ -126,7 +130,7 @@ export function calculateInkQuote(options: InkOptions, now: Date = new Date(), f
     ? [
         {
           label: `표지 · ${COVER_COLOR_LABEL[options.cover]}`,
-          detail: `${SIDES_LABEL[options.sides]} ${coverUnit.toLocaleString('ko-KR')}원/쪽 × ${coverPages}쪽 × ${copies}부 · 본문과 같은 단가`,
+          detail: `${SIDES_LABEL[options.sides]} ${coverUnit.toLocaleString('ko-KR')}원/쪽 × ${coverPages}쪽 × ${copies}부`,
           amount: coverCost,
           testId: 'cover-cost',
         },
@@ -152,6 +156,7 @@ export function calculateInkQuote(options: InkOptions, now: Date = new Date(), f
     size: options.size,
     color: options.color === 'color' ? 'color' : options.color === 'mono' ? 'mono' : 'mixed',
     sides: options.sides,
+    bodyPaper: options.paper,
     pages: usesPages,
     colorPages: mixed ? counts.color : 0,
     monoPages: mixed ? counts.mono : 0,
@@ -192,13 +197,13 @@ export function calculateInkQuote(options: InkOptions, now: Date = new Date(), f
       ? [
           {
             label: '인쇄비 · 컬러',
-            detail: `A4 컬러 ${SIDES_LABEL[options.sides]} · ${colorUnit.toLocaleString('ko-KR')}원/쪽 × ${counts.color}쪽 × ${copies}부`,
+            detail: `A4 컬러 ${SIDES_LABEL[options.sides]} · ${bodyPaperText(options.paper)} · ${colorUnit.toLocaleString('ko-KR')}원/쪽 × ${counts.color}쪽 × ${copies}부`,
             amount: colorCost,
             testId: 'ink-color-cost',
           },
           {
             label: '인쇄비 · 흑백',
-            detail: `A4 흑백 ${SIDES_LABEL[options.sides]} · ${monoUnit.toLocaleString('ko-KR')}원/쪽 × ${counts.mono}쪽 × ${copies}부`,
+            detail: `A4 흑백 ${SIDES_LABEL[options.sides]} · ${bodyPaperText(options.paper)} · ${monoUnit.toLocaleString('ko-KR')}원/쪽 × ${counts.mono}쪽 × ${copies}부`,
             amount: monoCost,
             testId: 'ink-mono-cost',
           },
@@ -209,7 +214,7 @@ export function calculateInkQuote(options: InkOptions, now: Date = new Date(), f
       : [
           {
             label: `인쇄비 · 잉크 방식 ${colorLabel}`,
-            detail: `A4 ${colorLabel} ${SIDES_LABEL[options.sides]} · ${(
+            detail: `A4 ${colorLabel} ${SIDES_LABEL[options.sides]} · ${bodyPaperText(options.paper)} · ${(
               options.color === 'color' ? colorUnit : monoUnit
             ).toLocaleString('ko-KR')}원/페이지 × ${counts.total}페이지 × ${copies}부`,
             amount: printCost,
@@ -225,6 +230,7 @@ export function calculateInkQuote(options: InkOptions, now: Date = new Date(), f
       { label: '규격 · 잉크', value: `${options.size} · 안료 잉크 · ${colorLabel}` },
       { label: '색상 메뉴', value: mixed ? `혼합 (${countLine})` : colorLabel },
       { label: '인쇄', value: `${SIDES_LABEL[options.sides]} · ${countLine} × ${copies}부` },
+      { label: '용지', value: `본문 ${bodyPaperText(options.paper)}` },
       ...(hasCover ? [{ label: '표지', value: `${COVER_COLOR_LABEL[options.cover]} · 별도 파일 ${coverPages}쪽` }] : []),
       { label: '제본', value: bindingLine },
       { label: '출고', value: `${speed.emoji} ${speed.short} · 마감 ${formatDateLabel(isoDate(due))}` },

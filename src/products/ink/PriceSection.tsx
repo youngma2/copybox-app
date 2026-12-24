@@ -1,4 +1,5 @@
 import { won } from '../../lib/format';
+import PaperCoverPrices from '../shared/PaperCoverPrices';
 import ShippingTable from '../shared/ShippingTable';
 import {
   INK_BINDING_NOTE,
@@ -42,7 +43,7 @@ export default function InkPriceSection() {
       <div className="mt-6 card overflow-hidden" data-testid="ink-price-table">
         <div className="border-b border-ink-100 px-4 py-3.5 sm:px-5">
           <p className="text-[13px] font-bold text-ink-900">A4 잉크 방식 인쇄 단가</p>
-          <p className="mt-0.5 text-[11px] text-ink-400">1페이지 = 1면 · 컬러/흑백 모두 안료(피그먼트) 잉크 · 단면·양면</p>
+          <p className="mt-0.5 text-[11px] text-ink-400">1페이지 = 1면 · 컬러/흑백 모두 안료(피그먼트) 잉크 · 백색 80g/㎡ 기준</p>
         </div>
         <div className="grid grid-cols-2 gap-2 p-4 sm:grid-cols-4 sm:gap-3 sm:p-5">
           {PRICE_CELLS.map((cell) => (
@@ -62,6 +63,14 @@ export default function InkPriceSection() {
             </div>
           ))}
         </div>
+        <PaperCoverPrices
+          rows={(['color', 'mono'] as const).map((color) => ({
+            label: `본문 미색 80g/㎡ · ${INK_COLOR_LABEL[color]}`,
+            single: inkUnitPrice(color, 'single', 'ivory80'),
+            double: inkUnitPrice(color, 'double', 'ivory80'),
+          }))}
+          product="ink"
+        />
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-ink-100 bg-white px-4 py-3 text-[11px] text-ink-400 sm:px-5">
           <span>· A4 한 가지 규격</span>
           <span>· 안료 잉크</span>
