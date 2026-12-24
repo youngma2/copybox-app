@@ -222,6 +222,8 @@ VITE_SUPABASE_ANON_KEY=<anon key>
    나머지 `schema_batch8.sql` 부터는 번호 순서대로 모두 실행합니다. `schema_batch12.sql` 은 DB 백업 기록용(`tools/db-backup/README.md`), `schema_batch13.sql` 은 주문 사본용(`worker/README.md`)입니다.
 5. 앱 환경변수(`VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, `VITE_FILES_API_URL`) 설정 후 배포. 로그인 토큰을 환경변수로 넣지 마세요(공개 사이트에 그대로 노출됩니다).
 
+6. **개인정보 처리방침(`#/privacy`) 맞추기**: `src/config/privacy.ts` 의 `DB_REGION` 을 채우고, 주문 사본(D1)·메일(Resend)을 켤 때 `ORDER_COPY_ON`·`MAIL_ON` 을 `true` 로. 토스페이먼츠·택배사·명함 인쇄소도 쓰기 전에 추가합니다.
+
 ## 시안에서 아직 비어 있는 값 (실제 정보 대기)
 
 - 실제 매장 정보(주소·전화·영업시간·카카오톡 채널): `src/config/store.ts` 의 `STORE`

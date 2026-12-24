@@ -29,6 +29,12 @@ export const BUSINESS = {
   ceo: '김영민',
   bizNo: '659-28-00335',
   mailOrderNo: '제2017-고양일산동-0280호',
+  /** 통신판매업 신고를 받은 기관 (공정위 공개 화면 표기) */
+  mailOrderAgency: '경기도 고양시 일산동구',
+  /** 공정위 사업자정보 공개페이지 — 사업자등록번호 숫자만 (전자상거래법 시행규칙 제7조 제2항) */
+  ftcUrl: 'https://www.ftc.go.kr/bizCommPop.do?wrkr_no=6592800335',
+  /** 호스팅서비스 제공자 상호 (전자상거래법 시행령 제11조의4) — 호스팅을 옮기면 같이 고칩니다 */
+  hosting: 'Cloudflare, Inc.',
   address: STORE.address,
   phone: '031-975-2781',
   email: STORE.email,

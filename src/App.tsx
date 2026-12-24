@@ -5,6 +5,7 @@ import BottomNav from './components/BottomNav';
 import GuideView from './components/GuideView';
 import Header from './components/Header';
 import PriceView from './components/PriceView';
+import PrivacyPolicy from './components/PrivacyPolicy';
 import LoginModal from './components/LoginModal';
 import HistorySection from './components/HistorySection';
 import AdminSection from './components/AdminSection';
@@ -602,6 +603,8 @@ export default function App() {
           />
         )}
 
+        {view === 'privacy' && <PrivacyPolicy />}
+
         {view === 'history' && (
           <HistorySection
             customer={customer}
@@ -717,15 +720,33 @@ export default function App() {
           <div className="flex flex-col gap-2 text-[10px] leading-relaxed text-white/50 lg:mt-8 lg:flex-row lg:items-center lg:justify-between lg:border-t lg:border-white/10 lg:pt-5 lg:text-white/35">
             <p className="break-words" data-testid="business-info">
               {BUSINESS.brand} (운영: {BUSINESS.company}) · 대표 {BUSINESS.ceo} · 사업자등록번호{' '}
-              <span className="num">{BUSINESS.bizNo}</span> · 통신판매업 신고 {BUSINESS.mailOrderNo}
+              <span className="num">{BUSINESS.bizNo}</span> · 통신판매업 신고 {BUSINESS.mailOrderNo} (
+              {BUSINESS.mailOrderAgency}) ·{' '}
+              <a
+                href={BUSINESS.ftcUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                data-testid="ftc-link"
+                className="underline underline-offset-2 hover:text-white"
+              >
+                사업자정보 확인
+              </a>
               <br />
-              {BUSINESS.address} · 전화 <span className="num">{BUSINESS.phone}</span> · 메일 {BUSINESS.email}
+              {BUSINESS.address} · 전화 <span className="num">{BUSINESS.phone}</span> · 메일 {BUSINESS.email} · 호스팅 서비스 제공: {BUSINESS.hosting}
               <br />
               결제: 신용·체크카드·간편결제(토스페이먼츠) · 만 14세 미만은 보호자 명의로 주문해 주세요
               <br />
               {STORE_MODE_LABEL[storeMode]} · 인쇄 PDF는 출고·배송 완료 14일 뒤 파기(보관 동의 파일 제외) · 주민번호·카드번호 미수집 ·{' '}
               {activeMeta.navShort} 상품 탭 운영
             </p>
+            <button
+              type="button"
+              data-testid="privacy-link"
+              onClick={() => handleNavigate('privacy')}
+              className="shrink-0 self-start py-1 text-[11px] font-bold text-white/80 underline underline-offset-4 hover:text-white lg:self-auto"
+            >
+              개인정보 처리방침
+            </button>
             <p className="shrink-0">© 2026 COPYBOX. All rights reserved.</p>
             <button
               type="button"
