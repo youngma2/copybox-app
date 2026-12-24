@@ -7,7 +7,7 @@ import { formatOrderDate, formatPhone, PICKUP_LABEL } from '../lib/order';
 import { PROVIDER_LABEL } from '../lib/auth';
 import { PAYMENT_STATUS_LABEL } from '../config/status';
 import { CARD_PROOF } from '../config/business-card';
-import { INFO_KEEP_LABEL } from '../config/retention';
+import { INFO_KEEP_LABEL, INFO_NOTICE_DAYS, infoKeepUntil } from '../config/retention';
 import { PDF_RETENTION_DAYS, paymentRecordUntil } from '../config/delivery';
 import type { CardProofLog, Customer, Order, Review, StoreMode } from '../lib/storage/types';
 import { describeOrderOptions, formatDateLabel } from '../lib/describe';
@@ -116,6 +116,8 @@ export default function HistorySection({
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
 
+  const keepUntil = infoKeepUntil(orders);
+  const endingSoon = keepUntil !== null && keepUntil.getTime() - Date.now() <= INFO_NOTICE_DAYS * 24 * 60 * 60 * 1000;
   const totalAmount = orders.reduce((sum, order) => sum + order.totalPrice, 0);
   const paidAmount = orders
     .filter((order) => order.paymentStatus !== 'unpaid')
@@ -223,6 +225,16 @@ export default function HistorySection({
                 </dd>
               </div>
             </dl>
+
+            {keepUntil && (
+              <p
+                data-testid="history-keep-until"
+                className={`mt-3 rounded-xl px-3 py-2.5 text-[12px] leading-relaxed ${endingSoon ? 'bg-amber-50 font-semibold text-amber-800' : 'bg-ink-50/70 text-ink-600'}`}
+              >
+                보관에 동의하신 주문 정보는 {formatDateLabel(keepUntil.toISOString())}까지 보관하고 그 뒤 지워요. 그 전에 보관에 동의하고 다시 주문하시면
+                그날부터 1년 더 보관해요.
+              </p>
+            )}
 
             <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-ink-100 px-3 py-2.5">
               <p className="flex min-w-0 items-start gap-1.5 text-[10px] leading-relaxed text-ink-500">
