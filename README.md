@@ -236,6 +236,17 @@ VITE_SUPABASE_ANON_KEY=<anon key>
 - 정보를 지운 손님은 지난 주문을 알아볼 수 없어 첫 주문 할인을 다시 받을 수 있습니다(50가족 한도는 그대로).
 - 시험: `scripts/verify-retention-db.mjs`(로컬 PostgreSQL)
 
+## 제본·표지·포장·무게 (24차)
+
+금액이 걸린 값은 앱과 DB(`schema_batch24.sql`)를 **함께** 고칩니다.
+
+- 한 권 최대 162장: `src/config/pricing.ts` 의 `BINDING_BOOK_MAX` 와 `copybox_binding_volumes()`. 손님이 [한 권으로 만들기]를 고르면 링 한계(크리스탈링 252장, 와이어링 225장)까지 한 권입니다. 나눌 쪽은 `orders.volume_ends`, 메모는 요청 사항 앞에 붙습니다.
+- 표지: 일반 종이 80g / 아트지 200g, 단면 / 양면. 단가는 `src/config/cover.ts` 와 `copybox_cover_price()`.
+- 무게 여유 8%: `src/config/delivery.ts` 의 `marginPercent` 와 `copybox_parcel_basis()`.
+- 방문 수령 포장: 처음은 [포장 없이](0원), 고르면 택배와 같은 포장비(봉투 800원, 상자마다 1,000원).
+- 완성 사진 5장, [찾으러 오세요 알리기]: 문구는 `src/lib/ready-notice.ts`. 자동으로 보내지 않고 문자 앱을 열거나 복사만 합니다. 캐비닛 위치·비밀번호는 저장하지 않습니다. 사진 올린 시각·알린 시각·받은 시각만 주문에 남습니다.
+- 시험: `scripts/verify-print-options.cjs`, `scripts/verify-pickup-confirm.cjs`(화면), `scripts/verify-first-order-db.mjs`(앱과 DB 금액 비교)
+
 ## 파일 저작권 확인
 
 - 파일을 올리면 파일 칸 맨 아래 [필수] 체크를 해야 다음 단계와 주문으로 넘어갑니다. 문구와 버전은 `src/config/copyright.ts`, 책임 조항은 `src/config/terms.ts` 의 '이용자가 올린 파일'입니다. 문구를 고치면 버전 날짜도 바꿉니다.

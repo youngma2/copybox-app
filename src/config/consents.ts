@@ -79,6 +79,6 @@ export function fileConsent(product: ProductKind): Consent {
       { label: '목적', text: '같은 작업을 다시 주문할 때만' },
       { label: '기간', text: `${INFO_KEEP_LABEL}. 위 정보와 함께 지우고, 탈퇴하시면 바로 지움`, strong: true },
     ],
-    note: `파일이 커서 모두 보관하지는 못할 수 있어요. 언제든 요청하시면 바로 지워요. 동의하지 않으셔도 주문할 수 있고, 파일은 ${INFO_DROP_LABEL} 지워요.`,
+    note: `모든 파일을 보관하지는 못할 수 있어요. 언제든 요청하시면 바로 지워요. 동의하지 않으셔도 주문할 수 있고, 파일은 ${INFO_DROP_LABEL} 지워요.`,
   };
 }

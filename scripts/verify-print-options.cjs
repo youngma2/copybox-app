@@ -188,5 +188,13 @@ const ok = (label, cond, detail = '') => {
   ok('잉크 흑백 양면 미색 6쪽 240원', (await cost(ink, 'print-cost')) === 240);
   await ink.click(T('ink-color-color'));
   ok('잉크 컬러 양면 미색 6쪽 630원', (await cost(ink, 'print-cost')) === 630);
+  const noted = async (p) => (await p.locator(T('color-note')).count()) === 1;
+  ok('컬러면 색 차이 안내', await noted(ink));
+  await ink.click(T('ink-color-mono'));
+  ok('흑백이면 색 차이 안내 없음', !(await noted(ink)));
+  const mono = await open('#/a4');
+  ok('A4 흑백은 색 차이 안내 없음', !(await noted(mono)));
+  await mono.check(T('cover-toggle'));
+  ok('컬러 표지면 색 차이 안내', await noted(mono));
   await browser.close();
 })();
