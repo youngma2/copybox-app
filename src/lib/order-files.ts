@@ -21,10 +21,13 @@ export const ORDER_FILE_ROLE_LABEL: Record<OrderFileRole, string> = {
   design: '시안용 PDF',
 };
 
+/** 로고·명함 사진은 하나씩만 받으므로 두 번째 파일은 그림으로 바꾸기 전 원본(PDF·AI·SVG)입니다. */
+const isPicture = (file: Pick<OrderFile, 'role'>) => file.role === 'logo' || file.role === 'sample';
+
 /** 화면에 보이는 순서 표시 — "본문 1" / "표지" */
 export function orderFileLabel(file: Pick<OrderFile, 'role' | 'sortOrder'>, coverCount = 1): string {
   if (file.role === 'cover') return coverCount > 1 ? `표지 ${file.sortOrder}` : '표지';
-  if (file.role !== 'body') return file.sortOrder > 1 ? `${ORDER_FILE_ROLE_LABEL[file.role]} ${file.sortOrder}` : ORDER_FILE_ROLE_LABEL[file.role];
+  if (file.role !== 'body') return file.sortOrder > 1 ? `${ORDER_FILE_ROLE_LABEL[file.role]} ${isPicture(file) ? '원본' : file.sortOrder}` : ORDER_FILE_ROLE_LABEL[file.role];
   return `본문 ${file.sortOrder}`;
 }
 

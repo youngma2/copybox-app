@@ -4,6 +4,7 @@
  */
 import { AI_PROOF } from '../config/ai-proof';
 import { fileSize } from './format';
+import { inkBox } from './ink-box';
 
 export const CARD_IMAGE_MAX_BYTES = 5 * 1024 * 1024;
 /** 줄일 때 긴 쪽 픽셀 — 명함 긴 쪽 90mm를 600dpi로 인쇄하고도 남는 크기 */
@@ -12,7 +13,7 @@ const MAX_EDGE = 2400;
 const extensionOf = (file: File) => file.name.split('.').pop()?.toLowerCase() ?? '';
 const isHeic = (file: File) => /hei[cf]/.test(file.type) || ['heic', 'heif'].includes(extensionOf(file));
 
-/** 매장에서 직접 확인하는 원본 디자인 파일 — 손대지 않습니다 */
+/** 디자인 파일 — 그림으로 바꿔 쓰고 원본도 같이 보냅니다 (artwork.ts) */
 function isArtwork(file: File): boolean {
   return ['pdf', 'ai', 'eps', 'svg'].includes(extensionOf(file)) || /pdf|postscript|svg|illustrator/.test(file.type);
 }
@@ -27,10 +28,36 @@ function hasTransparency(context: CanvasRenderingContext2D, width: number, heigh
   return false;
 }
 
-export async function prepareCardImage(file: File): Promise<File> {
+/** 시안에 들어가는 그림과, 디자인 파일을 바꿨을 때의 원본 */
+export interface CardImage {
+  file: File;
+  original?: File;
+  /** 명함 크기로 인쇄하기에 픽셀이 모자람 */
+  blurry?: boolean;
+}
+
+const needPixels = (AI_PROOF.logoPrintMm / 25.4) * AI_PROOF.logoPrintDpi;
+
+/** 여백을 뺀 그림의 실제 긴 쪽 픽셀 */
+function inkPixels(image: HTMLImageElement): number {
+  const edge = Math.max(image.naturalWidth, image.naturalHeight);
+  const scale = Math.min(1, 800 / edge);
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
+  canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
+  const context = canvas.getContext('2d', { willReadFrequently: true });
+  if (!context) return edge;
+  context.drawImage(image, 0, 0, canvas.width, canvas.height);
+  const ink = inkBox(context);
+  return ink ? Math.max(ink.width, ink.height) / scale : edge;
+}
+
+export async function prepareCardImage(file: File): Promise<CardImage> {
   if (isArtwork(file)) {
     if (file.size > AI_PROOF.attachMaxBytes) throw new Error(`이 파일은 ${fileSize(file.size)}예요. ${fileSize(AI_PROOF.attachMaxBytes)}까지 올릴 수 있어요.`);
-    return file;
+    const { artworkToPng } = await import('./artwork');
+    const { file: picture, pixels } = await artworkToPng(file, CARD_IMAGE_MAX_BYTES);
+    return { file: picture, original: file, blurry: pixels < needPixels };
   }
   const url = URL.createObjectURL(file);
   try {
@@ -43,7 +70,8 @@ export async function prepareCardImage(file: File): Promise<File> {
           : '이 파일은 그림으로 열 수 없어요. JPG나 PNG로 저장해서 다시 골라 주세요.',
       );
     });
-    if (/^image\/(png|jpeg)$/.test(file.type) && file.size <= CARD_IMAGE_MAX_BYTES) return file;
+    const blurry = inkPixels(image) < needPixels;
+    if (/^image\/(png|jpeg)$/.test(file.type) && file.size <= CARD_IMAGE_MAX_BYTES) return { file, blurry };
 
     let edge = Math.min(MAX_EDGE, Math.max(image.naturalWidth, image.naturalHeight));
     // 사진처럼 복잡한 투명 PNG는 한 번에 5MB 아래로 안 내려갈 수 있어 조금씩 더 줄입니다.
@@ -59,7 +87,7 @@ export async function prepareCardImage(file: File): Promise<File> {
       const blob = await toBlob(canvas, type);
       if (blob && blob.size <= CARD_IMAGE_MAX_BYTES) {
         const name = file.name.replace(/\.[^.]*$/, '') || 'image';
-        return new File([blob], `${name}.${type === 'image/png' ? 'png' : 'jpg'}`, { type });
+        return { file: new File([blob], `${name}.${type === 'image/png' ? 'png' : 'jpg'}`, { type }), blurry };
       }
     }
     throw new Error('그림이 너무 커서 줄이지 못했어요. 더 작은 파일로 골라 주세요.');

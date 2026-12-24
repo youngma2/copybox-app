@@ -1,9 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { prepareCardImage } from '../../lib/card-image';
-import { fileExtension, fileSize } from '../../lib/format';
-
-/** 긴 쪽이 이보다 작으면 명함에 인쇄했을 때 흐릴 수 있습니다 */
-const SMALL_EDGE = 600;
+import { prepareCardImage, type CardImage } from '../../lib/card-image';
+import { fileSize } from '../../lib/format';
 
 /**
  * 안드로이드 크롬은 accept 에 따라 여는 화면이 다릅니다.
@@ -34,8 +31,8 @@ export default function PicturePicker({
   sources: Source[];
   /** 있으면 "없이 하기" 버튼을 보입니다 */
   skipLabel?: string;
-  value: File | null;
-  onChange: (file: File | null) => void;
+  value: CardImage | null;
+  onChange: (picture: CardImage | null) => void;
   /** 고르는 버튼 아래에 더 넣을 것 */
   extra?: ReactNode;
 }) {
@@ -94,7 +91,7 @@ export default function PicturePicker({
         />
       ))}
 
-      {value && <Preview key={`${value.name}-${value.size}-${value.lastModified}`} file={value} testId={testId} />}
+      {value && <Preview key={`${value.file.name}-${value.file.size}-${value.file.lastModified}`} picture={value} testId={testId} />}
 
       {value && !choosing ? (
         <div className="mt-2 grid grid-cols-2 gap-2">
@@ -160,51 +157,43 @@ export default function PicturePicker({
   );
 }
 
-function Preview({ file, testId }: { file: File; testId: string }) {
+function Preview({ picture, testId }: { picture: CardImage; testId: string }) {
+  const { file, original, blurry } = picture;
   const [url, setUrl] = useState('');
-  const [small, setSmall] = useState(false);
-  const isImage = file.type.startsWith('image/');
-  /** AI 시안에 바로 들어가는 것은 JPG·PNG뿐입니다 (docs/ai-proof-pc-api.md logo_url) */
-  const readable = ['jpg', 'jpeg', 'png'].includes(fileExtension(file.name).toLowerCase());
   useEffect(() => {
-    if (!isImage) return;
     const next = URL.createObjectURL(file);
     setUrl(next);
     return () => URL.revokeObjectURL(next);
-  }, [file, isImage]);
+  }, [file]);
 
   return (
     <>
-      <div className="mt-2 flex items-center gap-3 rounded-xl border border-ink-100 bg-white p-2" data-testid={`${testId}-preview`}>
-        <span className="grid h-16 w-16 shrink-0 place-items-center overflow-hidden rounded-lg bg-ink-100 text-[12px] font-bold text-ink-600">
-          {isImage ? (
-            url && (
-              <img
-                src={url}
-                alt="고른 그림"
-                className="h-full w-full object-contain"
-                onLoad={({ currentTarget: image }) =>
-                  setSmall(file.type !== 'image/svg+xml' && Math.max(image.naturalWidth, image.naturalHeight) < SMALL_EDGE)
-                }
-              />
-            )
-          ) : (
-            fileExtension(file.name).toUpperCase()
+      <div
+        className={`mt-2 gap-3 rounded-xl border border-ink-100 bg-white p-2 ${original ? 'grid' : 'flex items-center'}`}
+        data-testid={`${testId}-preview`}
+      >
+        <span className={`grid shrink-0 place-items-center overflow-hidden rounded-lg bg-ink-100 ${original ? 'h-32 w-full p-3' : 'h-16 w-16'}`}>
+          {url && (
+            <img
+              src={url}
+              alt="고른 그림"
+              className="h-full min-h-0 w-full object-contain"
+            />
           )}
         </span>
         <span className="min-w-0 text-[12px] text-ink-800">
-          <span className="block truncate font-semibold">{file.name}</span>
-          <span className="num text-ink-600">{fileSize(file.size)}</span>
+          <span className="block truncate font-semibold">{(original ?? file).name}</span>
+          <span className="num text-ink-600">{fileSize((original ?? file).size)}</span>
         </span>
       </div>
-      {!readable && (
-        <p data-testid={`${testId}-unreadable`} className="mt-1.5 text-[12px] font-semibold leading-relaxed text-amber-700">
-          이 파일은 시안에 안 들어가요. JPG·PNG로 올려 주세요.
+      {original && (
+        <p data-testid={`${testId}-converted`} className="mt-1.5 text-[12px] leading-relaxed text-ink-800">
+          이 그림으로 시안을 만들어요. 모양이나 글자가 다르면 사진이나 PNG로 올려 주세요. 원본 파일도 같이 보내요.
         </p>
       )}
-      {small && (
+      {blurry && (
         <p data-testid={`${testId}-small`} className="mt-1.5 text-[12px] font-semibold leading-relaxed text-amber-700">
-          인쇄하면 흐릴 수 있어요. 더 큰 파일이 있으면 바꿔 주세요.
+          흐리게 나올 수 있어요. 더 큰 파일이 있으면 바꿔 주세요.
         </p>
       )}
     </>

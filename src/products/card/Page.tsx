@@ -164,7 +164,10 @@ export default function CardProductPage({
       files: [
         ...(file ? [{ name: file.name, size: file.size, pages: file.pages, raw: file.raw, role: 'body' as const }] : []),
         ...(proofSource === 'ai'
-          ? aiFiles.map((row) => ({ name: row.file.name, size: row.file.size, pages: null, raw: row.file, role: row.role }))
+          ? // 바꾼 그림이 먼저, 원본이 다음 — 시안 PC는 첫 번째 그림을 씁니다.
+            aiFiles.flatMap((row) =>
+              [row.file, ...(row.original ? [row.original] : [])].map((raw) => ({ name: raw.name, size: raw.size, pages: null, raw, role: row.role })),
+            )
           : []),
       ],
       reorderOf: reuse && useLastProof ? reuse.orderId : null,

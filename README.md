@@ -28,6 +28,15 @@ PDF를 끌어다 놓으면 브라우저 안에서 페이지 수를 세고, 옵�
 - 출시 때: `schema_batch30.sql` 실행 → Worker 배포(이 순서). 메일은 `AUTO_MAIL`·`MAIL_ON` 을 켜야 나갑니다. Supabase 의 Anonymous sign-ins 가 켜져 있어야 합니다.
 - 확인: `node scripts/verify-guest-order.cjs`(화면), `node scripts/verify-guest-order-db.mjs`(로컬 PostgreSQL)
 
+## 명함 로고 파일 넣기 (2026-12-25)
+
+- PDF·AI(PDF로 읽히는 것)·SVG 로고는 손님 기기 안에서 투명 배경 PNG(긴 쪽 2000px, 둘레 여백 뺌)로 바꿔 시안에 넣습니다(`src/lib/artwork.ts`). 바깥으로 보내지 않습니다.
+- 주문에는 바꾼 PNG가 `logo` 1번, 원본이 `logo` 2번으로 올라가고, 관리자 화면에는 "로고"와 "로고 원본"으로 보입니다. 시안 PC는 첫 번째 PNG·JPG를 씁니다.
+- SVG의 스크립트·바깥 주소·`@import`는 지우고, 남은 것도 `<img>`로만 열어 실행되지 않습니다.
+- EPS, PDF 없이 저장한 AI, 비밀번호 걸린 파일, 여러 쪽 PDF는 "사진이나 PNG로 올려 주세요"라고 알립니다.
+- 흐림 안내는 여백을 뺀 로고의 긴 쪽이 `AI_PROOF.logoPrintMm`(40mm) × 300dpi = 473px보다 작을 때만 나오고, 막지는 않습니다. 3060이 로고를 더 크게 넣게 되면 이 값을 바꿉니다.
+- 시험: `scripts/verify-logo-file.cjs`
+
 ## 명함 [로고 만들기] (2026-12-25)
 
 - 로고가 없는 손님이 명함 주문의 로고 칸에서 바로 만듭니다. 한 번에 3개(글자만 / 첫 글자 / 업종 그림), [다른 로고 보기] 두 번 더, 모두 9개. 색 바꾸기는 횟수에 안 들어가고, 시안 횟수(3번)도 줄지 않습니다.

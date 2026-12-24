@@ -42,6 +42,9 @@ export const AI_PROOF = {
   claimTimeoutMinutes: 15,
   /** 로고·기존 명함 사진 한 개 최대 크기 */
   attachMaxBytes: 30 * 1024 * 1024,
+  /** 명함에 들어가는 로고 긴 쪽(어림)과 인쇄에 필요한 촘촘함 — 이보다 픽셀이 적으면 흐릴 수 있다고 알려 줌 */
+  logoPrintMm: 40,
+  logoPrintDpi: 300,
 } as const;
 
 /** 고객 안내 — 시안 횟수 */
