@@ -49,6 +49,7 @@ const ok = (label, cond) => {
     ok(`${route} 체크하면 안내 사라짐`, (await p.locator(T('copyright-error')).count()) === 0);
     if (shots) await p.screenshot({ path: `${shots}/copy-${route.slice(2)}-ok.png` });
     await p.click(T('body-remove'));
+    await p.waitForTimeout(200);
     ok(`${route} 파일을 빼면 체크 풀림`, !(await p.isChecked(T('copyright-agree'))));
     // 주소로 단계를 건너뛰어도 주문은 막힙니다.
     await p.setInputFiles(T('body-file-input'), PDF);

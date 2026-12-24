@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { COVER_PAPERS, COVER_PAPER_LABEL, coverUnitPrice } from '../../config/cover';
+import { coverPapers, COVER_PAPER_LABEL, coverUnitPrice } from '../../config/cover';
 import { BINDING_BOOK_MAX, BINDING_OPTIONS, type ProductKind } from '../../config/pricing';
 import { won } from '../../lib/format';
 import BindingPicture, { hasBindingDrawing } from './BindingPicture';
@@ -64,7 +64,7 @@ export function CoverPrices({ product }: { product: ProductKind }) {
     <PriceCard title="표지 (따로 넣을 때, 한 쪽)" testId="price-cover">
       <PriceTable
         head={['', '단면', '양면']}
-        rows={COVER_PAPERS.flatMap((paper) =>
+        rows={coverPapers(product).flatMap((paper) =>
           (['color', 'mono'] as const).map((color) => ({
             label: `${COVER_PAPER_LABEL[paper].name} ${COVER_PAPER_LABEL[paper].weight} · ${color === 'color' ? '컬러' : '흑백'}`,
             cells: [coverUnitPrice(product, color, 'single', paper), coverUnitPrice(product, color, 'double', paper)],

@@ -24,8 +24,11 @@ import { OrderStepBar, OrderStepHeader, useOrderSteps, type OrderStep } from '..
 import type { ProductPageProps } from '../types';
 import type { OrderFormValues } from '../../lib/order';
 import { INK_HERO, INK_META, INK_QUOTE_INTRO } from './config';
-import { DEFAULT_INK_OPTIONS, calculateInkQuote, type InkOptions } from './quote';
-import { readDraft, writeDraft } from '../draft-store';
+import { DEFAULT_INK_OPTIONS, calculateInkQuote, isAllMono, toPrintOptions, type InkOptions } from './quote';
+import AllMonoNotice, { ALL_MONO_ERROR, ALL_MONO_ID } from './AllMonoNotice';
+import { PRINT_META } from '../print/config';
+import { navigate } from '../../lib/nav';
+import { readDraft, setMovedFiles, writeDraft } from '../draft-store';
 import InkOptionsPanel, { type InkScanState } from './OptionsPanel';
 
 function InkVisual() {
@@ -35,10 +38,9 @@ function InkVisual() {
       <div className="relative overflow-hidden rounded-2xl border border-ink-100 bg-white p-5 shadow-lift">
         <div className="flex items-start justify-between">
           <div>
-            <p className="text-[10px] font-bold tracking-[0.22em] text-ink-400">COPYBOX · PIGMENT</p>
-            <p className="mt-1 text-sm font-extrabold text-ink-900">잉크 방식 견적서</p>
+            <p className="text-[10px] font-bold tracking-[0.22em] text-ink-400">COPYBOX</p>
+            <p className="mt-1 text-sm font-extrabold text-ink-900">안료 잉크 견적서</p>
           </div>
-          <span className="rounded-full bg-brand-600 px-2 py-0.5 text-[10px] font-bold text-white">안료</span>
         </div>
 
         <div className="mt-4 grid grid-cols-4 gap-1" aria-hidden="true">
@@ -79,7 +81,7 @@ function InkVisual() {
         </div>
       </div>
       <div className="absolute -right-3 -top-3 z-10 rotate-3 rounded-xl bg-brand-600 px-3 py-1.5 text-[11px] font-bold text-white shadow-lift">
-        컬러 · 흑백 · 혼합
+        컬러 · 혼합
       </div>
     </div>
   );
@@ -99,7 +101,7 @@ function scrollTo(sectionId: string, delay = 40) {
   }, delay);
 }
 
-/** 잉크 방식 페이지 — 이 메뉴의 설명·계산기·옵션·단가표만 이 안에 있습니다. */
+/** 안료 잉크 페이지 — 이 메뉴의 설명·계산기·옵션·단가표만 이 안에 있습니다. */
 export default function InkProductPage({
   customer,
   receipt,
@@ -133,12 +135,27 @@ export default function InkProductPage({
     [options, firstOrder.open],
   );
   const split = splitCheck({ quote: record, optionStep: 2, current: steps.current, go: steps.go });
+  // [혼합]인데 컬러 쪽이 하나도 없으면 A4 흑백으로 안내합니다. [컬러]는 손님이 골랐으니 알려 주기만 합니다.
+  const allMono = isAllMono(options);
+  const monoBlocked = options.color === 'mixed' && allMono;
+
+  function fixAllMono() {
+    if (steps.current !== 2) steps.go(2);
+    window.setTimeout(() => document.getElementById(ALL_MONO_ID)?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 140);
+  }
+
+  function moveToPrint() {
+    writeDraft('print', toPrintOptions(options));
+    setMovedFiles({ body: bodyFiles, cover: options.cover === 'none' ? [] : coverFiles });
+    navigate(PRINT_META.route);
+  }
+
   const copyright = useCopyrightCheck({
     kind: 'print',
     hasFiles: bodyFiles.length > 0 || (options.cover !== 'none' && coverFiles.length > 0),
     fileStep: 1,
     current: steps.current,
-    go: split.go,
+    go: (next) => (monoBlocked && next > 2 ? fixAllMono() : split.go(next)),
   });
 
   useEffect(() => {
@@ -158,9 +175,9 @@ export default function InkProductPage({
     setOptions((current) => ({ ...current, coverPages: Math.max(1, pages) }));
   }, [coverFiles]);
 
-  // 혼합 — 본문 PDF 파일들의 페이지별 컬러/흑백 자동 판별 (파일마다 검사해서 합산)
+  // 본문 PDF 파일들의 페이지별 컬러/흑백 자동 판별 (파일마다 검사해서 합산)
   useEffect(() => {
-    if (options.color !== 'mixed' || bodyFiles.length === 0) {
+    if (bodyFiles.length === 0) {
       setScan({ status: 'idle', done: 0, total: 0 });
       scannedKey.current = '';
       return;
@@ -224,21 +241,20 @@ export default function InkProductPage({
     return () => {
       alive = false;
     };
-  }, [bodyFiles, options.color, scanToken]);
+  }, [bodyFiles, scanToken]);
 
   // 이력에서 '다시 주문'
   useEffect(() => {
     if (!reorder || reorder.order.product !== 'ink') return;
     const order = reorder.order;
-    const mixed = order.colorMode === 'mixed';
     setOptions({
       size: order.paperSize,
-      color: mixed ? 'mixed' : order.colorMode === 'color' ? 'color' : 'mono',
+      // 흑백만 받던 때의 주문은 혼합으로 열어 A4 흑백 안내가 나오게 합니다.
+      color: order.colorMode === 'color' ? 'color' : 'mixed',
       sides: order.sides,
-      paper: order.bodyPaper ?? 'white80',
       pages: order.pages,
       colorPages: order.colorPages ?? 0,
-      monoPages: order.monoPages ?? 0,
+      monoPages: order.colorMode === 'mono' ? order.pages : order.monoPages ?? 0,
       copies: order.copies,
       binding: order.binding,
       singleVolume: order.singleVolume,
@@ -246,9 +262,9 @@ export default function InkProductPage({
       volumeNote: '',
       pickup: order.pickup,
       packaging: 'none',
+      gsFar: false,
       pagesManual: true,
       cover: order.coverColor,
-      coverPaper: order.coverPaper ?? 'plain80',
       coverSides: order.coverSides ?? order.sides,
       coverPages: Math.max(1, order.coverPages),
     });
@@ -278,6 +294,7 @@ export default function InkProductPage({
     });
   }
 
+  const changeGsFar = useCallback((gsFar: boolean) => patch({ gsFar }), [patch]);
   const changePickup = useCallback((pickup: PickupMethod) => patch({ pickup }), [patch]);
 
   async function handleSubmit(values: OrderFormValues) {
@@ -324,7 +341,7 @@ export default function InkProductPage({
           <div className="min-w-0">
             <p className="text-xs font-bold tracking-[0.18em] text-brand-600">QUOTE</p>
             <h2 className="mt-2 text-[26px] font-extrabold tracking-tight text-ink-900 sm:text-[32px]">
-              잉크 방식 실시간 견적
+              안료 잉크 실시간 견적
             </h2>
             <p className="mt-2 text-sm leading-relaxed text-ink-600">{INK_QUOTE_INTRO}</p>
           </div>
@@ -356,8 +373,7 @@ export default function InkProductPage({
                 product="ink"
                 sides={options.coverSides}
                 cover={options.cover}
-                paper={options.coverPaper}
-                onPaperChange={(coverPaper) => patch({ coverPaper })}
+                paper="plain80"
                 onSidesChange={(coverSides) => patch({ coverSides })}
                 files={coverFiles}
                 onCoverChange={(cover) => patch({ cover })}
@@ -373,6 +389,11 @@ export default function InkProductPage({
                 pagesAuto={bodyFiles.length > 0 && bodyCount.complete}
                 fileName={file?.name ?? null}
                 scan={scan}
+                allMono={
+                  allMono && (
+                    <AllMonoNotice options={options} total={record.total} firstOrderOpen={firstOrder.open} onMove={moveToPrint} />
+                  )
+                }
                 onRescan={() => {
                   patch({ pagesManual: false });
                   setScanToken((token) => token + 1);
@@ -404,6 +425,7 @@ export default function InkProductPage({
         <OrderPanel
           view={view}
           pickup={record.pickup}
+          onGsFar={changeGsFar}
           file={file}
           customer={customer}
           receipt={receipt}
@@ -414,7 +436,7 @@ export default function InkProductPage({
           onViewHistory={onViewHistory}
           onPay={onPay}
           payingOrderId={payingOrderId}
-          fileIssue={copyright.issue ?? split.issue}
+          fileIssue={copyright.issue ?? (monoBlocked ? { message: ALL_MONO_ERROR, onFix: fixAllMono } : split.issue)}
         />
       </div>
 

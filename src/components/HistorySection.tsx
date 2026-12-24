@@ -402,7 +402,7 @@ export default function HistorySection({
                                 <FileLink
                                   key={file.id}
                                   file={file}
-                                  label={order.files.length > 1 || file.role === 'cover' ? orderFileLabel(file, order.files.filter((row) => row.role === 'cover').length) : undefined}
+                                  label={order.files.length > 1 || file.role === 'cover' ? orderFileLabel(file, order.files.filter((row) => row.role === 'cover').length, order.product) : undefined}
                                 />
                               ))
                             ) : (

@@ -65,7 +65,7 @@ function ordersCsv(orders: OrderWithCustomer[]): string {
     order.totalPrice,
     order.status === 'canceled' ? 0 : order.totalPrice,
     sortOrderFiles(order.files)
-      .map((file) => `${orderFileLabel(file, order.files.filter((row) => row.role === 'cover').length)}: ${file.fileName}`)
+      .map((file) => `${orderFileLabel(file, order.files.filter((row) => row.role === 'cover').length, order.product)}: ${file.fileName}`)
       .join(' / '),
     order.pdfPurgeAt ? formatDateLabel(order.pdfPurgeAt) : '',
     order.fileRetentionConsent ? '동의' : '',

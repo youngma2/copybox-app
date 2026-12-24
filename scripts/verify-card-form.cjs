@@ -59,7 +59,12 @@ const { chromium } = require('playwright');
     }, [w, h, type, clear]).then((data) => Buffer.from(data, 'base64'));
     const put = async (id, name, mimeType, buffer) => { await page.setInputFiles(T(id), { name, mimeType, buffer }); };
     const accept = (id) => page.getAttribute(T(id), 'accept');
-    ok(`${tag} 사진첩은 그림만, 사진 찍기는 카메라`, (await accept('card-ai-logo-album')) === 'image/*' && (await page.getAttribute(T('card-ai-sample-camera'), 'capture')) === 'environment');
+    ok(`${tag} 사진첩은 그림만`, (await accept('card-ai-logo-album')) === 'image/*');
+    const photo = page.locator(T('card-ai-sample'));
+    // 설정 AI_PROOF.cardPhoto 를 켠 빌드에서도 돌릴 수 있습니다.
+    if (await photo.count()) {
+      ok(`${tag} 명함 사진 칸 설명과 카메라`, (await photo.innerText()).includes('최대한 비슷하게') && (await page.getAttribute(T('card-ai-sample-camera'), 'capture')) === 'environment');
+    } else ok(`${tag} 명함 사진 칸은 꺼 둠`, !(await page.innerText(T('card-ai-proof'))).includes('명함 사진'));
     await page.click(T('card-ai-logo-skip'));
     ok(`${tag} 로고 없이 하기`, (await page.innerText(T('card-ai-logo'))).includes('로고 없이 만들어요'));
     await page.click(T('card-ai-logo-unskip'));
@@ -75,9 +80,9 @@ const { chromium } = require('playwright');
     ok(`${tag} 작은 그림은 안내만 하고 받음 · WebP는 JPG로`, (await page.innerText(T('card-ai-logo-preview'))).includes('작은로고.jpg'));
     await page.click(T('card-ai-logo-remove'));
     ok(`${tag} '매장에서 확인' 같은 말 없음`, !(await page.innerText(T('card-ai-proof'))).includes('매장에서'));
-    await put('card-ai-sample-camera', 'IMG_1.HEIC', 'image/heic', Buffer.from('heic'));
-    await page.waitForSelector(T('card-ai-sample-error'));
-    ok(`${tag} HEIC는 이유를 알려 줌`, (await page.innerText(T('card-ai-sample-error'))).includes('HEIC'));
+    await put('card-ai-logo-album', 'IMG_1.HEIC', 'image/heic', Buffer.from('heic'));
+    await page.waitForSelector(T('card-ai-logo-error'));
+    ok(`${tag} HEIC는 이유를 알려 줌`, (await page.innerText(T('card-ai-logo-error'))).includes('HEIC'));
     ok(`${tag} 로고 칸도 옆으로 넘치지 않음`, await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     blocked = true;
     await page.reload();

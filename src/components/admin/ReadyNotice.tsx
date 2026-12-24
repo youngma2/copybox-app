@@ -4,16 +4,19 @@ import { proofCheckLink } from '../../lib/card-proof';
 import { formatOrderDate } from '../../lib/order';
 import { useOrderLink } from '../../lib/order-link';
 import { readyNoticeText, smsLink } from '../../lib/ready-notice';
+import ReadySms from './ReadySms';
 import type { OrderWithCustomer } from '../../lib/storage/types';
 
 /** 완성된 주문을 손님에게 알리기 — 문자 앱을 열거나 문구를 복사하고, 누른 시각을 주문에 남깁니다. */
 export default function ReadyNotice({
   order,
   onMark,
+  onRefresh,
   onNotice,
 }: {
   order: OrderWithCustomer;
   onMark: (orderId: string) => Promise<void>;
+  onRefresh: () => void;
   onNotice: (message: string) => void;
 }) {
   const [place, setPlace] = useState('');
@@ -70,6 +73,7 @@ export default function ReadyNotice({
               문구 복사
             </button>
           </div>
+          {isStore && <ReadySms orderId={order.id} phone={phone} text={text} onSent={() => void onRefresh()} onNotice={onNotice} />}
           <p className="num mt-1.5 text-[11px] text-ink-600" data-testid="ready-time">
             {order.readyNoticeAt ? `알리기를 누른 시각 · ${formatOrderDate(order.readyNoticeAt)}` : '아직 알리지 않았어요. 문자는 직접 보내기를 눌러야 나가요.'}
           </p>

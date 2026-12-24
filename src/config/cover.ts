@@ -6,7 +6,12 @@
 import { A4_MONO_PRICE, COVER_COLOR_LABEL, SIDES_LABEL, type CoverColor, type CoverPaper, type ProductKind, type Sides } from './pricing';
 import { INK_PAGE_PRICE } from './inkjet';
 
-export const COVER_PAPERS: CoverPaper[] = ['plain80', 'art200'];
+const COVER_PAPERS: CoverPaper[] = ['plain80', 'art200'];
+
+/** 고를 수 있는 표지 용지 — 안료 잉크는 프린터가 잉크젯이라 두꺼운 종이를 못 씁니다 (2026-12-25 영민님) */
+export function coverPapers(product: ProductKind): CoverPaper[] {
+  return product === 'ink' ? ['plain80'] : COVER_PAPERS;
+}
 
 export const COVER_PAPER_LABEL: Record<CoverPaper, { name: string; weight: string }> = {
   plain80: { name: '일반 종이', weight: '80g/㎡' },
@@ -16,19 +21,15 @@ export const COVER_PAPER_LABEL: Record<CoverPaper, { name: string; weight: strin
 type SidesPrice = Record<Sides, number>;
 
 /** 표지 한 쪽 단가 (원) — 용지 × 컬러·흑백. 일반 종이 흑백은 그 상품의 백색 본문 흑백 단가와 같습니다. */
-const COVER_PRICE: Record<'print' | 'ink', Record<CoverPaper, Record<'color' | 'mono', SidesPrice>>> = {
-  print: {
-    plain80: { color: { single: 300, double: 300 }, mono: A4_MONO_PRICE },
-    art200: { color: { single: 500, double: 500 }, mono: { single: 300, double: 300 } },
-  },
-  ink: {
-    plain80: { color: { single: 300, double: 300 }, mono: INK_PAGE_PRICE.mono },
-    art200: { color: { single: 500, double: 500 }, mono: { single: 300, double: 300 } },
-  },
+const PLAIN_COLOR: SidesPrice = { single: 300, double: 300 };
+const PRINT_COVER_PRICE: Record<CoverPaper, Record<'color' | 'mono', SidesPrice>> = {
+  plain80: { color: PLAIN_COLOR, mono: A4_MONO_PRICE },
+  art200: { color: { single: 500, double: 500 }, mono: { single: 300, double: 300 } },
 };
+const INK_COVER_PRICE: Record<'color' | 'mono', SidesPrice> = { color: PLAIN_COLOR, mono: INK_PAGE_PRICE.mono };
 
 export function coverUnitPrice(product: ProductKind, color: 'color' | 'mono', sides: Sides, paper: CoverPaper): number {
-  return COVER_PRICE[product === 'ink' ? 'ink' : 'print'][paper][color][sides];
+  return (product === 'ink' ? INK_COVER_PRICE : PRINT_COVER_PRICE[paper])[color][sides];
 }
 
 /** "아트지 200g/㎡" */

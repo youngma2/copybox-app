@@ -25,7 +25,9 @@ export const ORDER_FILE_ROLE_LABEL: Record<OrderFileRole, string> = {
 const isPicture = (file: Pick<OrderFile, 'role'>) => file.role === 'logo' || file.role === 'sample';
 
 /** 화면에 보이는 순서 표시 — "본문 1" / "표지" */
-export function orderFileLabel(file: Pick<OrderFile, 'role' | 'sortOrder'>, coverCount = 1): string {
+export function orderFileLabel(file: Pick<OrderFile, 'role' | 'sortOrder'>, coverCount = 1, product?: string): string {
+  // 명함 주문의 body 는 손님이 올린 완성된 명함 파일입니다.
+  if (product === 'card' && file.role === 'body') return '명함 파일';
   if (file.role === 'cover') return coverCount > 1 ? `표지 ${file.sortOrder}` : '표지';
   if (file.role !== 'body') return file.sortOrder > 1 ? `${ORDER_FILE_ROLE_LABEL[file.role]} ${isPicture(file) ? '원본' : file.sortOrder}` : ORDER_FILE_ROLE_LABEL[file.role];
   return `본문 ${file.sortOrder}`;

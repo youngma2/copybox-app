@@ -33,6 +33,7 @@ export const LOGO_COLORS: LogoColor[] = [
   { id: 'orange', label: '주황과 노랑', main: '#D2561A', accent: '#F5BE41' },
   { id: 'brown', label: '갈색과 베이지', main: '#5E3A22', accent: '#D3A06B' },
   { id: 'purple', label: '보라와 분홍', main: '#56358A', accent: '#E79ABD' },
+  { id: 'mint', label: '청록과 민트', main: '#0F5E66', accent: '#7FD1BE' },
 ];
 
 export const LOGO_NOTICE = '간단한 로고예요. 상표 등록이 되는지, 다른 곳 로고와 비슷한지는 확인해 드리지 않아요.';

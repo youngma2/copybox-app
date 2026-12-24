@@ -24,6 +24,8 @@ export interface ProductMeta {
   navLabel: string;
   /** 모바일 탭 이름 */
   navShort: string;
+  /** 이름만으로 알기 어려운 상품의 한 줄 설명 (메뉴 이름 아래 작은 글씨) */
+  navSub?: string;
   /** 상단 안내 띠 문구 */
   ticker: string;
 }

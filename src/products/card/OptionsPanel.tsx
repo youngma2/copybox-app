@@ -93,7 +93,7 @@ function PaperSample({ paperId }: { paperId: CardPaper }) {
   );
 }
 
-type CardTextField = Exclude<keyof CardInfo, 'proofSource' | 'extraContacts' | 'aiMode' | 'manualRequest'>;
+type CardTextField = Exclude<keyof CardInfo, 'proofSource' | 'extraContacts' | 'aiMode' | 'manualRequest' | 'fileUse' | 'photoBase'>;
 
 const CARD_INFO_FIELDS: { key: CardTextField; label: string; placeholder: string; testId: string }[] = [
   { key: 'name', label: '성함', placeholder: CARD_DUMMY.name, testId: 'card-info-name' },
@@ -109,10 +109,13 @@ export default function CardOptionsPanel({
   value,
   onChange,
   mobilePart,
+  infoFor = 'design',
 }: {
   value: CardOptions;
   /** 폰·태블릿에서 보여 줄 부분 — 종이·수량 / 명함에 넣을 내용 (PC는 모두) */
   mobilePart: 'spec' | 'info';
+  /** 명함 글자 칸 — design 시안에 넣을 내용 / edit 올린 파일에서 바꿀 정보만 / none 필요 없음(올린 파일 그대로) */
+  infoFor?: 'design' | 'edit' | 'none';
   onChange: (patch: Partial<CardOptions>) => void;
 }) {
   const printOptions: SegmentedOption<CardPrintMode>[] = CARD_PRINT_OPTIONS.map((option) => ({
@@ -269,13 +272,15 @@ export default function CardOptionsPanel({
       </div>
 
       <div className={`space-y-5 px-4 py-5 sm:px-5 md:px-6 md:py-6 lg:pt-0 ${mobilePart === 'info' ? '' : 'max-lg:hidden'}`}>
-        <div className="rounded-xl border border-ink-100 bg-ink-50/40 px-3 py-3">
+        {infoFor !== 'none' && (
+        <>
+        <div className="rounded-xl border border-ink-100 bg-ink-50/40 px-3 py-3" data-testid="card-info">
           <div className="flex flex-wrap items-center justify-between gap-1">
-            <span className="text-[13px] font-bold text-ink-800">명함에 넣을 정보</span>
-            <span className="text-[10px] font-medium text-ink-400">시안 제작에 쓰입니다</span>
+            <span className="text-[13px] font-bold text-ink-800">{infoFor === 'edit' ? '바꿀 정보' : '명함에 넣을 정보'}</span>
+            {infoFor === 'edit' && <span className="text-[12px] text-ink-600">바꿀 것만 적어 주세요.</span>}
           </div>
           <div className="mt-2.5 grid gap-2.5 sm:grid-cols-2">
-            {CARD_INFO_FIELDS.map((field) => (
+            {CARD_INFO_FIELDS.filter((field) => infoFor === 'design' || field.key !== 'industry').map((field) => (
               <div key={field.key}>
                 <label htmlFor={`card-info-${field.key}`} className="mb-1 block text-[11px] font-semibold text-ink-700">
                   {field.label}
@@ -328,6 +333,8 @@ export default function CardOptionsPanel({
             )}
           </div>
 
+          {infoFor === 'design' && (
+          <>
           <div className="mt-2.5">
             <label htmlFor="card-info-brand" className="mb-1 block text-[11px] font-semibold text-ink-700">
               회사 · 브랜드 대략적인 설명
@@ -388,6 +395,8 @@ export default function CardOptionsPanel({
               />
             )}
           </div>
+          </>
+          )}
           <p className="mt-2 text-[10px] leading-relaxed text-ink-400">
             비워 두셔도 됩니다. 예시 문구(홍길동 · 010-0000-0000 · hong@example.com)는 입력 예시일 뿐 저장되지 않습니다.
           </p>
@@ -406,8 +415,9 @@ export default function CardOptionsPanel({
             placeholder={'예) 앞면은 이름·연락처, 뒷면은 계좌와 영업시간을 넣고 싶어요.'}
             className="field resize-none text-[13px]"
           />
-          <p className="mt-1 text-[10px] text-ink-400">디자인 파일이 없어도 문구만 적으면 AI가 시안을 만들어요.</p>
         </div>
+        </>
+        )}
 
         <div className="space-y-2 rounded-xl border border-sun/60 bg-sun/10 px-3 py-3 max-lg:hidden text-[11px] leading-relaxed text-ink-700">
           <p className="font-bold text-ink-900">🕒 명함은 {CARD_PROOF.leadLabel}입니다.</p>

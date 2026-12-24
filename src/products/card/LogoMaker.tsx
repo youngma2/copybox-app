@@ -16,6 +16,8 @@ export function useLogoMaker() {
   const [pickedId, setPickedId] = useState<string | null>(null);
   /** 손님이 직접 고른 업종. 고르지 않았으면 적은 내용에서 찾습니다. */
   const [tradeChoice, setTradeChoice] = useState<string | null>(null);
+  /** 업종 그림을 바꾸기 전에 본 로고 — 같은 이름일 때만 다시 보여 줍니다 */
+  const [past, setPast] = useState<{ name: string; logos: Logo[] }>({ name: '', logos: [] });
 
   return {
     // 폰 뒤로가기로 이 창만 닫히게 주소에 남깁니다.
@@ -32,6 +34,8 @@ export function useLogoMaker() {
     setPickedId,
     tradeChoice,
     setTradeChoice,
+    past,
+    setPast,
   };
 }
 
@@ -96,7 +100,12 @@ export default function LogoMaker({
     () => shown.map((logo) => renderLogo(logo, color, LOGO_MAKER.previewPx).toDataURL('image/png')),
     [shown, color],
   );
-  const picked = shown.find((logo) => logo.id === pickedId) ?? null;
+  const past = useMemo(
+    () => (maker.past.name === name ? maker.past.logos.filter((logo) => !shown.some((row) => row.id === logo.id)) : []),
+    [maker.past, name, shown],
+  );
+  const pastPreviews = useMemo(() => past.map((logo) => renderLogo(logo, color, LOGO_MAKER.previewPx).toDataURL('image/png')), [past, color]);
+  const picked = [...shown, ...past].find((logo) => logo.id === pickedId) ?? null;
   const left = LOGO_MAKER.rounds - round;
 
   async function finish() {
@@ -109,6 +118,11 @@ export default function LogoMaker({
       setError(caught instanceof Error ? caught.message : '로고를 만들지 못했어요. 다시 눌러 주세요.');
       setSaving(false);
     }
+  }
+
+  function changeTrade(next: string) {
+    if (!loading) maker.setPast({ name, logos: [...past, ...shown] });
+    maker.setTradeChoice(next);
   }
 
   function more() {
@@ -163,7 +177,7 @@ export default function LogoMaker({
                 id="logo-maker-trade"
                 data-testid="logo-maker-trade"
                 value={trade}
-                onChange={(event) => maker.setTradeChoice(event.target.value)}
+                onChange={(event) => changeTrade(event.target.value)}
                 className="field mt-1.5 !px-3 !text-[16px]"
               >
                 <option value="">고르지 않음</option>
@@ -179,7 +193,7 @@ export default function LogoMaker({
           <p id="logo-maker-colors" className="mt-4 text-[13px] font-bold text-ink-800">
             색
           </p>
-          <div role="radiogroup" aria-labelledby="logo-maker-colors" className="mt-1 grid grid-cols-8 gap-1">
+          <div role="radiogroup" aria-labelledby="logo-maker-colors" className="mt-1 grid grid-cols-9">
             {LOGO_COLORS.map((row) => (
               <button
                 key={row.id}
@@ -193,7 +207,7 @@ export default function LogoMaker({
                 className="grid h-11 place-items-center"
               >
                 <span
-                  className={`h-8 w-8 rounded-full ${color.id === row.id ? 'ring-2 ring-ink-900 ring-offset-2' : ''}`}
+                  className={`h-7 w-7 rounded-full ${color.id === row.id ? 'ring-2 ring-ink-900 ring-offset-2' : ''}`}
                   style={{ background: `linear-gradient(135deg, ${row.main} 62%, ${row.accent} 62%)` }}
                 />
               </button>
@@ -239,6 +253,32 @@ export default function LogoMaker({
                 로고를 모두 보여 드렸어요. 위에서 골라 주세요.
               </p>
             ))}
+
+          {pastPreviews.length > 0 && (
+            <>
+              <p id="logo-maker-past" className="mt-4 text-[13px] font-bold text-ink-800">
+                지나간 로고
+              </p>
+              <div role="radiogroup" aria-labelledby="logo-maker-past" className="mt-2 grid grid-cols-3 gap-2">
+                {past.map((logo, index) => (
+                  <button
+                    key={logo.id}
+                    type="button"
+                    role="radio"
+                    aria-checked={picked?.id === logo.id}
+                    aria-label={`지나간 로고 ${index + 1}번`}
+                    data-testid={`logo-past-${index + 1}`}
+                    onClick={() => maker.setPickedId(logo.id)}
+                    className={`grid h-20 place-items-center rounded-xl border bg-white p-2 ${
+                      picked?.id === logo.id ? 'border-brand-600 ring-2 ring-brand-600' : 'border-ink-200'
+                    }`}
+                  >
+                    <img src={pastPreviews[index]} alt="" className="max-h-16 max-w-full object-contain" />
+                  </button>
+                ))}
+              </div>
+            </>
+          )}
           <p className="mt-3 text-[12px] leading-relaxed text-ink-600">{LOGO_NOTICE}</p>
         </div>
 

@@ -1,4 +1,5 @@
 import { BINDING_BOOK_MAX } from './pricing';
+import { CARD_FAR_NOTE, FAR_FEE_NOTE } from './delivery';
 import { INFO_DROP_LABEL, INFO_KEEP_LABEL } from './retention';
 import { BUSINESS } from './store';
 
@@ -109,7 +110,7 @@ export const SHIPPING_REFUND: TermsDocument = {
   {
     title: '제작 기간',
     body: [
-      'A4 흑백 출력·제본과 잉크 방식: 결제 확인 뒤 영업일 1~2일 안에 출고합니다. 알뜰 출고는 영업일 4일 안입니다.',
+      'A4 흑백 출력·제본과 안료 잉크: 결제 확인 뒤 영업일 1~2일 안에 출고합니다. 알뜰 출고는 영업일 4일 안입니다.',
       '명함: 시안을 확정한 날부터 영업일 2~3일 안에 출고합니다.',
       '출고는 택배 접수나 방문 수령 준비를 마친 때를 말하며, 도착일이 아닙니다.',
     ],
@@ -126,7 +127,9 @@ export const SHIPPING_REFUND: TermsDocument = {
     body: [
       '방문 수령은 다 되면 알려 드립니다. 그 뒤 아무 때나 매장 앞 캐비닛에서 찾아가세요.',
       '택배 도착 기간은 택배사 사정에 따라 바뀔 수 있습니다.',
-      '제주·도서산간은 추가 요금을 따로 안내해 드립니다. 퀵은 착불입니다.',
+      FAR_FEE_NOTE,
+      `명함: ${CARD_FAR_NOTE}`,
+      '퀵은 착불입니다.',
     ],
   },
   {

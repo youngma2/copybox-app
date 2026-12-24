@@ -137,6 +137,16 @@ try {
   check('동의 안 한 주문은 손님이 켜서 보내도 꺼짐', started(no) === 'ffalse,false', started(no));
   sql(`set role authenticated; set request.jwt.claim.sub = '${sql(`select auth_user_id from public.customers where id = '${no.owner}'`)}'; select public.copybox_confirm_pickup('${no.id}');`);
   check('[받았어요]를 누르면 4개월 뒤로 잡힘', sql(`select pdf_purge_at between now() + interval '4 months' - interval '1 minute' and now() + interval '4 months' from public.orders where id = '${no.id}'`) === 't');
+
+  // [내 정보만 바꾸기] 명함 주문만 올린 파일을 매장 PC(3060) 작업에 넘깁니다.
+  const roles = [`'{"proofSource":"ai","fileUse":"edit"}'`, `'{"proofSource":"ai"}'`].map((info) => {
+    const owner = newCustomer();
+    const id = newOrder(owner, { days: 1, status: 'received' });
+    sql(`alter table public.orders disable trigger user; update public.orders set card_info = ${info}::jsonb where id = '${id}'; alter table public.orders enable trigger user;
+      delete from public.ai_proof_jobs; insert into public.ai_proof_jobs (order_id, kind, mode) values ('${id}', 'make_previews', 'manual');`);
+    return sql(`set role service_role; select jsonb_path_query_array(public.copybox_pc_claim_job('시험'), '$.files[*].role');`);
+  });
+  check('올린 명함 파일은 [내 정보만 바꾸기]일 때만 3060에 넘김', roles[0].includes('body') && !roles[1].includes('body'), roles);
   check('두 번 돌려도 더 지울 것 없음', purge() === 0);
   for (const role of ['anon', 'authenticated']) {
     let denied = false;

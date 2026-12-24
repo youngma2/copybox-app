@@ -12,7 +12,7 @@
 import type { KakaoHours } from '../lib/kakao';
 import { won } from '../lib/format';
 import { CARD_SIZE_OPTIONS } from './business-card';
-import { ECO_DISCOUNT_RATE, deliverySpeedOption } from './delivery';
+import { CARD_FAR_NOTE, FAR_FEE_NOTE, ECO_DISCOUNT_RATE, deliverySpeedOption } from './delivery';
 import { A4_MONO_PRICE, BINDING_BOOK_MAX, BINDING_OPTIONS, bindingById, bindingTierText } from './pricing';
 
 const COIL = bindingById('coil');
@@ -84,7 +84,7 @@ export const FAQ_ITEMS: FaqItem[] = [
     id: 'lead-time',
     question: '제작 기간은 얼마나 걸리나요?',
     answer:
-      'A4 흑백 출력과 잉크 방식은 일반 출고 영업일 1~2일, 알뜰 출고는 영업일 4일 이내입니다. 명함은 고객님이 시안을 확정(OK)한 날부터 영업일 2~3일 내 출고됩니다. 출고는 택배 접수 완료 또는 방문 수령 준비 완료를 뜻하며, 배송 도착일이 아닙니다.',
+      'A4 흑백 출력과 안료 잉크는 일반 출고 영업일 1~2일, 알뜰 출고는 영업일 4일 이내입니다. 명함은 고객님이 시안을 확정(OK)한 날부터 영업일 2~3일 내 출고됩니다. 출고는 택배 접수 완료 또는 방문 수령 준비 완료를 뜻하며, 배송 도착일이 아닙니다.',
   },
   {
     id: 'card-proof',
@@ -102,7 +102,7 @@ export const FAQ_ITEMS: FaqItem[] = [
     id: 'shipping',
     question: '택배비는 얼마인가요?',
     answer:
-      'A4 흑백·잉크 방식은 우체국 택배(집 앞, 보통 다음 날)가 기본이고, GS25 반값택배(고르신 GS25 편의점에서 찾기, 접수 후 약 4일, 5kg까지)도 고를 수 있어요. 택배비는 무게별 실제 요금 그대로 받고(우체국 3kg까지 4,000원 · 5kg까지 4,500원 …, 반값택배 500g까지 1,900원 · 1kg까지 2,300원 · 5kg까지 2,700원), 포장비는 따로 받습니다(안전봉투로 보내면 800원, 상자로 보내면 상자마다 1,000원 · A4 2,500장이 넘으면 상자를 나눠 보내요). 매장에서 직접 찾아가시면(방문 수령) 택배비가 없고, 포장은 원하실 때만 같은 포장비로 해 드려요. 다 되면 알려 드리니, 그 뒤 아무 때나 매장 앞 캐비닛에서 찾아가세요. 명함은 택배비 3,000원입니다. 제주·도서산간은 추가 요금을 따로 안내드리고, 퀵은 착불입니다. 반값택배 기간은 택배사 사정에 따라 바뀔 수 있어요.',
+      `A4 흑백·안료 잉크는 우체국 택배(집 앞, 보통 다음 날)가 기본이고, GS25 반값택배(고르신 GS25 편의점에서 찾기, 접수 후 약 4일, 5kg까지)도 고를 수 있어요. 택배비는 무게별 실제 요금 그대로 받고(우체국 3kg까지 4,000원 · 5kg까지 4,500원 …, 반값택배 500g까지 1,900원 · 1kg까지 2,300원 · 5kg까지 2,700원), 포장비는 따로 받습니다(안전봉투로 보내면 800원, 상자로 보내면 상자마다 1,000원 · A4 2,500장이 넘으면 상자를 나눠 보내요). 매장에서 직접 찾아가시면(방문 수령) 택배비가 없고, 포장은 원하실 때만 같은 포장비로 해 드려요. 다 되면 알려 드리니, 그 뒤 아무 때나 매장 앞 캐비닛에서 찾아가세요. ${FAR_FEE_NOTE} 명함은 택배비 3,000원이고, ${CARD_FAR_NOTE} 퀵은 착불입니다. 반값택배 기간은 택배사 사정에 따라 바뀔 수 있어요.`,
   },
   {
     id: 'binding',

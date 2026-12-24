@@ -5,6 +5,8 @@ import {
   CARD_PROOF_STATUS_TONE,
   revisionCounterLabel,
   canRequestRevision,
+  CARD_FILE_USE,
+  CARD_PHOTO_BASE_LABEL,
 } from '../config/business-card';
 import type { CardProofLog, CardProofUploadInput, Order, OrderWithCustomer } from '../lib/storage/types';
 import { store } from '../lib/storage';
@@ -709,6 +711,28 @@ export function CardProofAdmin({
   );
 }
 
+/** 사장님 — 손님이 올린 파일·명함 사진으로 무엇을 바라는지 */
+function CustomerFileNote({ order }: { order: OrderWithCustomer }) {
+  const { fileUse, photoBase } = order.cardInfo ?? {};
+  if (!fileUse && !photoBase) return null;
+  return (
+    <div data-testid={`admin-card-file-${order.orderNumber}`} className="mt-2 rounded-lg bg-sun/20 px-2.5 py-2 text-[12px] leading-relaxed text-ink-900">
+      {fileUse && (
+        <p>
+          <strong>올린 명함 파일 · {CARD_FILE_USE[fileUse].label}</strong>
+          <br />
+          {fileUse === 'print' ? '파일을 확인하고 시안으로 올려 주세요.' : '시안이 올린 파일의 디자인 그대로인지, 바꿀 정보만 바뀌었는지 비교해 주세요.'}
+        </p>
+      )}
+      {photoBase && (
+        <p>
+          <strong>명함 사진 바탕</strong> · {CARD_PHOTO_BASE_LABEL[photoBase]}
+        </p>
+      )}
+    </div>
+  );
+}
+
 /** 사장님 — AI 시안 (매장 PC가 만든 흐린 시안 확인 → 고객에게 보내기 → 확정 파일: 인쇄용·시안용) */
 function AiProofAdmin({
   reuse,
@@ -825,6 +849,8 @@ function AiProofAdmin({
           )}
         </LastProofRequest>
       )}
+
+      <CustomerFileNote order={order} />
 
       {(info?.manualRequest || (info?.extraContacts?.length ?? 0) > 0 || attachments.length > 0) && (
         <div className="mt-2 rounded-lg bg-white px-2.5 py-2 text-[10.5px] leading-relaxed text-ink-600 ring-1 ring-ink-100">
@@ -1130,6 +1156,7 @@ function UploadedProofAdmin({
           </span>
         </div>
       </div>
+      <CustomerFileNote order={order} />
 
       {reuse && (
         <LastProofRequest reuse={reuse}>

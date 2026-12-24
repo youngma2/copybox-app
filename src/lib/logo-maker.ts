@@ -741,7 +741,8 @@ export async function makeLogos(rawName: string, tradeId: string | null): Promis
   const marks = shuffle(Object.keys(ICON_MARKS));
   // 배치까지 다른 틀 하나 + 기호로 쓰는 틀 둘
   const pictures: Logo[] = shuffle([wholes[0], marks[0], marks[1]]).map((id, index) => ({
-    id: `그림-${id}`,
+    // 업종을 바꿔도 앞의 그림과 구별되게
+    id: `그림-${icons[index]}-${id}`,
     kind: 'icon',
     drawing: buildPicture(id, index) as Drawing,
   }));

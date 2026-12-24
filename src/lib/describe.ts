@@ -3,7 +3,7 @@ import { BINDING_OPTIONS, COLOR_LABEL, LEGACY_BINDING_OPTIONS, SIDES_LABEL, bind
 import { coverText } from '../config/cover';
 import { bodyPaperText } from '../config/paper';
 import type { Order } from './storage/types';
-import { POST_PARCEL_TIERS, GS_HALF_TIERS, parcelFee } from '../config/delivery';
+import { POST_PARCEL_TIERS, GS_HALF_TIERS, isGsFarOrder, parcelFee } from '../config/delivery';
 import { orderBook, orderParcelEstimate } from './parcel-accuracy';
 import { volumeRangesText } from './volumes';
 
@@ -28,7 +28,7 @@ type OrderOptionFields = Pick<
 
 /** "미색 80g/㎡" — 용지를 고르기 전의 옛 주문은 빈 배열 */
 function paperPart(order: OrderOptionFields): string[] {
-  return order.bodyPaper ? [bodyPaperText(order.bodyPaper)] : [];
+  return order.bodyPaper ? [bodyPaperText(order.bodyPaper, order.product)] : [];
 }
 
 /** "컬러 표지 · 단면 · 아트지 200g/㎡ 2쪽" — 표지 없으면 빈 배열 */
@@ -51,7 +51,7 @@ export function bindingPart(order: OrderOptionFields): string {
   return plan.volumes > 1 ? `${label} ${plan.volumes}권 분권${order.volumeEnds ? `(${volumeRangesText(book, order.volumeEnds)})` : ''}` : label;
 }
 
-/** "A4 흑백 · 단면 · 3페이지 × 1부 · 크리스탈링" / "잉크 방식 A4 컬러 단면 · …" / "명함 …" */
+/** "A4 흑백 · 단면 · 3페이지 × 1부 · 크리스탈링" / "안료 잉크 A4 컬러 단면 · …" / "명함 …" */
 export function describeOrderOptions(order: OrderOptionFields): string {
   if (order.product === 'card') {
     return `명함 ${cardSheetLabel(order.cardPaper)} · ${cardPrintOption(order.cardPrint).label} · ${
@@ -64,7 +64,7 @@ export function describeOrderOptions(order: OrderOptionFields): string {
         ? `혼합(컬러 ${order.colorPages ?? 0}쪽 · 흑백 ${order.monoPages ?? 0}쪽)`
         : COLOR_LABEL[order.colorMode];
     return [
-      `잉크 방식 A4 ${mode} ${SIDES_LABEL[order.sides]}`,
+      `안료 잉크 A4 ${mode} ${SIDES_LABEL[order.sides]}`,
       `${order.pages}페이지 × ${order.copies}부`,
       ...paperPart(order),
       ...coverPart(order),
@@ -110,7 +110,7 @@ export { kgText };
  * 부치실 때 실제 무게와 맞춰 보는 용도입니다. 방문 수령·명함은 null.
  */
 export function orderParcelText(
-  order: Pick<Order, 'product' | 'pickup' | 'pages' | 'sides' | 'copies' | 'binding'> & Partial<Pick<Order, 'coverPaper' | 'coverSides' | 'coverPages' | 'singleVolume'>>,
+  order: Pick<Order, 'product' | 'pickup' | 'pages' | 'sides' | 'copies' | 'binding'> & Partial<Pick<Order, 'coverPaper' | 'coverSides' | 'coverPages' | 'singleVolume' | 'shippingFee'>>,
 ): string | null {
   const parcel = orderParcelEstimate(order);
   if (!parcel) return null;
@@ -118,7 +118,7 @@ export function orderParcelText(
   const tier = tiers.find((item) => parcel.perBoxGrams <= item.maxGrams) ?? tiers[tiers.length - 1];
   const halfOk = parcel.method !== 'gs_half' || parcelFee('gs_half', parcel) !== null;
   const size = parcel.boxes > 1 ? `상자 ${parcel.boxes}개 · 상자당 약 ${kgText(parcel.perBoxGrams)}` : `어림 ${kgText(parcel.grams)}${parcel.envelope ? ' · 봉투' : ' · 상자'}`;
-  const tierText = `${parcel.method === 'gs_half' ? '반값택배' : '우체국'} ~${kgText(tier.maxGrams)} 구간 ${tier.fee.toLocaleString('ko-KR')}원${
+  const tierText = `${parcel.method === 'gs_half' ? '반값택배' : '우체국'} ~${kgText(tier.maxGrams)} 구간 ${(parcel.fee / parcel.boxes).toLocaleString('ko-KR')}원${isGsFarOrder(order) ? '(제주·섬)' : ''}${
     parcel.boxes > 1 ? ` × ${parcel.boxes}` : ''
   }`;
   return halfOk ? `${size} · ${tierText}` : `${size} · 반값택배 불가(우체국으로)`;

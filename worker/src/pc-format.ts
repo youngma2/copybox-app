@@ -109,6 +109,9 @@ export function pickLogoFile(files: ClaimedRow['files']) {
   );
 }
 
+/** 앱 src/config/business-card.ts CardPhotoBase 와 같은 값 */
+const PHOTO_BASES = ['white', 'printed', 'paper', 'unknown'] as const;
+
 type ExtraContact = { kind?: unknown; value?: unknown };
 
 /** 진짜 정보 칸 — 비어 있는 칸은 넣지 않음(= 명함에서 빠짐) */
@@ -174,8 +177,14 @@ export function buildPcJob(row: ClaimedRow, logoUrl: string | null, files: { rol
     if (logoUrl || files.some((file) => file.role === 'logo')) items.push('logo');
     if (str(info.englishName)) items.push('en');
     if (sides === 2) items.push('back');
+    const fileUse = info.fileUse === 'edit' ? ('edit' as const) : null;
     return {
       ...common,
+      // 3060이 아직 안 읽는 덧붙임 칸 — 올린 명함 파일(files 의 role 'body')에서 적은 정보만 바꾸기
+      file_use: fileUse,
+      ...(fileUse ? { fields: fieldsOf(info) } : {}),
+      // 3060이 아직 안 읽는 덧붙임 칸 — 지금 쓰는 명함 사진(role 'sample')의 바탕
+      photo_base: PHOTO_BASES.find((base) => base === info.photoBase) ?? null,
       type: 'previews' as const,
       logo_url: logoUrl,
       hint: {

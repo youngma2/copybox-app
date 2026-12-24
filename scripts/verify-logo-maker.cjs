@@ -53,10 +53,11 @@ async function run(browser, tag, viewport, mobile) {
   await page.click(T('logo-color-red'));
   await page.waitForTimeout(200);
   const red = await sources();
+  ok('색은 아홉 가지', (await page.locator('[data-testid^=logo-color-]').count()) === 9);
   ok('색을 바꾸면 그림이 바뀌고 횟수는 그대로', red.every((src, i) => src !== navy[i]) && (await page.innerText(T('logo-maker-more'))).includes('2번 남음'));
 
   await page.click(T('logo-maker-more'));
-  ok('두 번째 6개, 한 번 남음', (await options.count()) === 6 && (await page.innerText(T('logo-maker-more'))).includes('1번 남음'));
+  ok('두 번째 6개, 한 번 남음, 앞의 3개도 그대로', (await options.count()) === 6 && (await page.innerText(T('logo-maker-more'))).includes('1번 남음') && (await sources()).slice(0, 3).join() === red.join());
   await page.click(T('logo-maker-more'));
   ok('세 번째 9개, 더 보기 없음', (await options.count()) === 9 && (await page.locator(T('logo-maker-more')).count()) === 0);
   ok('9개 모양이 모두 다름', new Set(await sources()).size === 9);
@@ -65,8 +66,14 @@ async function run(browser, tag, viewport, mobile) {
   await page.waitForTimeout(700);
   const hair = await sources();
   ok('업종을 바꾸면 그림 로고만 바뀜', hair.every((src, i) => (src !== nine[i]) === (i % 3 === 2)));
+  const past = page.locator('[data-testid^=logo-past-]');
+  ok('업종을 바꿔도 앞의 그림 로고가 지나간 로고로 남음', (await past.count()) === 3 && (await past.locator('img').evaluateAll((rows) => rows.map((row) => row.src))).join() === nine.filter((_, i) => i % 3 === 2).join());
+  await page.click(T('logo-past-1'));
+  ok('지나간 로고도 고를 수 있음', (await page.isEnabled(T('logo-maker-done'))) && (await page.getAttribute(T('logo-past-1'), 'aria-checked')) === 'true');
+  await shot('1b_지나간');
   await page.selectOption(T('logo-maker-trade'), 'bakery');
   await page.waitForTimeout(700);
+  ok('다시 돌아오면 같은 로고가 두 번 나오지 않음', (await past.count()) === 3);
   ok('같은 상호는 늘 같은 로고', (await sources()).join() === nine.join());
   ok('가로로 넘치지 않음', await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
 

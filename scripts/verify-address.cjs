@@ -119,7 +119,18 @@ const { chromium } = require('playwright');
 
     await pickup(p, 'gs_half');
     ok(`[${width}] 반값택배에 집 주소가 안 들어감`, (await p.inputValue(T('order-address'))) === '' && !(await p.locator(T('find-postcode')).count()) && !(await p.locator(T('saved-address')).count()));
+    const total = async () => { await p.waitForTimeout(150); return Number(await p.locator(T('total-amount')).getAttribute('data-total')); };
     await p.fill(T('order-address'), 'GS25 일산중산점');
+    const land = await total();
+    await p.check(T('gs-far'));
+    ok(`[${width}] 제주·섬 점포로 체크하면 1,700원 더함`, (await total()) === land + 1700, await total());
+    await p.uncheck(T('gs-far'));
+    ok(`[${width}] 풀면 육지 요금`, (await total()) === land);
+    await p.fill(T('order-address'), 'GS25 서귀포점');
+    ok(`[${width}] 이름에 제주·섬이 있으면 저절로 더함`, (await total()) === land + 1700 && (await p.isChecked(T('gs-far'))) && (await p.isDisabled(T('gs-far'))));
+    if (SHOTS) { await p.locator(T('gs-far')).scrollIntoViewIfNeeded(); await p.screenshot({ path: `${SHOTS}/gs-far-${width}.png` }); }
+    await p.fill(T('order-address'), 'GS25 일산중산점');
+    ok(`[${width}] 육지 점포로 고치면 다시 뺌`, (await total()) === land);
     await p.click(T('save-address'));
     await pickup(p, 'store');
     ok(`[${width}] 방문 수령은 주소 칸 없음`, !(await p.locator(T('order-address')).count()));

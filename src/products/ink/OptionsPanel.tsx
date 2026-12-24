@@ -1,17 +1,18 @@
+import type { ReactNode } from 'react';
 import { won } from '../../lib/format';
 import type { Quote } from '../../lib/quote';
 import {
   MAX_COPIES,
   MAX_PAGES,
   MIN_COPIES,
-  PAPER_NOTE,
   SIDES_LABEL,
   type Sides,
 } from '../../config/pricing';
 import {
   INK_COLOR_LABEL,
   INK_FEATURES,
-  INK_MIXED_NOTICE,
+  INK_COLOR_RULE,
+  INK_PAPER_TEXT,
   inkUnitPrice,
   type InkColor,
 } from '../../config/inkjet';
@@ -19,7 +20,6 @@ import { ORDER_PICKUP_METHODS } from '../../config/delivery';
 import { Segmented, Stepper, type SegmentedOption } from '../shared/Fields';
 import PagesField, { ManualPagesCheck, PagesBadge } from '../shared/PagesField';
 import DeliveryLines from '../shared/DeliveryLines';
-import PaperField from '../shared/PaperField';
 import BindingPicker from '../shared/BindingPicker';
 import BindingSplitField, { type FileRange } from '../shared/BindingSplitField';
 import type { ShippingView } from '../types';
@@ -32,7 +32,7 @@ export interface InkScanState {
   message?: string;
 }
 
-/** 잉크 방식 옵션 — 색상 메뉴 3종(컬러·흑백·혼합)과 제본. */
+/** 안료 잉크 옵션 — 색상 메뉴 2종(컬러·혼합)과 제본. */
 export default function InkOptionsPanel({
   value,
   quote,
@@ -41,6 +41,7 @@ export default function InkOptionsPanel({
   pagesAuto,
   fileName,
   scan,
+  allMono,
   onRescan,
   onChange,
 }: {
@@ -52,18 +53,15 @@ export default function InkOptionsPanel({
   pagesAuto: boolean;
   fileName: string | null;
   scan: InkScanState;
+  /** 모두 흑백일 때 A4 흑백으로 안내하는 칸 */
+  allMono: ReactNode;
   onRescan: () => void;
   onChange: (patch: Partial<InkOptions>) => void;
 }) {
-  const colorOptions: SegmentedOption<InkColor>[] = (['color', 'mono', 'mixed'] as InkColor[]).map((color) => ({
+  const colorOptions: SegmentedOption<InkColor>[] = (['color', 'mixed'] as InkColor[]).map((color) => ({
     value: color,
     label: INK_COLOR_LABEL[color],
-    sub:
-      color === 'color'
-        ? `${won(inkUnitPrice('color', 'single', value.paper))}/쪽`
-        : color === 'mono'
-          ? `${won(inkUnitPrice('mono', 'single', value.paper))}/쪽`
-          : '자동 판별',
+    sub: color === 'color' ? `${won(inkUnitPrice('color', 'single'))}/쪽` : '흑백 쪽은 따로 계산',
   }));
 
   const sideOptions: SegmentedOption<Sides>[] = (['single', 'double'] as Sides[]).map((sides) => ({
@@ -71,8 +69,8 @@ export default function InkOptionsPanel({
     label: SIDES_LABEL[sides],
     sub:
       value.color === 'mixed'
-        ? `${won(inkUnitPrice('color', sides, value.paper))} / ${won(inkUnitPrice('mono', sides, value.paper))}`
-        : `${won(inkUnitPrice(value.color === 'mono' ? 'mono' : 'color', sides, value.paper))}/쪽`,
+        ? `${won(inkUnitPrice('color', sides))} / ${won(inkUnitPrice('mono', sides))}`
+        : `${won(inkUnitPrice('color', sides))}/쪽`,
   }));
 
   const mixed = value.color === 'mixed';
@@ -91,50 +89,33 @@ export default function InkOptionsPanel({
             </svg>
           </span>
           <h3 id="ink-options-title" className="text-[15px] font-bold tracking-tight text-ink-900">
-            잉크 방식 인쇄 옵션
+            안료 잉크 인쇄 옵션
           </h3>
         </div>
-        <span className="rounded-full bg-brand-50 px-2 py-0.5 text-[10px] font-bold text-brand-700">안료 잉크</span>
       </div>
 
       <div className="space-y-5 px-4 py-5 sm:px-5 md:px-6 md:py-6">
         <div className="grid gap-5 sm:grid-cols-2">
-          <div className="max-lg:hidden">
-            <div className="mb-2 flex items-center justify-between">
-              <span className="text-[13px] font-bold text-ink-800">용지 크기</span>
-              <span className="text-[10px] font-medium text-ink-400">규격</span>
-            </div>
-            <div
-              data-testid="ink-size-a4"
-              aria-label="용지 크기 A4"
-              className="flex items-center justify-between rounded-xl border border-brand-600 bg-brand-50 px-3 py-2.5 ring-1 ring-brand-600"
-            >
-              <span className="text-sm font-bold text-brand-700">A4</span>
-              <span className="text-[10px] font-semibold text-brand-600">한 가지 규격</span>
-            </div>
-            <p className="mt-1.5 text-[10px] text-ink-400">{PAPER_NOTE.A4}</p>
-          </div>
-
           <div>
             <div className="mb-2 flex items-center justify-between">
               <span className="text-[13px] font-bold text-ink-800">색상 메뉴</span>
-              <span className="text-[10px] font-medium text-ink-400">컬러 / 흑백 / 혼합</span>
+              <span className="text-[10px] font-medium text-ink-400">컬러 / 혼합</span>
             </div>
             <Segmented
               label="색상 메뉴"
               testIdPrefix="ink-color"
-              columns="grid-cols-3"
+              columns="grid-cols-2"
               value={value.color}
               options={colorOptions}
               onChange={(color) => onChange({ color })}
             />
             <p className="mt-1.5 text-[10px] leading-relaxed text-ink-400">
               {value.color === 'color'
-                ? '문서 전체를 4색 안료 잉크 컬러로 인쇄합니다.'
-                : value.color === 'mono'
-                  ? '문서 전체를 검정 안료 잉크 흑백으로 인쇄합니다.'
-                  : 'PDF 페이지마다 색을 검사해 컬러·흑백 쪽수를 나눠 계산합니다.'}
+                ? '문서 전체를 컬러로 인쇄해요.'
+                : 'PDF 페이지마다 색을 검사해 컬러·흑백 쪽수를 나눠 계산해요.'}
             </p>
+            <ColorRule />
+            {allMono}
           </div>
 
           <div>
@@ -240,15 +221,9 @@ export default function InkOptionsPanel({
             />
           )}
 
-          <PaperField
-            value={value.paper}
-            priceText={(paper) =>
-              mixed
-                ? `컬러 ${inkUnitPrice('color', value.sides, paper)} · 흑백 ${inkUnitPrice('mono', value.sides, paper)}원`
-                : `${won(inkUnitPrice(value.color === 'mono' ? 'mono' : 'color', value.sides, paper))}/쪽`
-            }
-            onChange={(paper) => onChange({ paper })}
-          />
+          <p data-testid="ink-paper" className="self-center text-[13px] text-ink-800">
+            <strong className="font-bold">용지</strong> {INK_PAPER_TEXT}
+          </p>
 
           <div>
             <p className="mb-2 text-[13px] font-bold text-ink-800">부수</p>
@@ -264,15 +239,6 @@ export default function InkOptionsPanel({
             <p className="mt-1.5 text-[11px] text-ink-500">제본비는 부수마다 더해져요.</p>
           </div>
         </div>
-
-        {mixed && (
-          <p
-            data-testid="ink-mixed-notice"
-            className="rounded-xl border border-amber-200 bg-amber-50/70 px-3 py-2.5 text-[10.5px] leading-relaxed text-amber-900"
-          >
-            {INK_MIXED_NOTICE}
-          </p>
-        )}
 
         <div className="h-px bg-ink-100" />
 
@@ -296,15 +262,32 @@ export default function InkOptionsPanel({
 
         <div className="rounded-xl border border-brand-100 bg-brand-50/40 px-3 py-3">
           <p className="text-[12px] font-bold text-brand-700">왜 안료 잉크인가요?</p>
-          <ul className="mt-1.5 space-y-1 text-[10.5px] leading-relaxed text-ink-600">
-            {INK_FEATURES.slice(0, 3).map((feature) => (
+          <ul className="mt-1.5 space-y-1 text-[12px] leading-relaxed text-ink-600">
+            {INK_FEATURES.map((feature) => (
               <li key={feature.title}>
-                · <strong className="font-semibold text-ink-800">{feature.title}</strong> — {feature.body}
+                · <strong className="font-semibold text-ink-800">{feature.title}</strong> {feature.body}
               </li>
             ))}
           </ul>
         </div>
       </div>
     </section>
+  );
+}
+
+/** 색이 조금만 있어도 컬러 쪽이라는 예시 — 흑백 글 사이에 빨간 점 하나 */
+function ColorRule() {
+  return (
+    <div data-testid="ink-color-rule" className="mt-2 flex items-center gap-3 rounded-xl border border-ink-100 bg-ink-50/60 px-3 py-2.5">
+      <div className="shrink-0 text-center">
+        <svg viewBox="0 0 42 58" className="h-14 w-auto" role="img" aria-label="흑백 글에 빨간 점 하나가 찍힌 쪽">
+          <rect x="1" y="1" width="40" height="56" rx="2" fill="#fff" stroke="#94A3B8" />
+          <path d="M8 11h26M8 18h26M8 25h20M8 32h26M8 39h26M8 46h14" stroke="#475569" strokeWidth="2" strokeLinecap="round" />
+          <circle cx="30" cy="46" r="3" fill="#E11D2A" />
+        </svg>
+        <span className="mt-0.5 block text-[11px] font-bold text-brand-700">컬러 쪽</span>
+      </div>
+      <p className="min-w-0 text-[12px] leading-relaxed text-ink-700">{INK_COLOR_RULE}</p>
+    </div>
   );
 }

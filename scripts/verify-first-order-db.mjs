@@ -49,7 +49,7 @@ const order = (name) => Number(name.replace(/\D/g, '') || 0);
 for (const file of readdirSync(join(root, 'supabase')).filter((name) => /^schema.*\.sql$/.test(name)).sort((a, b) => order(a) - order(b))) {
   sql(readFileSync(join(root, 'supabase', file), 'utf8'));
 }
-const last = ['schema_batch19.sql', 'schema_batch20.sql', 'schema_batch24.sql'].map((name) => readFileSync(join(root, 'supabase', name), 'utf8')).join('\n');
+const last = ['schema_batch19.sql', 'schema_batch20.sql', 'schema_batch24.sql', 'schema_batch32.sql', 'schema_batch33.sql'].map((name) => readFileSync(join(root, 'supabase', name), 'utf8')).join('\n');
 
 /* ---- 앱 저장 코드가 부르는 Supabase 흉내: 손님 권한(authenticated)·비로그인(anon)으로 실제로 바꿔 부릅니다 ---- */
 let tamper = (row) => row;
@@ -89,7 +89,7 @@ await build({
       export { calculatePrintQuote, DEFAULT_PRINT_OPTIONS } from './src/products/print/quote';
       export { calculateInkQuote, DEFAULT_INK_OPTIONS } from './src/products/ink/quote';
       export { calculateCardQuote, DEFAULT_CARD_OPTIONS } from './src/products/card/quote';
-      export { estimateParcel } from './src/config/delivery';
+      export { estimateParcel, isGsFarStore } from './src/config/delivery';
       export { FIRST_ORDER, FIRST_ORDER_REJECTED, addressKey } from './src/config/first-order';`,
     resolveDir: root,
     loader: 'ts',
@@ -164,8 +164,9 @@ try {
       for (const cover of ['none', 'color', 'mono'])
         for (const [coverPaper, coverSides] of [['plain80', 'single'], ['plain80', 'double'], ['art200', 'double'], ['art200', 'single']]) {
         for (const speed of ['normal', 'eco']) combos.push(books({ pages: 7, copies: 3, sides, paper, cover, coverPages: 3, coverPaper, coverSides, speed }, false));
-        for (const color of ['color', 'mono', 'mixed'])
-          combos.push(app.calculateInkQuote({ ...app.DEFAULT_INK_OPTIONS, pages: 7, colorPages: 3, monoPages: 4, copies: 3, color, sides, paper, cover, coverPages: 3, coverPaper, coverSides, binding: 'wire' }).record);
+        if (paper === 'white80' && coverPaper === 'plain80')
+          for (const color of ['color', 'mixed'])
+            combos.push(app.calculateInkQuote({ ...app.DEFAULT_INK_OPTIONS, pages: 7, colorPages: 3, monoPages: 4, copies: 3, color, sides, cover, coverPages: 3, coverSides, binding: 'wire' }).record);
         }
   const wrong = [];
   for (const record of combos) {
@@ -210,6 +211,25 @@ try {
     ['봉투 800원', books({ pages: 20, copies: 1, pickup: 'store', packaging: 'box' }), 800],
     ['상자마다 1,000원', books({ pages: 600, copies: 20, sides: 'single', pickup: 'store', packaging: 'box' }), books({ pages: 600, copies: 20, sides: 'single' }).packagingFee],
   ]) check(`방문 수령 포장 · ${label}`, record.packagingFee === want && record.shippingFee === 0, record);
+
+  /* 3-4) 반값택배 제주·섬 점포 +1,700원 (32차) */
+  const half = (pages, gsFar) => books({ pages, copies: 1, binding: 'none', sides: 'single', pickup: 'gs_half', gsFar }, false);
+  for (const [pages, land, far] of [[50, 1900, 3600], [150, 2300, 4000], [500, 2700, 4400]]) {
+    check(`반값택배 ${pages}장 · 육지 ${land} · 제주·섬 ${far}`, half(pages, false).shippingFee === land && half(pages, true).shippingFee === far);
+    for (const [name, gsFar, passes] of [
+      ['GS25 일산중산점', false, true],
+      ['GS25 서귀포점', true, true],
+      ['GS25 서귀포점', false, false],
+      ['GS25 한라대점', true, true],
+    ]) {
+      const result = await attempt(() => newOrder(half(pages, gsFar), { address: name }));
+      check(`${name} ${gsFar ? '제주·섬' : '육지'} 요금 ${passes ? '받음' : '거절'}`, passes ? result.value?.shippingFee === (gsFar ? far : land) : /금액이 매장 단가와/.test(result.error ?? ''), result);
+    }
+  }
+  const jeju = await attempt(() => newOrder(books({ gsFar: true }, false), { address: '(63122) 제주특별자치도 제주시 문연로 6' }));
+  check('우체국 택배는 제주도 같은 요금', jeju.value?.shippingFee === 4000, jeju);
+  const names = ['GS25 제주공항점', 'GS25 서귀포점', 'GS25 울릉도동점', 'GS25 연평도점', 'GS25 백령도점', 'GS25 일산중산점', ''];
+  check('점포 이름 판단이 앱과 DB에서 같음', names.every((name) => sql(`select public.copybox_gs_far_store('${name}')`) === (app.isGsFarStore(name) ? 't' : 'f')));
 
   /* 3-3) 완성 사진·알리기·받았어요 */
   const boss = randomUUID();
@@ -257,6 +277,11 @@ try {
   };
   await forge('미색을 백색 값으로', books({ paper: 'ivory80' }, false), '매장 단가와 다릅니다', (row) => ({ ...row, body_paper: 'ivory80', print_cost: 8000, page_unit_price: 40, total_price: row.total_price - 1000 }));
   await forge('아트지를 일반 값으로', books({ cover: 'color' }, false), '매장 단가와 다릅니다', (row) => ({ ...row, cover_paper: 'art200' }));
+  const ink = app.calculateInkQuote({ ...app.DEFAULT_INK_OPTIONS, pages: 7, cover: 'color' }).record;
+  await forge('안료 잉크에 미색', ink, '일반 A4 용지만', (row) => ({ ...row, body_paper: 'ivory80' }));
+  await forge('안료 잉크 표지에 아트지', ink, '일반 A4 용지만', (row) => ({ ...row, cover_paper: 'art200' }));
+  await forge('안료 잉크 흑백만', ink, 'A4 흑백으로 주문', (row) => ({ ...row, color_mode: 'mono' }));
+  await forge('안료 잉크 혼합에 컬러 0쪽', ink, 'A4 흑백으로 주문', (row) => ({ ...row, color_mode: 'mixed', color_pages: 0, mono_pages: 7 }));
   await forge('없는 표지 면', books({ cover: 'color' }, false), '표지 단면', (row) => ({ ...row, cover_sides: 'x' }));
   await forge('없는 표지 용지', books({ cover: 'color' }, false), '표지 용지', (row) => ({ ...row, cover_paper: 'gold' }));
   const thick = books({ pages: 400, sides: 'single' }, false);
