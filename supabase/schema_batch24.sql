@@ -5,6 +5,8 @@
 --   cover_sides — 표지 단면·양면(본문과 따로). 금액은 쪽마다 받고, 표지 장수는 본문과 섞지 않고 따로 셉니다.
 --   금액: 미색은 본문 단가만 오르고 표지·제본비는 그대로. 표지는 copybox_cover_price() 표를 씁니다.
 --         알뜰 출고 10% 할인은 한 부 금액에서 원 단위로 반올림한 뒤 부수를 곱합니다(화면의 '한 권 × 부수'와 같게).
+--   방문 수령: 택배비 0원, 손님이 포장을 고르면 택배와 같은 포장비(봉투 800원 · 상자마다 1,000원).
+--   완성 사진: 주문당 5장, 택배 주문에도. pickup_photo_at 올린 시각 · ready_notice_at [알리기] 누른 시각.
 --   택배 무게 어림 여유 5% → 8%, 아트지 표지는 1장 12.5g.
 --   single_volume — 한 권 최대(162장)를 넘지만 손님이 [한 권으로 만들기]를 고른 주문. 링 한계(크리스탈링 252 · 와이어링 225장)까지만.
 --   한 권 최대 장수를 바꿀 때: 아래 copybox_binding_basis() 의 book_max 와 앱 src/config/pricing.ts BINDING_BOOK_MAX 를 같이 고칩니다.
@@ -13,7 +15,7 @@
 --
 -- ⚠ 단가를 바꾸면 앱 설정(src/config/paper.ts · cover.ts · pricing.ts · inkjet.ts)과 아래 함수 숫자를 함께 고칩니다. 둘이 다르면 새 주문이 거절됩니다.
 -- 적용 순서: 번호 순서대로, 이 파일은 schema_batch23.sql 다음. 여러 번 실행해도 안전합니다.
--- 앞 번호(5·7·11·19차)를 다시 실행하면 금액 검증이 옛 단가로 돌아가니, 그때는 이 파일도 다시 실행합니다.
+-- 앞 번호(schema.sql·5·7·11·15·19차)를 다시 실행하면 금액 검증과 사진 규칙이 옛것으로 돌아가니, 그때는 이 파일도 다시 실행합니다.
 
 alter table public.orders add column if not exists body_paper text;
 alter table public.orders drop constraint if exists orders_body_paper_check;
@@ -326,7 +328,7 @@ begin
     v_discount := v_first.amount;
   end if;
 
-  -- 배송비 — 우체국(delivery) 기본 · GS25 반값택배(gs_half) · 매장 방문 수령(store, 0원)
+  -- 배송비 — 우체국(delivery) 기본 · GS25 반값택배(gs_half) · 매장 방문 수령(store, 택배비 0원)
   if new.pickup not in ('delivery', 'gs_half', 'store') then
     raise exception '수령 방법을 다시 골라 주세요. 새로고침 후 다시 주문해 주세요.';
   end if;
@@ -334,20 +336,21 @@ begin
     if new.pickup <> 'delivery' then raise exception '명함은 택배 배송만 가능합니다.'; end if;
     v_ship := 3000;
     v_pack := 0;
-  elsif new.pickup = 'store' then
-    v_ship := 0;
-    v_pack := 0;
   else
     select p.boxes, p.per_box_grams, p.envelope into v_boxes, v_grams, v_envelope
       from public.copybox_parcel(v_sheets, new.copies, v_volumes,
         case when new.cover_paper = 'art200' then v_cover_sheets else 0 end) p;
-    v_ship := public.copybox_parcel_fee(new.pickup, v_boxes, v_grams);
+    v_ship := case new.pickup when 'store' then 0 else public.copybox_parcel_fee(new.pickup, v_boxes, v_grams) end;
     if v_ship is null then
       raise exception '반값택배는 상자 1개·5kg까지만 보낼 수 있어요 (상자 %개 · 상자당 약 %g). 우체국 택배로 골라 주세요.', v_boxes, v_grams;
     end if;
     -- 포장비 (봉투·박스), 택배비와 따로: 봉투면 봉투값, 아니면 상자마다
     select case when v_envelope then b.packaging_envelope_fee else b.packaging_box_fee * v_boxes end
       into v_pack from public.copybox_parcel_basis() b;
+    -- 방문 수령은 [포장해서 받기]를 고른 주문만 같은 포장비를 받습니다.
+    if new.pickup = 'store' and new.packaging_fee = 0 then
+      v_pack := 0;
+    end if;
   end if;
 
   v_total := v_print + v_cover + v_binding * new.copies - v_discount + v_ship + v_pack;
@@ -363,5 +366,89 @@ begin
   end if;
 
   return new;
+end;
+$$;
+
+-- 완성 사진·알리기 기록 (15차의 방문 수령 사진을 넓힘) -------------------------------------------------------
+--   사진은 15차와 같이 출고·배송 완료 14일 뒤 지우고, 아래 시각만 주문에 남깁니다.
+alter table public.orders add column if not exists pickup_photo_at timestamptz;
+comment on column public.orders.pickup_photo_at is '완성 사진을 마지막으로 올린 시각 (사진이 파기돼도 남음)';
+alter table public.orders add column if not exists ready_notice_at timestamptz;
+comment on column public.orders.ready_notice_at is '사장님이 [찾으러 오세요 알리기]를 마지막으로 누른 시각 (발송은 사장님이 직접)';
+
+create or replace function public.copybox_limit_pickup_photos()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  if tg_op = 'INSERT' and (select count(*) from public.pickup_photos where order_id = new.order_id) >= 5 then
+    raise exception '완성 사진은 주문당 5장까지 올릴 수 있어요.';
+  end if;
+  if not exists (
+    select 1 from public.orders o where o.id = new.order_id and o.customer_id = new.customer_id and o.product <> 'card'
+  ) then
+    raise exception '완성 사진을 올릴 수 없는 주문이에요.';
+  end if;
+  if tg_op = 'INSERT' then
+    update public.orders set pickup_photo_at = now(), updated_at = now() where id = new.order_id;
+  end if;
+  return new;
+end;
+$$;
+
+-- 사장님만 — [찾으러 오세요 알리기]를 누른 시각 남기기
+create or replace function public.copybox_mark_ready_notice(p_order_id uuid)
+returns timestamptz
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  if not public.is_copybox_staff() then raise exception '사장님만 알릴 수 있어요.'; end if;
+  update public.orders set ready_notice_at = now(), updated_at = now()
+    where id = p_order_id and status in ('done', 'shipped', 'delivered');
+  if not found then raise exception '완료로 바꾼 주문만 알릴 수 있어요.'; end if;
+  return now();
+end;
+$$;
+revoke all on function public.copybox_mark_ready_notice(uuid) from public, anon;
+grant execute on function public.copybox_mark_ready_notice(uuid) to authenticated;
+
+-- [받았어요] — 15차에서 택배 주문도(부친 뒤) 누를 수 있게 바꿈. 본인 주문 · 완성 사진이 있을 때만
+create or replace function public.copybox_confirm_pickup(p_order_id uuid)
+returns timestamptz
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_order public.orders%rowtype;
+  v_owner uuid;
+begin
+  select * into v_order from public.orders where id = p_order_id for update;
+  if not found then raise exception '주문을 찾을 수 없어요.'; end if;
+  select auth_user_id into v_owner from public.customers where id = v_order.customer_id;
+  if v_owner is distinct from auth.uid() then
+    raise exception '본인 주문만 확인할 수 있어요.';
+  end if;
+  if v_order.status = 'canceled' then raise exception '취소된 주문이에요.'; end if;
+  if v_order.pickup <> 'store' and v_order.status not in ('shipped', 'delivered') then
+    raise exception '택배를 부친 뒤에 누를 수 있어요.';
+  end if;
+  if not exists (select 1 from public.pickup_photos where order_id = p_order_id) then
+    raise exception '사장님이 완성 사진을 올린 뒤에 누를 수 있어요.';
+  end if;
+  if v_order.pickup_confirmed_at is not null then return v_order.pickup_confirmed_at; end if;
+
+  update public.orders
+    set pickup_confirmed_at = now(),
+        status = case when status in ('done', 'shipped') then 'delivered' else status end,
+        pdf_purge_at = case when status in ('done', 'shipped', 'delivered')
+                            then coalesce(pdf_purge_at, now() + interval '14 days') else pdf_purge_at end,
+        updated_at = now()
+    where id = p_order_id;
+  return now();
 end;
 $$;

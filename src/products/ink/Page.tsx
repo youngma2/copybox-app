@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { STORE_PICKUP_NOTE, type PickupMethod } from '../../config/delivery';
+import { type PickupMethod } from '../../config/delivery';
 import { won } from '../../lib/format';
 import { withVolumeNote } from '../../lib/volumes';
 import { INK_PAGE_PRICE } from '../../config/inkjet';
@@ -12,6 +12,7 @@ import { scanPdfColors } from '../../lib/pdf';
 import FileListUploader, { summarizeFiles, sumPages, type ListedFile } from '../../components/FileListUploader';
 import CoverField from '../shared/CoverField';
 import { fileRanges, splitCheck } from '../shared/BindingSplitField';
+import PickupPackagingField from '../shared/PickupPackagingField';
 import { useCopyrightCheck } from '../shared/copyright-check';
 import { IconShield } from '../../components/Icons';
 import HeroLayout from '../shared/HeroLayout';
@@ -279,11 +280,13 @@ export default function InkProductPage({
 
   const changePickup = useCallback((pickup: PickupMethod) => patch({ pickup }), [patch]);
 
-  // 방문 수령: 택배비·포장비 0원, 찾으러 오실 시간은 카톡으로 맞춥니다 (포장재 고르기 없음).
-  const storePickupNote = (
-    <p className="mt-2 text-[12px] leading-relaxed text-ink-600" data-testid="store-pickup-note">
-      {STORE_PICKUP_NOTE}
-    </p>
+  const packagingField = (testId: string) => (
+    <PickupPackagingField
+      testId={testId}
+      value={options.packaging}
+      fee={view.shipping.wrapFee ?? 0}
+      onChange={(packaging) => patch({ packaging })}
+    />
   );
 
   async function handleSubmit(values: OrderFormValues) {
@@ -394,6 +397,7 @@ export default function InkProductPage({
               file={file}
               onOrder={() => scrollTo('order')}
               onChangePickup={changePickup}
+              pickupExtra={packagingField('summary-packaging')}
             />
           </div>
         </div>
@@ -403,7 +407,7 @@ export default function InkProductPage({
         <OrderPanel
           view={view}
           pickup={record.pickup}
-          pickupExtra={storePickupNote}
+          pickupExtra={packagingField('packaging')}
           file={file}
           customer={customer}
           receipt={receipt}

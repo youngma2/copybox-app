@@ -2,7 +2,7 @@ import { won } from '../../lib/format';
 import { COLOR_LABEL, SIDES_LABEL } from '../../config/pricing';
 import { coverText } from '../../config/cover';
 import { CARD_PROOF, CARD_PROOF_STATUS_LABEL, cardPrintOption, cardSheetLabel, cardSizeOption, type CardInfo } from '../../config/business-card';
-import { PICKUP_LABEL, deliverySpeedOption } from '../../config/delivery';
+import { pickupText, deliverySpeedOption } from '../../config/delivery';
 import { ORDER_STATUS_LABEL, PAYMENT_METHOD_LABEL, PAYMENT_STATUS_LABEL } from '../../config/status';
 import { STORE } from '../../config/store';
 import { formatOrderDate, formatPhone } from '../../lib/order';
@@ -121,7 +121,7 @@ export default function ReceiptView({
             </div>
             <div className="flex justify-between gap-4">
               <dt className="text-ink-400">수령 방법</dt>
-              <dd className="font-semibold text-ink-900">{PICKUP_LABEL[record.pickup]}</dd>
+              <dd className="font-semibold text-ink-900">{pickupText(record)}</dd>
             </div>
             {record.pickup !== 'store' && record.address && (
               <div className="flex justify-between gap-4">
@@ -255,7 +255,7 @@ export default function ReceiptView({
                       ? '배송비 (택배 배송)'
                       : record.pickup !== 'store'
                         ? `택배비 (${record.pickup === 'gs_half' ? 'GS25 반값택배' : '우체국'}) + 포장비 ${won(record.packagingFee)}`
-                        : '포장재비 (방문 수령 박스)'}
+                        : '포장비 (방문 수령)'}
                   </span>
                   <span className="num font-semibold text-ink-800">
                     {won(record.shippingFee + record.packagingFee)}

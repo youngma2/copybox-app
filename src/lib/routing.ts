@@ -16,6 +16,13 @@ export type View = ProductView | 'price' | 'guide' | 'history' | 'admin' | 'priv
 export type GuideTab = 'store' | 'faq' | 'reviews';
 /** 약관 화면 안의 탭 (#/terms?tab=refund) */
 export type TermsTab = 'terms' | 'refund';
+/** 약관과 방침 화면이 함께 쓰는 탭 */
+export type LegalTab = TermsTab | 'privacy';
+
+export function hashForLegalTab(tab: LegalTab): string {
+  if (tab === 'privacy') return '#/privacy';
+  return tab === 'refund' ? '#/terms?tab=refund' : '#/terms';
+}
 
 export const PRODUCT_VIEWS: ProductView[] = PRODUCT_MODULES.map((module) => module.meta.id);
 /** 예전에 공유된 주소도 같은 페이지로 열리게 하는 별칭 */

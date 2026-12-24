@@ -1,7 +1,7 @@
 import { formatDateTime, todayCode } from './format';
 import type { PaymentMethod } from '../config/status';
 
-export { PICKUP_LABEL } from '../config/delivery';
+export { pickupText } from '../config/delivery';
 export type { PickupMethod } from '../config/delivery';
 
 export interface OrderFormValues {

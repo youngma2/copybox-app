@@ -54,6 +54,8 @@ export interface ShippingView {
   summaryNote: string;
   /** 방문 수령 안내 */
   storeNote: string;
+  /** 이 주문을 포장할 때 금액 (방문 수령에서 고르기) */
+  wrapFee?: number;
   /** 어림 무게 (g, 포장 포함) — 무게별 택배비 기준 */
   weightGrams?: number;
   /** 상자 수 (택배) */

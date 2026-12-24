@@ -11,6 +11,7 @@ import { createOrderNumber, phoneDigits } from '../order';
 import { asBodyPaper } from '../../config/paper';
 import { asCoverPaper, asCoverSides } from '../../config/cover';
 import { asVolumeEnds } from '../volumes';
+import { PICKUP_PHOTO_MAX } from '../../config/store';
 import { COPYRIGHT_VERSION } from '../../config/copyright';
 import { pdfPurgeDate } from '../../config/delivery';
 import { FILES_API_URL, offersFileRetention } from '../../config/files';
@@ -285,6 +286,8 @@ interface OrderRow {
   parcel_estimate?: ParcelRecord['estimate'] | null;
   parcel_recorded_at?: string | null;
   pickup_confirmed_at?: string | null;
+  pickup_photo_at?: string | null;
+  ready_notice_at?: string | null;
   file_retention_consent?: boolean | null;
   info_retention_consent?: boolean | null;
   reorder_of?: string | null;
@@ -495,6 +498,8 @@ function mapOrder(row: OrderRow): Order {
           }
         : null,
     pickupConfirmedAt: row.pickup_confirmed_at ?? null,
+    pickupPhotoAt: row.pickup_photo_at ?? null,
+    readyNoticeAt: row.ready_notice_at ?? null,
     fileRetentionConsent: Boolean(row.file_retention_consent),
     infoRetentionConsent: Boolean(row.info_retention_consent),
     reorderOf: row.reorder_of ?? null,
@@ -1003,8 +1008,8 @@ const supabaseStore: CopyboxStore = {
     );
     const order = orderRows[0];
     if (!order) throw new StoreError('해당 주문을 찾을 수 없습니다.');
-    if ((order.pickup_photos ?? []).length >= 2) {
-      throw new StoreError('보관 사진은 주문당 최대 2장까지 올릴 수 있어요.');
+    if ((order.pickup_photos ?? []).length >= PICKUP_PHOTO_MAX) {
+      throw new StoreError(`완성 사진은 주문당 ${PICKUP_PHOTO_MAX}장까지 올릴 수 있어요.`);
     }
     await rest<PickupPhotoRow[]>('pickup_photos', {
       method: 'POST',
@@ -1019,6 +1024,10 @@ const supabaseStore: CopyboxStore = {
       `pickup_photos?select=*&order_id=eq.${encodeURIComponent(orderId)}&order=created_at.asc`,
     );
     return current.map(mapPhoto);
+  },
+
+  async markReadyNotice(orderId) {
+    await rest<string>('rpc/copybox_mark_ready_notice', { method: 'POST', body: JSON.stringify({ p_order_id: orderId }) });
   },
 
   async recordParcel(orderId, input) {

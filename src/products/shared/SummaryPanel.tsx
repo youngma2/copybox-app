@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { won } from '../../lib/format';
 import { PICKUP_SHORT, type PickupMethod } from '../../config/delivery';
 import type { UploadedFileMeta } from '../../components/Uploader';
@@ -11,12 +12,15 @@ export default function SummaryPanel({
   file,
   onOrder,
   onChangePickup,
+  pickupExtra,
 }: {
   view: QuoteView;
   pickup: PickupMethod;
   file: UploadedFileMeta | null;
   onOrder: () => void;
   onChangePickup: (pickup: PickupMethod) => void;
+  /** 방문 수령일 때 포장 고르기 */
+  pickupExtra?: ReactNode;
 }) {
   const isDelivery = pickup !== 'store';
   const pickupOptions: PickupMethod[] = view.pickupOptions.length > 0 ? view.pickupOptions : ['store', 'delivery'];
@@ -118,7 +122,7 @@ export default function SummaryPanel({
               ) : (
                 <div className="mt-2 space-y-1 text-[11px]">
                   <div className="flex justify-between gap-2 text-ink-600">
-                    <span>배송비 (방문 수령)</span>
+                    <span>택배비 (방문 수령)</span>
                     <span className="num font-semibold text-ink-800">{won(view.shipping.deliveryFee)}</span>
                   </div>
                   {view.shipping.packagingFee > 0 && (
@@ -127,7 +131,7 @@ export default function SummaryPanel({
                       <span className="num font-semibold text-ink-800">{won(view.shipping.packagingFee)}</span>
                     </div>
                   )}
-                  <p className="pt-0.5 text-[10px] leading-relaxed text-ink-400">{view.shipping.storeNote}</p>
+                  {pickupExtra}
                 </div>
               )}
             </div>
@@ -186,7 +190,7 @@ function Line({ line }: { line: QuoteLine }) {
     <div className="flex items-start justify-between gap-3" data-testid={line.testId}>
       <dt className="min-w-0">
         <span className={`text-[13px] font-bold ${discount ? 'text-mint' : 'text-ink-900'}`}>{line.label}</span>
-        <span className="num mt-0.5 block text-[12px] leading-relaxed text-ink-500">{line.detail}</span>
+        <span className="num mt-0.5 block text-[12px] leading-relaxed text-ink-600">{line.detail}</span>
       </dt>
       <dd className={`num shrink-0 text-[13px] font-semibold ${discount ? 'text-mint' : 'text-ink-900'}`}>
         {discount ? '-' : ''}

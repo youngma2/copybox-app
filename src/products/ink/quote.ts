@@ -10,7 +10,7 @@
  * 인쇄비 = 컬러 단가 × 컬러 쪽수 × 부수 + 흑백 단가 × 흑백 쪽수 × 부수
  * 제본비 = 1부 제본비 × 부수 (A4 흑백 제본비와 같은 금액)
  * 표지(선택) = 표지 단가(컬러 300원 · 흑백은 잉크 흑백 단가, config/cover.ts) × 표지 쪽수 × 부수
- * 수령 = 우체국 택배(기본) / GS25 반값택배 — 무게별 실제 요금 + 포장비(안전봉투 800원 · 상자마다 1,000원) / 방문 수령 0원
+ * 수령 = 우체국 택배(기본) / GS25 반값택배 — 무게별 실제 요금 + 포장비(안전봉투 800원 · 상자마다 1,000원) / 방문 수령은 포장을 고를 때만 포장비
  * 출고 = 영업일 1~2일
  */
 
@@ -155,7 +155,6 @@ export function calculateInkQuote(options: InkOptions, now: Date = new Date(), f
   const firstOrder = firstOrderQuote(firstOrderOpen, printCost + coverCost + bindingCost, false);
   const total = printCost + coverCost + bindingCost - firstOrder.amount + fees.total;
   const speed = deliverySpeedOption('normal');
-  const isStore = options.pickup === 'store';
   const mixed = options.color === 'mixed';
   const colorLabel = INK_COLOR_LABEL[options.color];
   const bindingLine = bindingSummary(binding, plan);
@@ -233,7 +232,7 @@ export function calculateInkQuote(options: InkOptions, now: Date = new Date(), f
       { label: '출고', value: `${speed.emoji} ${speed.short} · 마감 ${formatDateLabel(isoDate(due))}` },
     ],
     extras: mixed ? [{ label: '혼합 자동 판별', value: INK_MIXED_NOTICE }] : [],
-    shipping: parcelShippingView(fees, isStore, parcel),
+    shipping: parcelShippingView(fees, parcel),
     pickupOptions: ORDER_PICKUP_METHODS,
     lead: {
       headline: `${speed.emoji} ${speed.short}`,

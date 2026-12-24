@@ -65,7 +65,7 @@ export default function BindingSplitField({
           />
           <span>
             한 권으로 만들기
-            <span className="block text-[11px] font-normal text-ink-500">
+            <span className="block text-[11px] font-normal text-ink-600">
               1부 제본비 {won(bindingPlan(binding, sheets, true).unitPrice)} (나누면 {won(split.unitPrice)})
             </span>
           </span>
@@ -93,7 +93,7 @@ function VolumeFields({
   const error = volumeError(ranges, quote.binding);
 
   return (
-    <div className="mt-2 border-t border-amber-200 pt-2.5 text-ink-700">
+    <div className="mt-2 border-t border-amber-200 pt-2.5 text-ink-800">
       <div className="flex items-center justify-between gap-2">
         <p className="text-[13px] font-bold text-ink-800">어디서 나눌까요?</p>
         {value.volumeEnds && (
@@ -107,7 +107,7 @@ function VolumeFields({
           </button>
         )}
       </div>
-      <p className="text-[11px] text-ink-500">
+      <p className="text-[11px] text-ink-600">
         책에 찍힌 번호가 아니라 파일의 첫 쪽부터 센 쪽수예요.
         {files.length > 1 && ' 파일이 여러 개면 올린 순서대로 이어서 세요.'}
       </p>
@@ -150,7 +150,7 @@ function VolumeFields({
             ) : (
               <span className="num">{range.to}쪽(끝)</span>
             )}
-            {range.to >= range.from && <span className="num ml-auto shrink-0 text-[11px] text-ink-500">{range.sheets}장</span>}
+            {range.to >= range.from && <span className="num ml-auto shrink-0 text-[11px] text-ink-600">{range.sheets}장</span>}
           </li>
         ))}
       </ul>
@@ -165,8 +165,8 @@ function VolumeFields({
           </p>
         ))
       )}
-      <label className="mt-2 block text-[12px] font-semibold text-ink-700">
-        나눌 곳 메모 <span className="font-normal text-ink-500">(선택)</span>
+      <label className="mt-2 block text-[12px] font-semibold text-ink-800">
+        나눌 곳 메모 <span className="font-normal text-ink-600">(선택)</span>
         <textarea
           data-testid="volume-note"
           rows={2}

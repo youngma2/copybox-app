@@ -15,12 +15,15 @@ const TABS: { id: GuideTab; label: string }[] = [
 export default function GuideView({
   tab,
   reviews,
+  modeNote,
   onChange,
   onKakao,
   onSampleAction,
 }: {
   tab: GuideTab;
   reviews: Review[];
+  /** 시험 운영 여부 안내 */
+  modeNote: string;
   onChange: (tab: GuideTab) => void;
   onKakao: () => void;
   onSampleAction: (message: string) => void;
@@ -30,6 +33,7 @@ export default function GuideView({
       <PageTabs label="안내" testIdPrefix="guide-tab" tabs={TABS} value={tab} onChange={onChange} />
       <div className="page-tab">
         {tab === 'store' && <StoreInfo onKakao={onKakao} onSampleAction={onSampleAction} />}
+        {tab === 'store' && <p className="container-page pb-6 text-[12px] text-ink-600">{modeNote}</p>}
         {tab === 'faq' && <FaqSection onKakao={onKakao} />}
         {tab === 'reviews' && <ReviewSummary reviews={reviews} />}
       </div>

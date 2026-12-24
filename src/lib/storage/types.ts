@@ -174,6 +174,10 @@ export interface Order {
   parcelRecord: ParcelRecord | null;
   /** 방문 수령: 손님이 건네받은 물건 사진을 보고 [받았어요]를 누른 시각 */
   pickupConfirmedAt: string | null;
+  /** 완성 사진을 마지막으로 올린 시각 (사진이 파기돼도 남음) */
+  pickupPhotoAt: string | null;
+  /** 사장님이 [찾으러 오세요 알리기]를 마지막으로 누른 시각 */
+  readyNoticeAt: string | null;
   /** (명함) 손님이 주문 때 고른 파일·시안 보관 동의 */
   fileRetentionConsent: boolean;
   /** 손님이 주문 때 고른 (선택) 주문 정보 보관 동의 */
@@ -467,6 +471,8 @@ export interface CopyboxStore {
   updateOrderStatus(orderId: string, status: OrderStatus): Promise<void>;
   confirmPayment(orderId: string): Promise<void>;
   addPickupPhoto(orderId: string, photoUrl: string, caption?: string): Promise<PickupPhoto[]>;
+  /** [찾으러 오세요 알리기]를 누른 시각 남기기 (사장님만, 발송은 하지 않음) */
+  markReadyNotice(orderId: string): Promise<void>;
   removePickupPhoto(orderId: string, photoId: string): Promise<PickupPhoto[]>;
   /** 사장님 — 부칠 때 실제 무게·상자 수·낸 택배비 적기 (다시 적으면 바꿈) */
   recordParcel(orderId: string, input: ParcelRecordInput): Promise<ParcelRecord>;

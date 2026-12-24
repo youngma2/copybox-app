@@ -5,7 +5,7 @@
  * 제본비 = 1부 제본비 × 부수
  * 표지(선택) = 표지 장당 단가 × 표지 쪽수 × 부수 — 흑백 표지는 A4 흑백 단가, 컬러 표지는 한 쪽 300원 (config/cover.ts)
  * 알뜰 출고 = (인쇄비 + 표지 + 제본비)의 10% 할인 — 배송비(포장·배송비)는 할인 대상이 아닙니다.
- * 수령 = 우체국 택배(기본) / GS25 반값택배 — 무게별 실제 요금 + 포장비(안전봉투 800원 · 상자마다 1,000원) / 방문 수령 0원
+ * 수령 = 우체국 택배(기본) / GS25 반값택배 — 무게별 실제 요금 + 포장비(안전봉투 800원 · 상자마다 1,000원) / 방문 수령은 포장을 고를 때만 포장비
  * 출고 = 일반 출고 영업일 1~2일 / 알뜰 출고는 영업일 4일 이내
  */
 
@@ -58,7 +58,7 @@ export interface PrintOptions extends SplitOptions {
   copies: number;
   binding: BindingId;
   pickup: PickupMethod;
-  /** 방문 수령 포장재 — 박스 있음(+1,000원) / 박스 없음(0원) */
+  /** 방문 수령 포장 — 포장해서 / 포장 없이(기본) */
   packaging: PickupPackaging;
   /** 출고 속도 — 일반(1~2일) / 알뜰 출고(영업일 4일 · 출력·제본비 10% 할인) */
   speed: DeliverySpeed;
@@ -134,7 +134,6 @@ export function calculatePrintQuote(options: PrintOptions, now: Date = new Date(
   const due = dueShipDate(now, options.speed);
   const total = printCost + coverCost + bindingCost - discount + fees.total;
   const speed = deliverySpeedOption(options.speed);
-  const isStore = options.pickup === 'store';
   const dueLabel = formatDateLabel(isoDate(due));
 
   const record = makeQuote({
@@ -212,7 +211,7 @@ export function calculatePrintQuote(options: PrintOptions, now: Date = new Date(
       },
     ],
     extras: [],
-    shipping: parcelShippingView(fees, isStore, parcel),
+    shipping: parcelShippingView(fees, parcel),
     pickupOptions: ORDER_PICKUP_METHODS,
     lead: {
       headline: `${speed.emoji} ${speed.short}`,

@@ -23,7 +23,8 @@ interface AdminSectionProps {
   busyOrderId: string | null;
   onStatusChange: (orderId: string, status: OrderStatus) => void;
   onConfirmPayment: (orderId: string) => void;
-  onAddPhoto: (orderId: string, dataUrl: string) => Promise<void>;
+  onAddPhoto: (orderId: string, dataUrls: string[]) => Promise<void>;
+  onReadyNotice: (orderId: string) => Promise<void>;
   onRemovePhoto: (orderId: string, photoId: string) => Promise<void>;
   proofLogs: CardProofLog[];
   onUploadProof: (orderId: string, input: CardProofUploadInput) => Promise<void>;
@@ -58,6 +59,7 @@ export default function AdminSection({
   onStatusChange,
   onConfirmPayment,
   onAddPhoto,
+  onReadyNotice,
   onRemovePhoto,
   proofLogs,
   onUploadProof,
@@ -139,6 +141,7 @@ export default function AdminSection({
             onStatusChange={onStatusChange}
             onConfirmPayment={onConfirmPayment}
             onAddPhoto={onAddPhoto}
+            onReadyNotice={onReadyNotice}
             onRemovePhoto={onRemovePhoto}
             proofLogs={proofLogs}
             onUploadProof={onUploadProof}

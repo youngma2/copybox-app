@@ -1,49 +1,47 @@
-import { PICKUP_PACKAGING_OPTIONS, type PickupPackaging } from '../../config/delivery';
+import { STORE_PICKUP_NOTE, type PickupPackaging } from '../../config/delivery';
+import { won } from '../../lib/format';
 
-/**
- * 방문 수령 포장재 드롭박스 — 박스 있음(+1,000원) / 박스 없음(0원).
- * 방문 수령을 고른 상품(A4 흑백 출력 · 잉크 방식)에서만 보입니다.
- * 견적 요약과 주문서 두 곳에 놓이므로 scope 로 id 를 나눕니다.
- */
+/** 방문 수령 포장 고르기 — 돈이 붙는 쪽을 미리 골라 두지 않습니다(처음은 포장 없이). */
 export default function PickupPackagingField({
   value,
+  fee,
+  testId,
   onChange,
-  scope = 'summary',
-  dense = false,
-  hint = true,
 }: {
   value: PickupPackaging;
-  onChange: (next: PickupPackaging) => void;
-  scope?: 'summary' | 'order';
-  dense?: boolean;
-  /** 안내 문구를 숨깁니다(견적 요약처럼 바로 위에 같은 안내가 있을 때). */
-  hint?: boolean;
+  /** 이 주문을 포장할 때 금액 (봉투 또는 상자 수만큼) */
+  fee: number;
+  /** 견적 카드와 주문서에 함께 있어 이름을 나눕니다 */
+  testId: string;
+  onChange: (packaging: PickupPackaging) => void;
 }) {
-  const inputId = `pickup-packaging-select-${scope}`;
   return (
-    <div data-testid={`pickup-packaging-${scope}`} className={dense ? 'mt-2' : 'mt-3'}>
-      <label htmlFor={inputId} className={`block font-semibold text-ink-700 ${dense ? 'text-[10px]' : 'text-[12px]'}`}>
-        포장재
-      </label>
-      <select
-        id={inputId}
-        data-testid={`pickup-packaging-select-${scope}`}
-        aria-label="방문 수령 포장재"
-        value={value}
-        onChange={(event) => onChange(event.target.value as PickupPackaging)}
-        className="field mt-1 !py-1.5 !text-[12px]"
-      >
-        {PICKUP_PACKAGING_OPTIONS.map((option) => (
-          <option key={option.id} value={option.id}>
-            {option.label}
-          </option>
+    <div className="mt-2 text-[12px] text-ink-600">
+      <p className="mb-1.5 font-semibold text-ink-800">포장</p>
+      <div role="radiogroup" aria-label="방문 수령 포장" className="grid grid-cols-2 gap-2">
+        {(
+          [
+            ['none', '포장 없이 받기', 0],
+            ['box', '포장해서 받기', fee],
+          ] as const
+        ).map(([id, label, price]) => (
+          <button
+            key={id}
+            type="button"
+            role="radio"
+            aria-checked={value === id}
+            data-testid={`${testId}-${id}`}
+            onClick={() => onChange(id)}
+            className={`rounded-xl border px-2 py-2 text-center transition ${
+              value === id ? 'border-brand-600 bg-brand-50/50 text-brand-700' : 'border-ink-100 bg-white text-ink-800'
+            }`}
+          >
+            <span className="block font-semibold">{label}</span>
+            <span className="num block text-[11px]">{won(price)}</span>
+          </button>
         ))}
-      </select>
-      {hint && (
-        <p className="mt-1 text-[10px] leading-relaxed text-ink-400">
-          방문 수령은 배송비 0원이고, 박스를 고르면 포장재비 1,000원이 더해집니다.
-        </p>
-      )}
+      </div>
+      <p className="mt-2 leading-relaxed">{STORE_PICKUP_NOTE}</p>
     </div>
   );
 }

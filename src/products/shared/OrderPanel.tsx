@@ -33,7 +33,7 @@ interface OrderPanelProps {
   receipt: Order | null;
   storeMode: StoreMode;
   onPickupChange: (pickup: PickupMethod) => void;
-  /** 방문 수령일 때 수령 방법 아래에 그릴 상품 전용 입력(포장재 드롭박스) */
+  /** 방문 수령일 때 수령 방법 아래에 그릴 포장 고르기 */
   pickupExtra?: ReactNode;
   onLoginClick: () => void;
   onSubmit: (values: OrderFormValues) => Promise<void>;
@@ -338,7 +338,7 @@ export default function OrderPanel({
                             <span className={`block text-[13px] font-semibold ${selected ? 'text-brand-700' : 'text-ink-900'}`}>
                               {single ? '택배 · 퀵' : PICKUP_SHORT[method]}
                             </span>
-                            <span className="block text-[11px] text-ink-500">
+                            <span className="block text-[11px] text-ink-600">
                               {single ? view.shipping.chip : view.shipping.methodNotes?.[method]}
                             </span>
                           </span>
@@ -411,7 +411,7 @@ export default function OrderPanel({
                     />
                     <span>
                       <strong className="font-semibold text-ink-800">[필수]</strong> {REFUND_CONSENT_LABEL}
-                      <ul className="mt-1 list-disc space-y-0.5 pl-4 text-[11px] text-ink-500">
+                      <ul className="mt-1 list-disc space-y-0.5 pl-4 text-[11px] text-ink-600">
                         {REFUND_CONSENT_DETAIL.map((line) => (
                           <li key={line}>{line}</li>
                         ))}
@@ -461,7 +461,7 @@ export default function OrderPanel({
                     />
                     <span>
                       <strong className="font-semibold text-ink-800">{INFO_RETENTION_LABEL}</strong>
-                      <ul className="mt-1 list-disc space-y-0.5 pl-4 text-[11px] text-ink-500">
+                      <ul className="mt-1 list-disc space-y-0.5 pl-4 text-[11px] text-ink-600">
                         {INFO_RETENTION_DETAIL.map((line) => (
                           <li key={line}>{line}</li>
                         ))}
@@ -482,7 +482,7 @@ export default function OrderPanel({
                       />
                       <span>
                         <strong className="font-semibold text-ink-800">{FILE_RETENTION_LABEL}</strong>
-                        <ul className="mt-1 list-disc space-y-0.5 pl-4 text-[11px] text-ink-500">
+                        <ul className="mt-1 list-disc space-y-0.5 pl-4 text-[11px] text-ink-600">
                           {FILE_RETENTION_DETAIL.map((line) => (
                             <li key={line}>{line}</li>
                           ))}

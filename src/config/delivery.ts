@@ -9,8 +9,8 @@
  *   · 포장비(봉투·박스)는 택배비와 다른 줄로 따로 받습니다 (A4·잉크 PACKAGING_FEE).
  *   · 무게는 주문 내용으로 어림합니다 (estimateParcelGrams): A4 1장 5g · 제본 1권 80g(PP 커버 2장 약 56g + 링) ·
  *     여기에 8% 여유를 더하고(구간 경계에서 실제가 더 나가 모자라지 않게) 봉투 30g(2kg 넘으면 박스 250g).
- *   · 매장 방문 수령(store)도 받습니다 (12-23 영민님 "방문 수령 받자"): 택배비·포장비 0원,
- *     매장에 늘 있지 않아 찾으러 오실 시간은 카톡으로 맞춥니다.
+ *   · 매장 방문 수령(store)도 받습니다: 택배비 0원, 포장은 손님이 고르고(없이 0원 / 택배와 같은 포장비),
+ *     다 되면 알려 드린 뒤 아무 때나 매장 앞 캐비닛에서 찾아갑니다 (12-25 영민님).
  *   · 제주·도서산간은 별도 안내. 퀵은 착불.
  *
  * 명함은 인쇄소가 손님에게 바로 보내는 택배 배송 3,000원 그대로입니다.
@@ -24,7 +24,7 @@ import type { ProductKind } from './pricing';
 /** delivery = 우체국 등기소포(집 앞) · gs_half = GS25 반값택배(편의점 수령) · store = 매장 방문 수령 */
 export type PickupMethod = 'store' | 'delivery' | 'gs_half';
 export type DeliverySpeed = 'normal' | 'eco';
-/** 방문 수령 포장재 — 박스 있음(+1,000원) / 박스 없음(0원) */
+/** 방문 수령 포장 — box 포장해서 받기(택배와 같은 포장비) / none 포장 없이(0원, 기본) */
 export type PickupPackaging = 'box' | 'none';
 
 export const PICKUP_LABEL: Record<PickupMethod, string> = {
@@ -32,6 +32,12 @@ export const PICKUP_LABEL: Record<PickupMethod, string> = {
   delivery: '택배 (집 앞 배송)',
   gs_half: 'GS25 반값택배 (편의점 수령)',
 };
+
+/** 받는 방법 — 방문 수령은 포장 여부까지 ("매장 방문 수령 · 포장해서") */
+export function pickupText(order: { pickup: PickupMethod; packagingFee: number }): string {
+  if (order.pickup !== 'store') return PICKUP_LABEL[order.pickup];
+  return `${PICKUP_LABEL.store} · ${order.packagingFee > 0 ? '포장해서' : '포장 없이'}`;
+}
 
 /** 주문서 버튼에 쓰는 짧은 이름 */
 export const PICKUP_SHORT: Record<PickupMethod, string> = {
@@ -179,30 +185,13 @@ export const PARCEL_FEE_NOTE = `포장비는 따로예요(안전봉투 ${ENVELOP
 /** 새 주문에서 고를 수 있는 수령 방법 — 우체국 기본, 반값택배·방문 수령 선택 */
 export const ORDER_PICKUP_METHODS: PickupMethod[] = ['delivery', 'gs_half', 'store'];
 
-/** 방문 수령 안내 — 택배비·포장비 0원, 시간은 카톡으로 */
-export const STORE_PICKUP_NOTE =
-  '매장에서 직접 찾아가시면 택배비·포장비가 없어요. 매장에 늘 있지 않아서, 찾으러 오실 시간은 카톡으로 맞춰요.';
+/** 방문 수령 안내 — 캐비닛 위치·비밀번호는 공개 화면에 적지 않습니다 (알릴 때 사장님이 적음) */
+export const STORE_PICKUP_NOTE = '다 되면 알려 드려요. 그 뒤 아무 때나 매장 앞 캐비닛에서 찾아가세요.';
 
 /** 가장 가벼운 주문의 우체국 택배비 (안내용) */
 export const SHIPPING_FEE = POST_PARCEL_TIERS[0].fee;
 /** 가장 가벼운 주문의 우체국 택배비 + 포장비(봉투) (안내용) */
 export const SHIPPING_TOTAL = SHIPPING_FEE + ENVELOPE_PACKAGING_FEE;
-
-/** 방문 수령 포장재(박스) 금액 (원) — 예전 주문 기록용 (지금 방문 수령은 포장비 0원) */
-export const PICKUP_PACKAGING_FEE = 1000;
-
-export const PICKUP_PACKAGING_OPTIONS: { id: PickupPackaging; label: string; fee: number }[] = [
-  { id: 'box', label: `박스 있음 (+${PICKUP_PACKAGING_FEE.toLocaleString('ko-KR')}원)`, fee: PICKUP_PACKAGING_FEE },
-  { id: 'none', label: '박스 없음 (0원)', fee: 0 },
-];
-
-export function pickupPackagingOption(id: PickupPackaging | string | null | undefined) {
-  return PICKUP_PACKAGING_OPTIONS.find((option) => option.id === id) ?? PICKUP_PACKAGING_OPTIONS[0];
-}
-
-export function pickupPackagingFee(id: PickupPackaging | string | null | undefined): number {
-  return pickupPackagingOption(id).fee;
-}
 
 /** 명함 배송비 (원) — 인쇄소가 바로 보내는 택배 배송이라 포장재비 없이 배송비만 받습니다. */
 export const CARD_SHIPPING_FEE = 3000;
@@ -213,20 +202,21 @@ export const CARD_SHIPPING_NOTE =
 
 /**
  * 상품별 수령 비용 — 명함은 택배 배송비 3,000원,
- * A4·잉크 방식은 무게별 택배비(우체국/반값택배) + 포장비(안전봉투 800원 · 상자마다 1,000원) / 방문 수령은 택배비·포장비 0원.
+ * A4·잉크 방식은 무게별 택배비(우체국/반값택배) + 포장비(안전봉투 800원 · 상자마다 1,000원) / 방문 수령은 택배비 0원, 포장을 고르면 포장비만.
  * 반값택배를 고를 수 없는 무게면 우체국 요금으로 계산합니다(화면에서 반값택배 버튼을 막음).
  */
 export function shippingFeesFor(
   product: ProductKind,
   pickup: PickupMethod,
-  _packaging: PickupPackaging = 'none',
+  packaging: PickupPackaging = 'none',
   parcel: ParcelEstimate | number = 0,
 ): { shippingFee: number; packagingFee: number; total: number } {
   if (product === 'card') {
     return { shippingFee: CARD_SHIPPING_FEE, packagingFee: CARD_PACKAGING_FEE, total: CARD_SHIPPING_FEE + CARD_PACKAGING_FEE };
   }
   if (pickup === 'store') {
-    return { shippingFee: 0, packagingFee: 0, total: 0 };
+    const packagingFee = packaging === 'box' && typeof parcel !== 'number' ? packagingFeeFor(parcel) : 0;
+    return { shippingFee: 0, packagingFee, total: packagingFee };
   }
   const shippingFee = (pickup === 'gs_half' ? parcelFee('gs_half', parcel) : null) ?? (parcelFee('delivery', parcel) as number);
   const packagingFee = typeof parcel === 'number' ? PACKAGING_FEE : packagingFeeFor(parcel);
@@ -235,7 +225,7 @@ export function shippingFeesFor(
 
 const n = (value: number) => value.toLocaleString('ko-KR');
 
-export const SHIPPING_NOTE = `택배비는 무게별 실제 요금 그대로(우체국 3kg까지 ${n(SHIPPING_FEE)}원 · 반값택배 500g까지 ${n(GS_HALF_TIERS[0].fee)}원) + 포장비(안전봉투 ${n(ENVELOPE_PACKAGING_FEE)}원 · 상자마다 ${n(PACKAGING_FEE)}원) · 매장 방문 수령은 0원(시간은 카톡으로) · 제주·도서산간은 별도 안내 · 퀵은 착불`;
+export const SHIPPING_NOTE = `택배비는 무게별 실제 요금 그대로(우체국 3kg까지 ${n(SHIPPING_FEE)}원 · 반값택배 500g까지 ${n(GS_HALF_TIERS[0].fee)}원) + 포장비(안전봉투 ${n(ENVELOPE_PACKAGING_FEE)}원 · 상자마다 ${n(PACKAGING_FEE)}원) · 매장 방문 수령은 택배비 0원(포장은 고르실 때만 포장비) · 제주·도서산간은 별도 안내 · 퀵은 착불`;
 
 /** 무게 구간 안내 한 줄 — "~3kg 4,000원 · ~5kg 4,500원 …" */
 export function parcelTierText(tiers: ParcelTier[]): string {

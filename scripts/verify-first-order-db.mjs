@@ -148,6 +148,8 @@ try {
     ['표지·분권 와이어링', books({ pages: 600, copies: 3, sides: 'single', binding: 'wire', cover: 'color', coverPages: 2 })],
     ['반값택배', books({ pickup: 'gs_half' })],
     ['방문 수령', books({ pickup: 'store' })],
+    ['방문 수령 봉투 포장', books({ pages: 100, copies: 2, pickup: 'store', packaging: 'box' })],
+    ['방문 수령 상자 여러 개 포장', books({ pages: 600, copies: 20, sides: 'single', pickup: 'store', packaging: 'box' })],
     ['낱장', books({ pages: 200, copies: 1, sides: 'single', binding: 'none' })],
     ['잉크 혼합', app.calculateInkQuote({ ...app.DEFAULT_INK_OPTIONS, color: 'mixed', colorPages: 80, monoPages: 60, binding: 'coil' }, undefined, true).record],
   ]) {
@@ -203,6 +205,42 @@ try {
   const parcels = app.estimateParcel(20, 5, 1, 2);
   check('무게 · 아트지 표지 1장 12.5g', parcels.perBoxGrams === Math.ceil((18 * 5 + 2 * 12.5 + 80) * 5 * 1.08) + 30 && sql('select per_box_grams from public.copybox_parcel(20, 5, 1, 2)') === String(parcels.perBoxGrams), parcels);
 
+  for (const [label, record, want] of [
+    ['처음은 포장 없이', books({ pickup: 'store' }), 0],
+    ['봉투 800원', books({ pages: 20, copies: 1, pickup: 'store', packaging: 'box' }), 800],
+    ['상자마다 1,000원', books({ pages: 600, copies: 20, sides: 'single', pickup: 'store', packaging: 'box' }), books({ pages: 600, copies: 20, sides: 'single' }).packagingFee],
+  ]) check(`방문 수령 포장 · ${label}`, record.packagingFee === want && record.shippingFee === 0, record);
+
+  /* 3-3) 완성 사진·알리기·받았어요 */
+  const boss = randomUUID();
+  sql(`insert into auth.users (id) values ('${boss}'); insert into public.staff_members (user_id) values ('${boss}');`);
+  const owner = (id) => sql(`select c.auth_user_id from public.orders o join public.customers c on c.id = o.customer_id where o.id = '${id}'`);
+  const as = (user, text) => attempt(async () => sql(`${asRole(user)} ${text}`));
+  const photo = (id) => `insert into public.pickup_photos (order_id, customer_id, photo_url) select id, customer_id, 'data:image/png;base64,AA' from public.orders where id = '${id}';`;
+  const notice = (id) => `select public.copybox_mark_ready_notice('${id}');`;
+  const confirm = (id) => `select public.copybox_confirm_pickup('${id}');`;
+  const field = (id, name) => sql(`select ${name} from public.orders where id = '${id}'`);
+  const status = (id, to) => sql(`update public.orders set status = '${to}' where id = '${id}';`);
+  const [visit, post, other] = [await newOrder(books({ pickup: 'store' }, false)), await newOrder(books({}, false)), await newOrder(books({}, false))];
+  check('알리기 · 완료 전에는 거절', (await as(boss, notice(visit.id))).error?.includes('완료로 바꾼'));
+  status(visit.id, 'done');
+  check('알리기 · 손님은 못 함', (await as(owner(visit.id), notice(visit.id))).error?.includes('사장님만'));
+  check('알리기 · 비로그인은 못 함', Boolean((await as('anon-key', notice(visit.id))).error));
+  check('알리기 · 시각 남음', !(await as(boss, notice(visit.id))).error && field(visit.id, 'ready_notice_at') !== '');
+  check('사진 · 손님은 못 올림', Boolean((await as(owner(visit.id), photo(visit.id))).error));
+  for (let n = 0; n < 5; n += 1) await as(boss, photo(visit.id));
+  check('사진 · 5장까지, 올린 시각 남음', (await as(boss, photo(visit.id))).error?.includes('5장까지') && field(visit.id, 'pickup_photo_at') !== '');
+  const seen = async (user) => (await as(user, `select count(*) from public.pickup_photos where order_id = '${visit.id}';`)).value;
+  check('사진 · 본인만 봄', (await seen(owner(visit.id))) === '5' && (await seen(owner(other.id))) === '0', [await seen(owner(visit.id)), await seen(owner(other.id))]);
+  check('받았어요 · 남의 주문 거절', (await as(owner(other.id), confirm(visit.id))).error?.includes('본인 주문'));
+  check('받았어요 · 방문 수령', !(await as(owner(visit.id), confirm(visit.id))).error && field(visit.id, 'status') === 'delivered');
+  sql(`delete from public.pickup_photos where order_id = '${visit.id}';`);
+  check('사진을 지워도 시각은 남음', field(visit.id, 'pickup_photo_at') !== '' && field(visit.id, 'pickup_confirmed_at') !== '');
+  check('사진 · 택배 주문도 올림', !(await as(boss, photo(post.id))).error);
+  check('받았어요 · 택배는 부친 뒤에', (await as(owner(post.id), confirm(post.id))).error?.includes('부친 뒤'));
+  status(post.id, 'shipped');
+  check('받았어요 · 부친 택배', !(await as(owner(post.id), confirm(post.id))).error && field(post.id, 'status') === 'delivered');
+
   /* 4) 1만 원 기준은 출력비+제본비만 */
   const exact = books({ pages: 200, copies: 1, sides: 'single', binding: 'none' });
   check('정확히 10,000원이면 할인', exact.printCost === 10000 && exact.firstOrderDiscount);
@@ -225,6 +263,8 @@ try {
   for (const ends of [[], [0, 200], [200, 200], [300, 200], [100, 400], [100], [100, 200, 300], ['a', 200], [1.5, 200], { a: 1 }, 'x'])
     await forge(`나눌 쪽 ${JSON.stringify(ends)}`, thick, '나눌 쪽수', (row) => ({ ...row, volume_ends: ends === 'x' ? '"x"' : ends }));
   await forge('두 권인데 한 권 값으로', books({ pages: 300, sides: 'single' }, false), '제본 금액이', (row) => ({ ...row, single_volume: true, binding_unit_price: 4000 }));
+  await forge('방문 수령 포장비 깎기', books({ pages: 600, copies: 20, sides: 'single', pickup: 'store', packaging: 'box' }, false), '포장비', (row) => ({ ...row, packaging_fee: 800, total_price: row.total_price - row.packaging_fee + 800 }));
+  await forge('택배인데 포장비 0원', books({}, false), '포장비', (row) => ({ ...row, packaging_fee: 0, total_price: row.total_price - row.packaging_fee }));
   await forge('없는 용지', books({}, false), '용지 종류', (row) => ({ ...row, body_paper: 'gold' }));
   await forge('할인 5,000원', books(), '매장 단가와 다릅니다', (row) => ({ ...row, discount_amount: 5000, total_price: row.total_price - 3000 }));
   await forge('기준 미만인데 할인', under, '이상일 때', (row) => ({ ...row, first_order_discount: true, discount_amount: 2000, total_price: row.total_price - 2000 }));

@@ -3,7 +3,7 @@ import FileLink from './FileLink';
 import { useEffect, useMemo, useState } from 'react';
 import type { AiProofMode } from '../config/ai-proof';
 import { won } from '../lib/format';
-import { formatOrderDate, formatPhone, PICKUP_LABEL } from '../lib/order';
+import { formatOrderDate, formatPhone, pickupText } from '../lib/order';
 import { PROVIDER_LABEL } from '../lib/auth';
 import { PAYMENT_STATUS_LABEL } from '../config/status';
 import { CARD_PROOF } from '../config/business-card';
@@ -37,7 +37,7 @@ interface HistorySectionProps {
   onRequestRevision: (orderId: string, body: string) => Promise<void>;
   onConfirmProof: (orderId: string, variant?: number | null, version?: number | null) => Promise<void>;
   onRequestAiRound: (orderId: string, mode: AiProofMode, note: string) => Promise<void>;
-  /** 방문 수령 — 물건 사진 보고 [받았어요] */
+  /** 완성 사진 보고 [받았어요] */
   onConfirmPickup: (orderId: string) => Promise<void>;
   /** 토스 결제창에서 돌아온 결과 */
   payResult: PaymentReturn | null;
@@ -396,7 +396,7 @@ export default function HistorySection({
                         <div className="min-w-0 rounded-lg bg-ink-50/70 px-3 py-2">
                           <dt className="font-semibold text-ink-400">수령 방법</dt>
                           <dd className="mt-0.5 text-ink-800">
-                            {PICKUP_LABEL[order.pickup]}
+                            {pickupText(order)}
                             {order.address ? ` · ${order.address}` : ''}
                           </dd>
                         </div>
@@ -429,13 +429,8 @@ export default function HistorySection({
                       )}
 
                       <div className="grid gap-2 sm:grid-cols-2">
-                        {order.pickup === 'store' ? (
-                          <PickupPhotos
-                            photos={order.pickupPhotos}
-                            editable={false}
-                            confirmedAt={order.pickupConfirmedAt}
-                            onConfirm={() => onConfirmPickup(order.id)}
-                          />
+                        {order.product !== 'card' ? (
+                          <PickupPhotos order={order} editable={false} onConfirm={() => onConfirmPickup(order.id)} />
                         ) : (
                           <span className="hidden sm:block" />
                         )}
