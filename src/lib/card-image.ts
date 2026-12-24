@@ -36,7 +36,7 @@ export interface CardImage {
   blurry?: boolean;
 }
 
-const needPixels = (AI_PROOF.logoPrintMm / 25.4) * AI_PROOF.logoPrintDpi;
+export const needPixels = (AI_PROOF.logoPrintMm / 25.4) * AI_PROOF.logoPrintDpi;
 
 /** 여백을 뺀 그림의 실제 긴 쪽 픽셀 */
 function inkPixels(image: HTMLImageElement): number {

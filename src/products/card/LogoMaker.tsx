@@ -2,8 +2,10 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { LOGO_COLORS, LOGO_MAKER, LOGO_NOTICE, LOGO_TRADES } from '../../config/logo-maker';
 import { cleanLogoName, findTrade, logoFile, makeLogos, renderLogo, type Logo } from '../../lib/logo-maker';
+import type { CardImage } from '../../lib/card-image';
 import { hashParam, withParam } from '../../lib/hash';
 import { navigate, useHash } from '../../lib/nav';
+import AiLogos, { aiLogoFile, useAiLogos } from './AiLogos';
 import { IconClose } from '../../components/Icons';
 
 /** 창을 닫았다 열어도 본 로고와 고른 색이 남도록 밖에서 들고 있습니다. */
@@ -19,7 +21,10 @@ export function useLogoMaker() {
   /** 업종 그림을 바꾸기 전에 본 로고 — 같은 이름일 때만 다시 보여 줍니다 */
   const [past, setPast] = useState<{ name: string; logos: Logo[] }>({ name: '', logos: [] });
 
+  const ai = useAiLogos();
+
   return {
+    ai,
     // 폰 뒤로가기로 이 창만 닫히게 주소에 남깁니다.
     open: hashParam('logo', hash) === '1',
     show: () => navigate(withParam(hash, 'logo', '1')),
@@ -49,7 +54,7 @@ export default function LogoMaker({
   maker: ReturnType<typeof useLogoMaker>;
   businessName: string;
   industry: string;
-  onDone: (file: File) => void;
+  onDone: (picture: CardImage) => void;
 }) {
   const { hide, round, color, pickedId } = maker;
   const name = maker.typedName ?? cleanLogoName(businessName);
@@ -106,13 +111,15 @@ export default function LogoMaker({
   );
   const pastPreviews = useMemo(() => past.map((logo) => renderLogo(logo, color, LOGO_MAKER.previewPx).toDataURL('image/png')), [past, color]);
   const picked = [...shown, ...past].find((logo) => logo.id === pickedId) ?? null;
+  const pickedSymbol = (name && maker.ai.symbols.find((symbol) => symbol.id === pickedId)) || null;
   const left = LOGO_MAKER.rounds - round;
 
   async function finish() {
-    if (!picked) return;
+    if (!picked && !pickedSymbol) return;
     setSaving(true);
     try {
-      onDone(await logoFile(picked, name, color));
+      if (pickedSymbol) onDone(await aiLogoFile(maker.ai, pickedSymbol, name, color));
+      else if (picked) onDone({ file: await logoFile(picked, name, color) });
       hide();
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : '로고를 만들지 못했어요. 다시 눌러 주세요.');
@@ -279,6 +286,16 @@ export default function LogoMaker({
               </div>
             </>
           )}
+          {previews.length > 0 && (
+            <AiLogos
+              ai={maker.ai}
+              name={name}
+              industry={LOGO_TRADES.find((row) => row.id === trade)?.label ?? industry}
+              color={color}
+              pickedId={pickedId}
+              onPick={maker.setPickedId}
+            />
+          )}
           <p className="mt-3 text-[12px] leading-relaxed text-ink-600">{LOGO_NOTICE}</p>
         </div>
 
@@ -291,11 +308,11 @@ export default function LogoMaker({
           <button
             type="button"
             data-testid="logo-maker-done"
-            disabled={!picked || loading || saving}
+            disabled={(!picked && !pickedSymbol) || loading || saving}
             onClick={() => void finish()}
             className="btn-primary w-full"
           >
-            {picked ? '이 로고 쓰기' : '로고를 골라 주세요'}
+            {picked || pickedSymbol ? '이 로고 쓰기' : '로고를 골라 주세요'}
           </button>
         </div>
       </div>

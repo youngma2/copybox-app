@@ -1378,6 +1378,15 @@ const supabaseStore: CopyboxStore = {
     return mapAiJob(row);
   },
 
+  // 매장 PC와 Worker(/logo/*)를 연결하면 바꿉니다 — docs/ai-proof-pc-api.md '로고 그림'. 그 전에는 '쉬는 중'으로 보입니다.
+  async requestLogoPictures() {
+    return { id: '', status: 'off', images: [] };
+  },
+
+  async getLogoPictures(id) {
+    return { id, status: 'off', images: [] };
+  },
+
   async getPcStatus() {
     const rows = await rest<{ last_seen_at: string | null; agent: string | null }[]>('pc_status?select=last_seen_at,agent&id=eq.1');
     return { lastSeenAt: rows[0]?.last_seen_at ?? null, agent: rows[0]?.agent ?? null };

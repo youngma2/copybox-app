@@ -1,0 +1,222 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { LOGO_AI, LOGO_FACE_LABEL, LOGO_MAKER, type LogoColor } from '../../config/logo-maker';
+import { needPixels, type CardImage } from '../../lib/card-image';
+import { fontOf, loadFaces, type Face } from '../../lib/logo-draw';
+import { logoFile, renderLogo } from '../../lib/logo-maker';
+import { loadSymbol, symbolLogo, type LogoSymbol } from '../../lib/logo-symbol';
+import { store } from '../../lib/storage';
+
+type Status = 'idle' | 'waiting' | 'failed' | 'off';
+
+/** 창을 닫아도 그림을 계속 기다리고, 받은 그림과 고른 글꼴이 남습니다. */
+export function useAiLogos() {
+  const [status, setStatus] = useState<Status>('idle');
+  const [symbols, setSymbols] = useState<LogoSymbol[]>([]);
+  /** 그림을 받은 횟수 — 실패한 것은 세지 않습니다 */
+  const [round, setRound] = useState(0);
+  const [sample, setSample] = useState(false);
+  const [face, setFace] = useState<Face>('sans');
+  const [layout, setLayout] = useState<'above' | 'beside'>('above');
+  const [tinted, setTinted] = useState(false);
+  /** 지금 기다리는 부탁. 그만두거나 새로 부탁하면 앞의 답은 버립니다. */
+  const current = useRef(0);
+  useEffect(() => () => void (current.current = -1), []);
+
+  const ask = useCallback(
+    async (name: string, industry: string) => {
+      const mine = (current.current += 1);
+      const live = () => current.current === mine;
+      setStatus('waiting');
+      try {
+        const deadline = Date.now() + LOGO_AI.timeoutMs;
+        let job = await store.requestLogoPictures({ name, industry, round: round + 1 });
+        while (live() && job.status === 'waiting') {
+          if (Date.now() > deadline) throw new Error('기다리는 시간이 지났어요.');
+          await new Promise((resolve) => window.setTimeout(resolve, LOGO_AI.pollMs));
+          if (live()) job = await store.getLogoPictures(job.id);
+        }
+        if (!live()) return;
+        if (job.status !== 'done') {
+          setStatus(job.status === 'off' ? 'off' : 'failed');
+          return;
+        }
+        const loaded = await Promise.allSettled(job.images.map((url, index) => loadSymbol(`ai-${round + 1}-${index + 1}`, url)));
+        if (!live()) return;
+        const next = loaded.flatMap((row) => (row.status === 'fulfilled' ? [row.value] : []));
+        if (!next.length) throw new Error('그림을 열지 못했어요.');
+        setSymbols((before) => [...before, ...next]);
+        setSample(Boolean(job.sample));
+        setRound(round + 1);
+        setStatus('idle');
+      } catch {
+        if (live()) setStatus('failed');
+      }
+    },
+    [round],
+  );
+
+  const stop = useCallback(() => {
+    current.current += 1;
+    setStatus('idle');
+  }, []);
+
+  return { status, symbols, round, sample, face, setFace, layout, setLayout, tinted, setTinted, ask, stop };
+}
+
+type Ai = ReturnType<typeof useAiLogos>;
+
+export async function aiLogoFile(ai: Ai, symbol: LogoSymbol, name: string, color: LogoColor): Promise<CardImage> {
+  const built = symbolLogo(symbol, name, { face: ai.face, layout: ai.layout, tint: ai.tinted ? color : null });
+  return { file: await logoFile(built.logo, name, built.color), blurry: built.edge < needPixels };
+}
+
+/** [로고 만들기] 창 아래쪽 — 그림은 매장 PC가 그리고, 상호는 앱이 진짜 글꼴로 넣습니다. */
+export default function AiLogos({
+  ai,
+  name,
+  industry,
+  color,
+  pickedId,
+  onPick,
+}: {
+  ai: Ai;
+  name: string;
+  industry: string;
+  color: LogoColor;
+  pickedId: string | null;
+  onPick: (id: string) => void;
+}) {
+  const { status, symbols, round, face, layout, tinted } = ai;
+  const [faces, setFaces] = useState<Face[]>([]);
+  const root = useRef<HTMLElement>(null);
+  const left = LOGO_AI.rounds - round;
+
+  useEffect(() => {
+    let stale = false;
+    if (symbols.length && name) void loadFaces(name).then((next) => !stale && setFaces(next));
+    return () => void (stale = true);
+  }, [symbols.length, name]);
+
+  // 이름을 고쳐 지금 글꼴에 없는 글자가 생기면 다른 글꼴로
+  const setFace = ai.setFace;
+  useEffect(() => {
+    if (faces.length && !faces.includes(face)) setFace(faces[0]);
+  }, [faces, face, setFace]);
+
+  const previews = useMemo(
+    () =>
+      faces.length
+        ? symbols.map((symbol) => {
+            const built = symbolLogo(symbol, name, { face, layout, tint: tinted ? color : null });
+            return { id: symbol.id, src: renderLogo(built.logo, built.color, LOGO_MAKER.previewPx).toDataURL('image/png') };
+          })
+        : [],
+    [symbols, faces, name, face, layout, tinted, color],
+  );
+
+  // 답이 오면(그림·실패) 그 자리를 보여 줍니다
+  const seen = useRef(`${round}-${status}`);
+  useEffect(() => {
+    const now = `${round}-${status}`;
+    if (seen.current === now) return;
+    seen.current = now;
+    window.setTimeout(() => root.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }), 80);
+  }, [round, status]);
+
+  const ask = () => void ai.ask(name, industry);
+  const chip = (on: boolean) => `min-h-11 rounded-xl border px-3 text-[14px] ${on ? 'border-brand-600 bg-brand-50 font-bold text-brand-700' : 'border-ink-200 bg-white text-ink-800'}`;
+
+  return (
+    <section ref={root} data-testid="logo-ai" aria-labelledby="logo-ai-title" className="mt-5 border-t border-ink-100 pt-4">
+      <h3 id="logo-ai-title" className="text-[15px] font-extrabold text-ink-900">
+        AI가 그린 로고
+      </h3>
+
+      {ai.sample && symbols.length > 0 && (
+        <p data-testid="logo-ai-sample" className="mt-2 rounded-lg bg-amber-50 px-3 py-2 text-[13px] font-semibold text-amber-800">
+          지금 보이는 것은 견본 도형이에요. AI가 그린 그림이 아니에요.
+        </p>
+      )}
+
+      {previews.length > 0 && (
+        <>
+          <div role="radiogroup" aria-labelledby="logo-ai-title" className="mt-2 grid grid-cols-3 gap-2">
+            {previews.map((row, index) => (
+              <button
+                key={row.id}
+                type="button"
+                role="radio"
+                aria-checked={pickedId === row.id}
+                aria-label={`AI 로고 ${index + 1}번`}
+                data-testid={`logo-ai-option-${index + 1}`}
+                onClick={() => onPick(row.id)}
+                className={`grid aspect-square place-items-center rounded-xl border bg-white p-2 ${pickedId === row.id ? 'border-brand-600 ring-2 ring-brand-600' : 'border-ink-200'}`}
+              >
+                <img src={row.src} alt="" className="max-h-full max-w-full object-contain" />
+              </button>
+            ))}
+          </div>
+
+          <p className="mt-3 text-[13px] font-bold text-ink-800" id="logo-ai-face">
+            글꼴
+          </p>
+          <div role="radiogroup" aria-labelledby="logo-ai-face" className="mt-1.5 flex flex-wrap gap-1.5">
+            {faces.map((row) => (
+              <button key={row} type="button" role="radio" aria-checked={face === row} data-testid={`logo-ai-face-${row}`} onClick={() => ai.setFace(row)} className={chip(face === row)} style={{ font: fontOf(row, 16) }}>
+                {LOGO_FACE_LABEL[row]}
+              </button>
+            ))}
+          </div>
+
+          <div className="mt-3 grid grid-cols-2 gap-2">
+            <button type="button" aria-pressed={layout === 'above'} data-testid="logo-ai-above" onClick={() => ai.setLayout('above')} className={chip(layout === 'above')}>
+              그림 아래 상호
+            </button>
+            <button type="button" aria-pressed={layout === 'beside'} data-testid="logo-ai-beside" onClick={() => ai.setLayout('beside')} className={chip(layout === 'beside')}>
+              그림 옆 상호
+            </button>
+            <button type="button" aria-pressed={!tinted} data-testid="logo-ai-own-color" onClick={() => ai.setTinted(false)} className={chip(!tinted)}>
+              그림 색 그대로
+            </button>
+            <button type="button" aria-pressed={tinted} data-testid="logo-ai-tint" onClick={() => ai.setTinted(true)} className={chip(tinted)}>
+              위에서 고른 색
+            </button>
+          </div>
+        </>
+      )}
+
+      {status === 'waiting' ? (
+        <div role="status" data-testid="logo-ai-waiting" className="mt-3 rounded-xl bg-brand-50 px-4 py-4 text-center">
+          <span aria-hidden="true" className="mx-auto block h-7 w-7 animate-spin rounded-full border-[3px] border-brand-200 border-t-brand-600" />
+          <p className="mt-2 text-[14px] font-bold text-ink-900">AI가 그림 {LOGO_AI.perRound}개를 그리고 있어요</p>
+          <p className="mt-1 text-[13px] leading-relaxed text-ink-700">{LOGO_AI.waitSeconds}초쯤 걸려요. 그동안 위 로고를 골라도 돼요.</p>
+          <button type="button" data-testid="logo-ai-stop" onClick={ai.stop} className="mt-1 min-h-11 px-4 text-[13px] font-semibold text-ink-600">
+            그만 기다리기
+          </button>
+        </div>
+      ) : (
+        <>
+          {(status === 'failed' || status === 'off') && (
+            <p role="alert" data-testid="logo-ai-error" className="mt-3 rounded-xl bg-ink-50 px-4 py-3 text-[13px] leading-relaxed text-ink-800">
+              {status === 'off' ? '지금은 AI가 쉬고 있어요.' : '그림을 받지 못했어요.'} 위 로고 가운데 골라서 계속하실 수 있어요.
+            </p>
+          )}
+          {left > 0 ? (
+            <>
+              {round === 0 && status === 'idle' && (
+                <p className="mt-1 text-[13px] leading-relaxed text-ink-700">AI가 업종에 맞는 그림을 새로 그려요. {LOGO_AI.waitSeconds}초쯤 걸리고, 시안 횟수는 줄지 않아요.</p>
+              )}
+              <button type="button" data-testid="logo-ai-ask" onClick={ask} className="btn-ghost mt-3 w-full !py-3 !text-[14px]">
+                {status === 'failed' || status === 'off' ? '다시 해 보기' : round === 0 ? 'AI가 그린 로고 보기' : `다른 그림 보기 (${left}번 남음)`}
+              </button>
+            </>
+          ) : (
+            <p data-testid="logo-ai-end" className="mt-3 text-center text-[13px] text-ink-600">
+              그림을 모두 보여 드렸어요. 위에서 골라 주세요.
+            </p>
+          )}
+        </>
+      )}
+    </section>
+  );
+}

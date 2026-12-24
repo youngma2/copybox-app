@@ -112,7 +112,7 @@ export default function AiProofFields({
           </div>
 
           {showPhoto && pictureOf('sample') && <PhotoBase value={photoBase} onChange={(next) => onChange({ photoBase: next })} />}
-          {logoMaker.open && <LogoMaker maker={logoMaker} businessName={businessName} industry={industry} onDone={(file) => setFile('logo', { file })} />}
+          {logoMaker.open && <LogoMaker maker={logoMaker} businessName={businessName} industry={industry} onDone={(picture) => setFile('logo', picture)} />}
 
           <p className="mt-3 rounded-lg bg-brand-50 px-3 py-2 text-[11px] leading-relaxed text-brand-900">
             {AI_CREDIT_NOTICE} 시안이 나오면 메일로 알려 드리고, 링크를 누르면 시안 고르는 화면으로 바로 들어가요.

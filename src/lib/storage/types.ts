@@ -42,6 +42,26 @@ export interface Customer {
 export type OrderFileRole = 'body' | 'cover' | 'logo' | 'sample' | 'back' | 'print' | 'design';
 
 /** 주문서에서 올린 파일 한 개 (저장소에 넘기는 정보) */
+/** 로고 그림 부탁 — 연락처 같은 손님 정보는 보내지 않습니다 */
+export interface LogoPictureRequest {
+  /** 상호 — 뜻에 맞는 그림을 고르는 데만 씁니다. 그림 안에 글씨는 넣지 않습니다 */
+  name: string;
+  /** 업종 (손님이 고른 업종 이름이나 적은 글) */
+  industry: string;
+  /** 1 = 처음, 2·3 = 다른 그림 */
+  round: number;
+}
+
+export interface LogoPictureJob {
+  id: string;
+  /** off = 매장 PC가 꺼져 있거나 아직 연결 전 */
+  status: 'waiting' | 'done' | 'failed' | 'off';
+  /** 흰 바탕이나 투명 바탕 PNG 주소 */
+  images: string[];
+  /** 데모의 견본 그림 — AI가 그린 것이 아님 */
+  sample?: boolean;
+}
+
 export interface OrderFileInput {
   name: string;
   size: number;
@@ -566,6 +586,9 @@ export interface CopyboxStore {
   requestAiProofRedo(orderId: string, note: string): Promise<AiProofJob>;
   /** AI 시안 — 고객 [시안 다시 받기] (직접/자동 골라 1회 차감, 총 AI_PROOF.credits 회) */
   requestAiProofRound(orderId: string, mode: AiProofMode, note: string): Promise<AiProofJob>;
+  /** AI가 그린 로고 — 매장 PC에 그림 부탁 (글씨 없는 그림만, 주문 전에도 됨) */
+  requestLogoPictures(input: LogoPictureRequest): Promise<LogoPictureJob>;
+  getLogoPictures(jobId: string): Promise<LogoPictureJob>;
   /** AI 시안 — 매장 PC 마지막 연결 시각 */
   getPcStatus(): Promise<PcStatus>;
   /** 고객 시안 알림 — 사장님 [고객에게 보내기] 뒤에만 (처음엔 메일 → 나중에 알림톡).

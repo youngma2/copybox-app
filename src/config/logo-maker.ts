@@ -1,3 +1,4 @@
+import type { Face } from '../lib/logo-draw';
 import type { LogoIconId } from '../lib/logo-icons';
 
 /**
@@ -14,6 +15,31 @@ export const LOGO_MAKER = {
   outputPx: 2000,
   previewPx: 640,
 } as const;
+
+/**
+ * AI가 그린 로고 (영민님 결정 2026-12-25)
+ * - 그림은 매장 PC(3060)가 그리고, 상호 글씨는 앱이 진짜 글꼴로 넣습니다 → 한글이 틀리지 않음.
+ * - 손님이 누를 때만 부탁합니다. 처음 + 두 번 더. 시안 횟수(3번)와는 따로입니다.
+ * - 부탁·답 형식: docs/ai-proof-pc-api.md 의 '로고 그림'
+ */
+export const LOGO_AI = {
+  perRound: 3,
+  rounds: 3,
+  /** 손님에게 알리는 기다리는 시간 — 묻는 간격 10초 + 한 장 8초 × 3장 */
+  waitSeconds: 35,
+  pollMs: 2_000,
+  timeoutMs: 100_000,
+} as const;
+
+export const LOGO_FACE_LABEL: Record<Face, string> = {
+  sans: '반듯한',
+  heavy: '굵은',
+  square: '네모난',
+  round: '둥근',
+  serif: '단정한',
+  myeongjo: '가는',
+  brush: '붓글씨',
+};
 
 export interface LogoColor {
   id: string;
