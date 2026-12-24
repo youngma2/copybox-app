@@ -70,7 +70,30 @@ export interface CardInfo {
   manualRequest?: string;
   /** [+ 추가]로 넣은 연락처 줄 (전화 2개 등) */
   extraContacts?: ExtraContact[];
+  /** 완성된 명함 파일을 올렸을 때만 — 그대로 인쇄 / 적은 정보만 바꾸기 */
+  fileUse?: CardFileUse;
+  /** 지금 쓰는 명함 사진을 올렸을 때만 — 바탕 색 */
+  photoBase?: CardPhotoBase;
 }
+
+/** 완성된 명함 파일로 무엇을 할지 (12-25 영민님)
+ *  print 는 AI 시안을 만들지 않아 시안 횟수를 쓰지 않고, 매장이 올린 시안을 손님이 확정합니다. edit 는 AI 시안과 같은 순서(1회 차감)입니다. */
+export type CardFileUse = 'print' | 'edit';
+export const CARD_FILE_USE: Record<CardFileUse, { label: string; hint: string }> = {
+  print: { label: '이대로 인쇄', hint: '올린 파일 그대로 인쇄해요.' },
+  edit: { label: '내 정보만 바꾸기', hint: '디자인은 그대로 두고 적어 주신 정보만 바꿔 드려요. 인쇄 전에 시안으로 확인하실 수 있어요.' },
+};
+
+/** 명함 사진의 바탕 — 사진만으로는 인쇄한 색인지 종이 색인지 알 수 없어 손님께 여쭙니다 (12-25 영민님) */
+export type CardPhotoBase = 'white' | 'printed' | 'paper' | 'unknown';
+export const CARD_PHOTO_BASE_LABEL: Record<CardPhotoBase, string> = {
+  white: '흰 바탕이에요',
+  printed: '색을 인쇄했어요',
+  paper: '종이 색이에요',
+  unknown: '잘 모르겠어요',
+};
+/** 파는 용지에 색지가 없어(백색·아이보리·베이지만) 색은 인쇄로 맞춥니다 */
+export const CARD_PHOTO_BASE_NOTE = '색을 인쇄해서 맞춰요. 종이 질감은 사진과 다를 수 있어요.';
 
 /** 입력 예시로만 쓰는 더미 정보 — 실제 고객·사장님 정보가 아닙니다. */
 export const CARD_DUMMY: CardInfo = {

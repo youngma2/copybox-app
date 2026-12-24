@@ -62,7 +62,7 @@ export const AI_PROOF_MODE_LABEL: Record<AiProofMode, string> = {
 };
 
 export const AI_PROOF_MODE_HINT: Record<AiProofMode, string> = {
-  manual: '색, 글자 정렬(왼쪽·가운데·오른쪽), 가로·세로를 내가 글로 정하면 AI가 맞춰 그려요. 화면에서 글자를 끌어 옮기는 기능은 아직 없어요.',
+  manual: '색, 글자 정렬, 가로·세로를 글로 정하면 AI가 맞춰 그려요. 화면에서 글자를 끌어 옮기는 기능은 아직 없어요.',
   auto: '분위기만 고르면 AI가 배경과 배치를 알아서 여러 장 만들어요.',
 };
 

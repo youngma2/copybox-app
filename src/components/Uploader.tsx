@@ -31,6 +31,8 @@ interface UploaderProps {
 
 const ACCEPT =
   '.pdf,.hwp,.hwpx,.doc,.docx,.txt,.rtf,.ppt,.pptx,.xls,.xlsx,.jpg,.jpeg,.png,.gif,.webp,.bmp,.heic,.tif,.tiff';
+/** 완성된 명함 파일 — 안드로이드가 .ai·.eps 를 고를 수 있게 형식 이름도 넣습니다 */
+const CARD_ACCEPT = '.pdf,.ai,.eps,.psd,.svg,.jpg,.jpeg,.png,.tif,.tiff,application/pdf,application/postscript,application/octet-stream';
 
 
 export function detectKind(name: string): FileKind {
@@ -125,10 +127,10 @@ export default function Uploader({ file, pages, onFileChange, onPagesChange, onR
           </span>
           <div>
             <h3 id="upload-title" className="text-[15px] font-bold tracking-tight text-ink-900">
-              {isCard ? '명함 디자인 파일' : '인쇄할 파일'}
+              {isCard ? '완성된 명함 파일 (선택)' : '인쇄할 파일'}
             </h3>
             <p className="text-[11px] text-ink-400">
-              {isCard ? 'PDF · AI · JPG · PNG · 없으면 문구만 적어 주세요' : 'PDF는 페이지 수를 자동으로 인식해요'}
+              {isCard ? 'PDF · AI · JPG · PNG' : 'PDF는 페이지 수를 자동으로 인식해요'}
             </p>
           </div>
         </div>
@@ -147,10 +149,10 @@ export default function Uploader({ file, pages, onFileChange, onPagesChange, onR
         <input
           ref={inputRef}
           type="file"
-          accept={ACCEPT}
+          accept={isCard ? CARD_ACCEPT : ACCEPT}
           className="sr-only"
           data-testid="file-input"
-          aria-label={isCard ? '명함 디자인 파일 선택' : '인쇄할 파일 선택'}
+          aria-label={isCard ? '완성된 명함 파일 선택' : '인쇄할 파일 선택'}
           onChange={(event) => {
             const picked = event.target.files?.[0];
             if (picked) void handleFile(picked);
@@ -161,7 +163,7 @@ export default function Uploader({ file, pages, onFileChange, onPagesChange, onR
           role="button"
           tabIndex={0}
           data-testid="dropzone"
-          aria-label={isCard ? '명함 디자인 파일을 끌어다 놓거나 눌러서 선택' : '파일을 끌어다 놓거나 눌러서 선택'}
+          aria-label={isCard ? '완성된 명함 파일을 끌어다 놓거나 눌러서 선택' : '파일을 끌어다 놓거나 눌러서 선택'}
           onClick={openPicker}
           onKeyDown={(event) => {
             if (event.key === 'Enter' || event.key === ' ') {
@@ -226,7 +228,7 @@ export default function Uploader({ file, pages, onFileChange, onPagesChange, onR
                     </span>
                   ) : (
                     <span className="rounded-full bg-amber-50 px-2 py-0.5 font-bold text-amber-600">
-                      {isCard ? '디자인 파일' : '페이지 직접 입력'}
+                      {isCard ? '명함 파일' : '페이지 직접 입력'}
                     </span>
                   )}
                 </div>
@@ -250,12 +252,11 @@ export default function Uploader({ file, pages, onFileChange, onPagesChange, onR
                 <IconUpload className="h-6 w-6" />
               </span>
               <p className="mt-3 text-[15px] font-bold text-ink-900">
-                {isCard ? '명함 디자인 파일을 올려 주세요' : 'PDF를 여기로 끌어다 놓으세요'}
+                {isCard ? '완성된 파일이 있으면 올려 주세요' : 'PDF를 여기로 끌어다 놓으세요'}
               </p>
               <p className="mt-1 text-xs text-ink-400">
                 또는 <span className="font-semibold text-brand-600">클릭해서 파일 선택</span>
-                {isCard ? ' · 없으면 문구만 적어 주세요' : ''}
-              </p>
+                              </p>
               <div className="mt-4 flex flex-wrap justify-center gap-1.5">
                 {(isCard ? ['PDF', 'AI', 'JPG · PNG'] : ['PDF', 'HWP', 'DOCX', 'JPG · PNG']).map((label) => (
                   <span key={label} className="rounded-md border border-ink-100 bg-white px-2 py-0.5 text-[10px] font-semibold text-ink-400">
@@ -282,11 +283,6 @@ export default function Uploader({ file, pages, onFileChange, onPagesChange, onR
           <p className="mt-3 text-[11px] leading-relaxed text-ink-400">
             총 <strong className="font-bold text-ink-800">{file.pages}페이지</strong>로 계산했어요. 페이지 수가 다르면 아래 옵션에서{' '}
             <strong className="font-bold text-ink-800">직접 입력</strong>을 체크해 고칠 수 있습니다. (현재 견적 기준 {pages}면)
-          </p>
-        ) : null}
-        {isCard && file ? (
-          <p className="mt-3 text-[11px] leading-relaxed text-ink-400">
-            디자인 파일은 접수 확인용으로 이름·형식만 기록합니다. 시안이 필요하면 아래 문구도 함께 남겨 주세요.
           </p>
         ) : null}
       </div>

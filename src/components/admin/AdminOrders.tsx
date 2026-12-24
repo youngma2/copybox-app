@@ -433,7 +433,7 @@ function AdminOrderCard({
                   <FileLink
                     key={file.id}
                     file={file}
-                    label={orderFileLabel(file, order.files.filter((row) => row.role === 'cover').length)}
+                    label={orderFileLabel(file, order.files.filter((row) => row.role === 'cover').length, order.product)}
                     admin={{ consent: order.fileRetentionConsent, onChanged: onRefresh, onNotice }}
                   />
                 ))

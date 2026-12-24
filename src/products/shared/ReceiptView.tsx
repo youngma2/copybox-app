@@ -1,7 +1,7 @@
 import { vatSplitText, won } from '../../lib/format';
 import { COLOR_LABEL, SIDES_LABEL } from '../../config/pricing';
 import { coverText } from '../../config/cover';
-import { CARD_PROOF, CARD_PROOF_STATUS_LABEL, cardPrintOption, cardSheetLabel, cardSizeOption, type CardInfo } from '../../config/business-card';
+import { CARD_FILE_USE, CARD_PHOTO_BASE_LABEL, CARD_PROOF, CARD_PROOF_STATUS_LABEL, cardPrintOption, cardSheetLabel, cardSizeOption, type CardInfo } from '../../config/business-card';
 import { pickupText, deliverySpeedOption } from '../../config/delivery';
 import { ORDER_STATUS_LABEL, PAYMENT_METHOD_LABEL, PAYMENT_STATUS_LABEL } from '../../config/status';
 import { STORE } from '../../config/store';
@@ -177,6 +177,8 @@ export default function ReceiptView({
                           ? `시안 방식 ${AI_PROOF_MODE_LABEL[record.cardInfo.aiMode ?? 'auto']} (주문당 ${AI_PROOF.credits}회)`
                           : '',
                         record.cardInfo.manualRequest ? `직접 요청 ${record.cardInfo.manualRequest}` : '',
+                        record.cardInfo.fileUse ? `올린 파일 ${CARD_FILE_USE[record.cardInfo.fileUse].label}` : '',
+                        record.cardInfo.photoBase ? `명함 사진 바탕 ${CARD_PHOTO_BASE_LABEL[record.cardInfo.photoBase]}` : '',
                       ]
                         .filter(Boolean)
                         .join('\n')}
@@ -295,7 +297,7 @@ export default function ReceiptView({
         <div className="mt-4 rounded-xl border border-amber-200 bg-amber-50/70 px-4 py-3 text-[11px] leading-relaxed text-amber-900">
           <p className="font-bold">명함은 시안 확인 후 인쇄합니다</p>
           <p className="mt-1">
-            AI가 만든 시안을 매장에서 확인해 보내 드리면 <strong className="font-semibold">내 주문 이력</strong>에서 고르고{' '}
+            {record.cardInfo?.fileUse === 'print' ? '올려 주신 파일로 만든 시안을' : 'AI가 만든 시안을'} 보내 드리면 <strong className="font-semibold">내 주문 이력</strong>에서 고르고{' '}
             <strong className="font-semibold">[시안 확정(OK)]</strong>를 눌러 주세요. 확정 후 인쇄가 시작되어 영업일 2~3일 내 출고됩니다.
           </p>
           <p className="mt-1 font-semibold">{record.cardInfo?.proofSource === 'ai' ? `※ ${AI_CREDIT_NOTICE}` : CARD_PROOF.revisionNotice}</p>

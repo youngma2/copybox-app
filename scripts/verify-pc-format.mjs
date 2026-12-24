@@ -40,6 +40,11 @@ ok('logo_url', job.logo_url === 'https://logo');
 ok('로고 고르기: png만', f.pickLogoFile(base.files)?.name === 'logo.png');
 ok('로고 5MB 넘으면 제외', f.pickLogoFile([{ ...base.files[1], size: 6 * 1024 * 1024 }]) === null);
 ok('previews 작업엔 진짜 정보 칸 없음', !('fields' in job));
+ok('올린 파일·사진이 없으면 표시 없음', job.file_use === null && job.photo_base === null);
+const withInfo = (more) => f.buildPcJob({ ...base, order: { ...base.order, card_info: { ...base.order.card_info, ...more } } }, null, [{ role: 'body', name: 'card.pdf', url: 'x' }]);
+const edit = withInfo({ fileUse: 'edit' });
+ok('내 정보만 바꾸기: 표시·바꿀 정보·파일', edit.file_use === 'edit' && edit.fields.name === '홍길동' && edit.files[0].role === 'body');
+ok('명함 사진 바탕', withInfo({ photoBase: 'paper' }).photo_base === 'paper' && withInfo({ photoBase: '이상한 값' }).photo_base === null);
 
 const confirm = f.buildPcJob({ ...base, kind: 'make_print_pdf', chosen: { version: 2, variant: 3, draft: '1:3' } }, null, []);
 ok('confirm: type·draft', confirm.type === 'confirm' && confirm.draft === '1:3');

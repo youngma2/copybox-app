@@ -8,7 +8,9 @@
 -- 3) 거래 기록의 이름·연락처·주소는 다른 정보와 나눠 5년 (전자상거래법 제6조). 결제한 주문만 옮기고,
 --    앱 어디에서도 읽지 않습니다. 확인할 일이 있으면 Supabase 대시보드에서만 봅니다.
 --
--- schema_batch30.sql 다음에 실행 (여러 번 실행해도 안전). 6·22·24·25차를 다시 실행하면 30차와 이 파일도 다시 실행합니다.
+-- 4) 명함: 손님이 [내 정보만 바꾸기]를 고른 주문은 올린 명함 파일도 매장 PC(3060) 작업에 넘깁니다.
+--
+-- schema_batch30.sql 다음에 실행 (여러 번 실행해도 안전). 6·9·22·24·25차를 다시 실행하면 30차와 이 파일도 다시 실행합니다.
 -- 기간을 바꾸면 src/config/retention.ts 도 같이 고칩니다.
 
 comment on column public.order_files.retain is '재주문용 보관 — 손님이 동의하면 켜진 채 시작. 마지막 주문 3년 뒤·탈퇴 때 지움';
@@ -242,6 +244,23 @@ begin
   if position('interval ''4 months''' in v_def) = 0 then
     if position('interval ''14 days''' in v_def) = 0 then raise exception 'copybox_confirm_pickup 의 파기 기간을 찾지 못했어요.'; end if;
     execute replace(v_def, 'interval ''14 days''', 'interval ''4 months''');
+  end if;
+end;
+$$;
+
+-- 7) 매장 PC 작업에 올린 명함 파일 넘기기 -----------------------------------------------------
+-- 9차 함수의 파일 고르는 줄만 바꿉니다. 명함 주문의 body 는 손님이 올린 완성된 명함 파일입니다.
+do $$
+declare
+  v_oid oid;
+  v_def text;
+begin
+  select p.oid into strict v_oid from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname = 'copybox_pc_claim_job';
+  v_def := pg_get_functiondef(v_oid);
+  if position('fileUse' in v_def) = 0 then
+    if position('f.role in (''logo'', ''sample'')' in v_def) = 0 then raise exception 'copybox_pc_claim_job 의 파일 줄을 찾지 못했어요.'; end if;
+    execute replace(v_def, 'f.role in (''logo'', ''sample'')',
+      '(f.role in (''logo'', ''sample'') or (f.role = ''body'' and v_order.card_info ->> ''fileUse'' = ''edit''))');
   end if;
 end;
 $$;

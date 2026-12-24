@@ -25,6 +25,8 @@ import {
   type CardPaper,
   type CardPrintMode,
   type CardProofStatus,
+  CARD_FILE_USE,
+  CARD_PHOTO_BASE_LABEL,
 } from '../../config/business-card';
 import { BINDING_OPTIONS, isProductKind } from '../../config/pricing';
 import { offersFileRetention } from '../../config/files';
@@ -543,7 +545,9 @@ function normalizeCardInfo(info: CardInfo | null | undefined): CardInfo | null {
     email: info.email?.trim() ?? '',
     address: info.address?.trim() ?? '',
   };
-  if (!Object.values(trimmed).some(Boolean)) return null;
+  if (info.fileUse) trimmed.fileUse = info.fileUse;
+  if (info.photoBase) trimmed.photoBase = info.photoBase;
+  if (!Object.values(trimmed).some(Boolean) && info.proofSource !== 'ai') return null;
   if (info.proofSource === 'ai') {
     trimmed.proofSource = 'ai';
     trimmed.aiMode = isAiProofMode(info.aiMode) ? info.aiMode : 'auto';
@@ -570,6 +574,8 @@ function formatCardInfo(info: CardInfo): string {
     ...(info.extraContacts ?? []).map((row) => `${row.kind} ${row.value}`),
     info.proofSource === 'ai' ? `시안 방식 ${info.aiMode === 'manual' ? '직접 만들기' : '자동 시안'}` : null,
     info.manualRequest ? `직접 요청 ${info.manualRequest}` : null,
+    info.fileUse ? `올린 파일 ${CARD_FILE_USE[info.fileUse].label}` : null,
+    info.photoBase ? `명함 사진 바탕 ${CARD_PHOTO_BASE_LABEL[info.photoBase]}` : null,
   ]
     .filter(Boolean)
     .join(' · ');
