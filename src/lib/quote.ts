@@ -49,8 +49,10 @@ export interface Quote {
   bindingCost: number;
   /** 여유 제작 특가 할인율 (A4만) */
   discountRate: number;
-  /** 할인 금액 */
+  /** 할인 금액 (여유 제작 특가 또는 첫 주문 할인 — 둘은 함께 쓰지 않음) */
   discount: number;
+  /** 할인 금액이 첫 주문 할인인지 */
+  firstOrderDiscount: boolean;
   /** 택배비 (방문 수령 0원) */
   shippingFee: number;
   /** 포장비 (방문 수령은 고른 박스값 · 명함은 없음) */
@@ -98,6 +100,7 @@ export const QUOTE_FALLBACK: Quote = {
   bindingCost: 0,
   discountRate: 0,
   discount: 0,
+  firstOrderDiscount: false,
   shippingFee: 0,
   packagingFee: 0,
   shippingCost: 0,

@@ -6,6 +6,7 @@ import AdminOrders from './admin/AdminOrders';
 import AdminCustomers from './admin/AdminCustomers';
 import AdminDashboard from './admin/AdminDashboard';
 import AdminBackup from './admin/AdminBackup';
+import ParcelAccuracy from './admin/ParcelAccuracy';
 import { DbBackupAlert, useDbBackupStatus } from './admin/DbBackupStatus';
 import { BusyMonthAlert } from './admin/BusyMonth';
 import { OrderMirrorAlert, useOrderMirrorStatus } from './admin/OrderMirror';
@@ -35,12 +36,13 @@ interface AdminSectionProps {
   onNotice: (message: string) => void;
 }
 
-type AdminTab = 'orders' | 'customers' | 'dashboard' | 'reviews' | 'backup';
+type AdminTab = 'orders' | 'customers' | 'dashboard' | 'parcel' | 'reviews' | 'backup';
 
 const TABS: { id: AdminTab; label: string; short: string }[] = [
   { id: 'orders', label: '주문 관리', short: '주문' },
   { id: 'customers', label: '고객 DB', short: '고객' },
   { id: 'dashboard', label: '매출 대시보드', short: '매출' },
+  { id: 'parcel', label: '택배 예측', short: '택배' },
   { id: 'reviews', label: '리뷰 관리', short: '리뷰' },
   { id: 'backup', label: '백업', short: '백업' },
 ];
@@ -149,6 +151,7 @@ export default function AdminSection({
         )}
         {tab === 'customers' && <AdminCustomers customers={customers} orders={orders} onNotice={onNotice} />}
         {tab === 'dashboard' && <AdminDashboard orders={orders} />}
+        {tab === 'parcel' && <ParcelAccuracy orders={orders} />}
         {tab === 'backup' && (
           <AdminBackup
             orders={orders}

@@ -94,6 +94,8 @@ export default function CardProductPage({
   onViewPrice,
   onClearReceipt,
   onViewHistory,
+  onPay,
+  payingOrderId,
   onReorderConsumed,
   onSubmit,
 }: ProductPageProps) {
@@ -259,6 +261,8 @@ export default function CardProductPage({
           onSubmit={handleSubmit}
           onReset={handleReset}
           onViewHistory={onViewHistory}
+          onPay={onPay}
+          payingOrderId={payingOrderId}
         />
       </div>
 

@@ -67,6 +67,25 @@ export interface OrderFile {
 }
 
 /** 방문 수령 보관 사진 (주문당 최대 2장) */
+/** 부칠 때 적은 실제 택배 기록 + 그때의 어림 (택배 예측 맞추기) */
+export interface ParcelRecord {
+  actualBoxes: number;
+  /** 실제 전체 무게 (g, 상자 모두 더한 것) */
+  actualGrams: number;
+  /** 실제 낸 택배비 (원) */
+  actualFee: number;
+  /** 적을 때의 어림 (그때 기준값으로 계산) */
+  estimate: { boxes: number; perBoxGrams: number; grams: number; envelope: boolean; fee: number };
+  recordedAt: string;
+}
+
+export interface ParcelRecordInput {
+  actualBoxes: number;
+  actualGrams: number;
+  actualFee: number;
+  estimate: ParcelRecord['estimate'];
+}
+
 export interface PickupPhoto {
   id: string;
   orderId: string;
@@ -125,6 +144,8 @@ export interface Order {
   coverCost: number;
   printCost: number;
   discount: number;
+  /** 할인 금액이 첫 주문 할인인지 (아니면 여유 제작 특가) */
+  firstOrderDiscount: boolean;
   shippingFee: number;
   packagingFee: number;
   totalPrice: number;
@@ -138,10 +159,14 @@ export interface Order {
   address: string | null;
   /** 출고·배송 완료 뒤 14일 뒤 PDF 원본 파기 예정 시각 */
   pdfPurgeAt: string | null;
+  /** 부칠 때 적은 실제 무게·상자·택배비 (없으면 null) */
+  parcelRecord: ParcelRecord | null;
   /** 방문 수령: 손님이 건네받은 물건 사진을 보고 [받았어요]를 누른 시각 */
   pickupConfirmedAt: string | null;
   /** (명함) 손님이 주문 때 고른 파일·시안 보관 동의 */
   fileRetentionConsent: boolean;
+  /** 손님이 주문 때 고른 (선택) 주문 정보 보관 동의 */
+  infoRetentionConsent: boolean;
   /** 명함 재주문 — 지난 확정 시안을 다시 쓰려는 원래 주문 id (같은 손님·보관된 시안만) */
   reorderOf: string | null;
   createdAt: string;
@@ -284,6 +309,8 @@ export interface CreateOrderInput {
   refundConsentAt: string;
   /** (명함만) 파일·시안 보관 동의 — 재주문 양식 보관, 탈퇴 후에도 보관될 수 있음 */
   fileRetentionConsent?: boolean;
+  /** (선택) 이름·연락처·주소·주문 내역 보관 동의 */
+  infoRetentionConsent?: boolean;
   /** 명함 재주문 — '지난번 확정 시안과 같게'를 고른 원래 주문 id */
   reorderOf?: string | null;
   /** 파일 업로드 진행률 (0~1) — 운영 모드에서 R2 로 올릴 때 */
@@ -404,6 +431,8 @@ export interface CopyboxStore {
   listAllOrders(): Promise<OrderWithCustomer[]>;
   listCustomers(): Promise<Customer[]>;
   createOrder(input: CreateOrderInput): Promise<CreatedOrder>;
+  /** 지금 이 손님에게 첫 주문 할인을 보여 줄지 (켜짐·남은 자리·본인 지난 주문). 연락처·배송지는 주문을 저장할 때 확인합니다. */
+  isFirstOrderOpen(): Promise<boolean>;
   /** 손님 파일이 실제로 보관되는지 (운영 모드 + 파일 Worker 연결) */
   readonly filesEnabled: boolean;
   /** 파일 내려받기 주소 (본인 파일 또는 사장님). 보관하지 않는 모드면 null */
@@ -426,6 +455,8 @@ export interface CopyboxStore {
   confirmPayment(orderId: string): Promise<void>;
   addPickupPhoto(orderId: string, photoUrl: string, caption?: string): Promise<PickupPhoto[]>;
   removePickupPhoto(orderId: string, photoId: string): Promise<PickupPhoto[]>;
+  /** 사장님 — 부칠 때 실제 무게·상자 수·낸 택배비 적기 (다시 적으면 바꿈) */
+  recordParcel(orderId: string, input: ParcelRecordInput): Promise<ParcelRecord>;
   /** 손님 — 방문 수령 물건 사진을 보고 [받았어요] (누른 시각을 돌려줌) */
   confirmPickup(orderId: string): Promise<string>;
   listMessages(orderId: string): Promise<OrderMessage[]>;
@@ -469,6 +500,6 @@ export interface CopyboxStore {
 }
 
 export const STORE_MODE_LABEL: Record<StoreMode, string> = {
-  demo: '데모 저장소 · 이 브라우저(localStorage)에 손님 ID 기준으로 저장',
-  supabase: 'Supabase 연결됨 · 손님 정보는 RLS로 보호',
+  demo: '시험 운영 중 · 주문 내용은 이 브라우저에만 저장',
+  supabase: '손님 정보는 본인만 볼 수 있게 보호',
 };

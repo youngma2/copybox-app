@@ -6,6 +6,7 @@ const BASE = process.argv[2] || 'http://127.0.0.1:4175/';
 const MOBILE = process.argv.includes('--mobile');
 const browser = await chromium.launch();
 const ctx = await browser.newContext({ viewport: MOBILE ? { width: 390, height: 844 } : { width: 1280, height: 900 }, isMobile: MOBILE, hasTouch: MOBILE, permissions: ['clipboard-read', 'clipboard-write'] });
+await ctx.route('https://js.tosspayments.com/**', (route) => route.abort()); // 진짜 결제창이 화면을 덮지 않게
 const page = await ctx.newPage();
 const errors = [];
 page.on('pageerror', (e) => errors.push(String(e)));

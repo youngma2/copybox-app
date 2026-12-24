@@ -5,12 +5,14 @@ import { useMemo, useState } from 'react';
 import { won } from '../../lib/format';
 import { formatOrderDate, formatPhone } from '../../lib/order';
 import { PICKUP_LABEL } from '../../config/delivery';
+import { copyText } from '../../lib/clipboard';
 import { PAYMENT_METHOD_LABEL, PAYMENT_STATUS_LABEL, ORDER_STATUS_FLOW, ORDER_STATUS_LABEL } from '../../config/status';
 import type { OrderStatus } from '../../config/status';
 import type { CardProofLog, CardProofUploadInput, OrderWithCustomer, StatusHistory } from '../../lib/storage/types';
 import { describeOrderOptions, formatDateLabel, orderParcelText } from '../../lib/describe';
 import StatusBadge, { PaymentBadge } from '../StatusBadge';
 import PickupPhotos from '../PickupPhotos';
+import ParcelRecordForm from './ParcelRecordForm';
 import { CardProofAdmin, type LastProofReuse } from '../CardProof';
 import OrderMessages from '../OrderMessages';
 import { IconRefresh, IconUser } from '../Icons';
@@ -340,6 +342,25 @@ function AdminOrderCard({
           </span>
         </div>
 
+        {order.address && (
+          <div className="flex items-start justify-between gap-2 rounded-lg bg-ink-50 px-3 py-2 text-[12px]">
+            <p className="min-w-0 break-words text-ink-800" data-testid="admin-order-address">
+              <span className="font-semibold text-ink-500">{order.pickup === 'gs_half' ? '받을 GS25' : '배송지'}</span> {order.address}
+            </p>
+            <button
+              type="button"
+              onClick={() => {
+                void copyText(order.address ?? '').then((done) =>
+                  onNotice(done ? '주소를 복사했어요.' : '복사하지 못했어요. 주소를 길게 눌러 직접 복사해 주세요.'),
+                );
+              }}
+              className="shrink-0 text-[11px] font-bold text-brand-700 underline underline-offset-4"
+            >
+              주소 복사
+            </button>
+          </div>
+        )}
+
         <div>
           <p data-testid="admin-order-options" className="break-words text-[12px] font-semibold text-ink-800">
             {describeOrderOptions(order)}
@@ -400,7 +421,7 @@ function AdminOrderCard({
               <span className="num font-semibold text-ink-800">{won(order.bindingUnitPrice * order.copies)}</span>
             </span>
             <span className="flex justify-between gap-1 sm:flex-col">
-              <span className="text-ink-400">할인</span>
+              <span className="text-ink-400">{order.firstOrderDiscount ? '첫 주문 할인' : '할인'}</span>
               <span className="num font-semibold text-mint">-{won(order.discount)}</span>
             </span>
             <span className="flex justify-between gap-1 sm:flex-col">
@@ -458,6 +479,8 @@ function AdminOrderCard({
             );
           })}
         </div>
+        {!isCard && order.pickup !== 'store' && <ParcelRecordForm order={order} onSaved={onRefresh} onNotice={onNotice} />}
+
         <p className="text-[10px] text-ink-400">
           {proofLocked
             ? '명함 주문은 고객 [시안 확정(OK)] 후에 인쇄중으로 바꿀 수 있습니다.'

@@ -39,6 +39,7 @@ import {
   type OrderFileRole,
   type OrderMessage,
   type PickupPhoto,
+  type ParcelRecord,
   type Review,
 } from './types';
 
@@ -256,6 +257,7 @@ interface OrderRow {
   cover_cost?: number | null;
   print_cost: number | null;
   discount_amount: number | null;
+  first_order_discount?: boolean | null;
   shipping_fee: number | null;
   packaging_fee: number | null;
   total_price: number;
@@ -268,8 +270,14 @@ interface OrderRow {
   pickup: string | null;
   address: string | null;
   pdf_purge_at: string | null;
+  parcel_actual_boxes?: number | null;
+  parcel_actual_grams?: number | null;
+  parcel_actual_fee?: number | null;
+  parcel_estimate?: ParcelRecord['estimate'] | null;
+  parcel_recorded_at?: string | null;
   pickup_confirmed_at?: string | null;
   file_retention_consent?: boolean | null;
+  info_retention_consent?: boolean | null;
   reorder_of?: string | null;
   created_at: string;
   updated_at: string;
@@ -449,6 +457,7 @@ function mapOrder(row: OrderRow): Order {
     coverCost: Number(row.cover_cost ?? 0),
     printCost: row.print_cost ?? row.page_unit_price * row.pages * row.copies,
     discount: row.discount_amount ?? 0,
+    firstOrderDiscount: Boolean(row.first_order_discount),
     shippingFee: row.shipping_fee ?? 0,
     packagingFee: row.packaging_fee ?? 0,
     totalPrice: row.total_price,
@@ -461,8 +470,19 @@ function mapOrder(row: OrderRow): Order {
     pickup: row.pickup === 'delivery' || row.pickup === 'gs_half' ? row.pickup : 'store',
     address: row.address,
     pdfPurgeAt: row.pdf_purge_at,
+    parcelRecord:
+      row.parcel_recorded_at && row.parcel_estimate
+        ? {
+            actualBoxes: Number(row.parcel_actual_boxes),
+            actualGrams: Number(row.parcel_actual_grams),
+            actualFee: Number(row.parcel_actual_fee),
+            estimate: row.parcel_estimate,
+            recordedAt: row.parcel_recorded_at,
+          }
+        : null,
     pickupConfirmedAt: row.pickup_confirmed_at ?? null,
     fileRetentionConsent: Boolean(row.file_retention_consent),
+    infoRetentionConsent: Boolean(row.info_retention_consent),
     reorderOf: row.reorder_of ?? null,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
@@ -809,6 +829,11 @@ const supabaseStore: CopyboxStore = {
     return rows.map(mapCustomer);
   },
 
+  async isFirstOrderOpen() {
+    // 처음 온 손님은 아직 로그인 세션이 없습니다.
+    return Boolean(await rest<boolean>('rpc/copybox_first_order_open', { method: 'POST', body: '{}' }, 'optional'));
+  },
+
   async createOrder(input) {
     const { quote } = input;
     const orderNumber = createOrderNumber();
@@ -841,6 +866,7 @@ const supabaseStore: CopyboxStore = {
         cover_cost: quote.coverCost,
         print_cost: quote.printCost,
         discount_amount: quote.discount,
+        first_order_discount: quote.firstOrderDiscount,
         shipping_fee: quote.shippingFee,
         packaging_fee: quote.packagingFee,
         total_price: quote.total,
@@ -853,6 +879,7 @@ const supabaseStore: CopyboxStore = {
         pickup: quote.pickup,
         address: quote.pickup !== 'store' ? input.address.trim() || null : null,
         file_retention_consent: offersFileRetention(quote.product) && Boolean(input.fileRetentionConsent),
+        info_retention_consent: Boolean(input.infoRetentionConsent),
         // 같은 손님·보관된 시안이 아니면 DB 트리거가 비웁니다.
         reorder_of: quote.product === 'card' ? input.reorderOf ?? null : null,
       }),
@@ -971,6 +998,20 @@ const supabaseStore: CopyboxStore = {
       `pickup_photos?select=*&order_id=eq.${encodeURIComponent(orderId)}&order=created_at.asc`,
     );
     return current.map(mapPhoto);
+  },
+
+  async recordParcel(orderId, input) {
+    const at = await rest<string>('rpc/copybox_record_parcel', {
+      method: 'POST',
+      body: JSON.stringify({
+        p_order_id: orderId,
+        p_actual_boxes: input.actualBoxes,
+        p_actual_grams: input.actualGrams,
+        p_actual_fee: input.actualFee,
+        p_estimate: input.estimate,
+      }),
+    });
+    return { ...input, recordedAt: at };
   },
 
   async confirmPickup(orderId) {

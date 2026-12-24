@@ -8,7 +8,9 @@ import { formatOrderDate, formatPhone } from '../../lib/order';
 import { formatDateLabel } from '../../lib/describe';
 import { AI_CREDIT_NOTICE, AI_PROOF, AI_PROOF_MODE_LABEL, EXTRA_CONTACT_LABEL } from '../../config/ai-proof';
 import type { Customer, Order, StoreMode } from '../../lib/storage/types';
-import { IconCheck } from '../../components/Icons';
+import { canPay } from '../../lib/payment';
+import { PAYMENT_WINDOW_NOTE } from '../../config/payment';
+import { IconCheck, IconClock } from '../../components/Icons';
 
 function hasCardInfo(info: CardInfo): boolean {
   return Boolean(
@@ -32,15 +34,20 @@ export default function ReceiptView({
   storeMode,
   onReset,
   onViewHistory,
+  onPay,
+  paying,
 }: {
   record: Order;
   customer: Customer | null;
   storeMode: StoreMode;
   onReset: () => void;
   onViewHistory: () => void;
+  onPay: (order: Order) => void;
+  paying: boolean;
 }) {
   const binding = [...BINDING_OPTIONS, ...LEGACY_BINDING_OPTIONS].find((option) => option.id === record.binding) ?? BINDING_OPTIONS[0];
   const isCard = record.product === 'card';
+  const unpaid = canPay(record);
   const bindingVolumes =
     record.binding === 'none' ? 1 : bindingPlan(binding, sheetsPerCopy(record.pages, record.coverPages, record.sides)).volumes;
   const bindingText = bindingVolumes > 1 ? `${binding.label} ${bindingVolumes}권 분권` : binding.label;
@@ -62,16 +69,33 @@ export default function ReceiptView({
   return (
     <div data-testid="receipt" className="mx-auto max-w-[560px] animate-pop">
       <div className="text-center">
-        <span className="mx-auto grid h-14 w-14 place-items-center rounded-full bg-mint/10 text-mint">
-          <IconCheck className="h-7 w-7" />
+        <span
+          className={`mx-auto grid h-14 w-14 place-items-center rounded-full ${unpaid ? 'bg-amber-50 text-amber-700' : 'bg-mint/10 text-mint'}`}
+        >
+          {unpaid ? <IconClock className="h-7 w-7" /> : <IconCheck className="h-7 w-7" />}
         </span>
-        <h2 className="mt-4 text-[24px] font-extrabold tracking-tight text-ink-900 sm:text-[28px]">주문이 접수됐어요</h2>
+        <h2 data-testid="receipt-title" className="mt-4 text-[24px] font-extrabold tracking-tight text-ink-900 sm:text-[28px]">
+          {unpaid ? '아직 결제가 남았어요' : '주문이 접수됐어요'}
+        </h2>
         <p className="mt-2 text-[13px] leading-relaxed text-ink-600">
-          {customer?.name ?? '고객'}님, 결제 확인 후 바로 작업을 시작합니다.
+          {customer?.name ?? '고객'}님,{' '}
+          {unpaid ? '주문 내용은 저장했어요. 결제를 마쳐야 작업을 시작합니다.' : '결제 확인 후 바로 작업을 시작합니다.'}
           <br />
           접수 내용은 <strong className="font-semibold text-ink-800">내 주문 이력</strong>에서 언제든 다시 볼 수 있습니다.
         </p>
       </div>
+
+      {unpaid && (
+        <button
+          type="button"
+          data-testid="receipt-pay"
+          disabled={paying}
+          onClick={() => onPay(record)}
+          className="btn-primary mt-4 w-full !py-3"
+        >
+          {paying ? '결제창을 여는 중…' : `${won(record.totalPrice)} 결제하기`}
+        </button>
+      )}
 
       <div className="mt-6 overflow-hidden rounded-2xl border border-ink-100 bg-white shadow-card">
         <div className="flex flex-wrap items-start justify-between gap-3 border-b border-dashed border-ink-200 bg-ink-50/60 px-5 py-4">
@@ -220,7 +244,7 @@ export default function ReceiptView({
               )}
               {record.discount > 0 && (
                 <div className="flex justify-between gap-3 text-mint">
-                  <span>🌿 여유 제작 특가 (출력·제본 10%, 배송비 제외)</span>
+                  <span>{record.firstOrderDiscount ? '첫 주문 할인' : '🌿 여유 제작 특가 (출력·제본 10%, 배송비 제외)'}</span>
                   <span className="num font-semibold">-{won(record.discount)}</span>
                 </div>
               )}
@@ -250,11 +274,11 @@ export default function ReceiptView({
           <p className="mt-4 break-words rounded-lg bg-amber-50 px-3 py-2.5 text-[11px] leading-relaxed text-amber-800">
             {storeMode === 'demo' ? (
               <>
-                <strong className="font-bold">시안 모드</strong> — 실제 결제는 없습니다. 이 주문은 이 브라우저
-                (localStorage)에 손님 ID 기준으로 저장됐고, 접수번호와 손님 ID로 과거 이력을 다시 볼 수 있습니다.
+                <strong className="font-bold">시험 운영 중</strong> — 이 주문은 이 브라우저에만 저장됐고 카피박스로 전송되지
+                않았습니다. {PAYMENT_WINDOW_NOTE}
               </>
             ) : (
-              <>주문이 Supabase(RLS 보호)에 저장됐습니다. 결제가 확인되면 인쇄를 시작합니다.</>
+              <>주문이 저장됐습니다. 결제가 확인되면 인쇄를 시작합니다.</>
             )}
             <br />
             <span className="num">고객 ID: {record.customerId}</span>
@@ -275,7 +299,7 @@ export default function ReceiptView({
       )}
 
       <div className="mt-4 flex flex-col gap-2 sm:flex-row">
-        <button type="button" onClick={onViewHistory} data-testid="receipt-history-link" className="btn-primary flex-1 !py-3">
+        <button type="button" onClick={onViewHistory} data-testid="receipt-history-link" className="btn-ghost flex-1">
           내 주문 이력 보기
         </button>
         <button type="button" onClick={onReset} data-testid="reset-quote" className="btn-ghost flex-1">

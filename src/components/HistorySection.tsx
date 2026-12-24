@@ -7,10 +7,13 @@ import { formatOrderDate, formatPhone, PICKUP_LABEL } from '../lib/order';
 import { PROVIDER_LABEL } from '../lib/auth';
 import { PAYMENT_STATUS_LABEL } from '../config/status';
 import { CARD_PROOF } from '../config/business-card';
+import { INFO_KEEP_LABEL } from '../config/retention';
 import { PDF_RETENTION_DAYS, paymentRecordUntil } from '../config/delivery';
 import type { CardProofLog, Customer, Order, Review, StoreMode } from '../lib/storage/types';
 import { describeOrderOptions, formatDateLabel } from '../lib/describe';
 import StatusBadge, { PaymentBadge } from './StatusBadge';
+import { canPay, type PaymentReturn } from '../lib/payment';
+import { PAYMENT_WINDOW_NOTE } from '../config/payment';
 import PickupPhotos from './PickupPhotos';
 import OrderMessages from './OrderMessages';
 import { ReviewForm, Stars } from './Reviews';
@@ -36,7 +39,42 @@ interface HistorySectionProps {
   onRequestAiRound: (orderId: string, mode: AiProofMode, note: string) => Promise<void>;
   /** 방문 수령 — 물건 사진 보고 [받았어요] */
   onConfirmPickup: (orderId: string) => Promise<void>;
+  /** 토스 결제창에서 돌아온 결과 */
+  payResult: PaymentReturn | null;
+  payingOrderId: string | null;
+  onPay: (order: Order) => void;
   onNotice: (message: string) => void;
+}
+
+/** 결제창에서 돌아온 뒤 안내. 결제 승인(서버) 전이라 성공해도 '결제 완료'로 바꾸지 않습니다. */
+function PayResult({ result, order }: { result: PaymentReturn; order: Order | undefined }) {
+  const mismatch = result.result === 'success' && order !== undefined && order.totalPrice !== result.amount;
+  const good = result.result === 'success' && !mismatch;
+  return (
+    <div
+      role="status"
+      data-testid="pay-result"
+      data-result={good ? 'success' : 'fail'}
+      className={`mt-6 break-words rounded-xl border px-4 py-3 text-[13px] leading-relaxed ${
+        good ? 'border-brand-200 bg-brand-50 text-brand-700' : 'border-amber-200 bg-amber-50 text-amber-900'
+      }`}
+    >
+      <p className="font-bold">
+        {good
+          ? `시험 결제를 마쳤어요 · ${won(result.amount)}`
+          : mismatch
+            ? '결제 금액이 주문 금액과 달라 결제를 받지 않았어요'
+            : result.result === 'fail' && result.canceled
+              ? '결제를 취소했어요'
+              : '결제를 마치지 못했어요'}
+      </p>
+      <p className="mt-0.5 text-[12px]">
+        {good
+          ? PAYMENT_WINDOW_NOTE
+          : `${result.result === 'fail' && !result.canceled && result.message ? `${result.message} ` : ''}주문은 저장돼 있어요. 아래 [결제하기]로 다시 결제할 수 있습니다.`}
+      </p>
+    </div>
+  );
 }
 
 export default function HistorySection({
@@ -57,6 +95,9 @@ export default function HistorySection({
   onConfirmProof,
   onRequestAiRound,
   onConfirmPickup,
+  payResult,
+  payingOrderId,
+  onPay,
   onNotice,
 }: HistorySectionProps) {
   // 알림 메일·알림톡 링크(#/history?order=접수번호) — 그 주문의 시안 화면으로 바로 이동합니다.
@@ -104,9 +145,11 @@ export default function HistorySection({
           </p>
         </div>
         <span className="rounded-full border border-ink-200 bg-white px-3 py-1 text-[11px] font-semibold text-ink-400">
-          {storeMode === 'demo' ? '데모 저장소 · 이 브라우저 기준' : 'Supabase · RLS 보호'}
+          {storeMode === 'demo' ? '시험 운영 중 · 이 브라우저에만 저장' : '본인만 볼 수 있어요'}
         </span>
       </div>
+
+      {payResult && <PayResult result={payResult} order={orders.find((row) => row.orderNumber === payResult.orderNumber)} />}
 
       {!customer ? (
         <div className="card mt-6 flex flex-col items-center px-5 py-10 text-center">
@@ -184,7 +227,7 @@ export default function HistorySection({
             <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-ink-100 px-3 py-2.5">
               <p className="flex min-w-0 items-start gap-1.5 text-[10px] leading-relaxed text-ink-500">
                 <IconShield className="mt-px h-3.5 w-3.5 shrink-0 text-ink-400" />
-                이름·연락처·주소는 주문 확인에만 쓰고, 인쇄 PDF 원본은 출고·배송 완료 {PDF_RETENTION_DAYS}일 뒤 파기합니다. (주문 때 재주문용 보관에 동의한 파일은 매장에 보관하며, 요청하시면 바로 삭제해 드려요.)
+                이름·연락처·주소·주문 내역과 인쇄 PDF 원본은 출고·배송 완료 {PDF_RETENTION_DAYS}일 뒤 지웁니다. 주문 때 주문 정보 보관에 동의하셨으면 {INFO_KEEP_LABEL} 뒤에 지웁니다. (재주문용 보관에 동의한 파일은 매장에 보관하며, 요청하시면 바로 삭제해 드려요.)
               </p>
               <button
                 type="button"
@@ -269,6 +312,17 @@ export default function HistorySection({
                           </span>
                         )}
                         <PaymentBadge status={order.paymentStatus} />
+                        {canPay(order) && (
+                          <button
+                            type="button"
+                            data-testid={`history-pay-${order.orderNumber}`}
+                            disabled={payingOrderId !== null}
+                            onClick={() => onPay(order)}
+                            className="rounded-full bg-brand-600 px-2.5 py-1 text-[11px] font-bold text-white disabled:opacity-60"
+                          >
+                            결제하기
+                          </button>
+                        )}
                         <StatusBadge status={order.status} />
                         {order.product === 'card' && (
                           <a
