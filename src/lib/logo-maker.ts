@@ -1,5 +1,5 @@
 import { LOGO_ANY_ICONS, LOGO_MAKER, LOGO_TRADES, type LogoColor } from '../config/logo-maker';
-import { block, box, centered, cut, fitted, fontOf, ink, lines, loadFaces, type Ctx, type Face, type Ink } from './logo-draw';
+import { block, box, centered, cut, fitted, fontOf, ink, lines, loadFaces, THIN_FACES, type Ctx, type Face, type Ink } from './logo-draw';
 import type { LogoIcon } from './logo-icons';
 
 /**
@@ -669,6 +669,8 @@ function shuffler(seed: string) {
 export function cleanLogoName(value: string): string {
   return Array.from(
     value
+      // 한글 자판은 李·金 같은 한자를 모양만 같은 다른 글자로 넣을 때가 있어 하나로 맞춥니다
+      .normalize('NFC')
       .replace(/㈜|\(주\)|\(유\)|주식회사|유한회사/g, ' ')
       .replace(/\s+/g, ' ')
       .trim(),
@@ -706,8 +708,8 @@ export async function makeLogos(rawName: string, tradeId: string | null): Promis
 
   const trade = LOGO_TRADES.find((row) => row.id === tradeId);
   const icons = trade ? trade.icons.slice(0, 3) : shuffle(LOGO_ANY_ICONS).slice(0, 3);
-  // 붓글씨는 큰 글자에만 어울려 '글자만'에서만 씁니다.
-  const bold = loaded.filter((face) => face !== 'brush');
+  // 붓글씨·손글씨는 큰 글자에만 어울려 '글자만'에서만 씁니다.
+  const bold = loaded.filter((face) => !THIN_FACES.includes(face));
   const wordFaces = shuffle(loaded);
   const faceAt = (list: Face[], index: number) => list[index % list.length];
   const boldOrder = shuffle(bold);
@@ -718,8 +720,8 @@ export async function makeLogos(rawName: string, tradeId: string | null): Promis
   for (const id of shuffle(Object.keys(WORDS))) {
     if (words.length === LOGO_MAKER.rounds) break;
     let face = faceAt(wordFaces, words.length);
-    // 칸마다 한 글자씩 넣거나 속을 뚫는 모양은 붓글씨가 너무 가늡니다
-    if (face === 'brush' && /이름표|글자칸|도장|빗금판/.test(id)) face = faceAt(boldOrder, words.length);
+    // 칸마다 한 글자씩 넣거나 속을 뚫는 모양은 붓글씨·손글씨가 너무 가늡니다
+    if (THIN_FACES.includes(face) && /이름표|글자칸|도장|빗금판/.test(id)) face = faceAt(boldOrder, words.length);
     const drawing = WORDS[id](parts(face));
     if (drawing) words.push({ id: `글자-${id}`, kind: 'word', drawing });
   }

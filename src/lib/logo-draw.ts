@@ -1,19 +1,45 @@
 /** 로고 그리기 도구 — 길이 단위는 '상호 글자 크기 = 100'. 모양 틀은 logo-maker.ts */
 
 export type Ctx = CanvasRenderingContext2D;
-export type Face = 'sans' | 'serif' | 'myeongjo' | 'round' | 'square' | 'heavy' | 'brush';
+export type Face =
+  | 'sans' | 'heavy' | 'round' | 'serif' | 'modern' | 'sign' | 'hand' | 'brush'
+  | 'enClassic' | 'enRoman' | 'enTall' | 'enSlim' | 'enScript'
+  | 'hanSans' | 'hanSerif' | 'hanBrush';
+type Script = 'ko' | 'en' | 'han';
 
 const FALLBACK = '"Pretendard Variable"';
-/** scale: 글꼴마다 다른 글자 크기를 비슷하게 맞춤 */
-export const FACES: Record<Face, { family: string | null; weight: number; scale: number }> = {
-  sans: { family: null, weight: 800, scale: 1 },
-  serif: { family: 'Gowun Batang', weight: 700, scale: 1 },
-  myeongjo: { family: 'Song Myung', weight: 400, scale: 1.04 },
-  round: { family: 'Jua', weight: 400, scale: 1.04 },
-  square: { family: 'Do Hyeon', weight: 400, scale: 1.12 },
-  heavy: { family: 'Black Han Sans', weight: 400, scale: 1.08 },
-  brush: { family: 'Nanum Brush Script', weight: 400, scale: 1.6 },
+/** 획이 가늘거나 거칠어 큰 글자로만 쓰는 글꼴 */
+export const THIN_FACES: Face[] = ['brush', 'hand', 'enScript', 'hanBrush'];
+
+/**
+ * 느낌이 다른 대표 글꼴만 둡니다. scale: 글꼴마다 다른 글자 크기를 비슷하게 맞춤
+ * use: 어떤 이름에 보일지 — 한글 이름(ko) · 영어만 있는 이름(en) · 한자가 든 이름(han)
+ */
+export const FACES: Record<Face, { family: string | null; weight: number; scale: number; use: Script[] }> = {
+  // Pretendard 에는 한자가 없어 한자 이름에는 쓰지 않습니다 (폰에 든 글꼴로 바뀌어 제각각 보임)
+  sans: { family: null, weight: 800, scale: 1, use: ['ko', 'en'] },
+  heavy: { family: 'Black Han Sans', weight: 400, scale: 1.08, use: ['ko', 'en'] },
+  round: { family: 'Jua', weight: 400, scale: 1.04, use: ['ko', 'en'] },
+  serif: { family: 'Gowun Batang', weight: 700, scale: 1, use: ['ko'] },
+  modern: { family: 'Gugi', weight: 400, scale: 0.95, use: ['ko'] },
+  sign: { family: 'Yeon Sung', weight: 400, scale: 1.1, use: ['ko'] },
+  hand: { family: 'Gaegu', weight: 700, scale: 1.2, use: ['ko', 'en'] },
+  brush: { family: 'Nanum Brush Script', weight: 400, scale: 1.6, use: ['ko'] },
+  enClassic: { family: 'Playfair Display', weight: 700, scale: 1, use: ['en'] },
+  enRoman: { family: 'Cinzel', weight: 700, scale: 0.95, use: ['en'] },
+  enTall: { family: 'Bebas Neue', weight: 400, scale: 1.2, use: ['en'] },
+  enSlim: { family: 'Josefin Sans', weight: 700, scale: 1, use: ['en'] },
+  enScript: { family: 'Pacifico', weight: 400, scale: 1, use: ['en'] },
+  hanSans: { family: 'Noto Sans KR', weight: 800, scale: 0.95, use: ['han'] },
+  hanSerif: { family: 'Noto Serif KR', weight: 700, scale: 0.98, use: ['han'] },
+  hanBrush: { family: 'Yuji Syuku', weight: 400, scale: 1, use: ['han'] },
 };
+
+/** 이름에 든 글자로 어떤 글꼴 묶음을 보일지 */
+function scriptOf(name: string): Script {
+  if (/\p{Script=Han}/u.test(name)) return 'han';
+  return /[A-Za-z]/.test(name) && !/\p{Script=Hangul}/u.test(name) ? 'en' : 'ko';
+}
 
 let measureCtx: Ctx | null = null;
 function measurer(): Ctx {
@@ -147,8 +173,9 @@ function covers(family: string, weight: number, value: string): boolean {
 /** 상호를 그릴 수 있는 글꼴만 돌려줍니다. 못 받은 글꼴은 빼고 나머지로 만듭니다. */
 export async function loadFaces(sample: string): Promise<Face[]> {
   await document.fonts.load(`800 40px ${FALLBACK}`, sample);
+  const script = scriptOf(sample);
   const ready = await Promise.all(
-    (Object.keys(FACES) as Face[]).map(async (face) => {
+    (Object.keys(FACES) as Face[]).filter((face) => FACES[face].use.includes(script)).map(async (face) => {
       const { family, weight } = FACES[face];
       if (!family) return face;
       try {
@@ -159,5 +186,6 @@ export async function loadFaces(sample: string): Promise<Face[]> {
       }
     }),
   );
-  return ready.filter((face): face is Face => face !== null);
+  const usable = ready.filter((face): face is Face => face !== null);
+  return usable.length ? usable : ['sans'];
 }

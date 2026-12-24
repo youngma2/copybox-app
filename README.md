@@ -42,7 +42,7 @@ PDF를 끌어다 놓으면 브라우저 안에서 페이지 수를 세고, 옵�
 - 로고가 없는 손님이 명함 주문의 로고 칸에서 바로 만듭니다. 한 번에 3개(글자만 / 첫 글자 / 업종 그림), [다른 로고 보기] 두 번 더, 모두 9개. 남은 횟수는 보여 줍니다(영민님 12-25). 앞에서 본 로고는 그대로 남고, 업종 그림을 바꾸면 '지나간 로고'에 모입니다. 색 바꾸기는 횟수에 안 들어가고, 시안 횟수(3번)도 줄지 않습니다.
 - 손님 브라우저 안에서 그립니다(외부 서비스·비용 없음). 결과는 배경이 투명한 PNG(긴 변 2000px)이고, 올린 로고 파일과 똑같이 저장되어 3060 시안에 들어갑니다.
 - 같은 상호·업종이면 늘 같은 9개, 상호가 다르면 글꼴·모양·배치가 다르게 섞입니다.
-- 횟수·색·업종 낱말과 그림은 `src/config/logo-maker.ts`, 모양 틀은 `src/lib/logo-maker.ts`. 글꼴(OFL 1.1)·그림(Phosphor Icons, MIT) 고지는 `public/licenses/logo-fonts-icons.txt`
+- 횟수·색·업종 낱말과 그림은 `src/config/logo-maker.ts`, 모양 틀은 `src/lib/logo-maker.ts`. 글꼴 목록은 `src/lib/logo-draw.ts` `FACES`: 한글 8가지, 영어만 있는 이름 9가지, 한자가 든 이름 3가지(Pretendard 에는 한자가 없어 Noto Sans/Serif KR·Yuji Syuku). 글꼴(OFL 1.1)·그림(Phosphor Icons, MIT) 고지는 `public/licenses/logo-fonts-icons.txt`
 - 확인: `node scripts/verify-logo-maker.cjs`
 
 ## 2026-11-29 4차 일괄 수정 (1~10번)

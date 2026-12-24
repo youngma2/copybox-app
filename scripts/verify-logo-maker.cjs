@@ -17,6 +17,8 @@ async function run(browser, tag, viewport, mobile) {
   const page = await ctx.newPage();
   const errors = [];
   const outside = [];
+  const fonts = [];
+  page.on('response', (response) => /\.woff2/.test(response.url()) && response.ok() && fonts.push(response.url()));
   page.on('pageerror', (error) => errors.push(String(error)));
   page.on('request', (request) => /^https?:/.test(request.url()) && !request.url().startsWith(BASE) && outside.push(request.url()));
   const shot = (name) => SHOTS && page.screenshot({ path: path.join(SHOTS, `${tag}_${name}.png`) });
@@ -76,6 +78,18 @@ async function run(browser, tag, viewport, mobile) {
   ok('다시 돌아오면 같은 로고가 두 번 나오지 않음', (await past.count()) === 3);
   ok('같은 상호는 늘 같은 로고', (await sources()).join() === nine.join());
   ok('가로로 넘치지 않음', await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+
+  // 영어·한자 이름은 거기에 맞는 글꼴 파일을 받아 씁니다
+  const fontsFor = async (name, wanted) => {
+    fonts.length = 0;
+    await page.fill(T('logo-maker-name'), name);
+    await page.waitForTimeout(1500);
+    await shot(`1c_${name}`);
+    return (await options.count()) === 9 && new Set(await sources()).size === 9 && wanted.every((font) => fonts.some((url) => url.includes(font)));
+  };
+  ok('영어 이름은 영어 글꼴로', await fontsFor('Moon Bakery', ['playfair-display', 'cinzel', 'bebas-neue', 'pacifico']));
+  ok('한자 이름은 한자 글꼴로', await fontsFor('月光堂', ['noto-sans-kr', 'noto-serif-kr', 'yuji-syuku']));
+  ok('한글과 한자를 섞어도 됨', await fontsFor('달무늬 菓子店', ['noto-sans-kr', 'noto-serif-kr']));
 
   await page.fill(T('logo-maker-name'), '!!');
   await page.waitForSelector('text=이름을 적으면 로고가 나와요');

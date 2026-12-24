@@ -167,7 +167,7 @@ export default function LogoMaker({
                 autoComplete="off"
                 className="field mt-1.5 !px-3 !text-[16px]"
               />
-
+              <p className="mt-1 text-[12px] text-ink-600">한글·영어·한자 모두 돼요.</p>
             </div>
             <div>
               <label htmlFor="logo-maker-trade" className="block text-[13px] font-bold text-ink-800">
