@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { IconClose, IconPin } from '../../components/Icons';
-import { GS_HALF_NOTE } from '../../config/delivery';
-import { formatAddress, removeAddress, saveAddress, useAddressBook, type DeliveryAddress } from '../../lib/address-book';
+import { GS_FAR_AREAS, GS_FAR_EXTRA, GS_HALF_NOTE, isGsFarStore } from '../../config/delivery';
+import { formatAddress, isFarAddress, removeAddress, saveAddress, useAddressBook, type DeliveryAddress } from '../../lib/address-book';
+import { won } from '../../lib/format';
 import { hashParam, withParam } from '../../lib/hash';
 import { navigate, useHash } from '../../lib/nav';
 import { embedPostcode } from '../../lib/postcode';
@@ -28,7 +29,7 @@ export default function AddressField({ value, error, note, onChange }: AddressFi
 
   const saved = useAddressBook().filter((row) => row.kind === value.kind);
   const line = formatAddress(value);
-  const isSaved = saved.some((row) => formatAddress(row) === line);
+  const isSaved = saved.some((row) => formatAddress(row) === line && isFarAddress(row) === isFarAddress(value));
   const missingDetail = value.apartment && value.detail.trim() === '';
 
   function closeSearch() {
@@ -179,6 +180,22 @@ export default function AddressField({ value, error, note, onChange }: AddressFi
           aria-invalid={Boolean(error && missingDetail)}
           className="field mt-2"
         />
+      )}
+      {isStore && (
+        <label className="mt-2 flex min-h-11 cursor-pointer items-center gap-2.5 rounded-xl border border-ink-100 px-3 py-2 text-[13px] leading-snug text-ink-800">
+          <input
+            type="checkbox"
+            data-testid="gs-far"
+            checked={isFarAddress(value)}
+            // 점포 이름에 제주·섬이 있으면 풀 수 없습니다 (DB 도 같은 이름을 확인).
+            disabled={isGsFarStore(line)}
+            onChange={(event) => change({ far: event.target.checked })}
+            className="h-5 w-5 shrink-0 accent-brand-600"
+          />
+          <span>
+            {GS_FAR_AREAS}에 있는 점포예요 <strong className="num whitespace-nowrap">+{won(GS_FAR_EXTRA)}</strong>
+          </span>
+        </label>
       )}
       {error && <p className="mt-1 text-[11px] font-medium text-rose-600">{error}</p>}
 

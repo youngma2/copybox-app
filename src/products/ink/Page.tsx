@@ -246,6 +246,7 @@ export default function InkProductPage({
       volumeNote: '',
       pickup: order.pickup,
       packaging: 'none',
+      gsFar: false,
       pagesManual: true,
       cover: order.coverColor,
       coverPaper: order.coverPaper ?? 'plain80',
@@ -278,6 +279,7 @@ export default function InkProductPage({
     });
   }
 
+  const changeGsFar = useCallback((gsFar: boolean) => patch({ gsFar }), [patch]);
   const changePickup = useCallback((pickup: PickupMethod) => patch({ pickup }), [patch]);
 
   async function handleSubmit(values: OrderFormValues) {
@@ -404,6 +406,7 @@ export default function InkProductPage({
         <OrderPanel
           view={view}
           pickup={record.pickup}
+          onGsFar={changeGsFar}
           file={file}
           customer={customer}
           receipt={receipt}

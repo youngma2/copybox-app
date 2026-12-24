@@ -5,11 +5,11 @@
  * 기록이 쌓이면 기준값(PARCEL_BASIS)을 얼마로 고치면 좋을지 '제안'만 합니다.
  * 기준값은 손님 요금이 바뀌는 일이라 자동으로 바꾸지 않고, 영민님 확인 뒤 PR로 바꿉니다.
  */
-import { GS_HALF_TIERS, PARCEL_BASIS, POST_PARCEL_TIERS, estimateParcel, parcelFee, type ParcelEstimate } from '../config/delivery';
+import { GS_HALF_TIERS, PARCEL_BASIS, POST_PARCEL_TIERS, estimateParcel, isGsFarOrder, parcelFee, type ParcelEstimate } from '../config/delivery';
 import { artCoverSheets, bindingPlan, sheetsPerCopy, type Book } from '../config/pricing';
 import type { Order, ParcelRecord } from './storage/types';
 
-type ParcelOrder = Pick<Order, 'product' | 'pickup' | 'pages' | 'sides' | 'copies' | 'binding'> & Partial<Pick<Order, 'coverPaper' | 'coverSides' | 'coverPages' | 'singleVolume'>>;
+type ParcelOrder = Pick<Order, 'product' | 'pickup' | 'pages' | 'sides' | 'copies' | 'binding'> & Partial<Pick<Order, 'coverPaper' | 'coverSides' | 'coverPages' | 'singleVolume' | 'shippingFee'>>;
 
 /** 장수·분권 계산에 쓰는 값 */
 export function orderBook(order: Pick<Order, 'pages' | 'sides'> & Partial<Pick<Order, 'coverPaper' | 'coverSides' | 'coverPages'>>): Book {
@@ -31,7 +31,7 @@ export function orderParcelEstimate(order: ParcelOrder): (ParcelEstimate & { fee
   const volumes = order.binding === 'none' ? 0 : bindingPlan(order.binding, sheets, order.singleVolume).volumes;
   const parcel = estimateParcel(sheets, order.copies, volumes, artCoverSheets(book));
   const method = order.pickup === 'gs_half' ? 'gs_half' : 'delivery';
-  const fee = parcelFee(method, parcel) ?? (parcelFee('delivery', parcel) as number);
+  const fee = parcelFee(method, parcel, isGsFarOrder(order)) ?? (parcelFee('delivery', parcel) as number);
   return { ...parcel, fee, method };
 }
 

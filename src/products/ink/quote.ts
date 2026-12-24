@@ -73,6 +73,8 @@ export interface InkOptions extends SplitOptions {
   binding: BindingId;
   pickup: PickupMethod;
   packaging: PickupPackaging;
+  /** 반값택배를 받을 GS25 가 제주·섬 점포 (주문서의 점포 칸에서 정해짐) */
+  gsFar: boolean;
   /** 쪽수 직접 입력 체크 — 자동 판별값을 고칠 수 있습니다. */
   pagesManual: boolean;
   /** 표지 따로 넣기 — none / 컬러 / 흑백 (단가는 config/cover.ts) */
@@ -98,6 +100,7 @@ export const DEFAULT_INK_OPTIONS: InkOptions = {
   ...DEFAULT_SPLIT,
   pickup: 'delivery',
   packaging: 'none',
+  gsFar: false,
   pagesManual: false,
   cover: 'none',
   coverPaper: 'plain80',
@@ -148,7 +151,7 @@ export function calculateInkQuote(options: InkOptions, now: Date = new Date(), f
       : options.volumeEnds?.length === plan.volumes - 1
         ? options.volumeEnds
         : evenVolumeEnds(book, plan.volumes, plan.sheetsPerVolume);
-  const parcel = parcelChoice('ink', options.pickup, options.packaging, sheets, copies, binding.id === 'none' ? 0 : plan.volumes, artCoverSheets(book));
+  const parcel = parcelChoice('ink', options.pickup, options.packaging, sheets, copies, binding.id === 'none' ? 0 : plan.volumes, artCoverSheets(book), options.gsFar);
   const fees = parcel.fees;
   const due = dueShipDate(now, 'normal');
   const firstOrder = firstOrderQuote(firstOrderOpen, printCost + coverCost + bindingCost, false);

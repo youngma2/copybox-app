@@ -60,6 +60,8 @@ export interface PrintOptions extends SplitOptions {
   pickup: PickupMethod;
   /** 방문 수령 포장 — 포장해서 / 포장 없이(기본) */
   packaging: PickupPackaging;
+  /** 반값택배를 받을 GS25 가 제주·섬 점포 (주문서의 점포 칸에서 정해짐) */
+  gsFar: boolean;
   /** 출고 속도 — 일반(1~2일) / 알뜰 출고(영업일 4일 · 출력·제본비 10% 할인) */
   speed: DeliverySpeed;
   /** 페이지 수 직접 입력 체크 — 켜야 PDF 자동 인식 값을 고칠 수 있습니다. */
@@ -84,6 +86,7 @@ export const DEFAULT_PRINT_OPTIONS: PrintOptions = {
   ...DEFAULT_SPLIT,
   pickup: 'delivery',
   packaging: 'none',
+  gsFar: false,
   speed: 'normal',
   pagesManual: false,
   cover: 'none',
@@ -129,7 +132,7 @@ export function calculatePrintQuote(options: PrintOptions, now: Date = new Date(
   const unitCost = discountBase / copies;
   const unitDiscount = isEco ? ecoUnitDiscount(unitCost) : 0;
   const discount = isEco ? unitDiscount * copies : firstOrder.amount;
-  const parcel = parcelChoice('print', options.pickup, options.packaging, sheets, copies, binding.id === 'none' ? 0 : plan.volumes, artCoverSheets(book));
+  const parcel = parcelChoice('print', options.pickup, options.packaging, sheets, copies, binding.id === 'none' ? 0 : plan.volumes, artCoverSheets(book), options.gsFar);
   const fees = parcel.fees;
   const due = dueShipDate(now, options.speed);
   const total = printCost + coverCost + bindingCost - discount + fees.total;
