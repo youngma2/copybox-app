@@ -82,6 +82,8 @@ export default function ReceiptView({
           {unpaid ? '주문 내용은 저장했어요. 결제를 마쳐야 작업을 시작합니다.' : '결제 확인 후 바로 작업을 시작합니다.'}
           <br />
           접수 내용은 <strong className="font-semibold text-ink-800">내 주문 이력</strong>에서 언제든 다시 볼 수 있습니다.
+          <br />
+          다른 휴대폰·PC에서는 아래 접수번호와 연락처로 조회하세요.
         </p>
       </div>
 

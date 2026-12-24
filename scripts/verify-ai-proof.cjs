@@ -72,7 +72,7 @@ await page.waitForSelector(scope);
 await page.click(`[data-testid=admin-approve-proof-${no}]`);
 await page.waitForTimeout(800);
 const clip = await page.evaluate(() => navigator.clipboard.readText()).catch(() => '');
-ok('안내 문구 링크 = 주문 바로가기', clip.includes(`#/history?order=${no}`));
+ok('안내 문구 링크 = 주문 바로가기', /#\/o\?k=\S{20,}/.test(clip) && clip.includes(no));
 ok('안내 문구 횟수 = 총 3번', clip.includes('총 3번') && !clip.includes('최대 2회'));
 // 고객 다시 받기 (자동)
 await page.goto(BASE + `#/history?order=${no}`, { waitUntil: 'networkidle' });

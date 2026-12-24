@@ -29,6 +29,7 @@ import {
 import { BINDING_OPTIONS, isProductKind } from '../../config/pricing';
 import { offersFileRetention } from '../../config/files';
 import { reusableProof } from '../reorder';
+import { orderLinkUrl } from '../order-link';
 import { orderFilePrefix } from '../order-files';
 import type { Quote } from '../quote';
 import { calculatePrintQuote } from '../../products/print/quote';
@@ -42,6 +43,7 @@ import {
 } from '../../config/ai-proof';
 import { buildDemoPreviewSvg } from '../ai-proof';
 import {
+  LOOKUP_ERROR,
   StoreError,
   type AiProofJob,
   type PcStatus,
@@ -51,6 +53,7 @@ import {
   type CopyboxStore,
   type CreateOrderInput,
   type Customer,
+  type GuestOrder,
   type Order,
   type OrderFile,
   type OrderFileInput,
@@ -295,6 +298,13 @@ function findCustomerInDb(db: DemoDb, input: { name: string; phone: string }): C
     (customer) => !customer.deletedAt && customer.phone === phone && normalizeName(customer.name) === name,
   );
 }
+
+function guestOrder(db: DemoDb, order: Order): GuestOrder {
+  return clone({ order: { ...order, files: [] }, logs: db.cardProofLogs.filter((log) => log.orderId === order.id) });
+}
+
+/** 비회원 조회에서 틀린 시각 — 운영(schema_batch30.sql)과 같이 15분에 5번이면 잠급니다. 새로고침하면 풀립니다. */
+let lookupFails: number[] = [];
 
 /** 첫 주문 할인이 켜져 있고 자리가 남았는지 — DB copybox_first_order_left() 와 같은 규칙 */
 function firstOrderLeft(db: DemoDb): boolean {
@@ -684,12 +694,6 @@ const demoStore: CopyboxStore = {
     return customer ? clone(customer) : null;
   },
 
-  async findCustomer({ name, phone }) {
-    const db = loadDb();
-    const found = findCustomerInDb(db, { name, phone });
-    return found ? clone(found) : null;
-  },
-
   async startSession(customerId) {
     const db = loadDb();
     if (!db.customers.some((row) => row.id === customerId && !row.deletedAt)) {
@@ -818,6 +822,41 @@ const demoStore: CopyboxStore = {
       // 확정 파일(PC가 만든 시안용·인쇄용)은 사장님만 — 운영에서는 DB 권한이 막습니다.
       files: (order.files ?? []).filter((file) => !isOwnerOnlyFileRole(file.role)),
     }));
+  },
+
+  async lookupOrder({ orderNumber, phone }) {
+    lookupFails = lookupFails.filter((at) => at > Date.now() - 15 * 60 * 1000);
+    if (lookupFails.length >= 5) throw new StoreError(LOOKUP_ERROR.locked);
+    const db = loadDb();
+    const order = db.orders.find((row) => row.orderNumber === orderNumber);
+    const owner = db.customers.find((row) => row.id === order?.customerId && !row.deletedAt);
+    if (!order || owner?.phone !== phoneDigits(phone)) {
+      lookupFails.push(Date.now());
+      throw new StoreError(LOOKUP_ERROR.mismatch);
+    }
+    return guestOrder(db, order);
+  },
+
+  // 시안 모드의 열쇠는 주문 id 그대로입니다. 이 브라우저 밖에서는 열리지 않습니다.
+  async openOrderLink(key) {
+    const guest = await demoStore.getGuestOrder(key);
+    if (!guest) throw new StoreError(LOOKUP_ERROR.link);
+    return guest;
+  },
+
+  async getGuestOrder(orderId) {
+    const db = loadDb();
+    const order = db.orders.find((row) => row.id === orderId);
+    const open = order && db.customers.some((row) => row.id === order.customerId && !row.deletedAt);
+    return open ? guestOrder(db, order) : null;
+  },
+
+  async closeGuestOrders() {},
+
+  async requestOrderNumbers() {},
+
+  async getOrderLink(orderId) {
+    return orderLinkUrl(orderId);
   },
 
   async listAllOrders() {

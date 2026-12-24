@@ -53,7 +53,7 @@ try {
   sql(readFileSync(join(root, 'tools/db-backup/test_backup.py'), 'utf8').match(/SUPABASE = """([\s\S]*?)"""/)[1]);
   const number = (name) => Number(name.replace(/\D/g, '') || 0);
   const files = readdirSync(join(root, 'supabase')).filter((name) => /^schema.*\.sql$/.test(name)).sort((x, y) => number(x) - number(y));
-  for (const file of [...files, 'schema_batch18.sql']) sql(readFileSync(join(root, 'supabase', file), 'utf8')); // 18차는 두 번 실행해도 되는지까지
+  for (const file of [...files, 'schema_batch18.sql', 'schema_batch30.sql']) sql(readFileSync(join(root, 'supabase', file), 'utf8')); // 18·30차는 두 번 실행해도 되는지까지
   sql(`insert into auth.users (id, email) values ('${STAFF}', 'staff@example.com'), ('${GUEST_A}', null), ('${GUEST_B}', null);
        insert into public.staff_members (user_id) values ('${STAFF}');
        insert into public.customers (id, auth_user_id, name, phone, email, provider) values
@@ -118,7 +118,8 @@ try {
   check('사장님 메일: 번호·품목·금액·링크', ['CB-TEST-1', 'A4 흑백', '5,300원', 'https://site.test/#/admin?order=CB-TEST-1'].every((text) => ownerMail.text.includes(text)), ownerMail);
   check('사장님 메일: 손님 정보 없음', !/손님|01011112222|a@example|비밀/.test(JSON.stringify(ownerMail)), ownerMail);
   check('손님 메일: 사업자 정보', ['뉴디앤피', '김영민', '탄중로 346', '031-975-2781', '659-28-00335'].every((text) => guestMail.html.includes(text)));
-  check('손님 메일: 금액·문의 버튼·답장 주소', guestMail.html.includes('5,300원') && guestMail.html.includes('이 주문 문의하기') && guestMail.html.includes('ask?order=CB-TEST-1') && guestMail.reply_to.includes('copybox'));
+  const key = (n) => sql(`select key from public.order_links where order_id = '${orderId(n)}'`);
+  check('손님 메일: 주문번호·금액·주문 링크·답장 주소', guestMail.html.includes('CB-TEST-1') && guestMail.html.includes('5,300원') && guestMail.html.includes('내 주문 보기') && guestMail.html.includes(`https://site.test/#/o?k=${key(1)}"`) && guestMail.reply_to.includes('copybox'));
   check('손님 메일: 이름 속 태그가 글자로만', guestMail.html.includes('김&lt;b&gt;손님'));
   check('다음 1분에 또 보내지 않음', (await minute()).length === 0);
   sql(`update public.orders set payment_status = 'awaiting_deposit' where id = '${orderId(1)}';
@@ -156,7 +157,7 @@ try {
   skipWait();
   await minute();
   check('이미 답한 문의는 안 보내고 손님께 답글 메일만', mails.length === 1 && mails[0].to[0] === 'a@example.com' && mails[0].subject.includes('답글'), mails);
-  check('답글 메일: 내용 없이 링크와 사업자 정보', !mails[0].html.includes('비밀 답글') && mails[0].html.includes('ask?order=CB-TEST-1') && mails[0].html.includes('031-975-2781'));
+  check('답글 메일: 내용 없이 링크와 사업자 정보', !mails[0].html.includes('비밀 답글') && mails[0].html.includes(`#/o?k=${key(1)}&amp;ask=1`) && mails[0].html.includes('031-975-2781'));
 
   /* ---- [확인함] ---- */
   write(GUEST_A, 1, 'a', 'customer', '감사합니다');

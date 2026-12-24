@@ -61,15 +61,24 @@ export function customerHtml(body: string, button: { label: string; link: string
   return `<div style="font-family:sans-serif;line-height:1.6;color:#222;max-width:560px">
 ${body}
 <p><a href="${escapeHtml(button.link)}" style="display:inline-block;padding:10px 18px;background:#1d4ed8;color:#fff;border-radius:8px;text-decoration:none">${escapeHtml(button.label)}</a></p>
-<p style="color:#666;font-size:12px">주문하신 휴대폰·PC의 같은 브라우저에서 열어 주세요. 주문이 안 보이면 이 메일에 답장해 주세요.</p>
-<hr style="border:0;border-top:1px solid #ddd;margin:20px 0 10px">
-<p style="color:#777;font-size:11px">접수번호 ${escapeHtml(orderNumber)}<br>
-${escapeHtml(BUSINESS.brand)} (운영: ${escapeHtml(BUSINESS.company)}) · 대표 ${escapeHtml(BUSINESS.ceo)} · 사업자등록번호 ${BUSINESS.bizNo} · 통신판매업 신고 ${escapeHtml(BUSINESS.mailOrderNo)}<br>
-${escapeHtml(BUSINESS.address)} · 전화 ${BUSINESS.phone} · 메일 ${escapeHtml(BUSINESS.email)}</p></div>`;
+<p style="color:#666;font-size:12px">버튼을 누르면 로그인 없이 이 주문이 열려요. 이 메일을 다른 분께 전달하지 마세요. 나중에 홈페이지 [내 주문]에서 주문번호와 연락처로도 볼 수 있어요.</p>
+${businessFooter(orderNumber)}</div>`;
+}
+
+/** 손님 메일 맨 아래 사업자 정보 */
+function businessFooter(orderNumber?: string): string {
+  return `<hr style="border:0;border-top:1px solid #ddd;margin:20px 0 10px">
+<p style="color:#777;font-size:11px">${orderNumber ? `주문번호 ${escapeHtml(orderNumber)}<br>\n` : ''}${escapeHtml(BUSINESS.brand)} (운영: ${escapeHtml(BUSINESS.company)}) · 대표 ${escapeHtml(BUSINESS.ceo)} · 사업자등록번호 ${BUSINESS.bizNo} · 통신판매업 신고 ${escapeHtml(BUSINESS.mailOrderNo)}<br>
+${escapeHtml(BUSINESS.address)} · 전화 ${BUSINESS.phone} · 메일 ${escapeHtml(BUSINESS.email)}</p>`;
 }
 
 export function siteLink(env: MailEnv, path: string): string {
   return `${(env.SITE_URL ?? '').replace(/#.*$/, '')}#/${path}`;
+}
+
+/** 로그인 없이 그 주문만 열리는 주소 (앱 src/lib/order-link.ts 와 같은 모양). 열쇠는 DB copybox_order_key 가 줍니다. */
+export function orderLink(env: MailEnv, key: string): string {
+  return siteLink(env, `o?k=${encodeURIComponent(key)}`);
 }
 
 /** DB의 orders 한 줄 가운데 메일에 쓰는 칸 */
@@ -103,11 +112,15 @@ interface OrderRow {
   payment_status: string;
   payment_method: string;
   pickup: string;
+  /** 손님 메일에만 — 주문 링크 열쇠 */
+  order_key?: string;
+  /** 주문번호 다시 보내기에만 — 같은 메일 주소로 된 주문들 */
+  found?: { order_number: string; created_at: string; order_key: string }[];
 }
 
 export interface QueuedMail {
   id: string;
-  kind: 'order_owner' | 'order_customer' | 'question_owner' | 'reply_customer';
+  kind: 'order_owner' | 'order_customer' | 'question_owner' | 'reply_customer' | 'find_orders';
   order_row: OrderRow;
   customer_name: string;
   customer_email: string | null;
@@ -139,6 +152,7 @@ function orderMailBody(name: string, row: OrderRow): string {
   const binding = row.binding_unit_price * row.copies;
   const shipping = (row.shipping_fee ?? 0) + (row.packaging_fee ?? 0);
   const lines: [string, string][] = [
+    ['주문번호', row.order_number],
     ['주문 내용', productText(row)],
     ['인쇄비', won(row.print_cost)],
     ...(row.cover_cost ? [['표지', won(row.cover_cost)] as [string, string]] : []),
@@ -154,8 +168,20 @@ function orderMailBody(name: string, row: OrderRow): string {
 <table style="border-collapse:collapse;font-size:14px">
 ${lines.map(([label, value]) => `<tr><td style="padding:4px 14px 4px 0;color:#666;white-space:nowrap;vertical-align:top">${label}</td><td style="padding:4px 0">${escapeHtml(value)}</td></tr>`).join('\n')}
 </table>
-<p>궁금한 점은 아래 버튼을 눌러 이 주문에 글로 남겨 주세요. 순서대로 답글을 드리고, 답글이 달리면 메일로 알려 드려요.</p>
+<p>궁금한 점은 아래 버튼으로 주문을 열고 글로 남겨 주세요. 순서대로 답글을 드리고, 답글이 달리면 메일로 알려 드려요.</p>
 <p style="color:#666;font-size:12px"><b>취소·환불</b><br>${[REFUND_CONSENT_LABEL.replace(/에 동의합니다\.$/, '을 확인하고 동의하셨습니다.'), ...REFUND_CONSENT_DETAIL].map((line) => `· ${escapeHtml(line)}`).join('<br>')}</p>`;
+}
+
+function findOrdersHtml(env: MailEnv, name: string, orders: NonNullable<OrderRow['found']>): string {
+  return `<div style="font-family:sans-serif;line-height:1.6;color:#222;max-width:560px">
+<p>${escapeHtml(name)}님, 물어보신 주문번호예요. 번호를 누르면 로그인 없이 그 주문이 열려요.</p>
+<ul style="padding-left:18px">
+${orders
+  .map((order) => `<li style="padding:4px 0"><a href="${escapeHtml(orderLink(env, order.order_key))}">${escapeHtml(order.order_number)}</a> · ${new Date(order.created_at).toLocaleDateString('ko-KR', { timeZone: 'Asia/Seoul' })} 주문</li>`)
+  .join('\n')}
+</ul>
+<p style="color:#666;font-size:12px">최근 주문 10건까지 보여 드려요. 이 메일을 다른 분께 전달하지 마세요. 요청하신 적이 없으면 그냥 지우시면 돼요.</p>
+${businessFooter()}</div>`;
 }
 
 function buildMail(env: MailEnv, { kind, order_row: row, customer_name: name, customer_email: email }: QueuedMail): Mail | null {
@@ -176,19 +202,24 @@ function buildMail(env: MailEnv, { kind, order_row: row, customer_name: name, cu
         };
   }
   if (!email) return null;
-  const link = siteLink(env, `ask?${query}`);
+  if (kind === 'find_orders') {
+    if (!row.found?.length) return null;
+    return { to: email, replyTo: BUSINESS.email, subject: '[카피박스] 주문번호를 알려 드려요', html: findOrdersHtml(env, name, row.found) };
+  }
+  if (!row.order_key) throw new Error('주문 링크 열쇠가 없어요. DB 30차(schema_batch30.sql)를 실행해 주세요.');
+  const link = orderLink(env, row.order_key);
   return kind === 'order_customer'
     ? {
         to: email,
         replyTo: BUSINESS.email,
         subject: `[카피박스] 주문이 접수됐어요 - ${no}`,
-        html: customerHtml(orderMailBody(name, row), { label: '이 주문 문의하기', link }, no),
+        html: customerHtml(orderMailBody(name, row), { label: '내 주문 보기', link }, no),
       }
     : {
         to: email,
         replyTo: BUSINESS.email,
         subject: `[카피박스] 문의에 답글이 달렸어요 - ${no}`,
-        html: customerHtml(`<p>${escapeHtml(name)}님, 남겨 주신 문의에 답글이 달렸어요.</p>`, { label: '답글 보기', link }, no),
+        html: customerHtml(`<p>${escapeHtml(name)}님, 남겨 주신 문의에 답글이 달렸어요.</p>`, { label: '답글 보기', link: `${link}&ask=1` }, no),
       };
 }
 

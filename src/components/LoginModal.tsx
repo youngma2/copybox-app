@@ -1,6 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { PROVIDER_LABEL, type LoginProvider } from '../lib/auth';
-import { formatPhone, isValidPhone } from '../lib/order';
 import type { StoreMode } from '../lib/storage/types';
 import { IconClose, IconGoogle, IconKakao, IconNaver } from './Icons';
 
@@ -9,7 +8,7 @@ interface LoginModalProps {
   mode: StoreMode;
   onClose: () => void;
   onLogin: (provider: LoginProvider) => Promise<void>;
-  onLookup: (name: string, phone: string) => Promise<void>;
+  onLookup: () => void;
 }
 
 const PROVIDERS: {
@@ -39,8 +38,6 @@ const PROVIDERS: {
 ];
 
 export default function LoginModal({ open, mode, onClose, onLogin, onLookup }: LoginModalProps) {
-  const [name, setName] = useState('');
-  const [phone, setPhone] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -79,18 +76,6 @@ export default function LoginModal({ open, mode, onClose, onLogin, onLookup }: L
     }
   }
 
-  async function handleLookup() {
-    if (name.trim() === '') {
-      setError('성함을 입력해 주세요.');
-      return;
-    }
-    if (!isValidPhone(phone)) {
-      setError('휴대폰 번호를 정확히 입력해 주세요.');
-      return;
-    }
-    await run(() => onLookup(name, phone), '이력을 찾지 못했습니다.');
-  }
-
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center" role="presentation">
       <button
@@ -124,7 +109,7 @@ export default function LoginModal({ open, mode, onClose, onLogin, onLookup }: L
         </div>
 
         <h2 id="login-title" className="mt-4 text-center text-xl font-extrabold tracking-tight text-ink-900">
-          간편 로그인 · 이력 찾기
+          간편 로그인
         </h2>
         <p className="mt-1.5 text-center text-sm leading-relaxed text-ink-600">
           주문 내역과 요청사항을
@@ -154,44 +139,9 @@ export default function LoginModal({ open, mode, onClose, onLogin, onLookup }: L
           <span className="h-px flex-1 bg-ink-100" />
         </div>
 
-        <div className="rounded-2xl border border-ink-100 bg-ink-50/60 p-3.5">
-          <p className="text-[12px] font-bold text-ink-800">성함 · 연락처로 이력 찾기</p>
-          <p className="mt-0.5 text-[10px] leading-relaxed text-ink-400">
-            접수할 때 남긴 성함과 연락처가 모두 일치해야 조회됩니다.
-          </p>
-          <div className="mt-2.5 grid gap-2 sm:grid-cols-2">
-            <input
-              type="text"
-              data-testid="lookup-name"
-              value={name}
-              onChange={(event) => setName(event.target.value)}
-              placeholder="성함"
-              autoComplete="name"
-              className="field !py-2.5 !text-[13px]"
-              aria-label="이력 조회 성함"
-            />
-            <input
-              type="tel"
-              inputMode="numeric"
-              data-testid="lookup-phone"
-              value={phone}
-              onChange={(event) => setPhone(formatPhone(event.target.value))}
-              placeholder="010-0000-0000"
-              autoComplete="tel"
-              className="field num !py-2.5 !text-[13px]"
-              aria-label="이력 조회 연락처"
-            />
-          </div>
-          <button
-            type="button"
-            data-testid="lookup-submit"
-            disabled={busy}
-            onClick={handleLookup}
-            className="btn-ghost mt-2 w-full !py-2.5 !text-[13px] disabled:opacity-60"
-          >
-            {busy ? '확인 중…' : '이력 찾기'}
-          </button>
-        </div>
+        <button type="button" data-testid="login-lookup" onClick={onLookup} className="btn-ghost w-full !py-3 !text-[14px]">
+          주문번호로 주문 조회
+        </button>
 
         {error && (
           <p role="alert" className="mt-3 rounded-lg bg-rose-50 px-3 py-2 text-[11px] font-medium leading-relaxed text-rose-700">

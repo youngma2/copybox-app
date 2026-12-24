@@ -33,7 +33,7 @@
 
 import { AwsClient } from 'aws4fetch';
 import { buildPcJob, FormatError, parseUpload, pickLogoFile, type ClaimedRow, type ParsedImage, type ParsedUpload } from './pc-format';
-import { customerHtml, escapeHtml, sendMail, sendQueuedMail, siteLink } from './mail';
+import { customerHtml, escapeHtml, orderLink, sendMail, sendQueuedMail } from './mail';
 import { sendInfoNotices, type NoticeEnv } from './info-notice';
 import { cleanMirror, findGaps, lastMirroredAt, mirrorOrders, restoreGaps, type Rpc } from './mirror';
 
@@ -737,7 +737,7 @@ async function handleNotifyProofReady(request: Request, env: Env): Promise<Respo
   if (!order || !order.customers) throw new HttpError(404, '주문을 찾을 수 없어요.');
   // [고객에게 보내기](시안 확인) 뒤에만 — 확인 전 시안을 알리지 않습니다.
   if (order.proof_status !== 'requested') throw new HttpError(400, '시안을 확인해 고객에게 공개한 뒤에 알릴 수 있어요.');
-  const link = siteLink(env, `history?order=${encodeURIComponent(order.order_number)}`);
+  const link = orderLink(env, await rpcService<string>(env, 'copybox_order_key', { p_order_id: order.id }));
   let result: { channel: string; detail: string };
   try {
     result = await sendProofReady(env, { to: order.customers, orderNumber: order.order_number, link });

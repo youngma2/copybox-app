@@ -27,6 +27,12 @@ export function createOrderNumber(date: Date = new Date()): string {
   return `CB-${todayCode(date)}-${random}`;
 }
 
+/** 손님이 적은 주문번호를 접수번호 모양으로 — 'cb 261225 123456', '261225123456' 도 받습니다. */
+export function orderNumberInput(raw: string): string {
+  const digits = raw.replace(/[^0-9]/g, '');
+  return digits.length === 12 ? `CB-${digits.slice(0, 6)}-${digits.slice(6)}` : raw.trim().toUpperCase();
+}
+
 export function formatPhone(raw: string): string {
   const digits = raw.replace(/[^0-9]/g, '').slice(0, 11);
   if (digits.startsWith('02')) {

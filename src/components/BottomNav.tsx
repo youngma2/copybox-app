@@ -30,7 +30,7 @@ export default function BottomNav({
     >
       <div className="mx-auto grid h-14 max-w-lg grid-cols-5">
         {TABS.map((tab) => {
-          const active = tab.id === 'order' ? isProductView(view) : tab.id === view;
+          const active = tab.id === 'order' ? isProductView(view) : tab.id === (view === 'order' ? 'history' : view);
           return (
             <button
               key={tab.id}
