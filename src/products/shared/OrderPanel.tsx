@@ -12,7 +12,7 @@ import {
   type PaymentMethod,
 } from '../../config/status';
 import { emptyAddress, formatAddress, savedAddresses } from '../../lib/address-book';
-import { formatPhone, isValidPhone, type OrderFormValues } from '../../lib/order';
+import { formatPhone, isValidEmail, isValidPhone, type OrderFormValues } from '../../lib/order';
 import { offersFileRetention } from '../../config/files';
 import { INFO_CONSENT, fileConsent, privacyConsent, refundConsent } from '../../config/consents';
 import ConsentField from './ConsentField';
@@ -115,6 +115,7 @@ export default function OrderPanel({
     : phone.trim() === ''
       ? '연락처를 적어 주세요. 완성 안내를 이 번호로 드려요.'
       : '번호가 맞는지 확인해 주세요. 예: 010-1234-5678';
+  const emailError = isValidEmail(email) ? null : '메일 주소를 확인해 주세요. 주문 접수와 문의 답글을 보내 드려요.';
   const addressError =
     pickup === 'store'
       ? null
@@ -135,6 +136,7 @@ export default function OrderPanel({
     ...(fileIssue ? [{ id: 'file', label: fileIssue.message, onFix: fileIssue.onFix }] : []),
     ...(nameError ? [{ id: 'name', label: '주문자 성함', onFix: () => goTo('order-name') }] : []),
     ...(phoneError ? [{ id: 'phone', label: phone.trim() ? '연락처 (번호 확인)' : '연락처', onFix: () => goTo('order-phone') }] : []),
+    ...(emailError ? [{ id: 'email', label: email.trim() ? '이메일 (주소 확인)' : '이메일', onFix: () => goTo('order-email') }] : []),
     ...(addressError
       ? [
           {
@@ -317,7 +319,7 @@ export default function OrderPanel({
 
                   <div className="sm:col-span-2">
                     <label htmlFor="order-email" className="mb-1.5 block text-[13px] font-bold text-ink-800">
-                      이메일 <span className="text-[11px] font-medium text-ink-400">(선택 · 시안·안내 받으실 곳)</span>
+                      이메일 <span className="text-brand-600">*</span>
                     </label>
                     <input
                       id="order-email"
@@ -327,8 +329,10 @@ export default function OrderPanel({
                       value={email}
                       onChange={(event) => setEmail(event.target.value)}
                       placeholder="hong@example.com"
+                      aria-invalid={Boolean(touched && emailError)}
                       className="field"
                     />
+                    {touched && emailError && <p className="mt-1 text-[11px] font-medium text-rose-600">{emailError}</p>}
                     <p className="mt-1 text-[11px] text-ink-400">{view.emailHint}</p>
                   </div>
                 </div>

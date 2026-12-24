@@ -25,17 +25,6 @@ export const INK_PAGE_PRICE: Record<InkChargeColor, Record<Sides, number>> = {
 
 export const INK_COLOR_LABEL: Record<InkColor, string> = { mono: '흑백', color: '컬러', mixed: '혼합' };
 
-/** 세 가지 메뉴 설명 — 옵션 화면·단가표에 그대로 씁니다. */
-export const INK_MODE_GUIDE: { id: InkColor; label: string; body: string }[] = [
-  { id: 'color', label: '컬러', body: '문서 전체를 컬러로 인쇄합니다. 사진·도표·로고가 많은 자료에 맞습니다.' },
-  { id: 'mono', label: '흑백', body: '문서 전체를 흑백으로 인쇄합니다. 글자 위주 문서에 맞고 단가가 가장 낮습니다.' },
-  {
-    id: 'mixed',
-    label: '혼합',
-    body: 'PDF를 올리면 페이지마다 색을 검사해 컬러 쪽수·흑백 쪽수를 자동으로 나누고, 각각의 단가로 합산합니다.',
-  },
-];
-
 /** 혼합 판별 안내 — 미세 색 오차·직접 입력 안내 */
 export const INK_MIXED_NOTICE =
   '자동 판별은 페이지를 낮은 해상도로 훑어 옅은 색까지 살피되, 미세한 색 오차는 보정합니다. 판별 결과가 실제와 다르면 컬러·흑백 쪽수를 직접 고쳐 주세요. 접수 후에는 판별된 쪽수 기준으로 인쇄·정산됩니다.';

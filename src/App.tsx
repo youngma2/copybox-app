@@ -10,17 +10,19 @@ import SiteFooter from './components/SiteFooter';
 import TermsView from './components/TermsView';
 import LoginModal from './components/LoginModal';
 import HistorySection from './components/HistorySection';
+import OrderLookup from './components/OrderLookup';
+import QuestionBoard from './components/QuestionBoard';
 import AdminSection from './components/AdminSection';
 import StaffLogin from './components/StaffLogin';
 import NoticePopup from './components/NoticePopup';
 import { PROVIDER_LABEL, type LoginProvider } from './lib/auth';
 import { clearAddresses } from './lib/address-book';
 import { rememberLastLogin } from './lib/last-login';
-import { isValidPhone, phoneDigits, type OrderFormValues } from './lib/order';
+import { phoneDigits, type OrderFormValues } from './lib/order';
 import type { ProductKind } from './config/pricing';
-import { STORE } from './config/store';
-import { hashParam, withParam } from './lib/hash';
+import { hashParam, hashPath, withParam } from './lib/hash';
 import { navigate, useHash } from './lib/nav';
+import { saveGuestOrder, savedGuestOrder } from './lib/order-link';
 import { openPaymentWindow, paymentReturn, type PaymentReturn } from './lib/payment';
 import { guideTabFromHash, hashForLegalTab, hashForView, isProductView, priceItemFromHash, termsTabFromHash, viewFromHash, type View } from './lib/routing';
 import { PRODUCT_MODULES, productMeta, productModule } from './products/registry';
@@ -30,6 +32,7 @@ import {
   store,
   storeMode,
   type Customer,
+  type GuestOrder,
   type Order,
   type OrderStatus,
   type OrderWithCustomer,
@@ -37,6 +40,8 @@ import {
   type StatusHistory,
 } from './lib/storage';
 import type { CardProofLog, CardProofUploadInput } from './lib/storage/types';
+
+const askHash = (orderNumber: string) => withParam('#/ask', 'order', orderNumber);
 
 function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : '잠시 후 다시 시도해 주세요.';
@@ -57,6 +62,10 @@ export default function App() {
   const [customer, setCustomer] = useState<Customer | null>(null);
   const [toast, setToast] = useState<{ id: number; message: string } | null>(null);
   const [orders, setOrders] = useState<Order[]>([]);
+  /** 비회원 조회로 연 주문 하나 (#/order) */
+  const [guest, setGuest] = useState<GuestOrder | null>(null);
+  const [guestLoading, setGuestLoading] = useState(true);
+  const [guestNotice, setGuestNotice] = useState<string | null>(null);
   const [myReviews, setMyReviews] = useState<Review[]>([]);
   const [publicReviews, setPublicReviews] = useState<Review[]>([]);
   const [allOrders, setAllOrders] = useState<OrderWithCustomer[]>([]);
@@ -163,6 +172,49 @@ export default function App() {
     };
   }, [showToast, refreshPublicReviews]);
 
+  // 새로고침하거나 결제창을 다녀와도 조회하던 주문을 이어서 보여 줍니다.
+  useEffect(() => {
+    if (hashPath() === 'o') return undefined; // 링크를 여는 중
+    let alive = true;
+    (async () => {
+      const saved = savedGuestOrder();
+      const found = saved ? await store.getGuestOrder(saved).catch(() => null) : null;
+      if (!alive) return;
+      setGuest(found);
+      setGuestLoading(false);
+    })();
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  // 메일·문자로 보낸 주문 링크. 열쇠는 읽자마자 주소에서 지워 화면을 본 다른 사람이 가져가지 못하게 합니다.
+  useEffect(() => {
+    const key = hashPath(hash) === 'o' ? hashParam('k', hash) ?? '' : null;
+    if (key === null) return;
+    const asking = hashParam('ask', hash) !== null;
+    navigate(asking ? '#/order?ask=1' : '#/order');
+    showGuest(null);
+    setGuestLoading(true);
+    void (async () => {
+      try {
+        const found = await store.openOrderLink(key);
+        const own = await store.getSessionCustomer();
+        if (own?.id === found.order.customerId) {
+          // 주문한 브라우저에서는 파일·다시 주문까지 있는 내 주문으로 갑니다.
+          const number = found.order.orderNumber;
+          navigate(asking ? askHash(number) : withParam('#/history', 'order', number));
+        } else {
+          showGuest(found);
+        }
+      } catch (error) {
+        setGuestNotice(errorMessage(error));
+      } finally {
+        setGuestLoading(false);
+      }
+    })();
+  }, [hash]);
+
   useEffect(() => {
     if (isProductView(viewFromHash(hash))) orderHash.current = withParam(withParam(hash, 'login', null), 'pay', null);
   }, [hash]);
@@ -222,7 +274,7 @@ export default function App() {
         alive = false;
       };
     }
-    if (view === 'history' && customer) void refreshHistory(customer.id);
+    if ((view === 'history' || view === 'ask') && customer) void refreshHistory(customer.id);
     return undefined;
   }, [view, customer, refreshAdmin, refreshHistory]);
 
@@ -238,14 +290,6 @@ export default function App() {
     showToast('사장님 계정으로 로그인했어요.');
   }
 
-  function handleKakao() {
-    if (STORE.kakaoUrl) {
-      window.open(STORE.kakaoUrl, '_blank', 'noopener,noreferrer');
-      return;
-    }
-    showToast('카카오톡 채널 링크 연결 전 자리입니다. 준비되면 이 버튼으로 바로 채널이 열립니다.');
-  }
-
   async function handleLogin(provider: LoginProvider) {
     await finishLogin(await store.signInDemo(provider), provider);
   }
@@ -259,17 +303,30 @@ export default function App() {
     showToast(`${PROVIDER_LABEL[provider]}로 로그인했어요. ${signedIn.name ? `${signedIn.name}님, ` : ''}반가워요!`);
   }
 
-  async function handleLookup(name: string, phone: string) {
-    if (!isValidPhone(phone)) throw new Error('휴대폰 번호를 정확히 입력해 주세요.');
-    const found = await store.findCustomer({ name, phone });
-    if (!found) {
-      throw new Error('해당 성함·연락처로 접수된 이력이 없어요. 주문할 때 입력한 정보와 같아야 합니다.');
-    }
-    await store.startSession(found.id);
-    setCustomer(found);
-    closeLogin();
-    await refreshHistory(found.id);
-    showToast(`${found.name}님의 주문 이력을 불러왔어요.`);
+  function showGuest(next: GuestOrder | null) {
+    setGuest(next);
+    setGuestNotice(null);
+    saveGuestOrder(next?.order.id ?? null);
+  }
+
+  /** 비회원 주문 조회 — 주문번호 + 연락처 */
+  async function handleLookup(orderNumber: string, phone: string) {
+    showGuest(await store.lookupOrder({ orderNumber, phone }));
+    openHash('#/order');
+  }
+
+  async function handleCloseGuest() {
+    showGuest(null);
+    setPayResult(null);
+    await store.closeGuestOrders().catch((error) => showToast(errorMessage(error)));
+  }
+
+  /** 조회한 주문에서 무엇을 하고 나면 그 주문만 새로 읽습니다. */
+  async function refreshGuest() {
+    if (!guest) return;
+    const next = await store.getGuestOrder(guest.order.id).catch(() => guest);
+    showGuest(next);
+    if (!next) showToast('조회한 지 하루가 지나 닫았어요. 다시 조회해 주세요.');
   }
 
   async function handleLogout() {
@@ -278,6 +335,7 @@ export default function App() {
     setCustomer(null);
     setOrders([]);
     setMyReviews([]);
+    showGuest(null);
     resetOrderPages();
     showToast('로그아웃되었습니다. 비회원으로도 견적을 낼 수 있어요.');
   }
@@ -307,7 +365,7 @@ export default function App() {
       await store.startSession(owner.id);
       setCustomer(owner);
     }
-    if (owner.email === null && values.email.trim()) {
+    if (owner.email !== values.email.trim()) {
       owner = await store.ensureCustomer({
         name: owner.name,
         phone: owner.phone,
@@ -596,6 +654,29 @@ export default function App() {
     }
   }
 
+  /** 조회한 주문은 주문 조회 화면과, 로그인하지 않았을 때의 내 주문에 보여 줍니다. */
+  const historyOrder = hashParam('order', hash);
+  const guestShown =
+    guest !== null &&
+    (view === 'order' || (view === 'history' && !customer && (!historyOrder || historyOrder === guest.order.orderNumber)));
+  const openLookup = (orderNumber: string | null = null) => openHash(withParam('#/order', 'no', orderNumber));
+  /** 내 주문·조회한 주문이 함께 쓰는 값 */
+  const orderListProps = {
+    storeMode,
+    onLoginClick: openLogin,
+    onLogout: () => void handleLogout(),
+    onReorder: handleReorder,
+    onNewOrder: () => handleNavigate(PRODUCT_MODULES[0].meta.id),
+    onDeleteAccount: handleDeleteAccount,
+    onSaveReview: handleSaveReview,
+    busyProofOrderId,
+    payResult,
+    payingOrderId,
+    onPay: (order: Order) => void handlePay(order),
+    onOpenLookup: () => openLookup(),
+    onAsk: (order: Order) => openHash(askHash(order.orderNumber)),
+  };
+
   const activeMeta = productMeta(openProduct ?? PRODUCT_MODULES[0].meta.id);
   const OpenPage = openProduct && productModule(openProduct).Page;
   const priceProduct = priceItemFromHash(hash) ?? activeMeta.id;
@@ -646,7 +727,7 @@ export default function App() {
             reviews={publicReviews}
             modeNote={STORE_MODE_LABEL[storeMode]}
             onChange={(tab) => openHash(`#/guide?tab=${tab}`)}
-            onKakao={handleKakao}
+            onAsk={() => handleNavigate('ask')}
             onSampleAction={showToast}
           />
         )}
@@ -660,28 +741,62 @@ export default function App() {
           />
         )}
 
-        {view === 'history' && (
+        {view === 'history' && !guestShown && (
           <HistorySection
             customer={customer}
             orders={orders}
             reviews={myReviews}
             loading={loading}
-            storeMode={storeMode}
-            onLoginClick={openLogin}
-            onLogout={() => void handleLogout()}
-            onReorder={handleReorder}
-            onNewOrder={() => handleNavigate(PRODUCT_MODULES[0].meta.id)}
-            onDeleteAccount={handleDeleteAccount}
-            onSaveReview={handleSaveReview}
+            {...orderListProps}
+            lookup={<OrderLookup orderNumber={hashParam('order', hash)} onLookup={handleLookup} />}
             proofLogs={proofLogs}
-            busyProofOrderId={busyProofOrderId}
             onRequestRevision={handleRequestRevision}
             onConfirmProof={handleConfirmProof}
             onRequestAiRound={handleRequestAiRound}
             onConfirmPickup={handleConfirmPickup}
-            payResult={payResult}
-            payingOrderId={payingOrderId}
-            onPay={(order) => void handlePay(order)}
+          />
+        )}
+
+        {guestShown && guest && (
+          <HistorySection
+            key={guest.order.id}
+            {...orderListProps}
+            customer={null}
+            orders={[guest.order]}
+            reviews={[]}
+            loading={false}
+            lookup={null}
+            guest={{ onClose: () => void handleCloseGuest(), focusMessages: hashParam('ask', hash) !== null, onNotice: showToast }}
+            proofLogs={guest.logs}
+            onRequestRevision={(...args) => handleRequestRevision(...args).then(refreshGuest)}
+            onConfirmProof={(...args) => handleConfirmProof(...args).then(refreshGuest)}
+            onRequestAiRound={(...args) => handleRequestAiRound(...args).then(refreshGuest)}
+            onConfirmPickup={(orderId) => handleConfirmPickup(orderId).then(refreshGuest)}
+          />
+        )}
+
+        {view === 'order' && !guest && (
+          <section className="container-page py-10 sm:py-14" data-testid="page-order">
+            <h1 className="text-center text-[26px] font-extrabold tracking-tight text-ink-900 sm:text-[32px]">비회원 주문 조회</h1>
+            <p className="mb-6 mt-2 text-center text-sm leading-relaxed text-ink-600">주문번호와 연락처로 주문 하나를 열어 볼 수 있어요.</p>
+            {guestLoading ? (
+              <p className="text-center text-[13px] text-ink-400">주문을 여는 중…</p>
+            ) : (
+              <OrderLookup orderNumber={hashParam('no', hash)} notice={guestNotice} onLookup={handleLookup} />
+            )}
+          </section>
+        )}
+
+        {view === 'ask' && (
+          <QuestionBoard
+            customer={customer}
+            orders={orders}
+            loading={loading}
+            openOrder={hashParam('order', hash)}
+            onOpen={(orderNumber) => navigate(orderNumber ? askHash(orderNumber) : '#/ask')}
+            onLoginClick={openLogin}
+            onOpenLookup={openLookup}
+            onNewOrder={() => handleNavigate(PRODUCT_MODULES[0].meta.id)}
             onNotice={showToast}
           />
         )}
@@ -712,6 +827,9 @@ export default function App() {
             onSeed={() => void handleSeed()}
             onSetReviewVisibility={(reviewId, visible) => void handleReviewVisibility(reviewId, visible)}
             onReplyReview={(reviewId, reply) => void handleReviewReply(reviewId, reply)}
+            onAnswered={(orderId) =>
+              setAllOrders((current) => current.map((order) => (order.id === orderId ? { ...order, needsReply: false } : order)))
+            }
             onNotice={showToast}
           />
         )}
@@ -728,7 +846,7 @@ export default function App() {
         mode={storeMode}
         onClose={closeLogin}
         onLogin={handleLogin}
-        onLookup={handleLookup}
+        onLookup={() => openLookup()}
       />
 
       {uploadProgress !== null && (

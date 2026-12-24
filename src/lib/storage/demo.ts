@@ -12,7 +12,7 @@
 import { FIRST_ORDER, FIRST_ORDER_DEMO_ON, FIRST_ORDER_REJECTED, addressKey } from '../../config/first-order';
 import { isoDate } from '../format';
 import { DEMO_USER_NAME, DEMO_USER_PHONE, type AccountProvider } from '../auth';
-import { createOrderNumber, phoneDigits } from '../order';
+import { createOrderNumber, needsReply, phoneDigits } from '../order';
 import { cardDueShipDate, dueShipDate, pdfPurgeDate } from '../../config/delivery';
 import { asPaymentMethod, type OrderStatus } from '../../config/status';
 import {
@@ -34,6 +34,7 @@ import { asVolumeEnds } from '../volumes';
 import { PICKUP_PHOTO_MAX } from '../../config/store';
 import { COPYRIGHT_ERROR } from '../../config/copyright';
 import { reusableProof } from '../reorder';
+import { orderLinkUrl } from '../order-link';
 import { orderFilePrefix } from '../order-files';
 import type { Quote } from '../quote';
 import { DEFAULT_PRINT_OPTIONS, calculatePrintQuote } from '../../products/print/quote';
@@ -47,6 +48,7 @@ import {
 } from '../../config/ai-proof';
 import { buildDemoPreviewSvg } from '../ai-proof';
 import {
+  LOOKUP_ERROR,
   StoreError,
   type AiProofJob,
   type PcStatus,
@@ -56,6 +58,7 @@ import {
   type CopyboxStore,
   type CreateOrderInput,
   type Customer,
+  type GuestOrder,
   type Order,
   type OrderFile,
   type OrderFileInput,
@@ -307,6 +310,13 @@ function findCustomerInDb(db: DemoDb, input: { name: string; phone: string }): C
     (customer) => !customer.deletedAt && customer.phone === phone && normalizeName(customer.name) === name,
   );
 }
+
+function guestOrder(db: DemoDb, order: Order): GuestOrder {
+  return clone({ order: { ...order, files: [] }, logs: db.cardProofLogs.filter((log) => log.orderId === order.id) });
+}
+
+/** 비회원 조회에서 틀린 시각 — 운영(schema_batch30.sql)과 같이 15분에 5번이면 잠급니다. 새로고침하면 풀립니다. */
+let lookupFails: number[] = [];
 
 /** 첫 주문 할인이 켜져 있고 자리가 남았는지 — DB copybox_first_order_left() 와 같은 규칙 */
 function firstOrderLeft(db: DemoDb): boolean {
@@ -702,12 +712,6 @@ const demoStore: CopyboxStore = {
     return customer ? clone(customer) : null;
   },
 
-  async findCustomer({ name, phone }) {
-    const db = loadDb();
-    const found = findCustomerInDb(db, { name, phone });
-    return found ? clone(found) : null;
-  },
-
   async startSession(customerId) {
     const db = loadDb();
     if (!db.customers.some((row) => row.id === customerId && !row.deletedAt)) {
@@ -862,6 +866,41 @@ const demoStore: CopyboxStore = {
     }));
   },
 
+  async lookupOrder({ orderNumber, phone }) {
+    lookupFails = lookupFails.filter((at) => at > Date.now() - 15 * 60 * 1000);
+    if (lookupFails.length >= 5) throw new StoreError(LOOKUP_ERROR.locked);
+    const db = loadDb();
+    const order = db.orders.find((row) => row.orderNumber === orderNumber);
+    const owner = db.customers.find((row) => row.id === order?.customerId && !row.deletedAt);
+    if (!order || owner?.phone !== phoneDigits(phone)) {
+      lookupFails.push(Date.now());
+      throw new StoreError(LOOKUP_ERROR.mismatch);
+    }
+    return guestOrder(db, order);
+  },
+
+  // 시안 모드의 열쇠는 주문 id 그대로입니다. 이 브라우저 밖에서는 열리지 않습니다.
+  async openOrderLink(key) {
+    const guest = await demoStore.getGuestOrder(key);
+    if (!guest) throw new StoreError(LOOKUP_ERROR.link);
+    return guest;
+  },
+
+  async getGuestOrder(orderId) {
+    const db = loadDb();
+    const order = db.orders.find((row) => row.id === orderId);
+    const open = order && db.customers.some((row) => row.id === order.customerId && !row.deletedAt);
+    return open ? guestOrder(db, order) : null;
+  },
+
+  async closeGuestOrders() {},
+
+  async requestOrderNumbers() {},
+
+  async getOrderLink(orderId) {
+    return orderLinkUrl(orderId);
+  },
+
   async listAllOrders() {
     const db = loadDb();
     // 사장님 화면에는 결제가 끝난 주문만 — 미결제 초안·작성 중 이탈 건은 보이지 않습니다.
@@ -869,6 +908,7 @@ const demoStore: CopyboxStore = {
       ...clone(order),
       pickupPhotos: order.pickupPhotos ?? [],
       customer: clone(db.customers.find((customer) => customer.id === order.customerId) ?? null),
+      needsReply: needsReply(db.messages.filter((message) => message.orderId === order.id)),
     }));
   },
 
@@ -1008,6 +1048,15 @@ const demoStore: CopyboxStore = {
     );
   },
 
+  async listQuestions(customerId) {
+    const db = loadDb();
+    return clone(
+      db.messages
+        .filter((message) => !customerId || message.customerId === customerId)
+        .sort((a, b) => a.createdAt.localeCompare(b.createdAt)),
+    );
+  },
+
   async addMessage({ orderId, author, body }) {
     const db = loadDb();
     const order = db.orders.find((row) => row.id === orderId);
@@ -1021,10 +1070,21 @@ const demoStore: CopyboxStore = {
       author,
       body: trimmed.slice(0, 500),
       createdAt: nowIso(),
+      checkedAt: null,
     };
     db.messages.push(message);
     saveDb(db);
     return clone(message);
+  },
+
+  async checkQuestion(orderId, until) {
+    const db = loadDb();
+    db.messages.forEach((message) => {
+      if (message.orderId === orderId && message.author === 'customer' && message.createdAt <= until) {
+        message.checkedAt ??= nowIso();
+      }
+    });
+    saveDb(db);
   },
 
   async listReviews() {
@@ -1669,6 +1729,7 @@ const demoStore: CopyboxStore = {
           author: 'customer',
           body: '혹시 오늘 저녁 7시까지 찾을 수 있을까요?',
           createdAt: new Date(seed.createdAt.getTime() + 60 * 60 * 1000).toISOString(),
+          checkedAt: null,
         });
         db.messages.push({
           id: uid(),
@@ -1677,6 +1738,7 @@ const demoStore: CopyboxStore = {
           author: 'admin',
           body: '네, 6시까지 준비해 두겠습니다. 보관 사진도 올려 둘게요!',
           createdAt: new Date(seed.createdAt.getTime() + 80 * 60 * 1000).toISOString(),
+          checkedAt: null,
         });
         db.reviews.push({
           id: uid(),

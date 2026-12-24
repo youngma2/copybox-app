@@ -5,6 +5,12 @@ export function won(value: number): string {
   return `${wonFormatter.format(Math.round(value))}원`;
 }
 
+/** 부가세 포함 총액을 "공급가액 11,223원 + 부가세 1,122원"으로 나눕니다. 합은 늘 총액과 같습니다. */
+export function vatSplitText(total: number): string {
+  const supply = Math.round(total / 1.1);
+  return `공급가액 ${won(supply)} + 부가세 ${won(total - supply)}`;
+}
+
 /** 12345 -> "12,345" */
 export function number(value: number): string {
   return wonFormatter.format(Math.round(value));

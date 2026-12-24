@@ -23,6 +23,7 @@ const { chromium } = require('playwright');
     await page.click(`[data-testid=summary-pickup-${pickup}]`);
     await page.fill('[data-testid=order-name]', '홍길동');
     await page.fill('[data-testid=order-phone]', '01012345678');
+  await page.fill('[data-testid=order-email]', 'hong@example.com');
     if (pickup !== 'store') await page.fill('[data-testid=order-address]', '경기도 고양시 일산동구 중앙로 1');
     await page.check('[data-testid=order-agree]', { force: true });
     await page.check('[data-testid=order-refund-agree]', { force: true });

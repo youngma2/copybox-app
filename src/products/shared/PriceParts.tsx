@@ -2,13 +2,14 @@ import type { ReactNode } from 'react';
 import { COVER_PAPERS, COVER_PAPER_LABEL, coverUnitPrice } from '../../config/cover';
 import { BINDING_BOOK_MAX, BINDING_OPTIONS, type ProductKind } from '../../config/pricing';
 import { won } from '../../lib/format';
+import BindingPicture, { hasBindingDrawing } from './BindingPicture';
 
 /** 가격표 화면의 틀 — 제목 한 줄과 표들 */
-export function PricePage({ title, note, children }: { title: string; note: string; children: ReactNode }) {
+export function PricePage({ title, note, children }: { title: string; note?: string; children: ReactNode }) {
   return (
     <section id="price" className="container-page py-14 sm:py-20">
       <h1 className="text-[22px] font-extrabold tracking-tight text-ink-900 sm:text-[28px]">{title}</h1>
-      <p className="mt-1 text-[13px] text-ink-600">{note}</p>
+      {note && <p className="mt-1 text-[13px] text-ink-600">{note}</p>}
       <div className="mt-4 grid items-start gap-3 lg:grid-cols-2">{children}</div>
     </section>
   );
@@ -84,6 +85,15 @@ export function BindingPrices() {
       testId="price-binding"
       note={`양면은 2쪽이 종이 1장이에요. 앞뒤 PP 커버가 들어 있어요. ${BINDING_BOOK_MAX}장이 넘으면 여러 권으로 나누고 권마다 제본비를 받아요. 원하시면 한 권으로도 만들어요(${BOUND.map((option) => `${option.label} ${option.ringMax}장까지`).join(', ')}).`}
     >
+      <div className="mt-3 grid grid-cols-2 gap-2 text-center text-[12px] font-semibold text-ink-800">
+        {BOUND.map((option) => (
+          <figure key={option.id}>
+            <BindingPicture id={option.id} />
+            <figcaption className="mt-1">{option.label}</figcaption>
+          </figure>
+        ))}
+      </div>
+      {hasBindingDrawing(BOUND.map((option) => option.id)) && <p className="mt-1 text-[11px] text-ink-600">이해를 돕는 그림이에요.</p>}
       <PriceTable
         head={['종이', ...BOUND.map((option) => option.label)]}
         rows={BOUND[0].tiers.map((tier, index) => ({

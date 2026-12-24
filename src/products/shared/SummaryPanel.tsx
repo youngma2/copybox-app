@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { COLOR_NOTE } from '../../config/store';
-import { won } from '../../lib/format';
+import { vatSplitText, won } from '../../lib/format';
 import { PICKUP_SHORT, type PickupMethod } from '../../config/delivery';
 import type { UploadedFileMeta } from '../../components/Uploader';
 import type { QuoteLine, QuoteView } from '../types';
@@ -142,7 +142,6 @@ export default function SummaryPanel({
             <div className="flex items-end justify-between gap-3">
               <div>
                 <p className="text-[12px] font-semibold text-ink-600">총 예상 금액</p>
-                <p className="mt-0.5 text-[10px] text-ink-400">부가세 포함 · 결제 전 매장 확인</p>
               </div>
               <p
                 data-testid="total-amount"
@@ -152,6 +151,9 @@ export default function SummaryPanel({
                 {won(view.total)}
               </p>
             </div>
+            <p data-testid="total-vat" className="num mt-2 text-right text-[11px] text-ink-600">
+              {vatSplitText(view.total)}
+            </p>
           </div>
 
           <div className="mt-3 flex items-start gap-2 rounded-xl bg-mint/5 px-3 py-2.5 text-[10px] leading-relaxed text-ink-600">

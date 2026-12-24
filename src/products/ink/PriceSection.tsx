@@ -6,7 +6,7 @@ import { BODY_PAPERS, BODY_PAPER_LABEL } from '../../config/paper';
 /** 잉크 방식 가격표 — 출력(컬러·흑백) · 표지 · 제본 · 택배비와 포장비 */
 export default function InkPriceSection() {
   return (
-    <PricePage title="잉크 방식 가격" note="부가세가 들어 있는 금액이에요. 물에 잘 번지지 않는 안료 잉크로 인쇄해요.">
+    <PricePage title="잉크 방식 가격" note="물에 잘 번지지 않는 안료 잉크로 인쇄해요.">
       <PriceCard
         title="출력 (한 쪽)"
         testId="ink-price-table"

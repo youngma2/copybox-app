@@ -125,7 +125,7 @@ export function parcelShippingView(
     total: fees.total,
     chip: `택배비 무게별 + 포장비 ${n(ENVELOPE_PACKAGING_FEE)}~${n(PACKAGING_FEE)}원`,
     deliveryNote: `${PARCEL_FEE_NOTE} 퀵은 착불이에요.`,
-    summaryNote: `${choice ? `${parcelSizeText(choice)} · ` : ''}제주·도서산간은 3,000~4,000원 더 들어요.`,
+    summaryNote: `${choice ? `${parcelSizeText(choice)} · ` : ''}제주·도서산간은 추가 요금을 따로 안내해요.`,
     storeNote: STORE_PICKUP_NOTE,
     wrapFee: choice?.wrapFee,
     weightGrams: choice?.grams,

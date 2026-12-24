@@ -2,7 +2,7 @@ import { cardPrintOption, cardSheetLabel, cardSizeOption } from '../config/busin
 import { BINDING_OPTIONS, COLOR_LABEL, LEGACY_BINDING_OPTIONS, SIDES_LABEL, bindingPlan, sheetsPerCopy } from '../config/pricing';
 import { coverText } from '../config/cover';
 import { bodyPaperText } from '../config/paper';
-import type { Order } from './storage';
+import type { Order } from './storage/types';
 import { POST_PARCEL_TIERS, GS_HALF_TIERS, parcelFee } from '../config/delivery';
 import { orderBook, orderParcelEstimate } from './parcel-accuracy';
 import { volumeRangesText } from './volumes';

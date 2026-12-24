@@ -26,6 +26,7 @@ const ok = (label, cond) => {
   const fillOrder = async (p) => {
     await p.fill(T('order-name'), '홍길동');
     await p.fill(T('order-phone'), '01012345678');
+    await p.fill(T('order-email'), 'hong@example.com');
     if (await p.isVisible(T('order-address'))) await p.fill(T('order-address'), '서울');
     await p.click(T('order-agree'));
     await p.click(T('order-refund-agree'));

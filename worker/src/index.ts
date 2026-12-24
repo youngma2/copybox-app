@@ -25,6 +25,7 @@
  *
  *   ── 고객 알림 ──
  *   POST /notify/proof-ready      사장님: [고객에게 보내기]를 누를 때만 시안 알림 (처음엔 메일 → 나중에 알림톡)
+ *   cron (1분)                    주문 접수·문의·답글 메일 (mail.ts, AUTO_MAIL = "on" 일 때만)
  *
  * 권한 판단은 모두 Supabase 쪽 RLS 에 맡깁니다 — 손님의 로그인 토큰으로 DB를 조회해
  * 보이지 않는 주문·파일이면 거절합니다. 서비스 키는 매일 파기(cron)에만 씁니다.
@@ -32,7 +33,7 @@
 
 import { AwsClient } from 'aws4fetch';
 import { buildPcJob, FormatError, parseUpload, pickLogoFile, type ClaimedRow, type ParsedImage, type ParsedUpload } from './pc-format';
-
+import { customerHtml, escapeHtml, orderLink, sendMail, sendQueuedMail } from './mail';
 import { sendInfoNotices, type NoticeEnv } from './info-notice';
 import { cleanMirror, findGaps, lastMirroredAt, mirrorOrders, restoreGaps, type Rpc } from './mirror';
 
@@ -60,6 +61,8 @@ export interface Env {
   MIRROR_DB?: D1Database;
   /** 사장님 메일 — DB 백업이나 주문 사본이 밀리거나 한 달 주문이 30건을 넘으면 알림 (wrangler secret put OWNER_EMAIL). 없으면 메일은 안 보냅니다. */
   OWNER_EMAIL?: string;
+  /** 주문 접수·문의·답글 메일 스위치 — "on" 이 아니면 보내지 않습니다 (출시 때 켬). */
+  AUTO_MAIL?: string;
 }
 
 /** 한 파일 최대 크기 — 앱(src/config/files.ts)과 같은 값 */
@@ -68,7 +71,7 @@ const UPLOAD_URL_SECONDS = 15 * 60;
 const DOWNLOAD_URL_SECONDS = 10 * 60;
 const BACKUP_URL_SECONDS = 60 * 60;
 /** wrangler.toml 의 1분 예약과 같은 값 */
-const MIRROR_CRON = '* * * * *';
+const MINUTE_CRON = '* * * * *';
 
 class HttpError extends Error {
   constructor(public status: number, message: string) {
@@ -573,20 +576,14 @@ async function sendProofReady(env: Env, message: ProofReadyMessage): Promise<{ c
   if (channel === 'email') {
     if (!env.RESEND_API_KEY || !env.MAIL_FROM) throw new HttpError(501, '메일 발송 설정(RESEND_API_KEY·MAIL_FROM)이 아직 없어요.');
     if (!message.to.email) throw new HttpError(400, '고객 이메일이 없어 메일 알림을 보낼 수 없어요. 안내 문구를 복사해 문자로 보내 주세요.');
-    const html = `<div style="font-family:sans-serif;line-height:1.6">
-<p>${escapeHtml(message.to.name)}님, 주문하신 명함 시안이 준비됐어요.</p>
-<p>아래 버튼을 누르면 시안 확인 화면으로 바로 들어가요.</p>
-<p><a href="${message.link}" style="display:inline-block;padding:10px 18px;background:#1d4ed8;color:#fff;border-radius:8px;text-decoration:none">시안 확인하기</a></p>
-<p style="color:#666;font-size:12px">접수번호 ${escapeHtml(message.orderNumber)} · 카피박스</p></div>`;
-    const response = await fetch('https://api.resend.com/emails', {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${env.RESEND_API_KEY}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        from: env.MAIL_FROM,
-        to: [message.to.email],
-        subject: `[카피박스] 명함 시안 확인 요청 - ${message.orderNumber}`,
-        html,
-      }),
+    const response = await sendMail(env, {
+      to: message.to.email,
+      subject: `[카피박스] 명함 시안 확인 요청 - ${message.orderNumber}`,
+      html: customerHtml(
+        `<p>${escapeHtml(message.to.name)}님, 주문하신 명함 시안이 준비됐어요.</p>\n<p>아래 버튼을 누르면 시안 확인 화면으로 바로 들어가요.</p>`,
+        { label: '시안 확인하기', link: message.link },
+        message.orderNumber,
+      ),
     });
     if (!response.ok) throw new HttpError(502, `메일을 보내지 못했어요 (${response.status}).`);
     return { channel, detail: 'sent' };
@@ -684,11 +681,7 @@ async function alertLateBackup(env: Env): Promise<void> {
 
 /** 사장님께만 보내는 메일 */
 function mailOwner(env: Env, subject: string, text: string): Promise<Response> {
-  return fetch('https://api.resend.com/emails', {
-    method: 'POST',
-    headers: { Authorization: `Bearer ${env.RESEND_API_KEY}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ from: env.MAIL_FROM, to: [env.OWNER_EMAIL], subject, text }),
-  });
+  return sendMail(env, { to: env.OWNER_EMAIL!, subject, text });
 }
 
 /** 한 달 주문이 이 건수를 넘으면 알림 — 앱(src/lib/order.ts)과 같은 값 */
@@ -729,10 +722,6 @@ async function alertBusyMonth(env: Env, now: number): Promise<void> {
   }
 }
 
-function escapeHtml(value: string): string {
-  return value.replace(/[<>&"']/g, (char) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;', "'": '&#39;' })[char] ?? char);
-}
-
 async function handleNotifyProofReady(request: Request, env: Env): Promise<Response> {
   const token = bearer(request);
   const staff = await db<boolean>(env, token, 'rpc/is_copybox_staff', { method: 'POST', body: '{}' });
@@ -748,8 +737,7 @@ async function handleNotifyProofReady(request: Request, env: Env): Promise<Respo
   if (!order || !order.customers) throw new HttpError(404, '주문을 찾을 수 없어요.');
   // [고객에게 보내기](시안 확인) 뒤에만 — 확인 전 시안을 알리지 않습니다.
   if (order.proof_status !== 'requested') throw new HttpError(400, '시안을 확인해 고객에게 공개한 뒤에 알릴 수 있어요.');
-  const site = (env.SITE_URL ?? '').replace(/#.*$/, '');
-  const link = `${site}#/history?order=${encodeURIComponent(order.order_number)}`;
+  const link = orderLink(env, await rpcService<string>(env, 'copybox_order_key', { p_order_id: order.id }));
   let result: { channel: string; detail: string };
   try {
     result = await sendProofReady(env, { to: order.customers, orderNumber: order.order_number, link });
@@ -790,7 +778,8 @@ export default {
   },
 
   async scheduled(event: ScheduledEvent, env: Env, ctx: ExecutionContext): Promise<void> {
-    if (event.cron === MIRROR_CRON) {
+    if (event.cron === MINUTE_CRON) {
+      ctx.waitUntil(sendQueuedMail(env, mirrorRpc(env)));
       if (env.MIRROR_DB) ctx.waitUntil(mirrorOrders(env.MIRROR_DB, mirrorRpc(env)));
       return;
     }

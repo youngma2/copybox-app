@@ -11,7 +11,6 @@ export default function ShippingTable() {
     <PriceCard
       title="택배비와 포장비"
       testId="shipping-table"
-      note="택배비는 무게에 따라 주문할 때 자동으로 계산해요. 1kg은 A4 175장쯤이에요. 제주·도서산간은 3,000~4,000원 더 들고, 퀵은 착불이에요."
     >
       <PriceTable
         head={['받는 방법', '금액']}

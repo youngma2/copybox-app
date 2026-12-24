@@ -17,7 +17,7 @@ export default function GuideView({
   reviews,
   modeNote,
   onChange,
-  onKakao,
+  onAsk,
   onSampleAction,
 }: {
   tab: GuideTab;
@@ -25,16 +25,16 @@ export default function GuideView({
   /** 시험 운영 여부 안내 */
   modeNote: string;
   onChange: (tab: GuideTab) => void;
-  onKakao: () => void;
+  onAsk: () => void;
   onSampleAction: (message: string) => void;
 }) {
   return (
     <div data-testid="page-guide">
       <PageTabs label="안내" testIdPrefix="guide-tab" tabs={TABS} value={tab} onChange={onChange} />
       <div className="page-tab">
-        {tab === 'store' && <StoreInfo onKakao={onKakao} onSampleAction={onSampleAction} />}
+        {tab === 'store' && <StoreInfo onAsk={onAsk} onSampleAction={onSampleAction} />}
         {tab === 'store' && <p className="container-page pb-6 text-[12px] text-ink-600">{modeNote}</p>}
-        {tab === 'faq' && <FaqSection onKakao={onKakao} />}
+        {tab === 'faq' && <FaqSection />}
         {tab === 'reviews' && <ReviewSummary reviews={reviews} />}
       </div>
     </div>

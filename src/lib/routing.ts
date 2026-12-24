@@ -2,7 +2,7 @@
  * 화면(탭) 라우팅 — 상품 페이지는 각자 해시 주소를 가집니다.
  *
  * 상품 주소는 `src/products/registry.ts` 의 각 상품 meta.route 를 그대로 씁니다.
- * (#/a4 · #/card · #/price · #/guide · #/history · #/admin · #/privacy · #/terms)
+ * (#/a4 · #/card · #/price · #/guide · #/history · #/order(비회원 조회) · #/ask · #/admin · #/privacy · #/terms)
  * GitHub Pages(정적 호스팅)에서 새로고침해도 그대로 열리도록 해시 라우팅을 씁니다.
  */
 
@@ -11,7 +11,7 @@ import { PRODUCT_MODULES } from '../products/registry';
 import { hashParam, hashPath } from './hash';
 
 export type ProductView = ProductKind;
-export type View = ProductView | 'price' | 'guide' | 'history' | 'admin' | 'privacy' | 'terms';
+export type View = ProductView | 'price' | 'guide' | 'history' | 'order' | 'ask' | 'admin' | 'privacy' | 'terms';
 /** 안내 화면 안의 탭 (#/guide?tab=faq) */
 export type GuideTab = 'store' | 'faq' | 'reviews';
 /** 약관 화면 안의 탭 (#/terms?tab=refund) */
@@ -37,6 +37,8 @@ const ALIASES: Record<string, ProductKind> = {
 
 export function hashForView(view: View): string {
   if (view === 'history') return '#/history';
+  if (view === 'order') return '#/order';
+  if (view === 'ask') return '#/ask';
   if (view === 'admin') return '#/admin';
   if (view === 'price') return '#/price';
   if (view === 'guide') return '#/guide';
@@ -53,6 +55,9 @@ export function isProductView(view: View): view is ProductView {
 export function viewFromHash(hash: string): View {
   const clean = hashPath(hash);
   if (clean === 'history' || clean === 'orders') return 'history';
+  // #/o?k=열쇠 는 메일·문자로 보낸 주문 링크입니다.
+  if (clean === 'order' || clean === 'o') return 'order';
+  if (clean === 'ask') return 'ask';
   if (clean === 'admin') return 'admin';
   if (clean === 'price') return 'price';
   if (clean === 'guide') return 'guide';

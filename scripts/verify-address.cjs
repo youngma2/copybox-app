@@ -82,7 +82,7 @@ const { chromium } = require('playwright');
       const top = document.elementFromPoint(r.left + r.width / 2, r.top + 12);
       return !el.contains(top) && !top?.contains(el);
     });
-    ok(`[${width}] 버튼 바로 밑에 빠진 곳 안내, 고정 막대에 안 가림`, (await p.innerText(T('order-missing'))).includes('빠진 곳을 확인해 주세요') && !(await hidden('order-missing')) && (await p.locator('[data-testid^=missing-]').count()) === 5);
+    ok(`[${width}] 버튼 바로 밑에 빠진 곳 안내, 고정 막대에 안 가림`, (await p.innerText(T('order-missing'))).includes('빠진 곳을 확인해 주세요') && !(await hidden('order-missing')) && (await p.locator('[data-testid^=missing-]').count()) === 6);
     if (SHOTS) await p.screenshot({ path: `${SHOTS}/missing-${width}.png` });
     await p.click(T('missing-phone'));
     ok(`[${width}] 누르면 그 칸으로, 칸 밑에도 안내`, (await p.locator(T('order-phone')).evaluate((el) => el === document.activeElement)) && (await p.innerText(T('phone-error'))).includes('연락처를 적어'));

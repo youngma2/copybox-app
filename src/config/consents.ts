@@ -15,7 +15,7 @@ export interface Consent {
   note: string;
 }
 
-const LAW_KEEP = '주문번호·상품·금액·날짜는 법에 따라 이름·연락처·주소를 뺀 채 5년';
+const LAW_KEEP = '주문번호·상품·금액·날짜는 법에 따라 이름·연락처·이메일·주소를 뺀 채 5년';
 
 export function privacyConsent(product: ProductKind, delivery: boolean): Consent {
   const card = product === 'card';
@@ -25,11 +25,11 @@ export function privacyConsent(product: ProductKind, delivery: boolean): Consent
     rows: [
       {
         label: '항목',
-        text: `이름, 연락처, ${delivery ? '받으실 곳, ' : ''}이메일(적으신 경우), 요청 사항, 올리신 파일${card ? ', 명함에 넣을 글자와 로고' : ', 완성 사진'}`,
+        text: `이름, 연락처, ${delivery ? '받으실 곳, ' : ''}이메일, 요청 사항, 올리신 파일${card ? ', 명함에 넣을 글자와 로고' : ', 완성 사진'}`,
       },
       {
         label: '목적',
-        text: `주문 확인, ${card ? '시안 만들기, ' : ''}제작, ${delivery ? '배송, ' : ''}${card ? '시안·주문 안내' : '완성 안내'}, 주문 이력 보기`,
+        text: `주문 확인, ${card ? '시안 만들기, ' : ''}제작, ${delivery ? '배송, ' : ''}${card ? '시안 안내' : '완성 안내'}, 접수·문의 답글 메일, 주문 이력 보기`,
       },
       { label: '기간', text: `${INFO_DROP_LABEL} 지움. ${LAW_KEEP}`, strong: true },
     ],
@@ -65,7 +65,7 @@ export const INFO_CONSENT: Consent = {
     { label: '목적', text: '지난 주문 보기, 다시 주문하기' },
     { label: '기간', text: `${INFO_KEEP_LABEL}. 다시 주문하시면 그날부터 다시 1년`, strong: true },
   ],
-  note: `지우기 ${INFO_NOTICE_DAYS}일 전에 메일로 알려 드려요(이메일을 적으신 경우). [내 주문 이력]에서 언제든 바로 지울 수 있어요. 동의하지 않으셔도 주문할 수 있고, ${INFO_DROP_LABEL} 지워요.`,
+  note: `지우기 ${INFO_NOTICE_DAYS}일 전에 메일로 알려 드려요. [내 주문 이력]에서 언제든 바로 지울 수 있어요. 동의하지 않으셔도 주문할 수 있고, ${INFO_DROP_LABEL} 지워요.`,
 };
 
 /** 파일은 주인을 알 수 있을 때만 보관합니다 — 위 정보 보관에 동의해야 고를 수 있습니다 (DB schema_batch25.sql 과 같은 규칙) */

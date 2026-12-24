@@ -3,11 +3,11 @@ import { SHIPPING_NOTE } from '../config/delivery';
 import { IconChat, IconClock, IconFile, IconPin, IconStore, IconTruck } from './Icons';
 
 interface StoreInfoProps {
-  onKakao: () => void;
+  onAsk: () => void;
   onSampleAction: (message: string) => void;
 }
 
-export default function StoreInfo({ onKakao, onSampleAction }: StoreInfoProps) {
+export default function StoreInfo({ onAsk, onSampleAction }: StoreInfoProps) {
   return (
     <section id="store" className="bg-white/60 py-14 sm:py-20">
       <div className="container-page">
@@ -21,11 +21,6 @@ export default function StoreInfo({ onKakao, onSampleAction }: StoreInfoProps) {
               파일만 올려 주세요. 출력·제본해서 택배로 보내 드려요.
             </p>
           </div>
-          {STORE.kakaoSample && (
-            <span className="rounded-full border border-amber-200 bg-amber-50 px-3 py-1 text-[11px] font-semibold text-amber-700">
-              카카오톡 채널 주소는 준비 중입니다
-            </span>
-          )}
         </div>
 
         <div className="mt-6 grid gap-4 lg:grid-cols-2">
@@ -61,12 +56,12 @@ export default function StoreInfo({ onKakao, onSampleAction }: StoreInfoProps) {
               </div>
 
               <div className="flex gap-3">
-                <dt className="mt-0.5 text-ink-400" aria-label="카카오톡">
+                <dt className="mt-0.5 text-ink-400" aria-label="주문 문의">
                   <IconChat className="h-[18px] w-[18px]" />
                 </dt>
                 <dd className="text-[13px] text-ink-800">
-                  카카오톡 채널 <span className="font-semibold">{STORE.kakaoChannel}</span>
-                  <span className="mt-0.5 block text-[11px] text-ink-400">파일 전송 · 견적 문의</span>
+                  주문 문의는 <span className="font-semibold">[문의 게시판]</span>
+                  <span className="mt-0.5 block text-[11px] text-ink-400">답글이 달리면 메일로 알려 드려요</span>
                 </dd>
               </div>
               <div className="flex gap-3">
@@ -75,19 +70,15 @@ export default function StoreInfo({ onKakao, onSampleAction }: StoreInfoProps) {
                 </dt>
                 <dd className="min-w-0 text-[13px] text-ink-800">
                   메일 <a href={`mailto:${STORE.email}`} className="break-all font-semibold underline decoration-ink-200 underline-offset-4">{STORE.email}</a>
-                  <span className="mt-0.5 block text-[11px] text-ink-400">세금계산서 · 기관 주문 문의</span>
+                  <span className="mt-0.5 block text-[11px] text-ink-400">주문 전 문의 · 세금계산서 · 기관 주문</span>
                 </dd>
               </div>
             </dl>
 
             <div className="mt-5 flex flex-wrap gap-2">
-              <button
-                type="button"
-                onClick={onKakao}
-                className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#FEE500] px-4 py-2.5 text-[13px] font-bold text-[#191919] transition hover:brightness-[0.97]"
-              >
+              <button type="button" data-testid="store-ask" onClick={onAsk} className="btn-ghost !px-4 !py-2.5 !text-[13px]">
                 <IconChat className="h-4 w-4" />
-                카카오톡 문의
+                문의 게시판 열기
               </button>
             </div>
           </div>

@@ -222,7 +222,7 @@ export function calculatePrintQuote(options: PrintOptions, now: Date = new Date(
     hasColor: options.cover === 'color',
     fileHint: `파일을 올리면 페이지 수가 자동으로 채워져요. 지금은 ${pages}페이지 기준입니다.`,
     notesPlaceholder: '예: 양면으로 뽑고 크리스탈링으로 묶어 주세요 / 표지는 맨 앞에 넣어 주세요',
-    emailHint: '접수·출고 안내를 메일로도 보내 드립니다. 비워 두시면 주문 이력·연락처로 안내합니다.',
+    emailHint: '주문 접수와 문의 답글을 이 메일로 알려 드립니다.',
     steps: isEco
       ? ['결제 완료 → 사장님 주문 목록에 표시', '결제 확인 후 여유 일정에 맞춰 출력·제본', '영업일 4일 이내 출고 → 보관 사진 확인']
       : ['결제 완료 → 사장님 주문 목록에 표시', '결제 확인 후 출력·제본', '출고(택배 접수 또는 방문 수령 준비) → 송장·수령 안내'],

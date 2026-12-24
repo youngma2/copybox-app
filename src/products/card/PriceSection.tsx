@@ -6,7 +6,7 @@ import { PriceCard, PricePage, PriceTable } from '../shared/PriceParts';
 /** 명함 가격표 — 지류 × 면 · 택배비 */
 export default function CardPriceSection() {
   return (
-    <PricePage title="명함 가격" note={`${CARD_SHEETS_PER_UNIT}매 기준이고, 부가세가 들어 있는 금액이에요.`}>
+    <PricePage title="명함 가격" note={`${CARD_SHEETS_PER_UNIT}매 기준이에요.`}>
       <PriceCard
         title={`용지와 인쇄 면 (${CARD_SHEETS_PER_UNIT}매)`}
         testId="card-paper-price-list"
@@ -25,7 +25,7 @@ export default function CardPriceSection() {
       <PriceCard
         title="시안과 택배비"
         testId="shipping-table"
-        note={`시안을 확정하시면 ${CARD_PROOF.leadLabel}해요. 제주·도서산간은 3,000~4,000원 더 들어요.`}
+        note={`${CARD_PROOF.leadLabel}해요. 제주·도서산간은 추가 요금을 따로 안내해요.`}
       >
         <PriceTable
           head={['', '금액']}

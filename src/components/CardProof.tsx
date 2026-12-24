@@ -13,6 +13,7 @@ import RetainToggle from './admin/RetainToggle';
 import { formatOrderDate } from '../lib/order';
 import { copyText } from '../lib/clipboard';
 import { proofFileToDataUrl } from '../lib/image';
+import { useOrderLink } from '../lib/order-link';
 import {
   buildCardProofGuideText,
   buildCardProofMail,
@@ -724,6 +725,7 @@ function AiProofAdmin({
   onNotice: (message: string) => void;
   onRefresh: () => void;
 }) {
+  const link = useOrderLink(order.id);
   const [jobs, setJobs] = useState<AiProofJob[]>([]);
   const [pc, setPc] = useState<PcStatus>({ lastSeenAt: null, agent: null });
   const [note, setNote] = useState('');
@@ -772,7 +774,7 @@ function AiProofAdmin({
   // [확인 · 고객에게 보내기] — 고객에게 공개하고, 그다음 알림(메일 → 나중에 알림톡)을 보냅니다. 누를 때만 보냄.
   async function sendToCustomer() {
     await run(async () => {
-      const guide = buildCardProofGuideText(order, logs);
+      const guide = buildCardProofGuideText(order, logs, link);
       await onApprove(order.id, guide);
       let sent: { channel: string } | null = null;
       try {
@@ -1005,6 +1007,7 @@ function UploadedProofAdmin({
   const [uploading, setUploading] = useState(false);
   const [working, setWorking] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const link = useOrderLink(order.id);
   const proof = latestProof(logs);
   const proofs = proofVersions(logs);
   const revisions = revisionLogs(logs);
@@ -1071,7 +1074,7 @@ function UploadedProofAdmin({
     setError(null);
     setWorking(true);
     try {
-      const guide = buildCardProofGuideText(order, logs);
+      const guide = buildCardProofGuideText(order, logs, link);
       const ok = await copyText(guide);
       await onApprove(order.id, guide);
       // 고객 알림(메일 → 나중에 알림톡) — 사장님이 누른 지금만 보냅니다.
@@ -1093,7 +1096,7 @@ function UploadedProofAdmin({
   }
 
   async function copyGuide() {
-    const ok = await copyText(buildCardProofGuideText(order, logs));
+    const ok = await copyText(buildCardProofGuideText(order, logs, link));
     onNotice(ok ? '시안 확인 안내 문구를 복사했어요. 문자·카톡에 붙여 넣으세요.' : '복사하지 못했어요. 브라우저 권한을 확인해 주세요.');
   }
 
@@ -1102,7 +1105,7 @@ function UploadedProofAdmin({
     onNotice(ok ? '시안 요청서를 복사했어요. 3060에서 시안을 만들 때 붙여 넣으세요.' : '복사하지 못했어요. 브라우저 권한을 확인해 주세요.');
   }
 
-  const mail = buildCardProofMail(order, logs);
+  const mail = buildCardProofMail(order, logs, link);
 
   function openMail() {
     window.location.href = mailtoHref(mail);
