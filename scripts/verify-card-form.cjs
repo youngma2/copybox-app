@@ -92,8 +92,10 @@ const { chromium } = require('playwright');
     await page.reload();
     if (!(await page.isVisible(T('card-info-address')))) { await page.waitForTimeout(500); while (!(await page.isVisible(T('card-info-address')))) await page.click(T('step-next')); }
     await page.click(T('card-find-address'));
-    await page.locator(T('card-address-note'), { hasText: '직접 적어 주세요' }).waitFor();
-    ok(`${tag} 막히면 직접 적게 안내`, true);
+    await page.waitForSelector(T('postcode-stuck'));
+    await page.click(T('postcode-manual'));
+    await page.waitForTimeout(400);
+    ok(`${tag} 막히면 [직접 적기]로 주소 칸에`, !(await page.locator(T('postcode-search')).count()) && (await page.locator(T('card-info-address')).evaluate((el) => el === document.activeElement)));
     await context.close();
   }
   await browser.close();

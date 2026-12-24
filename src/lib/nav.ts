@@ -20,6 +20,10 @@ let current = 0;
 /** history.go()는 늦게 끝나므로, 끝난 뒤 이어서 할 일 */
 let moving = false;
 let afterMove: (() => void) | null = null;
+/** 옮겨 갈 자리 */
+let goal = 0;
+/** 되돌아가는 중에 누른 화면 — 끝나면 이어서 갑니다. */
+let waiting: string | null = null;
 const listeners = new Set<() => void>();
 
 function stateIndex(): number | null {
@@ -58,23 +62,67 @@ function push(hash: string) {
   commit();
 }
 
+interface NavigationEntries {
+  currentEntry: { index: number } | null;
+  entries: () => { key: string; url: string }[];
+  traverseTo: (key: string) => { committed: Promise<unknown>; finished: Promise<unknown> };
+}
+
+/**
+ * 기록에서 delta 만큼 옮깁니다. 카카오 우편번호처럼 끼워 넣은 화면(iframe)이 안에서 이동하면 기록이 더 쌓여
+ * history.go(-1)이 우리 화면을 못 움직입니다. 우리 화면의 기록만 세는 Navigation API 가 있으면 그것을 씁니다.
+ */
+function travel(delta: number, hash: string) {
+  const api = (window as unknown as { navigation?: NavigationEntries }).navigation;
+  const entry = api?.currentEntry && api.entries()[api.currentEntry.index + delta];
+  if (api && entry && new URL(entry.url).hash === hash) {
+    const moved = api.traverseTo(entry.key);
+    // 중간에 다른 이동이 끼면 취소됩니다. 아래 확인이 다시 맞춥니다.
+    moved.committed.catch(() => undefined);
+    moved.finished.catch(() => undefined);
+  } else window.history.go(delta);
+}
+
 function goTo(index: number, then?: () => void) {
   if (index === current) {
     then?.();
     return;
   }
+  const delta = index - current;
   moving = true;
+  goal = index;
   afterMove = then ?? null;
-  window.history.go(index - current);
-  // 브라우저가 되돌리지 못해도 화면이 멈춰 있지 않게 합니다.
-  window.setTimeout(() => {
-    if (moving) sync();
-  }, 800);
+  travel(delta, stack[index]);
+  if (!then) {
+    // 화면은 기다리지 않고 바로 바꿉니다. 기록이 늦거나 안 움직여도 닫은 창이 남지 않습니다.
+    current = index;
+    commit();
+  }
+  // 우리 화면이 그대로면(끼워 넣은 화면의 기록만 지워짐) 다시 옮깁니다. 넉넉히 기다려 사이트 밖으로 나가지 않게 합니다.
+  let tries = 0;
+  const check = () => {
+    if (!moving) return;
+    const at = stateIndex();
+    if (at === null || at <= index) sync();
+    else if (tries < 5) {
+      tries += 1;
+      travel(index - at, stack[index]);
+      window.setTimeout(check, 800);
+    } else {
+      // 끝내 안 움직이면 지금 자리를 그 화면으로 바꿔치기합니다.
+      window.history.replaceState({ [STATE_KEY]: at }, '', stack[index]);
+      moving = false;
+      sync();
+    }
+  };
+  window.setTimeout(check, 800);
 }
 
 /** 뒤로가기·앞으로가기·주소 직접 입력 뒤에 지금 위치를 맞춥니다. */
 function sync() {
   const index = stateIndex();
+  // 끼워 넣은 화면의 기록만 지나온 것 — 아직 목적지가 아니므로 닫은 창을 다시 열지 않습니다.
+  if (moving && index !== null && index > goal) return;
   if (index === null) {
     // 주소창이나 링크로 들어온 화면 — 새로 쌓인 것으로 봅니다.
     current += 1;
@@ -89,6 +137,9 @@ function sync() {
   afterMove = null;
   if (then) then();
   else commit();
+  const next = waiting;
+  waiting = null;
+  if (next !== null) navigate(next);
 }
 
 /** 앱을 그리기 전에 한 번 부릅니다. */
@@ -118,7 +169,10 @@ function depth(hash: string): number {
 }
 
 export function navigate(target: string) {
-  if (moving) return;
+  if (moving) {
+    waiting = target;
+    return;
+  }
   const here = stack[current];
   if (target === here) return;
 

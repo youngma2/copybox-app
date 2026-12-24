@@ -22,6 +22,7 @@ export default function AddressField({ value, error, note, onChange }: AddressFi
   // 폰 뒤로가기로 검색 화면만 닫히게 주소에 남깁니다.
   const searching = !isStore && hashParam('zip', hash) === '1';
   const [notice, setNotice] = useState<string | null>(null);
+  const baseInput = useRef<HTMLInputElement>(null);
   const detailInput = useRef<HTMLInputElement>(null);
 
   const saved = useAddressBook().filter((row) => row.kind === value.kind);
@@ -120,14 +121,15 @@ export default function AddressField({ value, error, note, onChange }: AddressFi
             closeSearch();
             window.setTimeout(() => detailInput.current?.focus(), 150);
           }}
-          onFail={() => {
-            setNotice('우편번호 찾기를 열지 못했어요. 주소를 아래 칸에 직접 적어 주셔도 됩니다.');
+          onManual={() => {
             closeSearch();
+            window.setTimeout(() => baseInput.current?.focus(), 150);
           }}
         />
       )}
 
       <input
+        ref={baseInput}
         id="order-address"
         data-testid="order-address"
         type="text"

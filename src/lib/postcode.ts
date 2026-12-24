@@ -22,7 +22,8 @@ interface PostcodeApi {
     oncomplete: (data: PostcodeData) => void;
     width: string;
     height: string;
-  }) => { embed: (element: HTMLElement) => void };
+    submitMode: boolean;
+  }) => { embed: (element: HTMLElement, options: { autoClose: boolean }) => void };
 }
 
 export interface FoundAddress {
@@ -32,6 +33,12 @@ export interface FoundAddress {
 }
 
 let loading: Promise<PostcodeApi> | null = null;
+let cancelLoading: (() => void) | null = null;
+
+/** [다시 열기] — 멈춘 불러오기를 버리고 처음부터 다시 받게 합니다. 이미 받은 것은 그대로 씁니다. */
+export function retryPostcode() {
+  cancelLoading?.();
+}
 
 function loadPostcode(): Promise<PostcodeApi> {
   loading ??= new Promise<PostcodeApi>((resolve, reject) => {
@@ -39,10 +46,12 @@ function loadPostcode(): Promise<PostcodeApi> {
     const fail = () => {
       window.clearTimeout(timer);
       script.remove();
+      cancelLoading = null;
       loading = null; // 다음에 누르면 다시 시도
       reject(new Error('우편번호 서비스를 불러오지 못했습니다.'));
     };
-    const timer = window.setTimeout(fail, 10000);
+    const timer = window.setTimeout(fail, 30000);
+    cancelLoading = fail;
     script.src = SCRIPT_URL;
     script.async = true;
     script.onerror = fail;
@@ -53,6 +62,7 @@ function loadPostcode(): Promise<PostcodeApi> {
         return;
       }
       window.clearTimeout(timer);
+      cancelLoading = null;
       resolve(api);
     };
     document.head.appendChild(script);
@@ -60,10 +70,14 @@ function loadPostcode(): Promise<PostcodeApi> {
   return loading;
 }
 
-/** element 안에 검색 화면을 그립니다. 팝업은 폰·앱 안 브라우저에서 막히는 일이 있어 쓰지 않습니다. */
+/**
+ * element 안에 검색 화면을 그리고, 화면이 다 뜨면 onReady 를 부릅니다.
+ * 팝업은 폰·앱 안 브라우저에서 막히는 일이 있어 쓰지 않습니다.
+ */
 export async function embedPostcode(
   element: HTMLElement,
   onFound: (found: FoundAddress) => void,
+  onReady: () => void,
   isCurrent: () => boolean,
 ): Promise<void> {
   const api = await loadPostcode();
@@ -78,5 +92,9 @@ export async function embedPostcode(
       }),
     width: '100%',
     height: '100%',
-  }).embed(element);
+    // 검색할 때마다 방문 기록이 쌓이면 뒤로가기와 닫기가 막히므로 쌓지 않게 합니다.
+    submitMode: false,
+    // 닫기는 우리 화면이 합니다. 카카오가 먼저 지우면 빈칸이 남습니다.
+  }).embed(element, { autoClose: false });
+  element.querySelector('iframe')?.addEventListener('load', onReady, { once: true });
 }
