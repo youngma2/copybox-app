@@ -951,6 +951,15 @@ const demoStore: CopyboxStore = {
     );
   },
 
+  async listQuestions(customerId) {
+    const db = loadDb();
+    return clone(
+      db.messages
+        .filter((message) => !customerId || message.customerId === customerId)
+        .sort((a, b) => a.createdAt.localeCompare(b.createdAt)),
+    );
+  },
+
   async addMessage({ orderId, author, body }) {
     const db = loadDb();
     const order = db.orders.find((row) => row.id === orderId);

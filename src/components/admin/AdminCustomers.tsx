@@ -181,7 +181,7 @@ export default function AdminCustomers({ customers, orders, onAnswered, onNotice
                         </p>
                       )}
                       <details className="mt-1.5">
-                        <summary className="cursor-pointer text-[10px] font-semibold text-brand-700">{order.needsReply ? '문의 보기 · 답 필요' : '문의 보기'}</summary>
+                        <summary className="cursor-pointer text-[10px] font-semibold text-brand-700">{order.needsReply ? '문의 보기 · 답변 대기' : '문의 보기'}</summary>
                         <div className="mt-1.5">
                           <OrderMessages
                             orderId={order.id}

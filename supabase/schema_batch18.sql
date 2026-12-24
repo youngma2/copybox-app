@@ -8,7 +8,7 @@
 --
 -- 적용 순서: 앞 번호 파일을 모두 실행한 다음 이 파일. 여러 번 실행해도 안전합니다.
 
--- 1) [답 필요] -----------------------------------------------------------------------------
+-- 1) [답변 대기] -----------------------------------------------------------------------------
 alter table public.order_messages add column if not exists checked_at timestamptz;
 comment on column public.order_messages.checked_at is '손님 글: 사장님이 답글 없이 [확인함]을 누른 시각';
 
@@ -46,7 +46,7 @@ as $$
 $$;
 revoke all on function public.copybox_needs_reply(uuid) from public, anon, authenticated;
 
--- 사장님 [확인함] — 화면에서 본 마지막 글까지만. 그 사이 새로 온 글은 [답 필요]로 남습니다.
+-- 사장님 [확인함] — 화면에서 본 마지막 글까지만. 그 사이 새로 온 글은 [답변 대기]로 남습니다.
 create or replace function public.copybox_check_question(p_order_id uuid, p_until timestamptz)
 returns void
 language plpgsql

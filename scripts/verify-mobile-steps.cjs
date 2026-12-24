@@ -132,6 +132,7 @@ const { chromium } = require('playwright');
   );
   await expectBacks('메뉴와 주문을 오가기', ['step-next', 'mtab-price', 'mtab-order', 'mtab-guide', 'mtab-order'], '/a4 > 나감');
   await expectBacks('가격표에서 다른 상품 주문', ['step-next', 'mtab-price', 'price-tab-card', 'price-order'], '나감');
+  await expectBacks('문의 게시판도 메뉴처럼', ['mtab-history', 'mtab-ask', 'mtab-guide'], '/a4 > 나감');
   await expectBacks('로그인 창은 닫힘', ['login-open'], '/a4 > 나감');
   await expectBacks(
     '메일 링크로 들어와 주문으로',

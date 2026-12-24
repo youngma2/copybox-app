@@ -1051,6 +1051,12 @@ const supabaseStore: CopyboxStore = {
     return rows.map(mapMessage);
   },
 
+  async listQuestions(customerId) {
+    const mine = customerId ? `&customer_id=eq.${encodeURIComponent(customerId)}` : '';
+    const rows = await restAll<MessageRow>(`order_messages?select=*${mine}&order=created_at.asc,id.asc`);
+    return rows.map(mapMessage);
+  },
+
   async addMessage({ orderId, author, body }) {
     const trimmed = body.trim();
     if (!trimmed) throw new StoreError('메시지 내용을 입력해 주세요.');

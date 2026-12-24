@@ -72,7 +72,7 @@ export default function AdminOrders({
   const [selectedCustomerId, setSelectedCustomerId] = useState<string>(ALL);
   const [statusFilter, setStatusFilter] = useState<'all' | OrderStatus>('all');
   const [needsReplyOnly, setNeedsReplyOnly] = useState(false);
-  // 알림 메일 링크(#/admin?order=접수번호&ask=1) — 그 주문만 보여 줍니다.
+  // 새 주문 알림 메일·문의 게시판 링크(#/admin?order=접수번호) — 그 주문만 보여 줍니다.
   const hash = useHash();
   const linkedOrder = hashParam('order', hash);
   const [query, setQuery] = useState(linkedOrder ?? '');
@@ -174,7 +174,7 @@ export default function AdminOrders({
                   : 'border-ink-200 bg-white text-ink-600'
             }`}
           >
-            답 필요 {counts.needsReply}
+            답변 대기 {counts.needsReply}
           </button>
           <button
             type="button"
@@ -287,7 +287,6 @@ export default function AdminOrders({
               onNotice={onNotice}
               onRefresh={onRefresh}
               onAnswered={() => onAnswered(order.id)}
-              focusAsk={linkedOrder === order.orderNumber && hashParam('ask', hash) !== null}
             />
           ))}
         </ul>
@@ -311,12 +310,10 @@ function AdminOrderCard({
   onNotice,
   onRefresh,
   onAnswered,
-  focusAsk,
   reuse,
 }: {
   onAnswered: () => void;
   /** 문의 알림 메일로 들어온 주문 */
-  focusAsk: boolean;
   reuse: LastProofReuse | null;
   order: OrderWithCustomer;
   history: StatusHistory[];
@@ -345,7 +342,7 @@ function AdminOrderCard({
         <div className="flex flex-wrap items-center gap-1.5">
           {order.needsReply && (
             <span data-testid="admin-needs-reply" className="rounded-full bg-rose-600 px-2 py-1 text-[10px] font-bold text-white">
-              답 필요
+              답변 대기
             </span>
           )}
           {isEco && (
@@ -559,7 +556,6 @@ function AdminOrderCard({
           orderId={order.id}
           role="admin"
           needsReply={order.needsReply}
-          focused={focusAsk}
           onAnswered={onAnswered}
           onNotice={onNotice}
         />

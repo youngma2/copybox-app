@@ -464,6 +464,8 @@ export interface CopyboxStore {
   /** 손님 — 방문 수령 물건 사진을 보고 [받았어요] (누른 시각을 돌려줌) */
   confirmPickup(orderId: string): Promise<string>;
   listMessages(orderId: string): Promise<OrderMessage[]>;
+  /** 문의 게시판 — 그 손님의 모든 글. 손님을 정하지 않으면 전체(사장님 화면). 오래된 글부터. */
+  listQuestions(customerId?: string): Promise<OrderMessage[]>;
   addMessage(input: { orderId: string; author: 'customer' | 'admin'; body: string }): Promise<OrderMessage>;
   /** 사장님 [확인함] — 답글이 필요 없는 문의를 until(화면에서 본 마지막 글 시각)까지 확인한 것으로 남깁니다. */
   checkQuestion(orderId: string, until: string): Promise<void>;

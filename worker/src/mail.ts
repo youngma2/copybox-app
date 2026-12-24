@@ -176,7 +176,7 @@ function buildMail(env: MailEnv, { kind, order_row: row, customer_name: name, cu
         };
   }
   if (!email) return null;
-  const link = siteLink(env, `history?${query}&ask=1`);
+  const link = siteLink(env, `ask?${query}`);
   return kind === 'order_customer'
     ? {
         to: email,

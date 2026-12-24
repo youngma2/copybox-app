@@ -307,7 +307,7 @@ export default function ReceiptView({
         </button>
       </div>
       <p className="mt-3 text-center text-[11px] text-ink-400">
-        문의: 내 주문 이력의 [이 주문 문의하기] · 메일 {STORE.email}
+        문의: [문의 게시판] · 메일 {STORE.email}
       </p>
     </div>
   );

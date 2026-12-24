@@ -11,15 +11,13 @@ import { INFO_KEEP_LABEL, INFO_NOTICE_DAYS, infoKeepUntil } from '../config/rete
 import { PDF_RETENTION_DAYS, paymentRecordUntil } from '../config/delivery';
 import type { CardProofLog, Customer, Order, Review, StoreMode } from '../lib/storage/types';
 import { describeOrderOptions, formatDateLabel } from '../lib/describe';
-import { hashParam } from '../lib/hash';
 import StatusBadge, { PaymentBadge } from './StatusBadge';
 import { canPay, type PaymentReturn } from '../lib/payment';
 import { PAYMENT_WINDOW_NOTE } from '../config/payment';
 import PickupPhotos from './PickupPhotos';
-import OrderMessages from './OrderMessages';
 import { ReviewForm, Stars } from './Reviews';
 import { CardProofCustomer } from './CardProof';
-import { IconArrowRight, IconRefresh, IconShield, IconUser } from './Icons';
+import { IconArrowRight, IconChat, IconRefresh, IconShield, IconUser } from './Icons';
 
 interface HistorySectionProps {
   customer: Customer | null;
@@ -44,7 +42,8 @@ interface HistorySectionProps {
   payResult: PaymentReturn | null;
   payingOrderId: string | null;
   onPay: (order: Order) => void;
-  onNotice: (message: string) => void;
+  /** 문의 게시판에서 그 주문의 글 열기 */
+  onAsk: (order: Order) => void;
 }
 
 /** 결제창에서 돌아온 뒤 안내. 결제 승인(서버) 전이라 성공해도 '결제 완료'로 바꾸지 않습니다. */
@@ -99,22 +98,20 @@ export default function HistorySection({
   payResult,
   payingOrderId,
   onPay,
-  onNotice,
+  onAsk,
 }: HistorySectionProps) {
   // 알림 메일·알림톡 링크(#/history?order=접수번호) — 그 주문의 시안 화면으로 바로 이동합니다.
   const focusOrder = useMemo(() => {
     const match = /[?&]order=([^&]+)/.exec(typeof window === 'undefined' ? '' : window.location.hash);
     return match ? decodeURIComponent(match[1]) : null;
   }, []);
-  const [focusAsk] = useState(() => hashParam('ask') !== null);
   useEffect(() => {
-    // 문의 링크(&ask=1)는 문의 칸이 스스로 그 자리로 옮깁니다.
-    if (!focusOrder || focusAsk || orders.length === 0) return;
+    if (!focusOrder || orders.length === 0) return;
     const target = document.querySelector(`[data-order-number="${CSS.escape(focusOrder)}"]`);
     if (!target) return;
     const proof = document.getElementById(`proof-${focusOrder}`) ?? target;
     window.setTimeout(() => proof.scrollIntoView({ behavior: 'smooth', block: 'start' }), 120);
-  }, [focusOrder, focusAsk, orders.length]);
+  }, [focusOrder, orders.length]);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
@@ -465,12 +462,14 @@ export default function HistorySection({
                         </div>
                       </div>
 
-                      <OrderMessages
-                        orderId={order.id}
-                        role="customer"
-                        focused={focusAsk && focusOrder === order.orderNumber}
-                        onNotice={onNotice}
-                      />
+                      <button
+                        type="button"
+                        data-testid={`ask-${order.orderNumber}`}
+                        onClick={() => onAsk(order)}
+                        className="inline-flex w-full items-center justify-center gap-2 rounded-xl border border-ink-200 bg-white px-3 py-2.5 text-[12px] font-bold text-brand-700 transition hover:border-brand-300 hover:bg-brand-50"
+                      >
+                        <IconChat className="h-4 w-4" />이 주문 문의하기
+                      </button>
 
                       {review ? (
                         <div className="rounded-xl border border-ink-100 bg-white px-3 py-2.5" data-testid={`history-review-${order.orderNumber}`}>

@@ -3,11 +3,11 @@ import { SHIPPING_NOTE } from '../config/delivery';
 import { IconChat, IconClock, IconFile, IconPin, IconStore, IconTruck } from './Icons';
 
 interface StoreInfoProps {
-  onHistory: () => void;
+  onAsk: () => void;
   onSampleAction: (message: string) => void;
 }
 
-export default function StoreInfo({ onHistory, onSampleAction }: StoreInfoProps) {
+export default function StoreInfo({ onAsk, onSampleAction }: StoreInfoProps) {
   return (
     <section id="store" className="bg-white/60 py-14 sm:py-20">
       <div className="container-page">
@@ -60,7 +60,7 @@ export default function StoreInfo({ onHistory, onSampleAction }: StoreInfoProps)
                   <IconChat className="h-[18px] w-[18px]" />
                 </dt>
                 <dd className="text-[13px] text-ink-800">
-                  주문 문의는 내 주문 이력의 <span className="font-semibold">[이 주문 문의하기]</span>
+                  주문 문의는 <span className="font-semibold">[문의 게시판]</span>
                   <span className="mt-0.5 block text-[11px] text-ink-400">답글이 달리면 메일로 알려 드려요</span>
                 </dd>
               </div>
@@ -76,9 +76,9 @@ export default function StoreInfo({ onHistory, onSampleAction }: StoreInfoProps)
             </dl>
 
             <div className="mt-5 flex flex-wrap gap-2">
-              <button type="button" data-testid="store-ask" onClick={onHistory} className="btn-ghost !px-4 !py-2.5 !text-[13px]">
+              <button type="button" data-testid="store-ask" onClick={onAsk} className="btn-ghost !px-4 !py-2.5 !text-[13px]">
                 <IconChat className="h-4 w-4" />
-                내 주문에서 문의하기
+                문의 게시판 열기
               </button>
             </div>
           </div>

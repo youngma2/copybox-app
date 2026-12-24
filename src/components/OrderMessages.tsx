@@ -2,28 +2,28 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { formatOrderDate } from '../lib/order';
 import { store } from '../lib/storage';
 import type { OrderMessage } from '../lib/storage/types';
-import { IconChat } from './Icons';
 
 interface OrderMessagesProps {
   orderId: string;
   role: 'customer' | 'admin';
-  /** 알림 메일 링크로 들어왔을 때 — 펼친 채로 이 자리까지 옮깁니다. */
+  /** 링크로 들어왔을 때 — 이 자리까지 옮깁니다. */
   focused?: boolean;
   /** 사장님 — 답할 문의가 있는지 */
   needsReply?: boolean;
   /** 사장님 — 답글을 달거나 [확인함]을 눌렀을 때 */
   onAnswered?: () => void;
+  /** 글을 쓰거나 확인해 목록이 달라졌을 때 */
+  onChanged?: () => void;
   onNotice?: (message: string) => void;
 }
 
 /** 주문별 1:1 문의 — 그 주문의 손님과 사장님만 봅니다. */
-export default function OrderMessages({ orderId, role, focused = false, needsReply = false, onAnswered, onNotice }: OrderMessagesProps) {
+export default function OrderMessages({ orderId, role, focused = false, needsReply = false, onAnswered, onChanged, onNotice }: OrderMessagesProps) {
   const [messages, setMessages] = useState<OrderMessage[]>([]);
   const [body, setBody] = useState('');
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [opened, setOpened] = useState(focused);
   const box = useRef<HTMLDivElement>(null);
   const list = useRef<HTMLDivElement>(null);
 
@@ -52,7 +52,7 @@ export default function OrderMessages({ orderId, role, focused = false, needsRep
   // 새 글이 늘 보이게 맨 아래로
   useEffect(() => {
     if (list.current) list.current.scrollTop = list.current.scrollHeight;
-  }, [messages, opened]);
+  }, [messages]);
 
   async function run(action: () => Promise<void>, failed: string) {
     if (busy) return;
@@ -73,6 +73,7 @@ export default function OrderMessages({ orderId, role, focused = false, needsRep
       setBody('');
       await load();
       if (role === 'admin') onAnswered?.();
+      onChanged?.();
       onNotice?.(role === 'admin' ? '답글을 달았어요.' : '문의를 남겼어요. 답글이 달리면 메일로 알려 드려요.');
     }, '글을 보내지 못했어요.');
 
@@ -80,27 +81,14 @@ export default function OrderMessages({ orderId, role, focused = false, needsRep
     run(async () => {
       await store.checkQuestion(orderId, messages[messages.length - 1].createdAt);
       onAnswered?.();
+      onChanged?.();
       onNotice?.('확인한 문의로 표시했어요.');
     }, '표시하지 못했어요.');
-
-  // 손님이 아직 쓴 글이 없으면 버튼만 보여 화면을 짧게 둡니다.
-  if (role === 'customer' && !opened && !loading && !error && messages.length === 0) {
-    return (
-      <button
-        type="button"
-        data-testid={`ask-${orderId}`}
-        onClick={() => setOpened(true)}
-        className="inline-flex w-full items-center justify-center gap-2 rounded-xl border border-ink-200 bg-white px-3 py-2.5 text-[12px] font-bold text-brand-700 transition hover:border-brand-300 hover:bg-brand-50"
-      >
-        <IconChat className="h-4 w-4" />이 주문 문의하기
-      </button>
-    );
-  }
 
   return (
     <div ref={box} className="rounded-xl border border-ink-100 bg-white px-3 py-2.5" data-testid={`messages-${orderId}`}>
       <div className="flex items-center justify-between gap-2">
-        <p className="text-[11px] font-bold text-ink-800">{role === 'admin' ? '손님 문의' : '이 주문 문의하기'}</p>
+        <p className="text-[11px] font-bold text-ink-800">{role === 'admin' ? '손님 문의' : '이 주문의 문의'}</p>
         {role === 'admin' && needsReply && !loading && messages.length > 0 && (
           <button
             type="button"

@@ -38,60 +38,100 @@ const { chromium } = require('playwright');
   await page.click(T('confirm-payment'));
   const no = (await page.locator(T('receipt-order-no')).innerText()).trim();
 
+  const post = `${T('question-post')}[data-order-number="${no}"]`;
   const mine = `${T('history-order')}[data-order-number="${no}"]`;
-  const theirs = `${T('admin-order')}[data-order-number="${no}"]`;
+  const state = (target) => target.locator(post).getAttribute('data-state');
+  const opened = (target) => target.waitForSelector(`${post} [data-testid^=messages-]`);
+  await page.click(T('tab-ask'));
+  await page.waitForSelector(T('ask-empty'));
+  ok('손님: 글이 없으면 빈 게시판', (await page.locator(T('question-post')).count()) === 0);
+  await page.click(T('ask-new'));
+  await page.click(T(`ask-pick-${no}`));
+  await page.locator(`${T('ask-draft')} textarea`).fill('언제 찾으러 가면 될까요?\n저녁이 좋아요.');
+  await page.locator(`${T('ask-draft')} [data-testid^=message-send-]`).click();
+  await opened(page);
+  ok('손님: 남긴 글이 목록에 [답변 대기]로', (await state(page)) === 'waiting' && (await page.locator(post).innerText()).includes('저녁이 좋아요') && (await page.locator(post).innerText()).includes('답변 대기'));
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/board-customer.png` });
+  await page.click(`${post} ${T('question-toggle')}`);
+  ok('손님: 다시 누르면 접힘', (await page.locator(`${post} textarea`).count()) === 0);
+
   await page.click(T('tab-history'));
-  await page.waitForSelector(mine);
-  ok('손님: 글이 없으면 [이 주문 문의하기] 버튼만', (await page.locator(`${mine} textarea`).count()) === 0);
   await page.locator(`${mine} [data-testid^=ask-]`).click();
-  await page.locator(`${mine} textarea`).fill('언제 찾으러 가면 될까요?\n저녁이 좋아요.');
-  await page.locator(`${mine} [data-testid^=message-send-]`).click();
-  await page.waitForFunction((selector) => document.querySelector(selector)?.innerText.includes('저녁이 좋아요'), mine);
-  ok('손님: 남긴 글이 보임', true);
-  if (SHOTS) await page.locator(`${mine} [data-testid^=messages-]`).screenshot({ path: `${SHOTS}/ask-customer.png` });
+  await opened(page);
+  ok('내 주문의 [이 주문 문의하기]가 그 글을 펼침', page.url().endsWith(`#/ask?order=${no}`));
+  await page.goBack();
+  await page.waitForSelector(mine);
+  ok('뒤로가기는 내 주문으로', page.url().endsWith('#/history'));
 
   await page.click(T('tab-admin'));
-  await page.waitForSelector(theirs);
-  ok('사장님: [답 필요] 표시와 개수', (await page.locator(`${theirs} ${T('admin-needs-reply')}`).count()) === 1 && (await page.locator(T('admin-tab-needs-reply')).innerText()).includes('1'));
-  ok('메일 있는 주문엔 "메일 없음" 안 뜸', (await page.locator(`${theirs} ${T('admin-no-email')}`).count()) === 0);
-  if (SHOTS) await page.screenshot({ path: `${SHOTS}/ask-admin.png` });
-  await page.locator(`${theirs} [data-testid^=message-check-]`).click();
+  await page.waitForSelector(T('admin-tab-needs-reply'));
+  ok('사장님: 탭에 [답변 대기] 개수', (await page.locator(T('admin-tab-needs-reply')).innerText()).includes('1'));
+  ok('메일 있는 주문엔 "메일 없음" 안 뜸', (await page.locator(T('admin-no-email')).count()) === 0);
+  await page.click(T('admin-tab-questions'));
+  await page.waitForSelector(post);
+  ok('사장님: 손님 이름과 문의가 목록에', (await page.locator(post).innerText()).includes('홍길동') && (await state(page)) === 'waiting');
+  await page.click(`${post} ${T('question-toggle')}`);
+  if (SHOTS) { await opened(page); await page.waitForTimeout(300); await page.screenshot({ path: `${SHOTS}/board-admin.png` }); }
+  await page.locator(`${post} [data-testid^=message-check-]`).click();
   await page.waitForSelector(T('admin-tab-needs-reply'), { state: 'detached' });
-  await page.click(T('admin-refresh'));
-  await page.waitForSelector(theirs);
-  ok('[확인함]을 누르면 꺼지고 새로고침해도 그대로', (await page.locator(T('admin-tab-needs-reply')).count()) === 0);
+  await page.waitForSelector(`${post}[data-state=checked]`);
+  await page.click(T('questions-refresh'));
+  await page.waitForTimeout(400);
+  ok('[확인함]을 누르면 꺼지고 새로고침해도 그대로', (await page.locator(T('admin-tab-needs-reply')).count()) === 0 && (await state(page)) === 'checked');
+  await page.click(T('questions-waiting'));
+  ok('[답변 대기]만 보기: 펼친 글만 남음', (await page.locator(T('question-post')).count()) === 1);
+  await page.click(T('question-show-order'));
+  ok('[이 주문 보기]는 그 주문만', (await page.locator(T('admin-order')).count()) === 1 && (await page.locator(T('admin-order')).getAttribute('data-order-number')) === no);
 
-  // 답글 메일 링크 — 새 창에서 그 주문의 문의 칸까지
-  await page.click(T('tab-history'));
-  await page.locator(`${mine} textarea`).fill('하나 더 여쭤볼게요');
-  await page.locator(`${mine} [data-testid^=message-send-]`).click();
-  await page.waitForTimeout(300);
+  // 알림 메일 링크 — 새 창에서 그 글까지
+  await page.click(T('tab-ask'));
+  await page.click(`${post} ${T('question-toggle')}`);
+  await page.locator(`${post} textarea`).fill('하나 더 여쭤볼게요');
+  await page.locator(`${post} [data-testid^=message-send-]`).click();
+  await page.waitForSelector(`${post}[data-state=waiting]`);
   const owner = await context.newPage();
   await owner.goto(`${BASE}#/admin?order=${no}&ask=1`, { waitUntil: 'networkidle' });
   await closeNotice(owner);
-  await owner.waitForSelector(theirs);
+  await opened(owner);
   await owner.waitForTimeout(900);
-  ok('사장님 메일 링크: 그 주문만, 문의 칸이 화면에', (await owner.locator(T('admin-order')).count()) === 1 && (await inView(owner.locator(`${theirs} [data-testid^=messages-]`))));
-  await owner.locator(`${theirs} textarea[data-testid^=message-input-]`).fill('저녁 7시에 오세요');
-  await owner.locator(`${theirs} [data-testid^=message-send-]`).click();
+  ok('사장님 메일 링크: 게시판에서 그 글이 펼쳐져 화면에', await inView(owner.locator(`${post} [data-testid^=messages-]`)));
+  await owner.locator(`${post} textarea`).fill('저녁 7시에 오세요');
+  await owner.locator(`${post} [data-testid^=message-send-]`).click();
   await owner.waitForSelector(T('admin-tab-needs-reply'), { state: 'detached' });
-  ok('답글을 달면 [답 필요] 꺼짐', true);
+  await owner.waitForSelector(`${post}[data-state=answered]`);
+  ok('그 자리에서 답하면 [답변 완료]', true);
   const phone = await context.newPage();
-  await phone.setViewportSize({ width: 360, height: 640 });
-  await phone.goto(`${BASE}#/history?order=${no}&ask=1`, { waitUntil: 'networkidle' });
+  await phone.setViewportSize({ width: 360, height: 740 });
+  await phone.goto(`${BASE}#/ask?order=${no}`, { waitUntil: 'networkidle' });
   await closeNotice(phone);
-  await phone.waitForSelector(mine);
+  await opened(phone);
   await phone.waitForTimeout(900);
-  ok('손님 메일 링크: 답글이 보이고 문의 칸이 화면에', (await phone.locator(mine).innerText()).includes('저녁 7시') && (await inView(phone.locator(`${mine} [data-testid^=messages-]`))));
-  ok('폰 폭에서 옆으로 안 넘침', await phone.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
-  if (SHOTS) await phone.screenshot({ path: `${SHOTS}/ask-phone.png` });
+  ok('손님 메일 링크: [답변 완료]와 답글이 화면에', (await state(phone)) === 'answered' && (await phone.locator(post).innerText()).includes('저녁 7시') && (await inView(phone.locator(`${post} [data-testid^=messages-]`))));
+  const fits = (target) => target.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
+  ok('폰 폭에서 옆으로 안 넘침', await fits(phone));
+  if (SHOTS) await phone.screenshot({ path: `${SHOTS}/board-phone.png` });
+  await phone.goto(`${BASE}#/admin?order=${no}&ask=1`, { waitUntil: 'networkidle' });
+  await opened(phone);
+  ok('폰 폭 사장님 게시판도 안 넘침', await fits(phone));
+  if (SHOTS) { await phone.waitForTimeout(900); await phone.screenshot({ path: `${SHOTS}/board-admin-phone.png` }); }
+
+  // 다른 브라우저의 손님에게는 아무 글도 안 보임
+  const other = await (await browser.newContext({ viewport: { width: 1024, height: 800 } })).newPage();
+  await other.goto(`${BASE}#/ask?order=${no}`, { waitUntil: 'networkidle' });
+  await closeNotice(other);
+  ok('다른 손님에게는 안 보이고 로그인 안내', (await other.locator(T('question-post')).count()) === 0 && (await other.isVisible(T('ask-login'))));
+  const menuFits = () => { const nav = document.querySelector('header nav'); const next = nav.nextElementSibling.getBoundingClientRect(); return document.documentElement.scrollWidth <= innerWidth && nav.getBoundingClientRect().right <= next.left && next.right <= innerWidth; };
+  ok('메뉴가 1024 폭에서 안 넘침', await other.evaluate(menuFits));
+  await owner.setViewportSize({ width: 1024, height: 800 });
+  ok('로그인한 상태도 1024 폭에서 메뉴가 안 넘침', await owner.evaluate(menuFits));
+  if (SHOTS) await other.screenshot({ path: `${SHOTS}/board-1024.png` });
 
   await page.goto(`${BASE}#/guide?tab=faq`);
   await page.waitForSelector(T('faq-list'));
   await page.click(T('faq-toggle-contact'));
-  ok('자주 묻는 질문에 문의 방법', (await page.locator(T('faq-answer-contact')).innerText()).includes('이 주문 문의하기'));
+  ok('자주 묻는 질문에 문의 방법', (await page.locator(T('faq-answer-contact')).innerText()).includes('문의 게시판'));
   let kakao = 0;
-  for (const hash of ['a4', 'card', 'ink', 'price', 'guide?tab=store', 'guide?tab=faq', 'history']) {
+  for (const hash of ['a4', 'card', 'ink', 'price', 'guide?tab=store', 'guide?tab=faq', 'history', 'ask']) {
     await page.goto(`${BASE}#/${hash}`);
     await page.waitForTimeout(250);
     const text = await page.locator('body').innerText();

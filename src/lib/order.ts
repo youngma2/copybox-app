@@ -53,7 +53,7 @@ export function isValidEmail(raw: string): boolean {
   return /^[^\s@,;<>]+@[^\s@,;<>]+\.[^\s@,;<>]+$/.test(raw.trim());
 }
 
-/** [답 필요] — 확인하지 않은 손님 글 뒤에 사장님 답글이 없는지 (DB copybox_needs_reply 와 같은 기준) */
+/** [답변 대기] — 확인하지 않은 손님 글 뒤에 사장님 답글이 없는지 (DB copybox_needs_reply 와 같은 기준) */
 export function needsReply(messages: { author: string; createdAt: string; checkedAt: string | null }[]): boolean {
   return messages.some(
     (question) =>

@@ -58,7 +58,7 @@ export default function FaqSection() {
             </button>
             {kakaoClosed && (
               <p data-testid="faq-kakao-closed" role="status" className="mt-1 text-ink-600">
-                지금은 카톡 문의를 받는 시간이 아니에요. 내 주문 이력의 [이 주문 문의하기]에 남겨 주시면 순서대로 답글을 드려요.
+                지금은 카톡 문의를 받는 시간이 아니에요. [문의 게시판]에 남겨 주시면 순서대로 답글을 드려요.
               </p>
             )}
           </div>

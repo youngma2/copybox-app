@@ -174,7 +174,7 @@ export const ORDER_PICKUP_METHODS: PickupMethod[] = ['delivery', 'gs_half', 'sto
 
 /** 방문 수령 안내 — 택배비·포장비 0원, 시간은 주문별 문의로 */
 export const STORE_PICKUP_NOTE =
-  '매장에서 직접 찾아가시면 택배비·포장비가 없어요. 매장에 늘 있지 않아서, 찾으러 오실 시간은 주문 뒤 [이 주문 문의하기]로 맞춰요.';
+  '매장에서 직접 찾아가시면 택배비·포장비가 없어요. 매장에 늘 있지 않아서, 찾으러 오실 시간은 주문 뒤 [문의 게시판]에서 맞춰요.';
 
 /** 가장 가벼운 주문의 우체국 택배비 (안내용) */
 export const SHIPPING_FEE = POST_PARCEL_TIERS[0].fee;

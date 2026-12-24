@@ -1,8 +1,11 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { Review } from '../lib/storage/types';
 import type { CardProofLog, CardProofUploadInput, Customer, OrderWithCustomer, StatusHistory } from '../lib/storage/types';
 import type { OrderStatus } from '../config/status';
+import { hashParam } from '../lib/hash';
+import { navigate, useHash } from '../lib/nav';
 import AdminOrders from './admin/AdminOrders';
+import AdminQuestions from './admin/AdminQuestions';
 import AdminCustomers from './admin/AdminCustomers';
 import AdminDashboard from './admin/AdminDashboard';
 import AdminBackup from './admin/AdminBackup';
@@ -38,10 +41,11 @@ interface AdminSectionProps {
   onNotice: (message: string) => void;
 }
 
-type AdminTab = 'orders' | 'customers' | 'dashboard' | 'parcel' | 'reviews' | 'backup';
+type AdminTab = 'orders' | 'questions' | 'customers' | 'dashboard' | 'parcel' | 'reviews' | 'backup';
 
 const TABS: { id: AdminTab; label: string; short: string }[] = [
   { id: 'orders', label: '주문 관리', short: '주문' },
+  { id: 'questions', label: '문의 게시판', short: '문의' },
   { id: 'customers', label: '고객 DB', short: '고객' },
   { id: 'dashboard', label: '매출 대시보드', short: '매출' },
   { id: 'parcel', label: '택배 예측', short: '택배' },
@@ -72,7 +76,13 @@ export default function AdminSection({
   onAnswered,
   onNotice,
 }: AdminSectionProps) {
-  const [tab, setTab] = useState<AdminTab>('orders');
+  // 새 문의 알림 메일 링크(#/admin?order=접수번호&ask=1) — 문의 게시판에서 그 글을 펼칩니다.
+  const hash = useHash();
+  const linkedQuestion = hashParam('ask', hash) === null ? null : hashParam('order', hash);
+  const [tab, setTab] = useState<AdminTab>(linkedQuestion ? 'questions' : 'orders');
+  useEffect(() => {
+    if (linkedQuestion) setTab('questions');
+  }, [linkedQuestion]);
   const waiting = orders.filter((order) => order.needsReply).length;
   const dbBackup = useDbBackupStatus();
   const orderMirror = useOrderMirrorStatus();
@@ -127,9 +137,9 @@ export default function AdminSection({
               <span className="hidden sm:inline">{item.label}</span>
               <span className="sm:hidden">{item.short}</span>
               {count > 0 && <span className="num ml-1 text-[10px] font-semibold text-ink-400">{count}</span>}
-              {item.id === 'orders' && waiting > 0 && (
+              {item.id === 'questions' && waiting > 0 && (
                 <span data-testid="admin-tab-needs-reply" className="ml-1.5 rounded-full bg-rose-600 px-1.5 py-0.5 text-[10px] font-bold text-white">
-                  답 필요 {waiting}
+                  답변 대기 {waiting}
                 </span>
               )}
             </button>
@@ -155,6 +165,19 @@ export default function AdminSection({
             onApproveProof={onApproveProof}
             onRefresh={onRefresh}
             onSeed={onSeed}
+            onAnswered={onAnswered}
+            onNotice={onNotice}
+          />
+        )}
+        {tab === 'questions' && (
+          <AdminQuestions
+            orders={orders}
+            linkedOrder={linkedQuestion}
+            onShowOrder={(orderNumber) => {
+              navigate(`#/admin?order=${encodeURIComponent(orderNumber)}`);
+              setTab('orders');
+            }}
+            onRefresh={onRefresh}
             onAnswered={onAnswered}
             onNotice={onNotice}
           />

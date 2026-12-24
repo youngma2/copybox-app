@@ -9,6 +9,7 @@ import PrivacyPolicy from './components/PrivacyPolicy';
 import TermsView from './components/TermsView';
 import LoginModal from './components/LoginModal';
 import HistorySection from './components/HistorySection';
+import QuestionBoard from './components/QuestionBoard';
 import AdminSection from './components/AdminSection';
 import StaffLogin from './components/StaffLogin';
 import NoticePopup from './components/NoticePopup';
@@ -35,6 +36,8 @@ import {
   type StatusHistory,
 } from './lib/storage';
 import type { CardProofLog, CardProofUploadInput } from './lib/storage/types';
+
+const askHash = (orderNumber: string) => withParam('#/ask', 'order', orderNumber);
 
 function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : '잠시 후 다시 시도해 주세요.';
@@ -220,7 +223,7 @@ export default function App() {
         alive = false;
       };
     }
-    if (view === 'history' && customer) void refreshHistory(customer.id);
+    if ((view === 'history' || view === 'ask') && customer) void refreshHistory(customer.id);
     return undefined;
   }, [view, customer, refreshAdmin, refreshHistory]);
 
@@ -618,7 +621,7 @@ export default function App() {
             tab={guideTabFromHash(hash)}
             reviews={publicReviews}
             onChange={(tab) => openHash(`#/guide?tab=${tab}`)}
-            onHistory={() => handleNavigate('history')}
+            onAsk={() => handleNavigate('ask')}
             onSampleAction={showToast}
           />
         )}
@@ -654,6 +657,19 @@ export default function App() {
             payResult={payResult}
             payingOrderId={payingOrderId}
             onPay={(order) => void handlePay(order)}
+            onAsk={(order) => openHash(askHash(order.orderNumber))}
+          />
+        )}
+
+        {view === 'ask' && (
+          <QuestionBoard
+            customer={customer}
+            orders={orders}
+            loading={loading}
+            openOrder={hashParam('order', hash)}
+            onOpen={(orderNumber) => navigate(orderNumber ? askHash(orderNumber) : '#/ask')}
+            onLoginClick={openLogin}
+            onNewOrder={() => handleNavigate(PRODUCT_MODULES[0].meta.id)}
             onNotice={showToast}
           />
         )}
@@ -730,6 +746,11 @@ export default function App() {
                   <li>
                     <button type="button" onClick={() => handleNavigate('history')} className="transition hover:text-white">
                       내 주문 이력
+                    </button>
+                  </li>
+                  <li>
+                    <button type="button" onClick={() => handleNavigate('ask')} className="transition hover:text-white">
+                      문의 게시판
                     </button>
                   </li>
                   <li>

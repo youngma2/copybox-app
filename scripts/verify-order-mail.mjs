@@ -118,7 +118,7 @@ try {
   check('사장님 메일: 번호·품목·금액·링크', ['CB-TEST-1', 'A4 흑백', '5,300원', 'https://site.test/#/admin?order=CB-TEST-1'].every((text) => ownerMail.text.includes(text)), ownerMail);
   check('사장님 메일: 손님 정보 없음', !/손님|01011112222|a@example|비밀/.test(JSON.stringify(ownerMail)), ownerMail);
   check('손님 메일: 사업자 정보', ['뉴디앤피', '김영민', '탄중로 346', '031-975-2781', '659-28-00335'].every((text) => guestMail.html.includes(text)));
-  check('손님 메일: 금액·문의 버튼·답장 주소', guestMail.html.includes('5,300원') && guestMail.html.includes('이 주문 문의하기') && guestMail.html.includes('history?order=CB-TEST-1&amp;ask=1') && guestMail.reply_to.includes('copybox'));
+  check('손님 메일: 금액·문의 버튼·답장 주소', guestMail.html.includes('5,300원') && guestMail.html.includes('이 주문 문의하기') && guestMail.html.includes('ask?order=CB-TEST-1') && guestMail.reply_to.includes('copybox'));
   check('손님 메일: 이름 속 태그가 글자로만', guestMail.html.includes('김&lt;b&gt;손님'));
   check('다음 1분에 또 보내지 않음', (await minute()).length === 0);
   sql(`update public.orders set payment_status = 'awaiting_deposit' where id = '${orderId(1)}';
@@ -134,7 +134,7 @@ try {
 
   /* ---- 문의 권한 ---- */
   write(GUEST_A, 1, 'a', 'customer', '비밀 문의 1');
-  check('손님 글 → [답 필요] (꾸민 확인 시각은 무시)', needs(1));
+  check('손님 글 → [답변 대기] (꾸민 확인 시각은 무시)', needs(1));
   check('글 시각은 DB가 정함', sql(`select created_at > now() - interval '1 minute' from public.order_messages limit 1`) === 't');
   check('다른 손님은 못 봄', as(GUEST_B, 'select count(*) from public.order_messages;') === '0');
   check('다른 손님 주문에 못 씀', refused(() => write(GUEST_B, 1, 'a', 'customer', 'x')));
@@ -152,18 +152,18 @@ try {
   write(GUEST_A, 1, 'a', 'customer', '또 문의');
   check('같은 주문은 10분 뒤에', sql(`select send_after > now() + interval '9 minutes' from public.mail_outbox where finished_at is null and kind = 'question_owner'`) === 't');
   write(STAFF, 1, 'a', 'admin', '비밀 답글');
-  check('답글을 달면 [답 필요] 꺼짐', !needs(1));
+  check('답글을 달면 [답변 대기] 꺼짐', !needs(1));
   skipWait();
   await minute();
   check('이미 답한 문의는 안 보내고 손님께 답글 메일만', mails.length === 1 && mails[0].to[0] === 'a@example.com' && mails[0].subject.includes('답글'), mails);
-  check('답글 메일: 내용 없이 링크와 사업자 정보', !mails[0].html.includes('비밀 답글') && mails[0].html.includes('history?order=CB-TEST-1&amp;ask=1') && mails[0].html.includes('031-975-2781'));
+  check('답글 메일: 내용 없이 링크와 사업자 정보', !mails[0].html.includes('비밀 답글') && mails[0].html.includes('ask?order=CB-TEST-1') && mails[0].html.includes('031-975-2781'));
 
   /* ---- [확인함] ---- */
   write(GUEST_A, 1, 'a', 'customer', '감사합니다');
   const seen = sql(`select max(created_at) from public.order_messages`);
   write(GUEST_A, 1, 'a', 'customer', '아 하나 더요');
   as(STAFF, `select public.copybox_check_question('${orderId(1)}', '${seen}');`);
-  check('본 글까지만 확인됨 — 새 글은 [답 필요]로 남음', needs(1));
+  check('본 글까지만 확인됨 — 새 글은 [답변 대기]로 남음', needs(1));
   as(STAFF, `select public.copybox_check_question('${orderId(1)}', now());`);
   check('[확인함]으로 꺼짐', !needs(1));
   skipWait();
@@ -174,7 +174,7 @@ try {
   mailDown = true;
   skipWait();
   const [firstTry] = await minute();
-  check('메일이 막혀도 글과 [답 필요]는 남음', needs(2) && waiting('question_owner') === 1);
+  check('메일이 막혀도 글과 [답변 대기]는 남음', needs(2) && waiting('question_owner') === 1);
   check('바로 또 보내지 않고 5분 기다림', (await minute()).length === 0);
   mailDown = false;
   skipWait();
