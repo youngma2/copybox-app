@@ -20,7 +20,7 @@ import {
   cardSizeOption,
   cardUnitPrice,
   cardUnits,
-  CARD_FILE_USE,
+  cardFileUseLabel,
   CARD_PHOTO_BASE_LABEL,
   type CardInfo,
   type CardFileUse,
@@ -31,6 +31,7 @@ import {
 import { CARD_FAR_NOTE, CARD_SHIPPING_FEE, cardDueShipDate, shippingFeesFor } from '../../config/delivery';
 import { makeQuote, type Quote } from '../../lib/quote';
 import { AI_PROOF, AI_PROOF_MODE_LABEL, EXTRA_CONTACT_LABEL, cleanExtraContacts } from '../../config/ai-proof';
+import type { CardDesign } from '../../lib/card-design';
 import type { QuoteView } from '../types';
 import { CARD_NAME, CARD_ORDER_TITLE } from './config';
 
@@ -64,8 +65,14 @@ export interface CardQuote {
 /**
  * 화면에서 고른 방식에 필요한 값만 남깁니다 — 방식을 바꿔도 적어 둔 글자는 화면에 그대로 두고, 주문에는 쓰는 것만 보냅니다.
  * fileUse: 완성된 파일을 올렸을 때만 / hasPhoto: 지금 쓰는 명함 사진을 올렸을 때만
+ * design: 편집 화면에서 직접 꾸밀 때 (아직 안 꾸몄으면 null, 다른 방식이면 undefined)
  */
-export function cardOrderOptions(options: CardOptions, fileUse: CardFileUse | null, hasPhoto: boolean): CardOptions {
+export function cardOrderOptions(options: CardOptions, fileUse: CardFileUse | null, hasPhoto: boolean, design?: CardDesign | null): CardOptions {
+  if (design !== undefined) {
+    const { name, title, company, englishName, phone, email, address, extraContacts } = options.info;
+    const kept: CardInfo = { ...EMPTY_CARD_INFO, name, title, company, englishName, phone, email, address, extraContacts };
+    return { ...options, text: '', info: { ...kept, proofSource: 'designer', fileUse: 'print', design: design ?? undefined } };
+  }
   const info: CardInfo = { ...options.info, fileUse: fileUse ?? undefined, photoBase: hasPhoto ? options.info.photoBase ?? 'unknown' : undefined };
   if (fileUse === 'print') {
     return { ...options, text: '', english: false, info: { ...EMPTY_CARD_INFO, proofSource: 'designer', fileUse } };
@@ -167,7 +174,7 @@ export function calculateCardQuote(options: CardOptions, now: Date = new Date())
         label: '시안 방식',
         value:
           info.fileUse
-            ? CARD_FILE_USE[info.fileUse].label
+            ? cardFileUseLabel(info) ?? ''
             : info.proofSource === 'ai'
             ? `${AI_PROOF_MODE_LABEL[info.aiMode ?? 'auto']} (주문당 시안 ${AI_PROOF.credits}회)`
             : '매장 등록 시안 (수정 2회)',
@@ -193,12 +200,12 @@ export function calculateCardQuote(options: CardOptions, now: Date = new Date())
     },
     // 시안을 만드는 주문은 로고 칸에서 색 차이를 이미 알려 줍니다.
     hasColor: info.fileUse !== undefined,
-    fileHint: `명함은 문구만 적으면 AI가 시안을 만들어요. 지금은 ${qty}매 기준입니다.`,
+    fileHint: info.design ? `직접 꾸민 명함으로 인쇄해요. ${qty}매 기준입니다.` : `명함은 문구만 적으면 AI가 시안을 만들어요. 지금은 ${qty}매 기준입니다.`,
     notesPlaceholder: '예: 로고는 왼쪽 위에 작게 넣어 주세요 / 뒷면은 비워 주세요',
     emailHint: '주문 접수·시안 확인·문의 답글을 이 메일로 알려 드립니다.',
     steps: [
       '결제 완료 → 사장님 주문 목록에 표시',
-      proofSource === 'ai' ? `시안 확인 요청 → 마음에 드는 시안 고르기 (총 ${AI_PROOF.credits}번까지 받기)` : '올린 파일로 만든 시안 확인하기',
+      proofSource === 'ai' ? `시안 확인 요청 → 마음에 드는 시안 고르기 (총 ${AI_PROOF.credits}번까지 받기)` : info.design ? '꾸민 그대로인지 시안 확인하기' : '올린 파일로 만든 시안 확인하기',
       '[시안 확정(OK)] → 인쇄·재단 → 영업일 2~3일 내 출고',
     ],
     mobileBarTitle: `총 예상 금액 · 명함 ${qty}매`,

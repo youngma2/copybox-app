@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { AI_CREDIT_NOTICE, AI_PROOF, type AiProofMode } from '../../config/ai-proof';
+import { AI_CREDIT_NOTICE, AI_PROOF } from '../../config/ai-proof';
 import { CARD_PHOTO_BASE_LABEL, CARD_PHOTO_BASE_NOTE, type CardPhotoBase } from '../../config/business-card';
 import type { CardImage } from '../../lib/card-image';
 import PicturePicker from './PicturePicker';
@@ -12,10 +12,8 @@ export interface AiAttachment {
   original?: File;
 }
 
-/** 시안에 쓸 것 — 자동 시안은 로고·지금 쓰는 명함 사진, 직접 만들기는 원하는 모양 글·로고 (방식은 MakeChoice 에서 고름) */
+/** [자동 시안] 시안에 쓸 것 — 로고·지금 쓰는 명함 사진. [직접 만들기]는 design/DesignFields */
 export default function AiProofFields({
-  mode,
-  manualRequest,
   photoBase,
   businessName,
   industry,
@@ -24,8 +22,6 @@ export default function AiProofFields({
   onChange,
   onAttachmentsChange,
 }: {
-  mode: AiProofMode;
-  manualRequest: string;
   photoBase?: CardPhotoBase;
   /** [로고 만들기]에 먼저 채워 둘 이름 — 회사·상호, 없으면 이름 */
   businessName: string;
@@ -33,14 +29,14 @@ export default function AiProofFields({
   industry: string;
   attachments: AiAttachment[];
   copyright: ReactNode;
-  onChange: (next: { manualRequest?: string; photoBase?: CardPhotoBase }) => void;
+  onChange: (next: { photoBase?: CardPhotoBase }) => void;
   onAttachmentsChange: (next: AiAttachment[]) => void;
 }) {
   const logoMaker = useLogoMaker();
   if (!AI_PROOF.enabled) return null;
   const pictureOf = (role: AiAttachment['role']) => attachments.find((row) => row.role === role) ?? null;
 
-  const showPhoto = AI_PROOF.cardPhoto && mode === 'auto';
+  const showPhoto = AI_PROOF.cardPhoto;
 
   function setFile(role: AiAttachment['role'], picture: CardImage | null) {
     const rest = attachments.filter((row) => row.role !== role);
@@ -56,24 +52,6 @@ export default function AiProofFields({
         </h3>
         <span className="text-[11px] text-ink-400">추가 금액 없음</span>
       </div>
-
-          {mode === 'manual' && (
-            <div className="mt-3">
-              <label htmlFor="card-ai-manual" className="mb-1 block text-[11px] font-semibold text-ink-700">
-                원하는 색 · 정렬 · 방향 (직접 만들기)
-              </label>
-              <textarea
-                id="card-ai-manual"
-                data-testid="card-ai-manual"
-                rows={3}
-                value={manualRequest}
-                maxLength={500}
-                onChange={(event) => onChange({ manualRequest: event.target.value })}
-                placeholder="예) 남색, 글자는 왼쪽 정렬, 가로 명함, 고급스러운 느낌"
-                className="field resize-none !py-2 !text-[12px]"
-              />
-            </div>
-          )}
 
           <div className={`mt-3 grid items-start gap-2 ${showPhoto ? 'sm:grid-cols-2' : ''}`}>
             <PicturePicker

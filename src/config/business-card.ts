@@ -19,6 +19,7 @@
 
 import { clamp } from './pricing';
 import type { AiProofMode, CardProofSource, ExtraContact } from './ai-proof';
+import type { CardDesign } from '../lib/card-design';
 
 /** 용지 id — 제지사 품명 기준 */
 export type CardPaper = 'snow250' | 'snow300' | 'banu250' | 'arte310' | 'randevu240';
@@ -72,6 +73,8 @@ export interface CardInfo {
   extraContacts?: ExtraContact[];
   /** 완성된 명함 파일을 올렸을 때만 — 그대로 인쇄 / 적은 정보만 바꾸기 */
   fileUse?: CardFileUse;
+  /** [직접 만들기]에서 꾸민 명함 — 인쇄 PDF는 body 파일로 같이 올립니다(fileUse 는 print). 다시 주문할 때 이어서 고칩니다. */
+  design?: CardDesign;
   /** 지금 쓰는 명함 사진을 올렸을 때만 — 바탕 색 */
   photoBase?: CardPhotoBase;
 }
@@ -83,6 +86,12 @@ export const CARD_FILE_USE: Record<CardFileUse, { label: string; hint: string }>
   print: { label: '이대로 인쇄', hint: '올린 파일 그대로 인쇄해요.' },
   edit: { label: '내 정보만 바꾸기', hint: '디자인은 그대로 두고 적어 주신 정보만 바꿔 드려요. 인쇄 전에 시안으로 확인하실 수 있어요.' },
 };
+
+/** 주문에 적는 이름 — '이대로 인쇄' / '내 정보만 바꾸기' / '직접 꾸민 명함' */
+export function cardFileUseLabel(info: Pick<CardInfo, 'fileUse' | 'design'>): string | null {
+  if (info.design) return '직접 꾸민 명함';
+  return info.fileUse ? CARD_FILE_USE[info.fileUse].label : null;
+}
 
 /** 명함 사진의 바탕 — 사진만으로는 인쇄한 색인지 종이 색인지 알 수 없어 손님께 여쭙니다 (12-25 영민님) */
 export type CardPhotoBase = 'white' | 'printed' | 'paper' | 'unknown';

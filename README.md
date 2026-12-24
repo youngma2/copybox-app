@@ -37,6 +37,12 @@ PDF를 끌어다 놓으면 브라우저 안에서 페이지 수를 세고, 옵�
 - 흐림 안내는 여백을 뺀 로고의 긴 쪽이 `AI_PROOF.logoPrintMm`(30mm) × 300dpi = 약 355px보다 작을 때만 나오고, 막지는 않습니다. 3060이 로고를 더 크게 넣게 되면 이 값을 바꿉니다.
 - 시험: `scripts/verify-logo-file.cjs`
 
+## 명함 직접 만들기 편집 화면
+
+- 화면 `src/products/card/design/`, 틀 `src/lib/card-templates.ts`, 글꼴·색·크기 기준 `src/config/card-design.ts`, 인쇄 PDF `src/lib/card-pdf.ts`
+- 화면과 PDF가 같은 글자 외곽선(`src/lib/card-type.ts`)을 써서 자리와 모양이 같습니다. 저장 형식은 [docs/card-design-format.md](docs/card-design-format.md)
+- 시험: `node scripts/verify-card-design.cjs`
+
 ## 명함 [로고 만들기] (2026-12-25)
 
 - 로고가 없는 손님이 명함 주문의 로고 칸에서 바로 만듭니다. 한 번에 3개(글자만 / 첫 글자 / 업종 그림), [다른 로고 보기] 두 번 더, 모두 9개. 남은 횟수는 보여 줍니다(영민님 12-25). 앞에서 본 로고는 그대로 남고, 업종 그림을 바꾸면 '지나간 로고'에 모입니다. 색 바꾸기는 횟수에 안 들어가고, 시안 횟수(3번)도 줄지 않습니다.
