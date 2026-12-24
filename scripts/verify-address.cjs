@@ -91,12 +91,19 @@ const { chromium } = require('playwright');
     await p.click(T('pickup-delivery'));
     ok(`[${width}] 택배로 돌아오면 집 주소 그대로`, (await p.inputValue(T('order-address-detail'))) === '101동 101호');
 
+    const consent = p.locator(T('order-info-retain'));
+    const words = await consent.innerText();
+    ok(`[${width}] 보관 동의는 선택이고 미리 체크하지 않음`, words.includes('(선택)') && !(await p.isChecked(T('order-info-consent'))));
+    ok(`[${width}] 동의했을 때·안 했을 때 기간 안내`, words.includes('1년') && words.includes('14일 뒤') && words.includes('5년'), words);
+    if (SHOTS) { await consent.scrollIntoViewIfNeeded(); await p.screenshot({ path: `${SHOTS}/consent-${width}.png` }); }
+    if (width < 700) await p.check(T('order-info-consent'));
     await p.click(T('submit-order'));
     await p.waitForSelector(T('payment-step'));
     await p.route('https://js.tosspayments.com/**', (route) => route.abort());
     await p.click(T('confirm-payment'));
     await p.waitForSelector(T('receipt'));
     const order = await p.evaluate(() => JSON.parse(localStorage.getItem('copybox.v3.db')).orders[0]);
+    ok(`[${width}] 고른 대로 보관 동의 저장`, order.infoRetentionConsent === width < 700);
     ok(`[${width}] 주문에 우편번호까지 저장`, order.address === `(10364) ${APT.roadAddress} 101동 101호`, order.address);
 
     await p.goto(U + '?again=1#/a4', { waitUntil: 'networkidle' });
@@ -123,6 +130,9 @@ const { chromium } = require('playwright');
   await p.fill(T('order-address'), '서울 마포구 월드컵북로 100');
   ok('직접 적어도 저장 가능', await p.isVisible(T('save-address')));
   await p.goto(U + '#/privacy', { waitUntil: 'networkidle' });
+  const policy = await p.innerText(T('page-privacy'));
+  ok('처리방침에 보관 기간', policy.includes('마지막 주문일부터 1년') && policy.includes('출고·배송 완료 14일 뒤까지'));
+  if (SHOTS) { await p.getByText('3. 보관 기간').scrollIntoViewIfNeeded(); await p.screenshot({ path: `${SHOTS}/policy.png` }); }
   ok('처리방침에 카카오 우편번호', (await p.innerText(T('privacy-postcode'))).includes('카카오'));
   await browser.close();
 })();

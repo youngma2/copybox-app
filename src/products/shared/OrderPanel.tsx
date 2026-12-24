@@ -16,6 +16,7 @@ import {
 import { emptyAddress, formatAddress, savedAddresses } from '../../lib/address-book';
 import { formatPhone, isValidPhone, type OrderFormValues } from '../../lib/order';
 import { FILE_RETENTION_DETAIL, FILE_RETENTION_LABEL, offersFileRetention } from '../../config/files';
+import { INFO_DROP_LABEL, INFO_RETENTION_DETAIL, INFO_RETENTION_LABEL } from '../../config/retention';
 import type { Customer, Order, StoreMode } from '../../lib/storage/types';
 import type { UploadedFileMeta } from '../../components/Uploader';
 import type { QuoteView } from '../types';
@@ -76,6 +77,7 @@ export default function OrderPanel({
   const [agree, setAgree] = useState(false);
   const [refundAgree, setRefundAgree] = useState(false);
   const [retainConsent, setRetainConsent] = useState(false);
+  const [infoConsent, setInfoConsent] = useState(false);
   const [extraAgreed, setExtraAgreed] = useState<Record<string, boolean>>({});
   const [touched, setTouched] = useState(false);
   // 결제 단계도 주소에 남겨 뒤로가기로 주문 정보에 돌아옵니다. 주문 정보를 확인한 뒤에만 열립니다.
@@ -167,6 +169,7 @@ export default function OrderPanel({
       await onSubmit({
         name, phone, email, address, notes, agree, paymentMethod, refundAgree,
         retainConsent: offersFileRetention(view.product) && retainConsent,
+        infoConsent,
       });
     } catch (error) {
       setSubmitError(error instanceof Error ? error.message : '주문을 저장하지 못했습니다. 잠시 후 다시 시도해 주세요.');
@@ -388,7 +391,7 @@ export default function OrderPanel({
                     />
                     <span>
                       <strong className="font-semibold text-ink-800">[필수]</strong> 개인정보 수집·이용에 동의합니다.
-                      (성함·연락처·배송지 수집 / 주문 확인·이력 조회 / 이메일을 적으면 시안·주문 안내 메일 발송 / 명함에 넣을 글자·로고는 시안 제작을 위해 매장 컴퓨터로만 보냄 / 인쇄 PDF는 출고·배송 완료 14일 뒤 파기(아래 보관에 따로 동의한 파일 제외) / 주민번호·카드번호는 받지 않습니다)
+                      (성함·연락처·배송지 수집 / 주문 확인·이력 조회 / 이메일을 적으면 시안·주문 안내 메일 발송 / 명함에 넣을 글자·로고는 시안 제작을 위해 매장 컴퓨터로만 보냄 / 주문 정보와 인쇄 PDF는 {INFO_DROP_LABEL} 파기(아래에서 보관에 따로 동의하면 제외) / 주민번호·카드번호는 받지 않습니다)
                     </span>
                   </label>
                   <a
@@ -451,6 +454,26 @@ export default function OrderPanel({
                     )}
                   </div>
                 )}
+
+                <div className="mt-3 rounded-xl border border-ink-100 bg-ink-50/60 px-3 py-3" data-testid="order-info-retain">
+                  <label className="flex cursor-pointer items-start gap-2.5 text-[12px] leading-relaxed text-ink-700">
+                    <input
+                      type="checkbox"
+                      checked={infoConsent}
+                      onChange={(event) => setInfoConsent(event.target.checked)}
+                      data-testid="order-info-consent"
+                      className="mt-0.5 h-4 w-4 shrink-0 rounded border-ink-200 text-brand-600 focus:ring-brand-500"
+                    />
+                    <span>
+                      <strong className="font-semibold text-ink-800">{INFO_RETENTION_LABEL}</strong>
+                      <ul className="mt-1 list-disc space-y-0.5 pl-4 text-[11px] text-ink-500">
+                        {INFO_RETENTION_DETAIL.map((line) => (
+                          <li key={line}>{line}</li>
+                        ))}
+                      </ul>
+                    </span>
+                  </label>
+                </div>
 
                 {offersFileRetention(view.product) && (
                   <div className="mt-3 rounded-xl border border-ink-100 bg-ink-50/60 px-3 py-3" data-testid="order-retain">

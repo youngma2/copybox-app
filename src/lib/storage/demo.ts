@@ -219,6 +219,7 @@ function migrateOrder(raw: Partial<Order> & Record<string, unknown>): Order {
     createdAt,
     updatedAt: String(raw.updatedAt ?? createdAt),
     fileRetentionConsent: Boolean(raw.fileRetentionConsent),
+    infoRetentionConsent: Boolean(raw.infoRetentionConsent),
     reorderOf: (raw.reorderOf as string | null) ?? null,
     files: Array.isArray(raw.files)
       ? (raw.files as OrderFile[]).map((file, index) => ({
@@ -402,6 +403,7 @@ function buildOrder(
     parcelRecord: null,
     pickupConfirmedAt: null,
     fileRetentionConsent: offersFileRetention(quote.product) && Boolean(input.fileRetentionConsent),
+    infoRetentionConsent: Boolean(input.infoRetentionConsent),
     reorderOf: (() => {
       // DB 트리거와 같은 규칙 — 같은 손님의 명함 주문이고 보관된 시안이 있어야 연결합니다.
       const source = input.reorderOf ? db.orders.find((row) => row.id === input.reorderOf) : null;

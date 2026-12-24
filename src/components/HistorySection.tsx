@@ -7,6 +7,7 @@ import { formatOrderDate, formatPhone, PICKUP_LABEL } from '../lib/order';
 import { PROVIDER_LABEL } from '../lib/auth';
 import { PAYMENT_STATUS_LABEL } from '../config/status';
 import { CARD_PROOF } from '../config/business-card';
+import { INFO_KEEP_LABEL } from '../config/retention';
 import { PDF_RETENTION_DAYS, paymentRecordUntil } from '../config/delivery';
 import type { CardProofLog, Customer, Order, Review, StoreMode } from '../lib/storage/types';
 import { describeOrderOptions, formatDateLabel } from '../lib/describe';
@@ -226,7 +227,7 @@ export default function HistorySection({
             <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-ink-100 px-3 py-2.5">
               <p className="flex min-w-0 items-start gap-1.5 text-[10px] leading-relaxed text-ink-500">
                 <IconShield className="mt-px h-3.5 w-3.5 shrink-0 text-ink-400" />
-                이름·연락처·주소는 주문 확인에만 쓰고, 인쇄 PDF 원본은 출고·배송 완료 {PDF_RETENTION_DAYS}일 뒤 파기합니다. (주문 때 재주문용 보관에 동의한 파일은 매장에 보관하며, 요청하시면 바로 삭제해 드려요.)
+                이름·연락처·주소·주문 내역과 인쇄 PDF 원본은 출고·배송 완료 {PDF_RETENTION_DAYS}일 뒤 지웁니다. 주문 때 주문 정보 보관에 동의하셨으면 {INFO_KEEP_LABEL} 뒤에 지웁니다. (재주문용 보관에 동의한 파일은 매장에 보관하며, 요청하시면 바로 삭제해 드려요.)
               </p>
               <button
                 type="button"

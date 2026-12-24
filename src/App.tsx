@@ -318,6 +318,7 @@ export default function App() {
       paymentMethod: values.paymentMethod,
       refundConsentAt: values.refundAgree ? new Date().toISOString() : '',
       fileRetentionConsent: values.retainConsent,
+      infoRetentionConsent: values.infoConsent,
       // 주문서의 성함·연락처가 바뀌어 다른 손님으로 접수되면 지난 시안 연결은 하지 않습니다.
       reorderOf: sameCustomer ? draft.reorderOf ?? null : null,
       onUploadProgress: (ratio) => setUploadProgress(ratio),

@@ -112,7 +112,7 @@ async function newOrder(record, { phone = `010${String(10000000 + ++serial)}`, a
   const customer = await store.ensureCustomer({ name: '시험손님', phone, provider: 'guest' });
   const saved = await store.createOrder({
     customerId: customer.id, quote: record, customerRequest: '', pickup: record.pickup, address, files: [],
-    paymentMethod: 'card', refundConsentAt: new Date().toISOString(),
+    paymentMethod: 'card', refundConsentAt: new Date().toISOString(), infoRetentionConsent: true,
   });
   return { ...saved, phone };
 }
@@ -138,6 +138,7 @@ try {
   await store.signOut();
   check('처음 온 손님(로그인 전)에게 보임', (await store.isFirstOrderOpen()) === true);
   const first = await newOrder(books(), { address: '시험시 시험로 1, 101동 202호' });
+  check('주문 정보 보관 동의 저장', first.infoRetentionConsent === true);
   check('첫 주문 2,000원 할인 저장', first.firstOrderDiscount && first.discount === 2000, first);
   check('주문한 손님에게는 다시 안 보임', (await store.isFirstOrderOpen()) === false);
 

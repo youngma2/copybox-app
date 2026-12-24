@@ -1,0 +1,113 @@
+/**
+ * 주문 정보 자동 파기 DB 시험 — 로컬 PostgreSQL.
+ *   COPYBOX_TEST_PG=postgresql://postgres:비밀번호@127.0.0.1:5432/postgres node scripts/verify-retention-db.mjs
+ * 시험용 DB 하나를 만들고 지웁니다. 실제 DB 주소를 넣지 마세요.
+ */
+import { spawnSync } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
+import { readFileSync, readdirSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+
+const root = resolve(import.meta.dirname, '..');
+const admin = new URL(process.env.COPYBOX_TEST_PG ?? 'http://none');
+if (!['127.0.0.1', 'localhost'].includes(admin.hostname)) throw new Error('COPYBOX_TEST_PG 에 로컬 PostgreSQL 주소를 넣어 주세요.');
+const DB = 'copybox_retention_test';
+function psql(name, text) {
+  const url = Object.assign(new URL(admin), { pathname: `/${name}` }).href;
+  const run = spawnSync('psql', [url, '-XqAt', '-v', 'ON_ERROR_STOP=1'], { input: text, encoding: 'utf8', maxBuffer: 1 << 28 });
+  if (run.status !== 0) throw new Error(run.stderr.trim());
+  return run.stdout.trim();
+}
+const sql = (text) => psql(DB, text);
+let failed = 0;
+function check(label, ok, detail = '') {
+  console.log(`${ok ? 'PASS' : 'FAIL'} ${label}${ok ? '' : ` ${JSON.stringify(detail)}`}`);
+  if (!ok) failed += 1;
+}
+
+const mimic = readFileSync(join(root, 'tools/db-backup/test_backup.py'), 'utf8').match(/SUPABASE = """([\s\S]*?)"""/)[1];
+psql('postgres', `drop database if exists ${DB} with (force);`);
+psql('postgres', `create database ${DB};`);
+try {
+  sql(mimic);
+  const order = (name) => Number(name.replace(/\D/g, '') || 0);
+  for (const file of readdirSync(join(root, 'supabase')).filter((name) => /^schema.*\.sql$/.test(name)).sort((a, b) => order(a) - order(b))) {
+    sql(readFileSync(join(root, 'supabase', file), 'utf8'));
+  }
+  sql(readFileSync(join(root, 'supabase/schema_batch21.sql'), 'utf8'));
+
+  /** 규칙만 보려고 접수 검사 트리거를 잠시 끄고 지난 날짜의 주문을 넣습니다. */
+  function newCustomer() {
+    const id = randomUUID();
+    const auth = randomUUID();
+    sql(`insert into auth.users (id) values ('${auth}');
+      insert into public.customers (id, auth_user_id, name, phone, email) values ('${id}', '${auth}', '시험손님', '01012345678', 'a@example.com');`);
+    return id;
+  }
+  function newOrder(customer, { days, purge = null, status = 'delivered', pay = 'confirmed', consent = false, retain = false }) {
+    const id = randomUUID();
+    const at = (n) => `now() - interval '${n} days'`;
+    sql(`alter table public.orders disable trigger user; alter table public.order_files disable trigger user; alter table public.card_proof_logs disable trigger user;
+      insert into public.orders (id, customer_id, status, color_mode, sides, pages, copies, page_unit_price, print_cost, total_price, payment_status, payment_method,
+          pickup, address, customer_request, created_at, updated_at, pdf_purge_at, info_retention_consent, file_retention_consent)
+        values ('${id}', '${customer}', '${status}', 'mono', 'single', 10, 1, 50, 500, 500, '${pay}', 'card',
+          'delivery', '(12345) 시험시 시험로 1', '요청', ${at(days)}, ${at(days)}, ${purge === null ? 'null' : at(purge)}, ${consent}, ${retain});
+      insert into public.order_files (order_id, customer_id, file_name, storage_path, retain) select '${id}', '${customer}', '홍길동.pdf', 'orders/${customer}/' || order_number || '/1.pdf', ${retain} from public.orders where id = '${id}';
+      insert into public.card_proof_logs (order_id, customer_id, kind, version, body, proof_url, image_key) values ('${id}', '${customer}', 'confirm', 1, '확정', 'x', 'proof/${id}.png');
+      insert into public.order_messages (order_id, customer_id, author, body) values ('${id}', '${customer}', 'customer', '문의');
+      alter table public.orders enable trigger user; alter table public.order_files enable trigger user; alter table public.card_proof_logs enable trigger user;`);
+    return id;
+  }
+  const purge = () => Number(sql('set role service_role; select public.copybox_purge_due_personal_info();'));
+  const cleared = (id) => sql(`select address is null and customer_request is null and info_purged_at is not null from public.orders where id = '${id}'`) === 't';
+  const kept = (id) => sql(`select address is not null and info_purged_at is null from public.orders where id = '${id}'`) === 't';
+  const person = (id) => sql(`select name || '|' || phone || '|' || coalesce(email, '-') || '|' || (deleted_at is not null) || '|' || (auth_user_id is null) from public.customers where id = '${id}'`);
+  const intact = '시험손님|01012345678|a@example.com|false|false';
+
+  const c = Object.fromEntries(['done', 'early', 'yes', 'old', 'again', 'mixed', 'canceled', 'canceledNew', 'unpaid', 'unpaidNew', 'working', 'retain'].map((name) => [name, newCustomer()]));
+  const o = {
+    done: newOrder(c.done, { days: 20, purge: 1 }),
+    early: newOrder(c.early, { days: 20, purge: -1 }),
+    yes: newOrder(c.yes, { days: 360, purge: 340, consent: true }),
+    old: newOrder(c.old, { days: 367, purge: 340, consent: true }),
+    againOld: newOrder(c.again, { days: 500, purge: 480, consent: true }),
+    againNew: newOrder(c.again, { days: 5, status: 'printing' }),
+    mixedNo: newOrder(c.mixed, { days: 30, purge: 5 }),
+    mixedYes: newOrder(c.mixed, { days: 40, purge: 10, consent: true }),
+    canceled: newOrder(c.canceled, { days: 15, status: 'canceled' }),
+    canceledNew: newOrder(c.canceledNew, { days: 13, status: 'canceled' }),
+    unpaid: newOrder(c.unpaid, { days: 31, status: 'received', pay: 'awaiting_deposit' }),
+    unpaidNew: newOrder(c.unpaidNew, { days: 29, status: 'received', pay: 'awaiting_deposit' }),
+    working: newOrder(c.working, { days: 100, status: 'printing' }),
+    retain: newOrder(c.retain, { days: 30, purge: 5, retain: true }),
+  };
+  sql(`update public.order_messages set created_at = now() - interval '4 years' where order_id = '${o.early}';`);
+  const count = purge();
+  check('지운 주문 수', count === 6, count);
+  check('동의 안 함 · 14일 지나면 지움', cleared(o.done) && person(c.done) === '보관 기간이 끝난 고객|00000000000|-|true|true', person(c.done));
+  check('거래 기록(번호·금액·일시·상태)은 남음', sql(`select order_number is not null and total_price = 500 and created_at is not null and status = 'delivered' from public.orders where id = '${o.done}'`) === 't');
+  check('파일 이름 지움', sql(`select file_name from public.order_files where order_id = '${o.done}'`) === '(보관 기간이 끝나 삭제됨)');
+  check('문의 글은 3년까지 남음', sql(`select body from public.order_messages where order_id = '${o.done}'`) === '문의');
+  check('3년 지난 문의 글은 지움', sql(`select body from public.order_messages where order_id = '${o.early}'`) === '(보관 기간이 끝나 삭제됨)');
+  check('14일 전이면 그대로', kept(o.early) && person(c.early) === intact, person(c.early));
+  check('동의함 · 1년 안이면 그대로', kept(o.yes) && person(c.yes) === intact);
+  check('동의함 · 1년 지나면 지움', cleared(o.old) && person(c.old).startsWith('보관 기간이'));
+  check('다시 주문하면 1년이 새로 시작', kept(o.againOld) && person(c.again) === intact);
+  check('동의한 주문이 있으면 동의 안 한 주문만 지우고 손님은 남음', cleared(o.mixedNo) && kept(o.mixedYes) && person(c.mixed) === intact);
+  check('취소 14일 뒤 지우고 파일도 파기 대상', cleared(o.canceled) && kept(o.canceledNew) && Number(sql(`select count(*) from public.copybox_purge_due_pdfs() where order_id = '${o.canceled}'`)) === 1);
+  check('결제하지 않은 주문은 30일 뒤', cleared(o.unpaid) && kept(o.unpaidNew));
+  check('작업 중인 주문은 오래돼도 그대로', kept(o.working));
+  const due = sql('select image_key from public.copybox_purge_due_proof_images()');
+  check('확정 시안 그림도 함께 (동의한 주문은 남김)', due.includes(o.mixedNo) && due.includes(o.done) && !due.includes(o.mixedYes), due);
+  check('재주문용 [보관] 파일은 남음', cleared(o.retain) && sql(`select file_name from public.order_files where order_id = '${o.retain}'`) === '홍길동.pdf' && !sql('select order_id from public.copybox_purge_due_pdfs()').includes(o.retain));
+  check('두 번 돌려도 더 지울 것 없음', purge() === 0);
+  for (const role of ['anon', 'authenticated']) {
+    let denied = false;
+    try { sql(`set role ${role}; select public.copybox_purge_due_personal_info();`); } catch (error) { denied = /permission denied/.test(error.message); }
+    check(`${role} 은 파기 함수를 부를 수 없음`, denied);
+  }
+} finally {
+  psql('postgres', `drop database if exists ${DB} with (force);`);
+}
+console.log(failed ? `실패 ${failed}건` : '모두 통과');
+process.exit(failed ? 1 : 0);
