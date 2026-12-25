@@ -9,9 +9,9 @@ const out = join(mkdtempSync(join(tmpdir(), 'plates-')), 'prompts.mjs');
 buildSync({ entryPoints: [fileURLToPath(new URL('../src/config/logo-prompts.ts', import.meta.url))], outfile: out, format: 'esm', bundle: true, platform: 'neutral' });
 const { logoPlates } = await import(pathToFileURL(out).href);
 
-/** 먼저 뽑아 보고 확인할 업종 — 괜찮으면 나머지를 이어서 */
-const FIRST = ['bakery', 'cafe', 'fitness'];
-const rows = logoPlates().map((row, index) => ({ id: row.id, batch: FIRST.includes(row.set) ? 1 : 2, seed: 1000 + index, prompt: row.prompt }));
+/** 먼저 뽑아 보고 영민님이 확인할 것 — 네 업종에서 그림마다 한 장씩 36장. 괜찮으면 나머지를 이어서 */
+const FIRST = /^(bakery|fitness|hair|estate)-[a-z]+-4$/;
+const rows = logoPlates().map((row, index) => ({ id: row.id, batch: FIRST.test(row.id) ? 1 : 2, seed: 3000 + index, prompt: row.prompt }));
 rows.sort((a, b) => a.batch - b.batch);
 const text = `{\n"model": "Z-Image Turbo", "width": 1024, "height": 1024, "format": "png",\n"items": [\n${rows.map((row) => JSON.stringify(row)).join(',\n')}\n]}\n`;
 if (!process.argv[2]) throw new Error('저장할 파일을 적어 주세요.');

@@ -141,6 +141,18 @@ Cloudflare가 멈춰도 주문은 막히지 않고, DB의 보낼 목록에 남�
 - 한 접속 주소에서 QR은 한 시간에 30번, 파일은 하루 300MB, 모두 합쳐 하루 2GB까지입니다(`drop.ts` 의 `LIMIT`). 접속 주소는 알아볼 수 없게 바꿔 세고 이틀 뒤 지웁니다.
 - 3060이 부르는 형식: `docs/qr-drop-api.md` · 시험: `node scripts/verify-qr-drop.cjs` (Cloudflare 계정 없이 로컬에서)
 
+## AI 로고 그림 (12-25)
+
+미리 뽑아 고른 로고 그림은 깃허브에 넣지 않고 R2 `logo-library/` 아래에만 둡니다. Worker 가 `GET /logo-library/{id}.png` 와 `GET /logo-library/list.json` 으로 내줍니다. 이 폴더 말고는 주소만으로 볼 수 없습니다.
+한 장 약 10KB, 900장이면 약 9MB라 R2 무료 범위 안입니다.
+
+1. 고른 그림만 한 폴더에 모읍니다(`python3 scripts/import-logos.py 받은그림폴더 고른폴더`, 뺄 그림은 지우기).
+2. 그 폴더에서 목록 만들기: `ls *.png | sed 's/\.png$//' | jq -R . | jq -s . > list.json`
+3. 올리기(그림 먼저, 목록은 마지막): `for f in *.png list.json; do npx wrangler r2 object put "copybox-files/logo-library/$f" --file "$f" --remote; done`
+
+- 그림 하나를 빼려면 `list.json` 에서 id만 지우고 다시 올립니다. 5분 안에 바뀝니다.
+- 시험: `node scripts/verify-logo-library.mjs`
+
 ## 백업
 
 - 관리자 화면 **[백업] 탭**: 주문 내역 CSV(엑셀)·전체 JSON(보관용), 기간별 손님 파일 받기(‘주문번호_파일명’)

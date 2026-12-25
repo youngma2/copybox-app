@@ -1,8 +1,10 @@
 /**
  * 미리 뽑아 둔 AI 로고 그림에서 고르기 — 매장 PC가 꺼져 있어도 바로 보입니다(영민님 2026-12-25).
- * 그림은 public/logo-library/{id}.png, 쓰는 목록은 list.json (scripts/import-logos.py 로 넣음).
+ * 그림 {id}.png 와 쓰는 목록 list.json 은 깃허브가 아니라 파일 보관함(R2)에 있고 Worker 가 내줍니다(worker/README.md 'AI 로고 그림').
+ * 파일 Worker 주소가 없으면 public/logo-library/ 의 빈 목록을 읽어 이 칸이 보이지 않습니다.
  * 같은 업종 손님끼리 겹쳐 보이지 않게 상호마다 그림·색·글꼴 차례를 다르게 섞습니다.
  */
+import { FILES_API_URL } from '../config/files';
 import { autoTones, LOGO_MEANINGS, LOGO_TONES, lookOrder, type LogoLook, type LogoTone, type PlateLook } from '../config/logo-prompts';
 
 export interface Plate {
@@ -21,7 +23,7 @@ export interface LogoWish {
   mood: string;
 }
 
-const folder = `${import.meta.env.BASE_URL}logo-library/`;
+const folder = `${FILES_API_URL || import.meta.env.BASE_URL.replace(/\/+$/, '')}/logo-library/`;
 
 export const plateUrl = (plate: Plate) => `${folder}${plate.id}.png`;
 

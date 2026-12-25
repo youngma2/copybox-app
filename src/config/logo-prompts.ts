@@ -1,29 +1,29 @@
 /**
  * AI가 그린 로고 그림 — 미리 뽑아 둘 목록과, 그림 AI(3060, Z-Image Turbo)에 시키는 말. 고칠 때는 이 파일만 고칩니다.
  *
- * 업종마다 느낌 아홉 가지 × 소재 세 가지를 미리 뽑고, 잘 나온 것만 골라 앱에 넣어 둡니다(영민님 2026-12-25).
+ * 업종마다 느낌 아홉 가지 × 세 장을 미리 뽑고, 잘 나온 것만 골라 앱에 넣어 둡니다(영민님 2026-12-25).
  * 손님은 업종·느낌·색을 단추로 고르고 기다리지 않고 바로 봅니다. 색은 앱이 바꾸므로 그림은 모두 같은 파란색 세 단계로 뽑습니다.
- * 한 장의 문장 = 공통 틀 + 업종 소재 + 곁들이는 소재 + 구도 + 그림 느낌 + 색 + 공통 규칙.
- *  - 너무 단순하면 안 됩니다(영민님 2026-12-25). 소재 두 개를 한 덩어리로 묶고, 색 세 단계에 선과 면을 섞습니다. 명함에 1cm로 찍혀도 알아볼 만큼만.
+ * 한 장의 문장 = 공통 틀 + 업종 그림 + 배치(테두리) + 그림 느낌 + 색 + 공통 규칙.
+ *  - 너무 단순하면 안 됩니다(영민님 2026-12-25). 물건 하나만 덩그러니 두지 않고, 색 세 단계에 선과 면을 섞습니다. 명함에 1cm로 찍혀도 알아볼 만큼만.
  *  - 목록 만들기: node scripts/make-logo-list.mjs, 받은 그림 넣기: scripts/import-logos.py
  */
 
 export type LogoLook = 'auto' | 'shape' | 'line' | 'cute' | 'hand' | 'brush' | 'badge' | 'korean' | 'block' | 'reverse';
 export type LogoTone = 'auto' | 'warm' | 'cool' | 'dark' | 'green' | 'red' | 'pink' | 'purple' | 'gold' | 'mono';
 
-/** 화면 단추와 시키는 말 — 아홉 가지씩(영민님 2026-12-25). composition 이 있으면 회차별 구도 대신 씁니다 */
-export const LOGO_LOOKS: { id: LogoLook; label: string; prompt: string; composition?: string }[] = [
+/** 화면 단추와 시키는 말 — 아홉 가지씩(영민님 2026-12-25). frames 가 있으면 테두리 없는 배치 대신 회차마다 하나씩 씁니다 */
+export const LOGO_LOOKS: { id: LogoLook; label: string; prompt: string; frames?: [string, string, string] }[] = [
   { id: 'auto', label: '알아서', prompt: '' },
   { id: 'shape', label: '단순한 도형', prompt: 'bold geometric shapes layered with a few thick inner lines and one striped or dotted area, solid flat fills' },
   { id: 'line', label: '고급스러운 선', prompt: 'elegant refined line art with even medium-thick lines, a few areas filled with solid color, graceful curves, premium feel' },
   { id: 'cute', label: '귀여운 그림', prompt: 'cute friendly drawing, soft rounded chubby shapes, a few playful details, solid flat fills' },
   { id: 'hand', label: '손그림', prompt: 'charming hand-drawn doodle, slightly uneven thick marker lines, flat color fills with a few hatching strokes' },
   { id: 'brush', label: '붓그림', prompt: 'expressive East Asian ink brush painting in confident strokes of varied thickness, solid ink, one bright accent' },
-  { id: 'badge', label: '동그란 도장', prompt: 'vintage stamp emblem, thick engraved-style shapes with a few bold parallel lines', composition: 'the main motif large in the middle of a round double-ring emblem, the second motif repeated as small ornaments around the ring' },
-  { id: 'korean', label: '전통 무늬', prompt: 'inspired by traditional Korean ornament and roof-tile patterns, symmetrical, solid flat shapes with thick curling lines', composition: 'both motifs arranged together as one round symmetrical ornament' },
+  { id: 'badge', label: '동그란 도장', prompt: 'vintage rubber stamp print, thick engraved-style shapes with a few bold parallel lines', frames: ['inside a plain round stamp with one thick ring', 'inside a round seal with a scalloped edge', 'inside a solid round coin shape crossed by one plain wide band at the bottom'] },
+  { id: 'korean', label: '전통 무늬', prompt: 'inspired by traditional Korean folk painting and wood carving, solid flat shapes with thick curling lines', frames: ['inside a round roof-tile end with a thick plain rim', 'inside a square wooden lattice window frame', 'standing on two thick traditional cloud scrolls'] },
   { id: 'block', label: '각진 조각', prompt: 'faceted low-poly shapes made of flat straight-edged pieces, crisp angles' },
   // 흰색이 그림의 일부인 느낌은 이것 하나뿐입니다
-  { id: 'reverse', label: '흰 그림', prompt: 'solid flat shapes with thick inner line details, strong contrast', composition: 'both motifs drawn in pure white and pale sky blue on one solid very dark navy blue rounded square' },
+  { id: 'reverse', label: '흰 그림', prompt: 'solid flat shapes with thick inner line details, strong contrast, everything drawn in pure white and pale sky blue', frames: ['on one solid very dark navy blue rounded square', 'on one solid very dark navy blue circle', 'on one solid very dark navy blue arched window shape with a flat bottom'] },
 ];
 
 /** 화면 색 단추 — 뽑아 둔 그림의 진한·중간·연한 곳에 차례로 칠합니다 */
@@ -44,106 +44,509 @@ export const LOGO_TONES: { id: LogoTone; label: string; colors: [] | [string, st
 export const LOGO_COMMON_TRADES = ['cafe', 'bakery', 'food', 'hair', 'beauty', 'academy', 'fitness', 'clinic', 'estate', 'build'];
 
 /**
- * 업종마다 세 가지 소재. 한 번에 하나씩 써서 세 장이 서로 다르게 나옵니다(씨드만 바꾸면 구도가 거의 같음, 3060 시험 12-25).
- * 막연한 도형(뻗어 오르는 곡선)은 손이나 잎으로 그려서 눈에 보이는 물건으로만 적습니다(3060 비교 12-25).
- * 무늬 없는 공은 수정구슬처럼 나와서 쓰지 않습니다(운동, 3060 첫 81장 12-25).
- * 사람·손은 쓰지 않습니다. 필라테스 자세를 시켰더니 10장 모두 팔다리가 어색했습니다. 도구나 단순한 도형으로 대신합니다.
+ * 업종마다 아홉 가지 그림 — 소재 하나가 세 가지 느낌에만 쓰여 스물일곱 장이 서로 다르게 나옵니다.
+ * 처음에는 소재 셋에 곁들이는 소재 셋을 돌려 썼더니 업종이 달라도 월계수·별·해·잎과 동그란 테두리가 겹쳤습니다(영민님 2026-12-25).
+ *  - 다른 업종에도 어울리는 장식(월계수·별·해·잎·연꽃·리본·하트)은 넣지 않고, 그 업종 물건 둘이 어우러진 장면으로 적습니다.
+ *  - 막연한 도형(뻗어 오르는 곡선)은 손이나 잎으로, 무늬 없는 공은 수정구슬로 그려서 눈에 보이는 물건으로만 적습니다(3060 시험 12-25).
+ *  - 사람·손은 쓰지 않습니다. 필라테스 자세를 시켰더니 10장 모두 팔다리가 어색했습니다.
  */
-export const LOGO_SUBJECTS: Record<string, [string, string, string]> = {
-  cafe: ['a coffee cup seen from the side with one curl of steam', 'a single coffee bean', 'a coffee cup seen from above'],
-  bakery: ['a round loaf of bread with three scores', 'a croissant', 'a round cookie with a few chips'],
-  food: ['a rice bowl with a lid', 'a pair of chopsticks over a bowl', 'a cooking pot with a small flame'],
-  bar: ['a beer mug with foam', 'a wine glass', 'two clinking glasses'],
-  hair: ['a pair of open scissors', 'a hair dryer', 'a comb'],
-  beauty: ['a lotus flower', 'a drop with a small sparkle', 'a small round cream jar'],
-  dental: ['a clean single tooth', 'a tooth with a small sparkle', 'a tooth inside a shield'],
-  clinic: ['a rounded medical cross', 'a heart with a heartbeat line', 'a leaf with a small medical cross'],
-  fitness: ['a rolled-up exercise mat lying on its side with its spiral end showing', 'a dumbbell', 'a kettlebell'],
-  music: ['a single music note', 'piano keys in a curve', 'an acoustic guitar'],
-  art: ['a painter palette', 'a paint brush', 'a pencil'],
-  academy: ['an open book', 'a graduation cap', 'a pencil growing a small leaf'],
-  photo: ['a camera seen from the front', 'a camera aperture', 'a simple photo frame with a sun'],
-  flower: ['a tulip', 'a small potted plant', 'a round five-petal flower'],
-  pet: ['a paw print', 'a sitting dog silhouette', 'a sitting cat silhouette'],
-  car: ['a car seen from the side', 'a steering wheel', 'a wrench'],
-  interior: ['an armchair', 'a pendant lamp', 'a simple room corner with a window'],
-  build: ['a hard hat', 'three building blocks forming a house', 'a crane hook'],
-  electric: ['a lightning bolt', 'a light bulb', 'a plug forming a leaf'],
-  estate: ['a house with a roof', 'a key with a house-shaped head', 'three buildings of different heights'],
-  law: ['a balanced scale', 'a rising bar chart', 'a shield'],
-  design: ['a pencil crossing a ruler', 'a color wheel made of six wedges', 'a sheet of paper with a folded corner'],
-  it: ['a rounded computer screen', 'connected dots forming a network', 'a square computer chip'],
-  travel: ['a paper airplane', 'mountains with a sun', 'a small tent'],
-  fashion: ['a clothes hanger', 'a needle and a loop of thread', 'a handbag'],
-  farm: ['a carrot with leaves', 'a round fruit with a leaf', 'an ear of wheat'],
-  sea: ['a fish', 'a shrimp', 'a shell'],
-  delivery: ['a small truck', 'a box with an arrow', 'a delivery scooter'],
-  clean: ['a water drop with a sparkle', 'soap bubbles', 'a folded clean towel'],
-  care: ['a heart with a small house inside', 'a small sprout growing from a heart', 'two overlapping hearts of different sizes'],
-  shop: ['a small storefront with an awning', 'a shopping bag', 'a gift box'],
-};
-
-/** 곁들이는 소재 — 업종 소재와 한 덩어리로 묶습니다. 회차마다 짝을 바꿔 아홉 장이 모두 다른 짝이 됩니다 */
-const LOGO_COMPANIONS: Record<string, [string, string, string]> = {
-  cafe: ['two coffee leaves', 'a rising sun', 'a small heart-shaped swirl'],
-  bakery: ['ears of wheat', 'a whisk', 'a small star-shaped cookie'],
-  food: ['a pair of chopsticks', 'curling steam', 'green onion slices and leaves'],
-  bar: ['hop leaves', 'a bunch of grapes', 'small stars'],
-  hair: ['two curved leaves', 'a curling lock of hair', 'a small flower'],
-  beauty: ['two curved leaves', 'a round mirror', 'small sparkles'],
-  dental: ['a mint leaf', 'a toothbrush', 'small sparkles'],
-  clinic: ['two curved leaves', 'a shield', 'a small heart'],
-  fitness: ['a lotus flower', 'a rising sun', 'two laurel branches'],
-  music: ['a flowing five-line staff', 'a sound wave', 'small stars'],
-  art: ['a splash of paint drops', 'a flower', 'a folded ribbon of color'],
-  academy: ['two laurel branches', 'a small star', 'a sprouting leaf'],
-  photo: ['a small flower', 'a ring of light rays', 'a mountain'],
-  flower: ['curving leaves', 'a ribbon', 'a butterfly'],
-  pet: ['a small bone', 'a heart', 'a round collar with a bell'],
-  car: ['a gear', 'a winding road', 'two wings'],
-  interior: ['a potted plant', 'a house roof', 'a round window'],
-  build: ['a gear', 'a row of bricks', 'a house roof'],
-  electric: ['a gear', 'a ring of light rays', 'a small house'],
-  estate: ['a tree', 'a rising sun', 'a winding path'],
-  law: ['two laurel branches', 'a classical column', 'a small star'],
-  design: ['a color swatch fan', 'a flower made of simple petals', 'a paper airplane'],
-  it: ['a ring of orbiting dots', 'a small cloud', 'a hexagon grid'],
-  travel: ['a rising sun', 'a compass', 'a wave'],
-  fashion: ['a ribbon bow', 'a button', 'a small flower'],
-  farm: ['a rising sun', 'rows of a plowed field', 'a small basket'],
-  sea: ['two waves', 'an anchor', 'small bubbles'],
-  delivery: ['a map pin', 'a pair of wings', 'speed lines'],
-  clean: ['two fresh leaves', 'a round brush', 'a small house'],
-  care: ['two curved leaves', 'a dove', 'a rising sun'],
-  shop: ['a small star', 'a ribbon', 'a potted plant'],
+export const LOGO_IDEAS: Record<string, string[]> = {
+  cafe: [
+    'a takeaway coffee cup with a ridged paper sleeve and a lid',
+    'an angular stovetop moka pot with a spout',
+    'a pour-over coffee dripper on top of a round glass server',
+    'a wooden coffee grinder with a crank handle and a small drawer',
+    'a latte cup seen from above with a feather-shaped milk pattern',
+    'an espresso portafilter seen from the side with two drops falling into a tiny cup',
+    'three coffee beans tumbling into an open cup',
+    'a long-spouted gooseneck kettle pouring one curved stream of water',
+    'a coffee cup with a wide saucer and one thick curl of steam shaped like the cup handle',
+  ],
+  bakery: [
+    'a croissant sitting on a striped paper bag',
+    'a tall loaf of sliced bread with two slices leaning forward',
+    'two ripe wheat ears with plump grain kernels and long straight whiskers, crossed under a round loaf',
+    'a wooden rolling pin lying across a folded sheet of dough',
+    'a twisted pretzel with a few big salt grains',
+    'three long baguettes standing in a basket',
+    'a small arched stone oven with one loaf inside',
+    'a cupcake with a tall swirl of cream in a pleated paper cup',
+    'a wooden bread board with a round scored loaf and a bread knife',
+  ],
+  food: [
+    'a clay stew pot with two side handles and a lid lifted by steam',
+    'a bowl of noodles with chopsticks lifting a loop of noodles',
+    'a round rice bowl and a soup bowl side by side on a small tray',
+    'a cast iron pan with a fried egg in it',
+    'a gas flame under a wide cooking pot',
+    "a chef's knife next to a whole green onion on a cutting board",
+    'a steaming bamboo basket with three dumplings',
+    'a grill grate with two slices of meat and small flames below',
+    'a stone mortar with a pestle and a red pepper',
+  ],
+  bar: [
+    'a beer mug with thick foam running over the rim',
+    'a wine bottle and a wine glass standing side by side',
+    'two beer glasses clinking with a splash between them',
+    'a cocktail glass with an olive on a stick',
+    'a wooden barrel with a small tap and one drop',
+    'a cocktail shaker tilted over a short glass',
+    'a bottle opener lifting a crown cap off a bottle',
+    'a traditional rice wine kettle and a shallow round bowl',
+    'a cone of hops above a tall beer glass',
+  ],
+  hair: [
+    'a pair of open scissors crossing a comb',
+    'a hair dryer blowing three thick wavy lines',
+    'a round hair brush with one long curl of hair wrapped around it',
+    'a barber pole with diagonal stripes',
+    'a long flowing lock of hair curling into a spiral',
+    'a straight razor half open above a shaving brush',
+    'a round salon mirror reflecting a curl of hair',
+    'two hair rollers with a strand of hair wound on each',
+    'a spray bottle with a trigger and three mist drops',
+  ],
+  beauty: [
+    'a tall lipstick with its cap standing next to it',
+    'a round compact mirror opened like a shell',
+    'a dropper bottle with one large drop falling',
+    'a makeup brush sweeping one thick curved stroke',
+    'a nail polish bottle with its brush lifted out',
+    'a small cream jar with a swirl of cream on top',
+    'a perfume bottle with a round stopper',
+    'a folded towel with a smooth round stone on top',
+    'an orchid flower with broad petals beside a drop',
+  ],
+  dental: [
+    'a clean molar tooth with two roots and a small shine mark',
+    'a toothbrush with a wave of toothpaste on the bristles',
+    'a dental mirror leaning on a tooth',
+    'a tooth held inside an umbrella-shaped cover',
+    'a dental implant screw below a tooth crown',
+    'a row of three teeth with a brace wire and square brackets',
+    'a tube of toothpaste squeezed into a curl',
+    'a tooth with a chat bubble tail like a friendly balloon',
+    'a tooth resting on a smiling curved line',
+  ],
+  clinic: [
+    'a stethoscope looped into a heart outline',
+    'a rounded medical cross made of four petals',
+    'a capsule pill split in two colors with small beads inside',
+    'a mortar and pestle with a sprig of herb',
+    "a doctor's bag with a cross on the front",
+    'a heartbeat line passing through a house outline',
+    'a thermometer crossing a medicine drop',
+    'an adhesive bandage crossing another bandage',
+    'a simple spine of stacked rounded blocks with a gentle curve',
+  ],
+  fitness: [
+    'a dumbbell with thick hexagonal ends tilted diagonally',
+    'a kettlebell with a wide handle and a flat base',
+    'a barbell bending slightly under two big round plates on each side',
+    'a rolled-up exercise mat with its spiral end showing',
+    'a boxing glove punching to the right',
+    'a jump rope with two handles forming one big loop',
+    'a running shoe with speed lines behind it',
+    'a stopwatch with a button on top and one thick needle',
+    'gymnastic rings hanging from two straps',
+  ],
+  music: [
+    'an acoustic guitar leaning diagonally with a sound wave from its hole',
+    'a grand piano seen from the side with its lid open',
+    'two joined music notes standing on piano keys',
+    'a pair of headphones around a music note',
+    'a violin crossing its bow',
+    'a snare drum with two crossed drumsticks',
+    'a studio microphone with a thick round grille',
+    'a trumpet with a curling line of sound',
+    'a metronome with its arm swinging to one side',
+  ],
+  art: [
+    'a painter palette with five paint drops and a thumb hole',
+    'a wide paint brush leaving one bold curved stroke',
+    'an easel holding a canvas with a mountain picture',
+    'three crayons fanned out from one point',
+    'a paint tube squeezing out a curl of paint',
+    'a pencil whose shaving peels off in a spiral',
+    "a potter's vase on a round turning wheel",
+    'a pair of compasses drawing an arc',
+    'a jar holding two brushes and a pencil',
+  ],
+  academy: [
+    'an open book with one page turning up',
+    'a graduation cap resting on two stacked books',
+    'a pencil shaped like a small rocket taking off',
+    'an owl sitting on a closed book',
+    'a light bulb with a pencil tip as its base',
+    'a school backpack with a pencil sticking out',
+    'stairs made of three books with a small flag on top',
+    'a desk globe on a curved stand',
+    'a chat bubble overlapping an open book',
+  ],
+  photo: [
+    'a camera seen from the front with a big round lens',
+    'a camera aperture made of six curved blades',
+    'two overlapping photo prints with a mountain on the front one',
+    'a film roll with a strip pulled out',
+    'a camera on a three-legged tripod',
+    'a photo studio umbrella light on a stand',
+    'an old folding camera with bellows',
+    'a picture frame with a bird inside',
+    'a viewfinder frame of four corner marks around an eye-shaped lens',
+  ],
+  flower: [
+    'a bouquet of three tulips wrapped in a paper cone',
+    'a single large rose seen from the side with one leaf',
+    'a round vase with three tall stems of different heights',
+    'a watering can pouring drops over a sprout',
+    'a daisy with thick petals seen from the front',
+    'a pair of garden shears next to a cut stem',
+    'a potted plant with broad monstera leaves',
+    'a branch of cotton balls bending in an arc',
+    'a peony flower opening above two broad leaves',
+  ],
+  pet: [
+    'a sitting dog with floppy ears seen from the side',
+    'a cat curling its tail around itself',
+    'a paw print with a bone below it',
+    'a dog and a cat sitting back to back',
+    'a food bowl with a bone lying across it',
+    'a dog kennel with a dog head looking out',
+    'a cat face with whiskers and one folded ear',
+    'a bath tub with bubbles and a dog head above the rim',
+    'a round pet collar with a tag hanging down',
+  ],
+  car: [
+    'a compact car seen from the front with two round headlights',
+    'a tire with thick tread and a five-spoke wheel',
+    'a wrench crossing a spark plug',
+    'a steering wheel with a road running through its center',
+    'a car on a lift with a gear below it',
+    'an oil can with a long spout and one drop',
+    'a car under a curved arc of water with foam bubbles',
+    'a speed gauge with a thick needle and plain marks',
+    'a car battery with two terminals and a lightning bolt',
+  ],
+  interior: [
+    'an armchair with a floor lamp bending over it',
+    'a pendant lamp above a small round table',
+    'a paint roller leaving one wide stripe',
+    'a chair made of a few straight wooden boards',
+    'a window with curtains opened to both sides',
+    'a wallpaper roll half unrolled with a simple pattern',
+    'a sofa with two cushions and thin legs',
+    'a staircase seen from the side with a door at the top',
+    'a hammer crossing a wood plane',
+  ],
+  build: [
+    'a hard hat with a thick ridge over the middle',
+    'a tower crane lifting one square block',
+    'an excavator arm with a toothed bucket',
+    'a brick wall with one brick being placed on top',
+    'a trowel spreading a thick layer of mortar',
+    'a short steel girder with three big bolts',
+    'a house frame of beams under a pitched roof',
+    'a concrete mixer drum tilted on its stand',
+    'a spirit level lying on two stacked blocks',
+  ],
+  electric: [
+    'a light bulb with a lightning bolt inside',
+    'a power plug with its cord making one loop',
+    'a wall socket with two round holes and a plug beside it',
+    'a utility pole with three wires',
+    'an electric drill with a thick drill bit',
+    'a solar panel tilted on a stand',
+    'a screwdriver crossing a pair of pliers',
+    'a switch lever on a small square panel',
+    'a battery with a bolt cut through its middle',
+  ],
+  estate: [
+    'a house with a chimney and a big door',
+    'a house key whose bow is shaped like a house',
+    'three apartment towers of different heights',
+    'a front door half open with light coming out',
+    'a map pin with a small house inside',
+    'two rooftops overlapping like mountains',
+    'a house standing on a stack of two coins',
+    'a pair of doors with round handles under an arch',
+    'a tall building reflected in water with wide bands',
+  ],
+  law: [
+    'a balance scale with two deep pans',
+    "a judge's gavel on its round block",
+    'a fountain pen nib with a line of ink',
+    'a classical column with a wide capital',
+    'a rising bar chart with one thick arrow',
+    'an umbrella over a stack of coins',
+    'a briefcase with a round lock',
+    'a folded document with a round wax seal',
+    'a tall lighthouse with one wide beam',
+  ],
+  design: [
+    'a pencil crossing a ruler with plain marks',
+    'a color fan of five long swatches',
+    'a pen tool nib drawing a smooth curve with two handles',
+    'a color wheel made of six wedges',
+    'a stack of three paper sheets with a folded corner',
+    'a printing roller rolling out one wide band of ink',
+    'a pair of scissors cutting a dotted line around a shape',
+    'a magnifying glass over a grid of dots',
+    'a cube unfolding into flat squares',
+  ],
+  it: [
+    'a laptop with a cursor arrow on its screen',
+    'a computer chip with thick pins on four sides',
+    'a chat bubble made of connected dots',
+    'a small robot head with two round eyes and an antenna',
+    'a cloud with two cables plugged in from below',
+    'a smartphone with a gear behind it',
+    'a folder with a padlock on the front',
+    'two angled brackets around a small gear',
+    'a wireless router with three signal arcs',
+  ],
+  travel: [
+    'a paper airplane leaving a looping trail',
+    'a suitcase with two straps and a tag',
+    'a hot air balloon with wide stripes',
+    'a tent under a tall pine tree',
+    'a compass with a thick needle and plain dial',
+    'an airplane window with a wing outside',
+    'a camper van with a surfboard on the roof',
+    'a hiking boot on a rocky step',
+    'a small sailboat between two islands',
+  ],
+  fashion: [
+    'a dress on a clothes hanger',
+    'a sewing machine seen from the side',
+    'a spool of thread with a needle and a loop',
+    'a handbag with a curved handle and a clasp',
+    'a high heel shoe seen from the side',
+    'a shirt collar with a necktie',
+    'a wide brimmed hat with a band',
+    'a measuring tape curling around a button',
+    "a tailor's dress form on a stand",
+  ],
+  farm: [
+    'two carrots with their green tops tied together',
+    'a tractor seen from the side with a big rear wheel',
+    'an apple cut in half showing two seeds',
+    'a wooden crate filled with round vegetables',
+    'a bunch of grapes with a curling vine',
+    'an ear of corn with its husk pulled back',
+    'a field with curved furrows and a small barn',
+    'a sack tied with a rope and rice ears bending out of it',
+    'a hen standing beside two eggs',
+  ],
+  sea: [
+    'a whole fish curving like an arc with big scales',
+    'a crab with two raised claws',
+    'a shrimp curled into a circle shape',
+    'an octopus with thick curling arms',
+    'a fishing boat on two thick waves',
+    'an open scallop shell with a pearl',
+    'an anchor with a rope wound around it',
+    'a fish hook with a small fish beside it',
+    'a squid diving downward with trailing arms',
+  ],
+  delivery: [
+    'a small truck with speed lines behind it',
+    'a delivery scooter with a box on the back',
+    'an open cardboard box with an arrow rising out of it',
+    'a parcel tied with string and carrying two small wings',
+    'a map pin standing on a folded map',
+    'a push cart loaded with three boxes',
+    'a forklift lifting one box',
+    'a winding road leading to a box',
+    'a cargo ship loaded with square containers',
+  ],
+  clean: [
+    'a bucket full of foam with a sponge on the rim',
+    'a broom sweeping a curved trail',
+    'a spray bottle and a folded cloth',
+    'a washing machine with a round door and a wave inside',
+    'a mop standing next to a wet floor puddle',
+    'a squeegee clearing a stripe on a window',
+    'a stack of three folded towels',
+    'a vacuum cleaner with its hose making a loop',
+    'a house covered with three big soap bubbles',
+  ],
+  care: [
+    'a heart with a small house inside',
+    'a rocking chair with a folded blanket',
+    'a teapot and two warm cups close together',
+    'an umbrella sheltering a small house',
+    'two birds sitting close together in a nest',
+    'a wheelchair with a heart on its back',
+    'a walking cane leaning on a park bench',
+    'a lantern with a steady flame',
+    'a big tree sheltering a small bench',
+  ],
+  shop: [
+    'a storefront with a striped awning and a door',
+    'a shopping bag with a tag hanging from the handle',
+    'a gift box with its lid lifted',
+    'a shopping basket filled with three round goods',
+    'a price tag with a string loop',
+    'a vintage cash register with an open drawer',
+    'a shopping cart rolling to the right',
+    'a shelf with three jars of different shapes',
+    'a door bell hanging above a small counter',
+  ],
 };
 
 /** 상호에 이런 뜻이 있으면(달무늬 → 달) 이 그림도 함께 보여 줍니다. 업종을 모를 때도 여기서 고릅니다 */
-export const LOGO_MEANINGS: { id: string; label: string; words: RegExp; subject: string; companions: [string, string, string] }[] = [
-  { id: 'mean-moon', label: '달', words: /달빛|달무늬|보름|초승|^달| 달|moon/i, subject: 'a crescent moon', companions: ['small stars', 'a soft cloud', 'a tree branch'] },
-  { id: 'mean-star', label: '별', words: /별|star/i, subject: 'a large five-pointed star', companions: ['two laurel branches', 'a crescent moon', 'a ribbon'] },
-  { id: 'mean-sun', label: '해', words: /햇살|햇님|해님|태양|노을|sun/i, subject: 'a rising sun with rays', companions: ['a mountain ridge', 'two waves', 'curving leaves'] },
-  { id: 'mean-cloud', label: '구름', words: /하늘|구름|sky|cloud/i, subject: 'a soft round cloud', companions: ['a small sun', 'a flying bird', 'a rainbow'] },
-  { id: 'mean-tree', label: '나무', words: /숲|나무|솔|forest|tree/i, subject: 'a strong round tree', companions: ['a small bird', 'a rising sun', 'a winding path'] },
-  { id: 'mean-flower', label: '꽃', words: /꽃|봄|flower|bloom/i, subject: 'a camellia flower', companions: ['curving leaves', 'a butterfly', 'a ribbon'] },
-  { id: 'mean-wave', label: '바다', words: /바다|물결|파도|sea|ocean|wave/i, subject: 'a curling sea wave', companions: ['a small sailing boat', 'a rising sun', 'a sea gull'] },
-  { id: 'mean-mountain', label: '산', words: /산들|산마루|봉우리|mountain/i, subject: 'three mountain peaks', companions: ['a rising sun', 'pine trees', 'a winding river'] },
+export const LOGO_MEANINGS: { id: string; label: string; words: RegExp; ideas: string[] }[] = [
+  {
+    id: 'mean-moon',
+    label: '달',
+    words: /달빛|달무늬|보름|초승|^달| 달|moon/i,
+    ideas: [
+      'a crescent moon with a small house sitting on its lower tip',
+      'a full moon rising behind a tiled roof',
+      'a crescent moon hanging like a lamp from a cord',
+      'a rabbit silhouette sitting inside a full moon',
+      'a crescent moon rocking on one thick wave',
+      'a full moon half hidden by a flat cloud',
+      'a moon cradled between two mountain slopes',
+      'a crescent moon with an owl perched on it',
+      'a full moon with three round craters behind a pine branch',
+    ],
+  },
+  {
+    id: 'mean-star',
+    label: '별',
+    words: /별|star/i,
+    ideas: [
+      'a large five-pointed star with folded facets like origami',
+      'a shooting star with a thick tail of three bands',
+      'a star rising out of an open box',
+      'a star shining above a small house',
+      'a telescope pointing at one large star',
+      'a star caught in a crescent moon',
+      'a starfish with thick arms on a wave',
+      'a star lantern with a round handle on top',
+      'a kite with one large star on it',
+    ],
+  },
+  {
+    id: 'mean-sun',
+    label: '해',
+    words: /햇살|햇님|해님|태양|노을|sun/i,
+    ideas: [
+      'a half sun rising over one straight horizon line with short thick rays',
+      'a sun setting between two hills',
+      'a sun behind a flying crane',
+      'a round sun with rays made of thick triangles',
+      'a sun reflected on the sea in four stripes',
+      'a sunflower whose face is a plain round sun',
+      'a window with the sun coming in at one corner',
+      'a sun peeking over a tiled roof',
+      'a hot air balloon patterned like the sun',
+    ],
+  },
+  {
+    id: 'mean-cloud',
+    label: '구름',
+    words: /하늘|구름|sky|cloud/i,
+    ideas: [
+      'a soft cloud with a short staircase leading up to it',
+      'a cloud with three thick rain drops',
+      'a bird gliding under a wide cloud',
+      'an airplane leaving a cloud trail',
+      'a cloud resting on a mountain top',
+      'a rainbow with both ends in clouds',
+      'a cloud shaped like a sleeping sheep',
+      'a paper boat sailing on a cloud',
+      'a swing hanging from a cloud',
+    ],
+  },
+  {
+    id: 'mean-tree',
+    label: '나무',
+    words: /숲|나무|솔|forest|tree/i,
+    ideas: [
+      'a strong round tree with a thick trunk and visible roots',
+      'three pine trees of different heights',
+      'a tree growing out of an open book',
+      'a cross section of a trunk with three wide rings',
+      'a bent old pine tree on a rock',
+      'a tree with a small bird house',
+      'a fir tree next to a log cabin',
+      'an acorn with a sprout coming out',
+      'a large ginkgo leaf with a split fan shape',
+    ],
+  },
+  {
+    id: 'mean-flower',
+    label: '꽃',
+    words: /꽃|봄|flower|bloom/i,
+    ideas: [
+      'a camellia flower with thick round petals',
+      'a plum blossom branch with three flowers',
+      'a tulip opening beside a closed bud',
+      'a flower growing out of a teacup',
+      'a butterfly landing on a round flower',
+      'a wide cosmos flower on a long bent stem',
+      'a hydrangea ball made of small four-petal flowers',
+      'a flower pot with one tall blossom',
+      'a magnolia bud half open on a branch',
+    ],
+  },
+  {
+    id: 'mean-wave',
+    label: '바다',
+    words: /바다|물결|파도|sea|ocean|wave/i,
+    ideas: [
+      'one curling sea wave with a thick crest',
+      'a lighthouse on a rock above two waves',
+      'a small sailing boat riding a wave',
+      'a whale tail rising out of the water',
+      'a sea gull flying low over a wave',
+      'a shell washed by a curved wave',
+      'a surfboard standing in the sand with a wave behind it',
+      'a fish jumping over a wave',
+      'a wave rolling inside a glass bottle',
+    ],
+  },
+  {
+    id: 'mean-mountain',
+    label: '산',
+    words: /산들|산마루|봉우리|mountain/i,
+    ideas: [
+      'three mountain peaks with snow caps',
+      'a mountain with a winding path to the top',
+      'a mountain mirrored in a lake',
+      'a tent at the foot of one steep peak',
+      'a deer standing on a ridge',
+      'two layered ridges with a pine tree in front',
+      'a mountain with a flag on its summit',
+      'an eagle gliding past a sharp peak',
+      'a small temple roof in front of a mountain',
+    ],
+  },
 ];
 
-/** 같은 소재라도 회차마다 다르게. [느낌]에 정해진 구도가 있으면 그것을 씁니다 */
+/**
+ * 테두리 없는 배치. 'emblem'·'crest'라고 적으면 동그라미와 월계수를 저절로 그려서 쓰지 않습니다(3060 첫 81장 12-25).
+ * 테두리는 [동그란 도장]·[전통 무늬]·[흰 그림]에만 있고, 그것도 회차마다 모양이 다릅니다
+ */
 const COMPOSITIONS = [
-  'both motifs joined into one compact mark with a clever connection',
-  'a round emblem with the main motif large in the middle and the second motif repeated along the ring',
-  'a balanced crest with the main motif in the middle and the second motif curving on both sides',
+  'one compact mark, the parts overlapping slightly',
+  'tall and narrow, the parts stacked one above the other',
+  'wide and low, the parts side by side',
+  'one large object cropped close, filling the whole mark',
+  'a dynamic diagonal arrangement leaning to the right',
+  'a calm front view with a flat straight base line',
 ];
+const NO_FRAME = 'The outline of the objects themselves is the outline of the logo, and the space around them is empty';
 
-const FRAME = 'Professional flat vector logo emblem with crafted, distinctive detail';
+const FRAME = 'Professional flat vector logo symbol with crafted, distinctive detail';
 /**
  * 가장 중요한 규칙 — 글자가 들어가면 못 씁니다.
  * 조각이 서로 붙거나 가려지면 못 쓰는 그림이 많아(3060 시험, 과자점 10장 중 6장) 사이를 띄우게 하고, 명함에 1cm로 찍히므로 가는 선은 뺍니다.
  */
 const RULES =
-  'Only objects, plants, animals or abstract shapes. Every part is complete, with clear white gaps between neighboring parts. No hairlines, no tiny specks, still recognizable when printed one centimeter wide. The emblem is centered and fills most of the image. Pure solid white background. No text, no letters, no numbers, no words. No shadow, no gradient, no texture, no mockup, no watermark.';
+  'Draw only what is described above and nothing else. Every part is complete, with clear white gaps between neighboring parts. No hairlines, no tiny specks, still recognizable when printed one centimeter wide. The symbol is centered and fills most of the image. Pure solid white background. No text, no letters, no numbers, no words. No shadow, no gradient, no texture, no mockup, no watermark.';
 
 /** 색을 셋만 시켜도 밝은 색·그림자 색을 더 넣는 그림이 있어(3060 비교 12-25) 한 번 더 못 박습니다. 앱이 이 세 단계를 손님이 고른 색으로 바꿉니다 */
 const COLORS =
@@ -181,7 +584,7 @@ export function autoTones(mood: string, trade: string): Exclude<LogoTone, 'auto'
 
 /** 미리 뽑을 그림 한 장 */
 export interface LogoPlate {
-  /** 파일 이름이기도 합니다 — bakery-badge-2 */
+  /** 파일 이름이기도 합니다 — bakery-badge-5 */
   id: string;
   /** 업종 id 또는 뜻 id */
   set: string;
@@ -193,23 +596,25 @@ export type PlateLook = Exclude<LogoLook, 'auto'>;
 
 const LOOKS = LOGO_LOOKS.filter((row) => row.id !== 'auto');
 
-function plate(set: string, no: number, at: number, subject: string, companions: string[]): LogoPlate {
-  const { id, prompt, composition } = LOOKS[at];
-  const companion = companions[(no + at) % companions.length];
-  const shape = composition ?? COMPOSITIONS[(no + Math.floor(at / 3)) % COMPOSITIONS.length];
+/** 1~3은 문장을 고치기 전에 뽑은 81장의 번호 — 그 그림도 버리지 않고 쓰므로 이름이 겹치지 않게 4부터 */
+const FIRST_NO = 4;
+
+function plate(set: string, no: number, at: number, ideas: string[]): LogoPlate {
+  const { id, prompt, frames } = LOOKS[at];
+  const place = frames ? frames[no] : `${COMPOSITIONS[(at + no * 2) % COMPOSITIONS.length]}. ${NO_FRAME}`;
   return {
-    id: `${set}-${id}-${no + 1}`,
+    id: `${set}-${id}-${FIRST_NO + no}`,
     set,
     look: id as PlateLook,
-    prompt: `${FRAME}. Main motif: ${subject}. Second motif: ${companion}. ${shape}. ${prompt}. ${COLORS} ${id === 'reverse' ? '' : `${NO_WHITE_PAINT} `}${RULES}`,
+    prompt: `${FRAME}. Subject: ${ideas[(at + no * 3) % ideas.length]}. ${place}. Style: ${prompt}. ${COLORS} ${id === 'reverse' ? '' : `${NO_WHITE_PAINT} `}${RULES}`,
   };
 }
 
-/** 뽑을 그림 모두 — 업종마다 소재 3 × 느낌 9, 상호의 뜻마다 느낌 9. 자주 오는 업종이 앞에 옵니다 */
+/** 뽑을 그림 모두 — 업종마다 아홉 그림 × 세 느낌, 상호의 뜻마다 아홉 그림. 자주 오는 업종이 앞에 옵니다 */
 export function logoPlates(): LogoPlate[] {
-  const trades = [...LOGO_COMMON_TRADES, ...Object.keys(LOGO_SUBJECTS).filter((id) => !LOGO_COMMON_TRADES.includes(id))];
+  const trades = [...LOGO_COMMON_TRADES, ...Object.keys(LOGO_IDEAS).filter((id) => !LOGO_COMMON_TRADES.includes(id))];
   return [
-    ...trades.flatMap((trade) => LOGO_SUBJECTS[trade].flatMap((subject, no) => LOOKS.map((_, at) => plate(trade, no, at, subject, LOGO_COMPANIONS[trade])))),
-    ...LOGO_MEANINGS.flatMap(({ id, subject, companions }) => LOOKS.map((_, at) => plate(id, 0, at, subject, companions))),
+    ...trades.flatMap((trade) => [0, 1, 2].flatMap((no) => LOOKS.map((_, at) => plate(trade, no, at, LOGO_IDEAS[trade])))),
+    ...LOGO_MEANINGS.flatMap(({ id, ideas }) => LOOKS.map((_, at) => plate(id, 0, at, ideas))),
   ];
 }
