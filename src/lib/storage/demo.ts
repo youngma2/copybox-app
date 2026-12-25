@@ -50,6 +50,7 @@ import {
   type AiProofMode,
 } from '../../config/ai-proof';
 import { cardBackLabel, isCardBack } from '../../config/card-back';
+import { photoCardOffered } from '../photo-card-rule';
 import { getDemoEnhance, requestDemoEnhance } from './demo-logo';
 import { buildDemoPreviewSvg } from '../ai-proof';
 import {
@@ -1164,6 +1165,7 @@ const demoStore: CopyboxStore = {
       rating: Math.min(5, Math.max(1, Math.round(input.rating))),
       body: input.body.trim().slice(0, 200),
       photoUrl: input.photoUrl,
+      photoCard: photoCardOffered(order, db.cardProofLogs),
       visible: true,
       adminReply: null,
       adminReplyAt: null,
@@ -1807,6 +1809,7 @@ const demoStore: CopyboxStore = {
           rating: 5,
           body: '깔끔하게 잘 나왔고 보관 사진까지 확인할 수 있어서 좋았어요.',
           photoUrl: null,
+          photoCard: false,
           visible: true,
           adminReply: '감사합니다! 다음에도 찾아 주세요.',
           adminReplyAt: new Date(seed.createdAt.getTime() + 3 * 24 * 60 * 60 * 1000).toISOString(),
