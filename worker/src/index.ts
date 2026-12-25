@@ -42,6 +42,7 @@
  */
 
 import { handleLogoLibrary } from './logo-library';
+import { cleanLogoMarks, countLogoPicks, readLogoPicks } from './logo-picks';
 import { AwsClient } from 'aws4fetch';
 import { cleanDrop, handleDrop, type DropEnv } from './drop';
 import { HttpError } from './http-error';
@@ -831,6 +832,8 @@ export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: corsHeaders(request, env) });
     const path = new URL(request.url).pathname.replace(/\/+$/, '');
+    // 표를 아직 안 만들었어도 추천은 목록 차례대로 나오게
+    if (path === '/logo-library/picks.json' && request.method === 'GET') return json(request, env, await readLogoPicks(env).catch(() => ({})));
     const plate = await handleLogoLibrary(path, request, env.BUCKET);
     if (plate) return plate;
     if (request.method !== 'POST') return json(request, env, { error: '지원하지 않는 요청이에요.' }, 405);
@@ -841,6 +844,7 @@ export default {
       if (path === '/backup/files') return await handleBackupFiles(request, env);
       if (path.startsWith('/mirror/')) return await handleMirror(path, request, env);
       if (path === '/proof-images') return await handleProofImages(request, env);
+      if (path === '/logo-library/count') return json(request, env, await countLogoPicks(request, env));
       if (path.startsWith('/drop/') || path.startsWith('/pc/drop/')) {
         const result = await handleDrop(path, request, env);
         if (!(result instanceof Response)) return json(request, env, result);
@@ -875,6 +879,8 @@ export default {
         releaseStoredFiles(vaultDeps(env)),
         purgeDuePickupPhotos(env),
         alertLateBackup(env),
+        // 표를 아직 안 만들었어도 다른 청소가 멈추지 않게
+        cleanLogoMarks(env).catch(() => undefined),
         alertBusyMonth(env, event.scheduledTime),
         env.MIRROR_DB ? cleanMirror(env.MIRROR_DB, mirrorRpc(env)) : undefined,
       ]),

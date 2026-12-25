@@ -36,7 +36,7 @@ const mark = (room: Room, x: number, middle: number, size: number, color: ColorR
   room.icon ? icon(room, 'icon', x - size / 2, middle - size / 2, size, color, line) : initial(room, x, middle, size * 2.2, 'myeongjo', color);
 
 const GOODS = ['bakery', 'cafe', 'food', 'bar', 'farm', 'sea', 'shop', 'flower', 'pet'];
-const SOFT = ['hair', 'beauty', 'flower', 'cafe', 'fashion', 'photo', 'care'];
+const SOFT = ['hair', 'nail', 'beauty', 'flower', 'cafe', 'fashion', 'photo', 'care'];
 const BUILD = ['build', 'interior', 'electric', 'it', 'design', 'car', 'clean'];
 const TRUST = ['law', 'estate', 'clinic', 'dental', 'academy', 'travel'];
 const PLAY = ['academy', 'art', 'music', 'pet', 'care', 'fitness', 'bakery'];
