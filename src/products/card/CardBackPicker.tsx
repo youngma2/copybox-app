@@ -67,7 +67,7 @@ export default function CardBackPicker({
   );
   const chosen = previews.find((row) => row.id === value);
   const pickedPreview = previews.find((row) => row.id === picked);
-  const button = 'min-h-12 rounded-xl border px-3 text-[14px] font-bold transition disabled:opacity-50';
+  const button = 'min-h-12 rounded-xl border px-3 py-2 text-[14px] font-bold transition disabled:opacity-50';
 
   return (
     <section ref={root} data-testid="card-back" aria-labelledby="card-back-title" className={previews.length ? 'card px-4 py-5 sm:px-5 md:px-6' : ''}>
@@ -121,7 +121,10 @@ export default function CardBackPicker({
           </div>
           {pickedPreview && <img src={pickedPreview.src} alt={`${pickedPreview.label} 뒷면 크게 보기`} data-testid="card-back-large" className="mx-auto mt-3 max-h-72 w-auto max-w-full rounded-md border border-ink-200 sm:hidden" />}
           {logo?.letters && <p className="mt-2 text-[12px] text-ink-600">위에서 로고를 넣거나 만들면 그 로고로 바뀌어요.</p>}
-          <div className="mt-3 grid gap-2 sm:grid-cols-2">
+          <p data-testid="card-back-price" className="mt-3 text-[13px] text-ink-700">
+            양면 출력으로 바꾸면 <span className="num">{won(price)}</span>이 더해져요.
+          </p>
+          <div className="mt-2 grid gap-2 sm:grid-cols-2">
             <button
               type="button"
               data-testid="card-back-add"
@@ -129,10 +132,12 @@ export default function CardBackPicker({
               onClick={() => picked && onChange(picked)}
               className={`${button} border-brand-600 bg-brand-600 text-white`}
             >
-              이 뒷면 넣기 <span className="num text-[16px]">+{won(price)}</span>
+              이 뒷면 넣기
+              <span className="block text-[13px] font-semibold">양면 출력으로 변경</span>
             </button>
             <button type="button" data-testid="card-back-keep" onClick={() => setClosed(true)} className={`${button} border-ink-300 bg-white text-ink-900`}>
               단면 그대로
+              <span className="block text-[13px] font-semibold text-ink-600">뒷면은 비워 두기</span>
             </button>
           </div>
         </>

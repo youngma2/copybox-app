@@ -12,9 +12,10 @@ const { chromium } = require('playwright');
   const browser = await chromium.launch();
   const APT = { zonecode: '10364', address: '경기 고양시 일산동구 중앙로 1234', roadAddress: '경기 고양시 일산동구 중앙로 1234', jibunAddress: '경기 고양시 일산동구 마두동 1', apartment: 'Y' };
 
-  async function open(width, blocked = false) {
+  async function open(width, blocked = false, navigationApi = true) {
     const ctx = await browser.newContext({ viewport: { width, height: 800 }, isMobile: width < 700, hasTouch: width < 700 });
     await ctx.addInitScript(() => localStorage.setItem('copybox.notice.dismissUntil', String(Date.now() + 9e9)));
+    if (!navigationApi) await ctx.addInitScript(() => Object.defineProperty(window, 'navigation', { value: undefined }));
     const calls = [];
     await ctx.route(/kakaocdn\.net/, (route) => {
       calls.push(route.request().url());
@@ -175,10 +176,90 @@ const { chromium } = require('playwright');
     await p.context().close();
   }
 
+  // 진짜 카카오처럼 iframe 안에서 검색할 때마다 방문 기록이 쌓이는 경우 (Navigation API 가 없는 브라우저 포함)
+  async function framed(label, { width = 360, nav = true, slow = false } = {}) {
+    const p = await open(width, false, nav);
+    let hold = slow;
+    await p.context().route(/kakaocdn\.net/, (route) => route.fulfill({
+      contentType: 'text/javascript',
+      body: `window.kakao = { Postcode: function (o) { this.embed = (el) => {
+        const f = document.createElement('iframe'); f.src = 'https://postcode.map.kakao.com/fake?n=0';
+        f.style.cssText = 'position:absolute;width:100%;height:100%'; el.appendChild(f);
+        window.addEventListener('message', (e) => { if (e.source === f.contentWindow && e.data === 'done') { o.oncomplete(${JSON.stringify(APT)}); f.remove(); } }); }; } };`,
+    }));
+    await p.context().route(/postcode\.map\.kakao\.com/, async (route) => {
+      if (hold) return; // 끝내 답이 없는 인터넷
+      const n = Number(new URL(route.request().url()).searchParams.get('n'));
+      await route.fulfill({ contentType: 'text/html', body: `<button id="more" onclick="location.href='/fake?n=${n + 1}'">search ${n}</button><button id="pick" onclick="parent.postMessage('done','*')">pick</button>` });
+    });
+    const frame = p.frameLocator(`${T('postcode-search')} iframe`);
+    const search = async (times) => {
+      await p.click(T('find-postcode'));
+      for (let i = 0; i < times; i += 1) {
+        // 화면이 가운데로 움직이는 중이라 좌표 대신 바로 누릅니다.
+        await frame.locator('#more', { hasText: `search ${i}` }).evaluate((el) => el.click());
+        await frame.locator('#more', { hasText: `search ${i + 1}` }).waitFor();
+      }
+    };
+    const closed = () => p.waitForSelector(T('postcode-search'), { state: 'detached', timeout: 1000 }).then(() => true, () => false);
+    const here = () => p.evaluate(() => location.hash);
+    if (slow) {
+      await p.click(T('find-postcode'));
+      await p.waitForSelector(T('postcode-stuck'));
+      ok(`${label} 늦으면 [다시 열기]·[직접 적기]`, (await p.isVisible(T('postcode-retry'))) && (await p.isVisible(T('postcode-manual'))) && !(await wide(p)));
+      if (SHOTS) await p.screenshot({ path: `${SHOTS}/postcode-slow-${width}.png` });
+      hold = false;
+      await p.click(T('postcode-retry'));
+      await frame.locator('#pick').waitFor();
+      await p.waitForTimeout(300);
+      ok(`${label} [다시 열기]로 열리면 안내 사라짐`, !(await p.locator(T('postcode-stuck')).count()));
+      await frame.locator('#pick').click();
+      ok(`${label} 다시 연 뒤 고르면 닫힘`, await closed());
+      hold = true;
+      await p.waitForTimeout(500);
+      await p.click(T('find-postcode'));
+      await p.click(T('postcode-manual'));
+      ok(`${label} [직접 적기]는 닫고 주소 칸으로`, (await closed()) && (await p.waitForTimeout(400), await p.locator(T('order-address')).evaluate((el) => el === document.activeElement)));
+    } else {
+      const form = await here();
+      await search(3);
+      await frame.locator('#pick').click();
+      ok(`${label} 세 번 검색하고 골라도 바로 닫힘`, await closed());
+      ok(`${label} 주소 채우고 상세 주소로 커서`, (await p.inputValue(T('order-zonecode'))) === '10364' && (await p.waitForTimeout(400), await p.locator(T('order-address-detail')).evaluate((el) => el === document.activeElement)));
+      await p.waitForTimeout(nav ? 1000 : 4500);
+      ok(`${label} 시간이 지나도 다시 안 열림, 주문서 그대로`, (await here()) === form && !(await p.locator(T('postcode-search')).count()) && (await p.isVisible(T('order-name'))), await here());
+      await search(2);
+      await p.click(T('find-postcode'));
+      ok(`${label} 다시 열고 [닫기]로 닫힘`, await closed());
+      await p.waitForTimeout(nav ? 1000 : 3500);
+      ok(`${label} 닫은 뒤에도 주문서 그대로`, (await here()) === form && (await p.isVisible(T('order-name'))), await here());
+      await search(0);
+      await frame.locator('#more').waitFor();
+      await p.goBack();
+      ok(`${label} 다시 열고 뒤로가기로 닫힘`, (await closed()) && (await here()) === form);
+      if (width < 700) {
+        await p.goBack();
+        await p.waitForTimeout(300);
+        ok(`${label} 한 번 더 뒤로가면 앞 단계`, !(await here()).includes('step=4') && (await here()).startsWith('#/a4'), await here());
+      }
+    }
+    await p.context().close();
+  }
+  await Promise.all([
+    framed('[기록 쌓임 360]'),
+    framed('[기록 쌓임 1280]', { width: 1280 }),
+    framed('[기록 쌓임, 옛 브라우저]', { nav: false }),
+    framed('[기록 쌓임, 옛 브라우저 1280]', { nav: false, width: 1280 }),
+    framed('[느린 인터넷]', { slow: true }),
+  ]);
+
   const p = await open(360, true);
   await p.click(T('find-postcode'));
-  await p.waitForSelector(T('address-notice'));
-  ok('카카오가 막히면 직접 적게 안내', (await p.innerText(T('address-notice'))).includes('직접 적어') && !(await p.locator(T('postcode-search')).count()));
+  await p.waitForSelector(T('postcode-stuck'));
+  ok('카카오가 막히면 직접 적게 안내', (await p.innerText(T('postcode-stuck'))).includes('열지 못했어요') && (await p.isVisible(T('postcode-retry'))));
+  if (SHOTS) await p.screenshot({ path: `${SHOTS}/postcode-blocked.png` });
+  await p.click(T('postcode-manual'));
+  await p.waitForSelector(T('postcode-search'), { state: 'detached' });
   await p.fill(T('order-address'), '서울 마포구 월드컵북로 100');
   ok('직접 적어도 저장 가능', await p.isVisible(T('save-address')));
   await p.goto(U + '#/privacy', { waitUntil: 'networkidle' });

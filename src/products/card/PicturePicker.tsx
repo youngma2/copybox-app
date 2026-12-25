@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { prepareCardImage, type CardImage } from '../../lib/card-image';
+import { isTouchDevice } from '../../lib/device';
 import { fileSize } from '../../lib/format';
 
 /**
@@ -13,6 +14,14 @@ const SOURCES = {
 } as const;
 
 type Source = keyof typeof SOURCES;
+
+/** PC에는 사진첩도 바로 열리는 카메라도 없어 파일 고르는 창을 여는 버튼 하나만 보입니다. */
+function buttonsFor(sources: Source[]): { source: Source; label: string }[] {
+  if (isTouchDevice()) return sources.map((source) => ({ source, label: SOURCES[source].label }));
+  return sources.includes('files')
+    ? [{ source: 'files', label: '내 컴퓨터에서 파일 고르기' }]
+    : [{ source: 'album', label: '내 컴퓨터에서 사진 고르기' }];
+}
 
 /** 로고·명함 사진 한 장 고르기 — 고르면 바로 미리보기와 [바꾸기]·[빼기]가 보입니다. */
 export default function PicturePicker({
@@ -112,7 +121,7 @@ export default function PicturePicker({
       ) : (
         <>
           <div className="mt-2 grid gap-2">
-            {sources.map((source, index) => (
+            {buttonsFor(sources).map(({ source, label }, index) => (
               <button
                 key={source}
                 type="button"
@@ -121,7 +130,7 @@ export default function PicturePicker({
                 onClick={() => inputs.current[source]?.click()}
                 className={`${button} ${index === 0 ? 'border-brand-600 bg-brand-600 text-white' : 'border-ink-200 bg-white text-ink-800'}`}
               >
-                {busy && index === 0 ? '여는 중이에요…' : SOURCES[source].label}
+                {busy && index === 0 ? '여는 중이에요…' : label}
               </button>
             ))}
             {value ? (
