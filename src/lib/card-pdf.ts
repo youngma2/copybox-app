@@ -46,7 +46,9 @@ async function embedLogo(pdf: PDFDocument, logo: CardLogo, widthMm: number): Pro
     alpha[at] = data[from + 3];
     if (alpha[at] === 0) continue;
     const ink = rgbToCmyk(data[from] / 255, data[from + 1] / 255, data[from + 2] / 255);
-    for (let channel = 0; channel < 4; channel += 1) inks[from + channel] = Math.round(ink[channel] * 255);
+    // 색은 버림 — 반올림이 쌓여 잉크 한도를 넘지 않게
+    for (let channel = 0; channel < 3; channel += 1) inks[from + channel] = Math.floor(ink[channel] * 255 + 1e-6);
+    inks[from + 3] = Math.round(ink[3] * 255);
   }
   const shared = { Type: 'XObject', Subtype: 'Image', Width: width, Height: height, BitsPerComponent: 8 };
   const mask = pdf.context.register(pdf.context.flateStream(alpha, { ...shared, ColorSpace: 'DeviceGray' }));
