@@ -37,7 +37,7 @@ try {
   for (const file of readdirSync(join(root, 'supabase')).filter((name) => /^schema.*\.sql$/.test(name)).sort((a, b) => order(a) - order(b))) {
     sql(readFileSync(join(root, 'supabase', file), 'utf8'));
   }
-  sql(readFileSync(join(root, 'supabase/schema_batch40.sql'), 'utf8'));
+  sql(readFileSync(join(root, 'supabase/schema_batch42.sql'), 'utf8'));
 
   const customer = randomUUID();
   const auth = randomUUID();

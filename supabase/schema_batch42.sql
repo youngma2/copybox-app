@@ -1,4 +1,4 @@
--- 카피박스 40차 — 등록번호가 필요한 명함(중고차 매매·폐차·철거)의 확인 기록 (영민님 2026-12-26)
+-- 카피박스 42차 — 등록번호가 필요한 명함(중고차 매매·폐차·철거)의 확인 기록 (영민님 2026-12-26)
 --
 --   orders.card_info.license = { trade, number, agreedAt, version }
 --   agreedAt 은 손님 기기 시계가 아니라 DB 시각으로 남깁니다. 번호나 문구 버전(src/config/license.ts LICENSE_VERSION)이 없으면 주문을 받지 않습니다.
@@ -21,7 +21,7 @@ begin
      or coalesce(v_license ->> 'trade', '') not in ('usedcar', 'scrap', 'demolish')
      or coalesce(v_license ->> 'number', '') !~ '[0-9]'
      or length(v_license ->> 'number') > 40 then
-    raise exception '명함 업종의 등록번호가 필요합니다.';
+    raise exception '이 업종의 등록번호가 필요합니다.';
   end if;
   if coalesce(v_license ->> 'agreedAt', '') = '' or coalesce(v_license ->> 'version', '') !~ '^\d{4}-\d{2}-\d{2}$' then
     raise exception '등록 업체 확인이 필요합니다.';

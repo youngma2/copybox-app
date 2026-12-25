@@ -9,7 +9,7 @@ export type LicenseTrade = 'usedcar' | 'scrap' | 'demolish';
 export interface CardLicense {
   trade?: LicenseTrade;
   number: string;
-  /** [필수] 확인 시각 — 저장할 때 DB 시각으로 바꿔 적습니다 (schema_batch40.sql) */
+  /** [필수] 확인 시각 — 저장할 때 DB 시각으로 바꿔 적습니다 (schema_batch42.sql) */
   agreedAt?: string;
   version?: string;
 }

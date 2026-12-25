@@ -334,7 +334,7 @@ VITE_SUPABASE_ANON_KEY=<anon key>
 
 - 중고차 매매·폐차·철거는 등록한 업체만 광고할 수 있어, 등록번호와 [필수] 확인을 받아야 주문할 수 있습니다. 업종·문구·번호 검사는 `src/config/license.ts`, 화면은 `src/products/card/LicensePick.tsx`·`license-check.tsx` 입니다. 문구를 고치면 `LICENSE_VERSION` 날짜도 바꿉니다.
 - 전국 공통 번호 양식을 공식 자료에서 찾지 못해, 사업자등록번호·전화번호처럼 다른 번호를 적은 것만 걸러 냅니다. 진짜 등록된 번호인지는 조회하지 않습니다.
-- 번호는 명함 글자(`license` 칸)와 시안 PC에 보내는 `extra` 에 들어가고, 확인 시각은 DB가 찍어 `orders.card_info.license` 에 남깁니다(`supabase/schema_batch40.sql`). **앱을 Supabase 에 연결하기 전에 먼저 실행**합니다.
+- 번호는 명함 글자(`license` 칸)와 시안 PC에 보내는 `extra` 에 들어가고, 확인 시각은 DB가 찍어 `orders.card_info.license` 에 남깁니다(`supabase/schema_batch42.sql`). **앱을 Supabase 에 연결하기 전에 먼저 실행**합니다.
 - 받지 않는 업종(대부업·유흥 등)은 `src/config/refuse.ts` 입니다.
 - 시험: `scripts/verify-card-license.cjs`(화면), `scripts/verify-card-license-db.mjs`(로컬 PostgreSQL)
 
