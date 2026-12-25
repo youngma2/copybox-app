@@ -18,19 +18,10 @@ export const LOGO_MAKER = {
 
 /**
  * AI가 그린 로고 (영민님 결정 2026-12-25)
- * - 그림은 매장 PC(3060)가 그리고, 상호 글씨는 앱이 진짜 글꼴로 넣습니다 → 한글이 틀리지 않음.
- * - 손님이 누를 때만 부탁합니다. 처음 + 두 번 더. 시안 횟수(3번)와는 따로입니다.
- * - 부탁·답 형식: docs/ai-proof-pc-api.md 의 '로고 그림'
+ * - 그림은 3060이 업종별로 미리 뽑아 둔 것 가운데 잘 나온 것만 쓰고, 상호 글씨는 앱이 진짜 글꼴로 넣습니다 → 한글이 틀리지 않고 기다리지 않음.
+ * - 처음 + 두 번 더. 시안 횟수(3번)와는 따로입니다.
  */
-export const LOGO_AI = {
-  perRound: 3,
-  rounds: 3,
-  /** 손님에게 알리는 기다리는 시간 — 그림 AI에 따라 세 장에 35초(klein)에서 90초(Z-Image). 고른 뒤 줄여 적습니다 */
-  waitText: '30초에서 1분 반쯤',
-  pollMs: 2_000,
-  /** 첫 장은 AI를 불러오느라 두 배쯤 걸립니다 */
-  timeoutMs: 180_000,
-} as const;
+export const LOGO_AI = { perRound: 3, rounds: 3 } as const;
 
 /** 작은 로고 보정 — 확대 AI 한 번에 몇 초, 묻는 간격 10초까지 */
 export const LOGO_ENHANCE = { waitSeconds: 30, pollMs: 2_000, timeoutMs: 90_000 } as const;

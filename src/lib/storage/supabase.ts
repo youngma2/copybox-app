@@ -1384,16 +1384,7 @@ const supabaseStore: CopyboxStore = {
     return mapAiJob(row);
   },
 
-  // 매장 PC와 Worker(/logo/*)를 연결하면 바꿉니다 — docs/ai-proof-pc-api.md '로고 그림'. 그 전에는 '쉬는 중'으로 보입니다.
-  async requestLogoPictures() {
-    return { id: '', status: 'off', images: [] };
-  },
-
-  async getLogoPictures(id) {
-    return { id, status: 'off', images: [] };
-  },
-
-  // '로고 보정'도 같습니다.
+  // 매장 PC와 Worker(/logo/*)를 연결하면 바꿉니다 — docs/ai-proof-pc-api.md '로고 보정'. 그 전에는 '쉬는 중'으로 보입니다.
   async requestLogoEnhance() {
     return { id: '', status: 'off' };
   },

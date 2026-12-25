@@ -2,10 +2,26 @@
 const { chromium } = require('playwright');
 const T = (id) => `[data-testid=${id}]`;
 
-async function open(browser, U, [width, height], mode, ok) {
+const LOOKS = ['shape', 'line', 'cute', 'hand', 'brush', 'badge', 'korean', 'block', 'reverse'];
+/** 시험용 그림 목록 — 빵·카페 27장씩, 달·별 9장씩 */
+const PLATES = [...['bakery', 'cafe'].flatMap((set) => LOOKS.flatMap((look) => [1, 2, 3].map((no) => `${set}-${look}-${no}`))), ...['mean-moon', 'mean-star'].flatMap((set) => LOOKS.map((look) => `${set}-${look}-1`))];
+/** 색 세 단계 그림. [흰 그림]만 흰색이 있음 */
+const plate = (id) => {
+  const no = PLATES.indexOf(id);
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="1000"><rect x="0" y="0" width="1000" height="1000" rx="${(no % 9) * 60}" fill="#000"/><circle cx="500" cy="500" r="${200 + (no % 7) * 25}" fill="#606060"/><rect x="430" y="${300 + (no % 5) * 40}" width="140" height="140" fill="#c0c0c0"/>${id.includes('-reverse-') ? '<rect x="100" y="100" width="260" height="120" fill="#fff"/>' : ''}</svg>`;
+};
+
+async function open(browser, U, [width, height], mode, ok, company = '달무늬 과자점') {
   const context = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 2 });
-  await context.addInitScript((value) => { localStorage.setItem('copybox.notice.dismissUntil', String(Date.now() + 9e9)); if (value) localStorage.setItem('copybox.demo.logo-ai', value); }, mode);
+  await context.addInitScript(() => { localStorage.setItem('copybox.notice.dismissUntil', String(Date.now() + 9e9)); });
   await context.route('https://js.tosspayments.com/**', (route) => route.abort());
+  const asked = [];
+  await context.route('**/logo-library/*', (route) => {
+    const file = route.request().url().split('/').at(-1);
+    if (file === 'list.json') return mode === 'nolist' ? route.fulfill({ json: [] }) : route.fulfill({ json: PLATES });
+    asked.push(file.replace('.png', ''));
+    return mode === 'failed' ? route.abort() : route.fulfill({ contentType: 'image/svg+xml', body: plate(file.replace('.png', '')) });
+  });
   const page = await context.newPage();
   page.setDefaultTimeout(15000);
   page.on('pageerror', (error) => ok(`[${width}] 화면 오류 ${error}`, false));
@@ -13,17 +29,18 @@ async function open(browser, U, [width, height], mode, ok) {
   await page.waitForSelector(T('card-info-company'), { state: 'attached' });
   const step = async (id) => { while (!(await page.isVisible(T(id)))) { await page.click(T('step-next')); await page.waitForTimeout(150); } };
   await step('card-info-company');
-  await page.fill(T('card-info-company'), '달무늬 과자점');
+  await page.fill(T('card-info-company'), company);
   await step('logo-maker-open');
   await page.click(T('logo-maker-open'));
   await page.waitForSelector(T('logo-option-3'));
-  return { context, page };
+  return { context, page, asked };
 }
 
 async function flow(browser, U, view, ok) {
   const tag = `[${view[0]}]`;
-  const { context, page } = await open(browser, U, view, null, ok);
+  const { context, page, asked } = await open(browser, U, view, null, ok);
   ok(`${tag} 휴대폰 로고 3개가 먼저, AI 그림은 누르기 전엔 없음`, (await page.locator('[data-testid^=logo-option-]').count()) === 3 && (await page.locator('[data-testid^=logo-ai-option-]').count()) === 0);
+  ok(`${tag} 누르기 전에는 그림을 받지 않음`, asked.length === 0, asked.join());
   await page.click(T('logo-ai-ask'));
   const at = async (number) => (await page.innerText(T('logo-wizard'))).startsWith(`${number} / 3`);
   const always = async () => (await page.isVisible(T('logo-wizard-back'))) && (await page.isVisible(T('logo-wizard-auto')));
@@ -41,20 +58,18 @@ async function flow(browser, U, view, ok) {
   ok(`${tag} 마지막은 색`, (await at(3)) && (await always()));
   if (process.env.SHOT) await page.locator(T('logo-wizard')).screenshot({ path: `${process.env.SHOT}/wizard3-${view[0]}.png` });
   await page.click(T('logo-wizard-tone-warm'));
-  ok(`${tag} 색을 누르면 바로 그리기 시작`, await page.isVisible(T('logo-ai-waiting')) && !(await page.isVisible(T('logo-wizard'))));
-  await page.waitForSelector(T('logo-ai-waiting'));
-  if (process.env.SHOT) await page.locator(T('logo-ai')).screenshot({ path: `${process.env.SHOT}/ai-wait-${view[0]}.png` });
-  await page.click(T('logo-option-2'));
-  ok(`${tag} 기다리는 동안 휴대폰 로고를 고를 수 있음`, await page.isEnabled(T('logo-maker-done')));
+  await page.waitForSelector(T('logo-ai-option-3'));
+  ok(`${tag} 색을 누르면 바로 그림 3개, 기다리는 화면 없음`, !(await page.isVisible(T('logo-wizard'))) && !(await page.isVisible(T('logo-ai-waiting'))));
+  ok(`${tag} 고른 업종·느낌이 나오고, 상호 뜻(달) 한 장`, asked.filter((id) => id.startsWith('cafe-cute-')).length === 2 && asked.includes('mean-moon-cute-1'), asked.join());
   await page.click(T('logo-maker-close'));
   await page.waitForTimeout(400);
   await page.click(T('logo-maker-open'));
   await page.waitForSelector(T('logo-ai-option-3'));
-  ok(`${tag} 창을 닫았다 열어도 그림이 옴`, true);
-  ok(`${tag} 견본이라고 알림`, (await page.innerText(T('logo-ai-sample'))).includes('AI가 그린 그림이 아니에요'));
+  ok(`${tag} 창을 닫았다 열어도 본 그림이 남음`, (await page.locator('[data-testid^=logo-ai-option-]').count()) === 3);
+  ok(`${tag} 다른 가게도 쓸 수 있다고 알림`, (await page.innerText(T('logo-ai'))).includes('다른 가게에서도'));
   const source = (id) => page.getAttribute(`${T(id)} img`, 'src');
-  const calls = async (id) => { const before = await source('logo-ai-option-1'); await page.click(T(id)); await page.waitForFunction((old) => document.querySelector('[data-testid=logo-ai-option-1] img').src !== old, before); return !(await page.isVisible(T('logo-ai-waiting'))); };
-  ok(`${tag} 글꼴을 바꿔도 그림을 다시 부탁하지 않음`, await calls('logo-ai-face-round'));
+  const calls = async (id) => { const before = await source('logo-ai-option-1'); await page.click(T(id)); await page.waitForFunction((old) => document.querySelector('[data-testid=logo-ai-option-1] img').src !== old, before); return asked.length === 3; };
+  ok(`${tag} 글꼴을 바꿔도 그림을 다시 받지 않음`, await calls('logo-ai-face-round'));
   ok(`${tag} 배치도`, await calls('logo-ai-beside'));
   ok(`${tag} 색도`, await calls('logo-ai-tint'));
   await page.click(T('logo-ai-above'));
@@ -67,6 +82,7 @@ async function flow(browser, U, view, ok) {
     await page.waitForSelector(T(`logo-ai-option-${(4 - left) * 3}`));
   }
   ok(`${tag} 세 번이면 끝, 그림 9개`, (await page.isVisible(T('logo-ai-end'))) && !(await page.isVisible(T('logo-ai-ask'))) && (await page.locator('[data-testid^=logo-ai-option-]').count()) === 9);
+  ok(`${tag} 같은 그림이 두 번 나오지 않음`, new Set(asked).size === 9, asked.join());
   ok(`${tag} 옆으로 넘치지 않음`, await page.evaluate(() => { const box = document.querySelector('[data-testid=logo-maker] .overflow-y-auto'); return box.scrollWidth <= box.clientWidth && document.documentElement.scrollWidth <= innerWidth; }));
   ok(`${tag} 앞에서 고른 그림이 그대로`, (await page.getAttribute(T('logo-ai-option-1'), 'aria-checked')) === 'true');
   await page.click(T('logo-maker-done'));
@@ -122,18 +138,59 @@ async function whites(browser, U, ok) {
   await context.close();
 }
 
-async function trouble(browser, U, mode, ok) {
-  const { context, page } = await open(browser, U, [360, 740], mode, ok);
+/** 같은 업종이라도 상호가 다르면 다른 그림·색·글꼴로 */
+async function variety(browser, U, ok) {
+  const names = ['가온 카페', '모퉁이 커피', '커피 온', '낮은담 카페'];
+  const seen = await Promise.all(names.map(async (name) => {
+    const { context, page, asked } = await open(browser, U, [360, 740], null, ok, name);
+    await page.click(T('logo-ai-ask'));
+    await page.click(T('logo-wizard-auto'));
+    await page.waitForSelector(T('logo-ai-option-3'));
+    const colors = await page.locator('[data-testid^=logo-ai-option-] img').evaluateAll((images) => Promise.all(images.map(async (image) => {
+      await image.decode();
+      const canvas = document.createElement('canvas');
+      canvas.width = image.naturalWidth; canvas.height = image.naturalHeight;
+      const ctx = canvas.getContext('2d');
+      ctx.drawImage(image, 0, 0);
+      return [...ctx.getImageData(Math.round(canvas.width / 2), 12, 1, 1).data].join();
+    })));
+    if (process.env.SHOT) await page.locator(T('logo-ai')).screenshot({ path: `${process.env.SHOT}/ai-${name}.png` });
+    await context.close();
+    return { asked, colors };
+  }));
+  ok('[다르게] 한 번에 나온 세 장은 느낌과 색이 모두 다름', seen.every((row) => new Set(row.asked.map((id) => id.split('-').at(-2))).size === 3 && new Set(row.colors).size === 3), JSON.stringify(seen));
+  ok('[다르게] 카페 네 곳이 서로 다른 그림과 색 차례', new Set(seen.map((row) => row.asked.join() + row.colors.join())).size === 4 && new Set(seen.map((row) => row.colors.join())).size >= 3, JSON.stringify(seen));
+}
+
+async function trouble(browser, U, ok) {
+  const { context, page } = await open(browser, U, [360, 740], 'failed', ok);
   await page.click(T('logo-ai-ask'));
   await page.click(T('logo-wizard-auto'));
   await page.waitForSelector(T('logo-ai-error'));
-  ok(`[${mode}] 첫 질문에서 [알아서 해 주세요]면 바로 부탁`, true);
-  ok(`[${mode}] 이유를 알리고 휴대폰 로고로 계속하게`, (await page.innerText(T('logo-ai-error'))).includes(mode === 'off' ? '쉬고 있어요' : '받지 못했어요'));
-  ok(`[${mode}] 다시 해 볼 수 있음`, (await page.innerText(T('logo-ai-ask'))).includes('다시'));
+  ok('[실패] 첫 질문에서 [알아서 해 주세요]면 바로 보여 주기', true);
+  ok('[실패] 이유를 알리고 휴대폰 로고로 계속하게', (await page.innerText(T('logo-ai-error'))).includes('받지 못했어요'));
+  ok('[실패] 다시 해 볼 수 있고 횟수는 안 줄어듦', (await page.innerText(T('logo-ai-ask'))).includes('다시'));
   await page.click(T('logo-option-1'));
   await page.click(T('logo-maker-done'));
   await page.waitForSelector(T('card-ai-logo-preview'));
-  ok(`[${mode}] 휴대폰 로고로 끝까지`, true);
+  ok('[실패] 휴대폰 로고로 끝까지', true);
+  await context.close();
+  const none = await open(browser, U, [360, 740], 'nolist', ok);
+  await none.page.waitForTimeout(600);
+  ok('[빈 목록] 그림을 아직 안 넣었으면 칸이 안 보임', !(await none.page.isVisible(T('logo-ai'))));
+  await none.context.close();
+}
+
+/** 목록에 없는 업종은 해·나무·별 같은 그림으로 */
+async function unknown(browser, U, ok) {
+  const { context, page, asked } = await open(browser, U, [360, 740], null, ok, '한결 열쇠');
+  await page.click(T('logo-ai-ask'));
+  await page.click(T('logo-wizard-trade-own'));
+  await page.fill(T('logo-wizard-trade-text'), '열쇠');
+  await page.click(T('logo-wizard-trade-next'));
+  await page.click(T('logo-wizard-auto'));
+  await page.waitForSelector(T('logo-ai-option-3'));
+  ok('[모르는 업종] 엉뚱한 업종 그림이 안 나옴', asked.length === 3 && asked.every((id) => id.startsWith('mean-')), asked.join());
   await context.close();
 }
 
@@ -146,8 +203,9 @@ async function trouble(browser, U, mode, ok) {
     guard('360', flow(browser, U, [360, 740], ok)),
     guard('1280', flow(browser, U, [1280, 900], ok)),
     guard('흰색', whites(browser, U, ok)),
-    guard('off', trouble(browser, U, 'off', ok)),
-    guard('failed', trouble(browser, U, 'failed', ok)),
+    guard('실패', trouble(browser, U, ok)),
+    guard('다르게', variety(browser, U, ok)),
+    guard('모르는 업종', unknown(browser, U, ok)),
   ]);
   await browser.close();
 })();
