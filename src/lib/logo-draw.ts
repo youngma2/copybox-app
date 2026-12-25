@@ -35,6 +35,9 @@ export const FACES: Record<Face, { family: string | null; weight: number; scale:
   hanBrush: { family: 'Yuji Syuku', weight: 400, scale: 1, use: ['han'] },
 };
 
+/** Gugi 는 영어 P·C 의 획이 끊겨 있어 뒤집힌 글자처럼 보입니다(영민님 2026-12-25, 로하스PC방) */
+const HANGUL_ONLY: Face[] = ['modern'];
+
 /** 이름에 든 글자로 어떤 글꼴 묶음을 보일지 */
 function scriptOf(name: string): Script {
   if (/\p{Script=Han}/u.test(name)) return 'han';
@@ -175,7 +178,7 @@ export async function loadFaces(sample: string): Promise<Face[]> {
   await document.fonts.load(`800 40px ${FALLBACK}`, sample);
   const script = scriptOf(sample);
   const ready = await Promise.all(
-    (Object.keys(FACES) as Face[]).filter((face) => FACES[face].use.includes(script)).map(async (face) => {
+    (Object.keys(FACES) as Face[]).filter((face) => FACES[face].use.includes(script) && !(HANGUL_ONLY.includes(face) && /[A-Za-z]/.test(sample))).map(async (face) => {
       const { family, weight } = FACES[face];
       if (!family) return face;
       try {

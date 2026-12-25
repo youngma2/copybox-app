@@ -48,7 +48,7 @@ async function run(browser, tag, viewport, mobile) {
   ok('업종 칸에서 업종을 찾음', (await page.inputValue(T('logo-maker-trade'))) === 'bakery');
   ok('처음 3개, 두 번 남음', (await options.count()) === 3 && (await page.innerText(T('logo-maker-more'))).includes('2번 남음'));
   ok('고르기 전에는 완료 잠김', await page.isDisabled(T('logo-maker-done')));
-  ok('상표 안내', (await page.innerText(T('logo-maker'))).includes('확인해 드리지 않아요'));
+  ok('상표 안내', (await page.innerText(T('logo-maker'))).includes('다른 가게 로고와 비슷할 수 있어요'));
   await shot('1_처음');
 
   const navy = await sources();

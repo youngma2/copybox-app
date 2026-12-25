@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { LOGO_AI, LOGO_FACE_LABEL, LOGO_MAKER, type LogoColor } from '../../config/logo-maker';
+import { aiUses, saveAiUses } from '../../lib/ai-uses';
 import { needPixels, type CardImage } from '../../lib/card-image';
 import { fontOf, loadFaces, type Face } from '../../lib/logo-draw';
 import { loadLibrary, nextPlates, plateUrl, shuffled, toneColors, toneFor, type LogoWish, type Plate } from '../../lib/logo-library';
@@ -16,7 +17,7 @@ export function useAiLogos() {
   const [plates, setPlates] = useState<Plate[]>([]);
   const [symbols, setSymbols] = useState<LogoSymbol[]>([]);
   /** 그림을 본 횟수 — 못 받은 것은 세지 않습니다 */
-  const [round, setRound] = useState(0);
+  const [round, setRound] = useState(() => aiUses().rounds);
   /** 고른 글꼴. 고르기 전에는 그림마다 다른 글꼴로 보여 줍니다 */
   const [face, setFace] = useState<Face | null>(null);
   const [layout, setLayout] = useState<'above' | 'beside'>('above');
@@ -26,19 +27,42 @@ export function useAiLogos() {
   /** 고른 답. 아직 안 물었으면 null */
   const [answers, setAnswers] = useState<LogoAnswers | null>(null);
 
+  /** 지금 들고 있는 그림 수 — 창을 다시 열 때 또 받지 않게 */
+  const kept = useRef(0);
+  kept.current = symbols.length;
+
   const open = useCallback(() => {
-    loadLibrary().then(setPlates, () => undefined);
+    loadLibrary().then(async (all) => {
+      // 새로고침했거나 다른 화면([자동 시안]·[직접 만들기])에서 본 것도 그대로 보여 줍니다
+      const { rounds, logos } = aiUses();
+      if (kept.current >= logos.length) return setPlates(all);
+      const before = await Promise.allSettled(
+        logos.flatMap(({ id, tone }) => {
+          const plate = all.find((row) => row.id === id);
+          return plate ? [loadSymbol(id, plateUrl(plate), toneColors(tone))] : [];
+        }),
+      );
+      const seen = before.flatMap((row) => (row.status === 'fulfilled' ? [row.value] : []));
+      setSymbols(seen);
+      setRound(rounds);
+      setPlates(all);
+    }, () => undefined);
   }, []);
 
   const ask = useCallback(
     async (wish: LogoWish) => {
       setStatus('loading');
       const next = nextPlates(plates, wish, symbols.map((row) => row.id), LOGO_AI.perRound);
-      const loaded = await Promise.allSettled(next.map((plate, index) => loadSymbol(plate.id, plateUrl(plate), toneColors(toneFor(wish, symbols.length + index)))));
+      const tones = next.map((_, index) => toneFor(wish, symbols.length + index));
+      const loaded = await Promise.allSettled(next.map((plate, index) => loadSymbol(plate.id, plateUrl(plate), toneColors(tones[index]))));
       const got = loaded.flatMap((row) => (row.status === 'fulfilled' ? [row.value] : []));
       if (!got.length) return setStatus('failed');
       setSymbols([...symbols, ...got]);
       setRound(round + 1);
+      saveAiUses({
+        rounds: round + 1,
+        logos: [...aiUses().logos, ...next.flatMap((plate, index) => (loaded[index].status === 'fulfilled' ? [{ id: plate.id, tone: tones[index] }] : []))],
+      });
       setStatus('idle');
     },
     [plates, symbols, round],
@@ -155,7 +179,6 @@ export default function AiLogos({
       <h3 id="logo-ai-title" className="text-[15px] font-extrabold text-ink-900">
         AI가 그린 로고
       </h3>
-      <p className="mt-1 text-[12px] leading-relaxed text-ink-600">미리 그려 둔 그림이라 다른 가게에서도 같은 그림을 쓸 수 있어요.</p>
 
       {previews.length > 0 && (
         <>
@@ -220,7 +243,7 @@ export default function AiLogos({
           ) : left > 0 ? (
             <>
               {round === 0 && status === 'idle' && (
-                <p className="mt-3 text-[13px] leading-relaxed text-ink-700">세 가지만 고르면 어울리는 그림을 바로 보여 드려요. 시안 횟수는 줄지 않아요.</p>
+                <p className="mt-3 text-[13px] leading-relaxed text-ink-700">업종·느낌·색을 고르면 AI가 그린 로고 {LOGO_AI.perRound}개를 바로 보여 드려요. {left - 1}번 더 볼 수 있어요.</p>
               )}
               <button type="button" data-testid="logo-ai-ask" onClick={() => (ai.answers ? ask(answers) : ai.setStep(1))} className="btn-ghost mt-3 w-full !py-3 !text-[14px]">
                 {status === 'failed' ? '다시 해 보기' : round === 0 ? 'AI가 그린 로고 보기' : `다른 그림 보기 (${left}번 남음)`}
@@ -233,7 +256,7 @@ export default function AiLogos({
             </>
           ) : (
             <p data-testid="logo-ai-end" className="mt-3 text-center text-[13px] text-ink-600">
-              그림을 모두 보여 드렸어요. 위에서 골라 주세요.
+              준비한 그림은 여기까지예요. 위에서 골라 주세요.
             </p>
           )}
         </>

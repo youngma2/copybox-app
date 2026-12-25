@@ -36,10 +36,26 @@ async function open(browser, U, [width, height], mode, ok, company = '달무늬 
   return { context, page, asked };
 }
 
+/** 새로고침하고 로고 창을 다시 엽니다 */
+async function reload(page) {
+  await page.reload();
+  await page.waitForSelector(T('card-info-company'), { state: 'attached' });
+  const step = async (id) => { while (!(await page.isVisible(T(id)))) { await page.click(T('step-next')); await page.waitForTimeout(150); } };
+  if (!(await page.isVisible(T('logo-maker')))) {
+    await step('card-info-company');
+    await page.fill(T('card-info-company'), '달무늬 과자점');
+    await step('logo-maker-open');
+    await page.click(T('logo-maker-open'));
+  }
+  if (!(await page.inputValue(T('logo-maker-name')))) await page.fill(T('logo-maker-name'), '달무늬 과자점');
+  await page.waitForSelector(T('logo-ai-option-1'));
+}
+
 async function flow(browser, U, view, ok) {
   const tag = `[${view[0]}]`;
   const { context, page, asked } = await open(browser, U, view, null, ok);
   ok(`${tag} 휴대폰 로고 3개가 먼저, AI 그림은 누르기 전엔 없음`, (await page.locator('[data-testid^=logo-option-]').count()) === 3 && (await page.locator('[data-testid^=logo-ai-option-]').count()) === 0);
+  ok(`${tag} 처음부터 몇 번 더 볼 수 있는지 알림`, (await page.innerText(T('logo-ai'))).includes('2번 더 볼 수 있어요'));
   ok(`${tag} 누르기 전에는 그림을 받지 않음`, asked.length === 0, asked.join());
   await page.click(T('logo-ai-ask'));
   const at = async (number) => (await page.innerText(T('logo-wizard'))).startsWith(`${number} / 3`);
@@ -66,7 +82,7 @@ async function flow(browser, U, view, ok) {
   await page.click(T('logo-maker-open'));
   await page.waitForSelector(T('logo-ai-option-3'));
   ok(`${tag} 창을 닫았다 열어도 본 그림이 남음`, (await page.locator('[data-testid^=logo-ai-option-]').count()) === 3);
-  ok(`${tag} 다른 가게도 쓸 수 있다고 알림`, (await page.innerText(T('logo-ai'))).includes('다른 가게에서도'));
+  ok(`${tag} 다른 가게 로고와 비슷할 수 있다고 알림`, (await page.innerText(T('logo-maker'))).includes('다른 가게 로고와 비슷할 수 있어요'));
   const source = (id) => page.getAttribute(`${T(id)} img`, 'src');
   const calls = async (id) => { const before = await source('logo-ai-option-1'); await page.click(T(id)); await page.waitForFunction((old) => document.querySelector('[data-testid=logo-ai-option-1] img').src !== old, before); return asked.length === 3; };
   ok(`${tag} 글꼴을 바꿔도 그림을 다시 받지 않음`, await calls('logo-ai-face-round'));
@@ -85,6 +101,9 @@ async function flow(browser, U, view, ok) {
   ok(`${tag} 같은 그림이 두 번 나오지 않음`, new Set(asked).size === 9, asked.join());
   ok(`${tag} 옆으로 넘치지 않음`, await page.evaluate(() => { const box = document.querySelector('[data-testid=logo-maker] .overflow-y-auto'); return box.scrollWidth <= box.clientWidth && document.documentElement.scrollWidth <= innerWidth; }));
   ok(`${tag} 앞에서 고른 그림이 그대로`, (await page.getAttribute(T('logo-ai-option-1'), 'aria-checked')) === 'true');
+  await reload(page);
+  ok(`${tag} 새로고침해도 횟수가 처음으로 돌아가지 않고, 본 그림 9개가 그대로`, (await page.locator('[data-testid^=logo-ai-option-]').count()) === 9 && !(await page.isVisible(T('logo-ai-ask'))));
+  await page.click(T('logo-ai-option-1'));
   await page.click(T('logo-maker-done'));
   await page.waitForSelector(T('card-ai-logo-preview'));
   const result = await page.locator(`${T('card-ai-logo-preview')} img`).evaluate(async (image) => {
@@ -190,6 +209,10 @@ async function unknown(browser, U, ok) {
   await page.click(T('logo-wizard-trade-next'));
   await page.click(T('logo-wizard-auto'));
   await page.waitForSelector(T('logo-ai-option-3'));
+  ok('[한글 상호] 모던한 글꼴도 있음', await page.isVisible(T('logo-ai-face-modern')));
+  await page.fill(T('logo-maker-name'), '로하스PC방');
+  await page.waitForFunction(() => !document.querySelector('[data-testid=logo-ai-face-modern]'));
+  ok('[영어 섞인 상호] P·C가 뒤집혀 보이는 글꼴은 빠짐', (await page.locator('[data-testid^=logo-ai-face-]').count()) >= 5);
   ok('[모르는 업종] 엉뚱한 업종 그림이 안 나옴', asked.length === 3 && asked.every((id) => id.startsWith('mean-')), asked.join());
   await context.close();
 }

@@ -114,10 +114,13 @@ export default function PicturePicker({
       {value?.white && <WhiteQuestion white={value.white} picked={value.whitePicked} testId={testId} error={whiteError} onPick={(whitePicked) => onChange({ ...value, whitePicked, file: value.white![whitePicked] })} />}
 
       {value && !choosing ? (
-        <div className="mt-2 grid grid-cols-2 gap-2">
-          <button type="button" data-testid={`${testId}-change`} onClick={() => setChoosing(true)} className={`${button} border-ink-200 bg-white text-ink-800`}>
-            바꾸기
-          </button>
+        <div className={`mt-2 grid gap-2 ${value.enhanced ? '' : 'grid-cols-2'}`}>
+          {/* 보정한 결과를 볼 때는 위에 [새 파일 올리기]가 있습니다 */}
+          {!value.enhanced && (
+            <button type="button" data-testid={`${testId}-change`} onClick={() => setChoosing(true)} className={`${button} border-ink-200 bg-white text-ink-800`}>
+              바꾸기
+            </button>
+          )}
           <button type="button" data-testid={`${testId}-remove`} onClick={() => onChange(null)} className={`${button} border-ink-200 bg-white text-rose-600`}>
             빼기
           </button>

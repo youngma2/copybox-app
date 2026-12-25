@@ -259,7 +259,7 @@ export default function LogoMaker({
               </button>
             ) : (
               <p data-testid="logo-maker-end" className="mt-3 text-center text-[13px] text-ink-600">
-                로고를 모두 보여 드렸어요. 위에서 골라 주세요.
+                준비한 로고는 여기까지예요. {maker.ai.plates.length > 0 ? '마음에 드는 게 없으면 아래 AI 로고도 보세요.' : '위에서 골라 주세요.'}
               </p>
             ))}
 

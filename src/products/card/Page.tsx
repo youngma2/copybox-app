@@ -23,6 +23,7 @@ import { DESIGN_ERROR } from '../../config/card-design';
 import OwnFileFields, { FILE_USE_ERROR } from './OwnFileFields';
 import { proofShortLabel } from '../../lib/reorder';
 import { cardBackFile, loadBackLogo } from '../../lib/card-back';
+import { clearAiUses } from '../../lib/ai-uses';
 import { sourceOf, whiteMissing } from '../../lib/card-image';
 import { cardBackPrice } from '../../config/card-back';
 import { useCopyrightCheck } from '../shared/copyright-check';
@@ -280,6 +281,7 @@ export default function CardProductPage({
       ],
       reorderOf: reuse && useLastProof ? reuse.orderId : null,
     });
+    clearAiUses();
   }
 
   function handleReset() {

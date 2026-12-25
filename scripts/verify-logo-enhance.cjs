@@ -130,14 +130,30 @@ async function both(browser, U, ok) {
   await context.close();
 }
 
+/** 결과를 보고 셋 중 하나 — 보정한 로고 / 원래 로고 / 새 파일. 횟수나 [다시]는 없습니다 */
+async function decide(browser, U, ok) {
+  const { context, page, put, seen } = await open(browser, U, [360, 740], null, ok);
+  await put({ size: 150 }, '하나.png');
+  await page.click(T('card-ai-logo-enhance-ask'));
+  await page.waitForSelector(T('card-ai-logo-compare'));
+  const words = await page.innerText(T('card-ai-logo'));
+  ok('[결정] 보정한 로고·원래 로고·새 파일 올리기만, 횟수와 다시 보정은 없음', words.includes('보정한 로고') && words.includes('원래 로고') && words.includes('새 파일 올리기') && !/남음|다시/.test(words) && !(await seen('card-ai-logo-enhance-ask')) && !(await seen('card-ai-logo-change')), words);
+  await page.click(T('card-ai-logo-compare-new'));
+  const buffer = Buffer.from(await page.evaluate(draw, { type: 'image/png', size: 160 }), 'base64');
+  await page.setInputFiles(T('card-ai-logo-files'), { name: '둘.png', mimeType: 'image/png', buffer });
+  await page.waitForSelector(T('card-ai-logo-enhance-ask'));
+  ok('[결정] 새 파일도 작으면 그 파일도 보정할 수 있음', !(await seen('card-ai-logo-compare')));
+  await context.close();
+}
+
 async function trouble(browser, U, mode, words, ok) {
   const { context, page, put, seen, size } = await open(browser, U, [360, 740], mode, ok);
   await put({ size: 150 });
   await page.click(T('card-ai-logo-enhance-ask'));
   await page.waitForSelector(T('card-ai-logo-enhance-notice'));
+  ok(`[${mode}] ${mode === 'changed' ? '결과가 나왔으면 다시 보정은 없음' : '결과를 못 받았으면 다시 해 볼 수 있음'}`, (await seen('card-ai-logo-enhance-ask')) === (mode !== 'changed') && (await seen('card-ai-logo-enhance-bigger')));
   const text = await page.innerText(T('card-ai-logo-enhance-notice'));
   ok(`[${mode}] 이유를 알리고 원래 로고로 계속하게`, text.includes(words) && text.includes('원래 로고로 계속') && (await size()) === 300, text);
-  ok(`[${mode}] 다시 해 볼 수 있고 비교 화면은 없음`, (await page.innerText(T('card-ai-logo-enhance-ask'))).includes('다시') && !(await seen('card-ai-logo-compare')));
   await page.check(T('copyright-agree'));
   await page.click(T('step-next'));
   await page.waitForTimeout(300);
@@ -211,6 +227,7 @@ async function letters(browser, U, ok) {
     guard('360', flow(browser, U, [360, 740], ok)),
     guard('1280', flow(browser, U, [1280, 900], ok)),
     guard('흰색+보정', both(browser, U, ok)),
+    guard('결정', decide(browser, U, ok)),
     guard('글자', letters(browser, U, ok)),
     guard('off', trouble(browser, U, 'off', '쉬고 있어요', ok)),
     guard('failed', trouble(browser, U, 'failed', '받지 못했어요', ok)),

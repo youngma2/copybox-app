@@ -9,10 +9,11 @@ type Status = 'idle' | 'waiting' | 'failed' | 'off' | 'changed';
 const NOTICE: Record<Exclude<Status, 'idle' | 'waiting'>, string> = {
   off: '지금은 AI가 쉬고 있어요. 원래 로고로 계속하실 수 있어요.',
   failed: '보정한 로고를 받지 못했어요. 원래 로고로 계속하실 수 있어요.',
-  changed: '보정하면서 로고 모양이 달라져 쓰지 않았어요. 원래 로고로 계속하실 수 있어요.',
+  changed: '보정하면서 로고 모양이 달라져 쓰지 않았어요. 원래 로고로 계속하거나 더 큰 파일을 넣어 주세요.',
 };
 
-/** 작은 로고 — 더 큰 파일이 없으면 보정할지 묻고, 결과를 나란히 보여 줘 고르게 합니다. 고르기 전에는 원래 로고 그대로입니다. */
+/** 작은 로고 — 더 큰 파일이 없으면 보정할지 묻고, 결과를 나란히 보여 줘 고르게 합니다. 고르기 전에는 원래 로고 그대로입니다.
+ *  보정은 파일마다 한 번. 결과를 보고 보정한 로고·원래 로고·새 파일 가운데 정합니다(영민님 2026-12-25). */
 export default function LogoEnhance({ testId, value, onChange, onBigger }: { testId: string; value: CardImage; onChange: (next: CardImage) => void; onBigger: () => void }) {
   const [status, setStatus] = useState<Status>('idle');
   /** 지금 기다리는 부탁. 그만두거나 로고를 바꾸면 앞의 답은 버립니다. */
@@ -107,6 +108,9 @@ export default function LogoEnhance({ testId, value, onChange, onBigger }: { tes
             </button>
           ))}
         </div>
+        <button type="button" data-testid={`${testId}-compare-new`} onClick={onBigger} className="mt-2 min-h-11 w-full rounded-xl border border-ink-200 bg-white px-2 text-[13px] font-bold text-ink-800">
+          새 파일 올리기
+        </button>
       </div>
     );
   }
@@ -132,6 +136,8 @@ export default function LogoEnhance({ testId, value, onChange, onBigger }: { tes
     );
   }
 
+  // 한 번 보정한 결과를 쓸 수 없으면 다시 해도 같으므로 다시 묻지 않습니다
+  const changed = status === 'changed';
   const button = 'min-h-11 rounded-xl border px-2 text-[13px] font-bold';
   return (
     <div data-testid={`${testId}-enhance`} className="mt-3">
@@ -140,15 +146,21 @@ export default function LogoEnhance({ testId, value, onChange, onBigger }: { tes
           {NOTICE[status]}
         </p>
       )}
-      <p className="text-[13px] font-bold text-ink-900">더 큰 파일이 없으면 보정을 할까요?</p>
-      <p className="mt-0.5 text-[12px] leading-relaxed text-ink-700">AI가 또렷하게 만들어요. 결과를 보고 고르실 수 있어요.</p>
-      <div className="mt-2 grid grid-cols-2 gap-2">
+      {!changed && (
+        <>
+          <p className="text-[13px] font-bold text-ink-900">더 큰 파일이 없으면 보정을 할까요?</p>
+          <p className="mt-0.5 text-[12px] leading-relaxed text-ink-700">AI가 또렷하게 만들어요. 결과를 보고 고르실 수 있어요.</p>
+        </>
+      )}
+      <div className={`mt-2 grid gap-2 ${changed ? '' : 'grid-cols-2'}`}>
         <button type="button" data-testid={`${testId}-enhance-bigger`} onClick={onBigger} className={`${button} border-ink-200 bg-white text-ink-800`}>
           더 큰 파일 넣기
         </button>
-        <button type="button" data-testid={`${testId}-enhance-ask`} onClick={() => void ask(small)} className={`${button} border-brand-600 bg-white text-brand-700`}>
-          {status === 'idle' ? '보정해 보기' : '다시 해 보기'}
-        </button>
+        {!changed && (
+          <button type="button" data-testid={`${testId}-enhance-ask`} onClick={() => void ask(small)} className={`${button} border-brand-600 bg-white text-brand-700`}>
+            {status === 'idle' ? '보정해 보기' : '다시 해 보기'}
+          </button>
+        )}
       </div>
     </div>
   );
