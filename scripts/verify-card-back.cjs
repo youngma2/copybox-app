@@ -40,11 +40,17 @@ async function run(browser, U, [width, height], ok) {
   ok(`${tag} 고르기 전에는 못 넣음, 여전히 단면`, (await page.isDisabled(T('card-back-add'))) && (await print()) === 'single4');
   const [add, keep] = [await page.locator(T('card-back-add')).boundingBox(), await page.locator(T('card-back-keep')).boundingBox()];
   ok(`${tag} 두 단추 크기가 같음`, Math.abs(add.width - keep.width) < 2 && Math.abs(add.height - keep.height) < 2, JSON.stringify([add, keep]));
-  ok(`${tag} 단추에 금액`, (await page.innerText(T('card-back-add'))).includes('+6,000원'));
+  ok(`${tag} 단추에는 금액 대신 양면 출력으로 변경, 금액은 단추 밖에`, /이 뒷면 넣기\s+양면 출력으로 변경/.test(await page.innerText(T('card-back-add'))) && !(await page.innerText(T('card-back-add'))).includes('원') && (await page.innerText(T('card-back-price'))).includes('6,000원'));
 
   await page.click(T('card-back-pattern'));
   ok(`${tag} 고르기만 하면 아직 단면`, (await print()) === 'single4');
-  if (process.env.SHOT) await page.locator(T('card-back')).screenshot({ path: `${process.env.SHOT}/back-${width}.png` });
+  if (process.env.SHOT) {
+    // 아래 붙은 막대가 단추를 가리지 않게 잠깐 긴 화면으로 찍습니다.
+    const view = page.viewportSize();
+    await page.setViewportSize({ width: view.width, height: 1400 });
+    await page.locator(T('card-back')).screenshot({ path: `${process.env.SHOT}/back-${width}.png` });
+    await page.setViewportSize(view);
+  }
   await page.click(T('card-back-keep'));
   ok(`${tag} [단면 그대로]는 접고 단면`, (await seen('card-back-closed')) && (await print()) === 'single4');
   await page.click(T('card-back-reopen'));
