@@ -1,11 +1,12 @@
 import { BINDING_BOOK_MAX } from './pricing';
 import { CARD_FAR_NOTE, FAR_FEE_NOTE } from './delivery';
 import { INFO_DROP_LABEL, INFO_KEEP_LABEL } from './retention';
+import { REFUSED_CARDS } from './refuse';
 import { BUSINESS } from './store';
 
 /** 이용약관·배송·환불 문구 (전자상거래법 제10조·제13조·제17조, 공정위 전자상거래 표준약관 제10023호 참고) */
 /** 세 화면(이용약관 · 배송·취소·환불 · 개인정보 처리방침)의 시행일 — 어느 하나라도 내용이 바뀌면 고칩니다 */
-export const LEGAL_EFFECTIVE_DATE = '2026년 12월 25일';
+export const LEGAL_EFFECTIVE_DATE = '2026년 12월 26일';
 
 export interface TermsArticle {
   title: string;
@@ -62,6 +63,7 @@ export const TERMS: TermsDocument = {
     body: [
       '올린 파일의 저작권은 이용자나 원래 권리자에게 있고, 회사는 주문한 상품을 만드는 데에만 씁니다.',
       '이용자는 인쇄할 권리가 있는 파일만 올려야 합니다. 남의 저작권이나 초상권을 침해하는 자료, 위조 문서나 화폐, 법에 어긋나는 내용은 제작하지 않습니다. 만드는 중에 알게 된 경우에도 제작을 멈추고 주문을 취소한 뒤 받은 금액을 돌려드립니다.',
+      `명함은 다음 업종의 주문을 받지 않습니다: ${REFUSED_CARDS.map((row) => row.label).join(', ')}. 주문이 들어오면 만들지 않고 취소하며, 받은 금액을 모두 돌려드립니다.`,
       '이용자는 파일을 올릴 때 직접 만들었거나 저작권자의 허락을 받은 파일인지 확인합니다. 올린 파일 때문에 저작권 문제가 생기면 주문한 이용자가 책임집니다.',
       `올린 파일은 ${INFO_DROP_LABEL} 지웁니다. 재주문용 보관에 따로 동의한 파일과 시안은 ${INFO_KEEP_LABEL}까지 보관하고 지웁니다.`,
       '오타, 해상도, 여백처럼 원본 파일에 있던 문제는 이용자가 주문 전에 확인해 주세요.',

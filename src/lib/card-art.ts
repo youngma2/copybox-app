@@ -40,6 +40,12 @@ const ART = new Map<string, Art>(Object.entries({
   'awning-a': { vw: 100, vh: 17, d: awning(0) },
   'awning-b': { vw: 100, vh: 17, d: awning(1) },
   grid: { vw: 90, vh: 60, d: grid() },
+  // 달밤의 길 — 멀어질수록 좁아지는 길과 가운데 줄
+  road: { vw: 40, vh: 40, d: 'M17 0H23L40 40H0Z' },
+  'road-line': { vw: 40, vh: 40, d: 'M19.7 2H20.3L20.4 5H19.6ZM19.5 8H20.5L20.6 11.5H19.4ZM18.4 32H21.6L22.1 40H17.9Z' },
+  moon: { vw: 20, vh: 20, d: 'M12.5 0.3A10 10 0 1 0 19.7 12.5A8.2 8.2 0 0 1 12.5 0.3Z' },
+  // 이삿짐 상자의 '위로' 표시
+  'this-side-up': { vw: 24, vh: 24, d: 'M6 1L11 8H8V18H4V8H1ZM18 1L23 8H20V18H16V8H13ZM1 21H23V23H1Z' },
   'drops-a': { vw: 92, vh: 52, d: drops(0) },
   'drops-b': { vw: 92, vh: 52, d: drops(1) },
 }));

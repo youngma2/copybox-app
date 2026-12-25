@@ -34,7 +34,7 @@ interface Style {
 }
 
 /** 글꼴을 받기 전에 어림하는 글자 폭 (글자 크기의 배수) */
-function roughWidth(text: string, spacing = 0): number {
+export function roughWidth(text: string, spacing = 0): number {
   return Array.from(text).reduce((sum, char) => sum + (/\s/.test(char) ? 0.28 : /[\u0020-\u007e]/.test(char) ? 0.6 : 0.95) + spacing, 0);
 }
 
@@ -331,9 +331,12 @@ export function templateOf(id: string): CardTemplate {
 
 const accentOf = (template: CardTemplate) => template.accent ?? (ACCENT_COLORS[0].hex as `#${string}`);
 
+/** 로고 그림에는 없고 템플릿에만 있는 업종 — LOGO_TRADES 보다 먼저 봅니다 */
+const CARD_TRADES: LogoTrade[] = [{ id: 'driver', label: '대리운전', words: /대리 ?(운전|기사)/, icons: ['car', 'steering-wheel', 'key'] }, ...LOGO_TRADES];
+
 /** 업종 칸, 없으면 상호에서 찾은 업종 */
 export function tradeOf(industry: string, company: string): LogoTrade | null {
-  const find = (text: string) => (text.trim() ? LOGO_TRADES.find((row) => row.words.test(text)) ?? null : null);
+  const find = (text: string) => (text.trim() ? CARD_TRADES.find((row) => row.words.test(text)) ?? null : null);
   return find(industry) ?? find(company);
 }
 
@@ -349,7 +352,7 @@ export function buildDesign({
   size: CardSizeOption;
   fields: FieldText[];
   logo: CardLogo | null;
-  /** 업종 (LOGO_TRADES 의 id) */
+  /** 업종 (CARD_TRADES 의 id) */
   trade?: string;
   /** 틀만 바꿀 때 — 손님이 고른 색은 그대로, 안 골랐으면 새 틀의 색 */
   keep?: CardDesign | null;
@@ -365,7 +368,7 @@ export function buildDesign({
     text: (key) => texts.get(key) ?? '',
     contacts: all.filter((row) => !['name', 'title', 'company', 'english'].includes(row.key)),
     logo,
-    icon: LOGO_TRADES.find((row) => row.id === trade)?.icons[0] ?? null,
+    icon: CARD_TRADES.find((row) => row.id === trade)?.icons[0] ?? null,
   };
   const picked = keep && keep.accent !== accentOf(templateOf(keep.template)) ? keep.accent : null;
   const mark = (side: CardSide): CardSide => ({

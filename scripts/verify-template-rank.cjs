@@ -54,7 +54,8 @@ async function worker(all) {
   const { countLogoPicks, readLogoPicks } = await import(bundle('worker/src/logo-picks.ts', 'esm'));
   const count = (kind, plates, ip = '203.0.113.7') => countLogoPicks(new Request('https://files.example/logo-library/count', { method: 'POST', headers: { 'CF-Connecting-IP': ip }, body: JSON.stringify({ kind, plates }) }), env);
   const names = all.map((id) => `template-${id}`);
-  await count('seen', names);
+  // 앱처럼 12개씩 나눠 보냄
+  for (let from = 0; from < names.length; from += 12) await count('seen', names.slice(from, from + 12));
   ok('[Worker] 앱의 템플릿을 모두 셈(목록이 같음), 로고 목록은 안 읽음', Object.keys(await readLogoPicks(env)).sort().join() === names.slice().sort().join() && listReads === 0, JSON.stringify(await readLogoPicks(env)));
   await count('picked', [names[0], 'template-없는것', 'template-constructor', 'cafe-line-4', 'arch', 7]);
   const rows = await readLogoPicks(env);
@@ -65,7 +66,7 @@ async function worker(all) {
   sqlite.close();
 }
 
-async function screen(browser, U, width) {
+async function screen(browser, U, width, total) {
   const phone = width < 1024;
   const tag = `[${width}]`;
   const context = await browser.newContext({ viewport: { width, height: phone ? 740 : 900 }, hasTouch: phone, isMobile: phone, deviceScaleFactor: process.env.SHOT ? 2 : 1 });
@@ -117,6 +118,8 @@ async function screen(browser, U, width) {
   await page.fill(T('card-info-company'), '하늘헤어');
   await page.fill(T('card-info-industry'), '미용실');
   await until('card-gallery');
+  await page.locator(T('card-gallery-more')).scrollIntoViewIfNeeded();
+  await page.waitForTimeout(400);
   const now = await shown();
   ok(`${tag} 다음 손님에게는 많이 고른 것이 첫 칸`, now.length === 6 && now.slice(0, 4).join() === 'sign,arch,wave,talldoor', now.join());
   if (process.env.SHOT) { await page.waitForTimeout(600); await page.locator(T('card-gallery')).screenshot({ path: `${process.env.SHOT}/gallery-${width}.png` }); }
@@ -125,7 +128,7 @@ async function screen(browser, U, width) {
   await page.click(T('admin-tab-templates'));
   await page.waitForSelector(T('admin-templates'));
   const rows = await page.locator(`${T('admin-templates')} > li`).evaluateAll((list) => list.map((row) => [row.dataset.testid.slice(15), ...[...row.querySelectorAll('dd')].map((dd) => dd.textContent)].join(' ')));
-  ok(`${tag} 관리 화면: 11가지, 많이 고른 것부터 본·고른·주문 수`, rows.length === 11 && rows[0] === 'sign 121 41 12' && rows[1] === 'wave 141 38 9' && rows.includes('seal 0 0 0'), rows.join(' / '));
+  ok(`${tag} 관리 화면: 모든 템플릿, 많이 고른 것부터 본·고른·주문 수`, rows.length === total && rows[0] === 'sign 121 41 12' && rows[1] === 'wave 141 38 9' && rows.includes('seal 0 0 0'), rows.join(' / '));
   ok(`${tag} 관리 화면이 옆으로 넘치지 않음`, await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
   if (process.env.SHOT) { await page.waitForTimeout(800); await page.locator(T('admin-templates')).screenshot({ path: `${process.env.SHOT}/admin-${width}.png` }); }
   await context.close();
@@ -136,7 +139,7 @@ async function screen(browser, U, width) {
   const browser = await chromium.launch();
   try {
     const U = process.argv[2] ?? 'http://127.0.0.1:4175/';
-    await Promise.all([worker(all), screen(browser, U, 360), screen(browser, U, 1280)]);
+    await Promise.all([worker(all), screen(browser, U, 360, all.length), screen(browser, U, 1280, all.length)]);
   } finally {
     await browser.close();
     fs.rmSync(work, { recursive: true, force: true });

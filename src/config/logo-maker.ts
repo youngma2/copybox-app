@@ -107,7 +107,7 @@ export const LOGO_TRADES: LogoTrade[] = [
   { id: 'fashion', label: '옷·잡화', words: /의류|옷|패션|수선|신발|가방|잡화|보석|쥬얼리|주얼리|안경|fashion|cloth|jewel/i, icons: ['t-shirt', 'coat-hanger', 'needle', 'handbag'] },
   { id: 'farm', label: '농산물', words: /농장|농산|과일|채소|농원|정미|쌀|축산|farm|fruit/i, icons: ['leaf', 'carrot', 'grains', 'orange'] },
   { id: 'sea', label: '수산물', words: /수산|생선|해물|활어|횟감|sea ?food|fish/i, icons: ['fish', 'shrimp', 'anchor'] },
-  { id: 'delivery', label: '운송·이사', words: /택배|배달|운송|물류|이사|화물|퀵|logis|delivery/i, icons: ['truck', 'package', 'motorcycle'] },
+  { id: 'delivery', label: '운송·이사', words: /택배|배달|운송|물류|이사|화물|용달|퀵|logis|delivery/i, icons: ['truck', 'package', 'motorcycle'] },
   { id: 'clean', label: '청소·세탁', words: /청소|세탁|방역|클린|빨래|clean|laundry/i, icons: ['broom', 'washing-machine', 'spray-bottle'] },
   { id: 'care', label: '복지·교회', words: /교회|복지|돌봄|봉사|상담|육아|care/i, icons: ['hand-heart', 'church', 'baby'] },
   { id: 'shop', label: '가게·그 밖', words: /상회|마트|슈퍼|편의점|상점|쇼핑|선물|문구|shop|store|mart/i, icons: ['storefront', 'shopping-bag', 'gift'] },

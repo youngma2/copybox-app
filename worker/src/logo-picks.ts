@@ -11,7 +11,7 @@ const KINDS = ['seen', 'picked', 'ordered'] as const;
 /** 한 접속 주소가 하루에 셀 수 있는 그림 수 — 매장처럼 여럿이 쓰는 곳도 넉넉하게 */
 const MARKS_PER_DAY = 400;
 /** 명함 템플릿 — 앱의 GALLERY(src/lib/card-gallery.ts)와 같아야 셉니다. 템플릿을 더하면 여기에도 넣고 Worker 를 다시 올립니다. */
-const TEMPLATES = ['awning', 'slant', 'arch', 'blueprint', 'frame', 'bubbles', 'poster', 'wave', 'sign', 'seal', 'talldoor'].map((id) => `template-${id}`);
+const TEMPLATES = ['awning', 'slant', 'arch', 'blueprint', 'frame', 'bubbles', 'poster', 'wave', 'sign', 'seal', 'talldoor', 'nightroad', 'onroad', 'parcel'].map((id) => `template-${id}`);
 
 /** 그림 id 에 업종이 들어 있어(cafe-line-4) 그림마다 세면 업종마다 센 것과 같습니다 */
 export async function readLogoPicks(env: DropEnv): Promise<Record<string, [number, number, number]>> {

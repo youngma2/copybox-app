@@ -50,6 +50,7 @@ PDF를 끌어다 놓으면 브라우저 안에서 페이지 수를 세고, 옵�
 
 - 직접 제작(`draw`) / AI로 만들기(`ai`) / 템플릿 고르기(`template`) — `MakeChoice.tsx`, 이름은 `CARD_MAKE_LABEL`. 완성된 파일은 [직접 제작]에서 올립니다. AI 시안 횟수(3번)는 [AI로 만들기]만 씁니다.
 - 템플릿은 `src/lib/card-gallery.ts`의 `GALLERY`, 그림은 `src/lib/card-art.ts`. 모두 직접 그린 것이고 업종 그림만 Phosphor Icons입니다. 업종에 맞는 것부터 보이고, 고르면 적은 글자가 들어가 바로 완성됩니다(`TemplatePicker.tsx`).
+- 받지 않는 명함(대부업·유흥·중고차 매매·철거 등)은 `src/config/refuse.ts` 한 곳에서 정하고, 첫 화면·결제 전·이용약관에 나옵니다. 시험: `node scripts/verify-card-refuse.cjs`
 - 많이 고른 템플릿이 앞에 옵니다. 본 수·고른 수·주문 수를 로고 그림과 같은 표에 `template-이름`으로 세고(`src/lib/logo-rank.ts`), 업종에 맞는 것 안에서 순위를 매깁니다(`galleryFor`). 처음 보이는 여섯 가운데 마지막 자리는 가장 덜 보인 템플릿입니다. 관리자 화면 [명함 템플릿]에서 횟수를 봅니다. 시험: `node scripts/verify-template-rank.cjs`
 - 템플릿을 더할 때는 `worker/src/logo-picks.ts`의 `TEMPLATES`에도 넣고, `node scripts/verify-card-template.cjs`로 긴 글자·로고·두 규격에서 겹치지 않는지 확인합니다.
 

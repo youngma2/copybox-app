@@ -1,4 +1,4 @@
-import { M, brand, contactBlock, lastLine, logoIn, plate, put, rect, role, type CardTemplate, type Room } from './card-templates';
+import { M, brand, contactBlock, lastLine, logoIn, plate, put, rect, role, roughWidth, type CardTemplate, type Room } from './card-templates';
 import type { CardFont } from '../config/card-design';
 import { score, templateKey, type Picks } from './logo-rank';
 import { ptToMm, type CardItem, type CardSide, type ColorRef } from './card-design';
@@ -41,6 +41,18 @@ const SOFT = ['hair', 'nail', 'beauty', 'flower', 'cafe', 'fashion', 'photo', 'c
 const BUILD = ['build', 'interior', 'electric', 'it', 'design', 'car', 'clean'];
 const TRUST = ['law', 'estate', 'clinic', 'dental', 'academy', 'travel'];
 const PLAY = ['academy', 'art', 'music', 'pet', 'care', 'fitness', 'bakery'];
+
+/** 크게 놓는 전화번호와 나머지 연락처 */
+const callNumber = (room: Room, x: number, y: number, width: number, color: ColorRef = 'onAccent') =>
+  put('phone', room.text('phone'), x, y, { size: 22, bold: true, color, width });
+/** 이름 바로 옆에 직함 */
+const nameTitle = (room: Room, x: number, y: number, width: number) => {
+  const style = { size: 10, bold: true, spacing: 0.1, width: width / 2 };
+  const name = put('name', room.text('name'), x, y, style);
+  const used = Math.max(0, ...name.map((item) => Math.min(style.width, roughWidth(item.text, style.spacing) * ptToMm(item.sizePt))));
+  return [...name, ...put('title', room.text('title'), x + (used ? used + 2.5 : 0), y, { size: 7, width: width - used - 2.5 })];
+};
+const others = (room: Room) => room.contacts.filter((row) => row.key !== 'phone');
 
 /** 뒷면 — 포인트 색 바탕에 로고나 상호 */
 function plainBack(room: Room, extra: CardItem[] = []): CardSide {
@@ -316,6 +328,83 @@ export const GALLERY: GalleryTemplate[] = [
       };
     },
     back: bigIconBack,
+  },
+  // 전화번호가 가장 먼저 보여야 하는 업종 — 대리운전·이사·용달
+  {
+    id: 'nightroad',
+    label: '달밤의 길',
+    trades: ['driver', 'car'],
+    colors: ['#1B2B5E', '#141414', '#56358A', '#1F6B45'],
+    accent: '#1B2B5E',
+    front: (room) => {
+      const c = room.w - 20;
+      const top = 17;
+      const width = room.w - 34 - M;
+      return {
+        bg: 'accent',
+        items: [
+          shape('road', 'road', c - 24, top, 48, room.h + 1 - top, 'soft'),
+          shape('road-line', 'road-line', c - 24, top, 48, room.h + 1 - top, '#F4C542'),
+          shape('moon', 'moon', room.w - 15, 5, 8, 8, '#F4C542'),
+          ...icon(room, 'icon', c - 8, 25, 16, 'onAccent'),
+          ...(room.logo ? plate(logoIn(room.logo, M + 1, M, width - 2, 9), room.logo) : put('company', room.text('company'), M, 11, { size: 13, bold: true, down: true, width })),
+          ...callNumber(room, M, 27.5, width),
+          ...nameTitle(room, M, 36.5, width),
+          ...contactBlock(room, M, room.h - M, 6, { size: 7, width: width - 2 }, others(room)),
+        ],
+      };
+    },
+    back: bigIconBack,
+  },
+  {
+    id: 'onroad',
+    label: '달리는 차',
+    trades: ['delivery', 'driver', 'car'],
+    colors: ['#D2561A', '#1E4FD8', '#1F6B45', '#B8262C'],
+    accent: '#D2561A',
+    front: (room) => {
+      const road = room.h - 9.5;
+      const long = others(room);
+      return {
+        bg: 'paper',
+        items: [
+          rect('road', -1, road, room.w + 2, 10.5, 'accent'),
+          ...icon(room, 'icon', room.w - M - 25, road - 21.4, 25, 'accent'),
+          ...[0, 1, 2].map((at) => rect(`wind-${at}`, room.w - M - 35 + at * 1.5, road - 14 + at * 4, 7, 0.8, 'soft')),
+          ...brand(room, M, M - 1, 48, 9, 'left', { size: 13, bold: true, color: 'accent' }),
+          ...put('name', room.text('name'), room.w - M, 10, { size: 11, bold: true, spacing: 0.1, align: 'right', width: 26 }),
+          ...put('title', room.text('title'), room.w - M, 14, { down: true, size: 7, align: 'right', width: 26 }),
+          ...callNumber(room, M, 29, room.w - M * 2 - 36, 'text'),
+          ...contactBlock(room, M, room.h - 3.6, 5.5, { size: 7, color: 'onAccent', width: room.w - M * 2 }, long),
+        ],
+      };
+    },
+    back: bigIconBack,
+  },
+  {
+    id: 'parcel',
+    label: '이삿짐 상자',
+    trades: ['delivery', 'shop'],
+    colors: ['#5E3A22', '#B8262C', '#1B2B5E', '#1F6B45'],
+    accent: '#5E3A22',
+    front: (room) => {
+      const tape = room.w - 27;
+      return {
+        bg: '#E9D2AC',
+        items: [
+          rect('tape', tape, -1, 13, room.h + 2, '#F5E8CF'),
+          rect('seam-a', tape + 6.4, -1, 0.3, room.h / 2 - 4, '#C9A873'),
+          rect('seam-b', tape + 6.4, room.h / 2 + 5, 0.3, room.h / 2 - 4, '#C9A873'),
+          shape('up', 'this-side-up', room.w - 11.5, room.h - 14, 8, 8, 'accent'),
+          ...icon(room, 'icon', tape + 1.5, room.h / 2 - 5, 10, 'accent'),
+          ...brand(room, M, M - 1, tape - M - 4, 9, 'left', { size: 13, bold: true, color: 'accent' }),
+          ...callNumber(room, M, 26.5, tape - M - 4, 'text'),
+          ...nameTitle(room, M, 35, tape - M - 4),
+          ...contactBlock(room, M, room.h - M, 6, { size: 7, width: tape - M - 4 }, others(room)),
+        ],
+      };
+    },
+    back: (room) => plainBack(room, [shape('up', 'this-side-up', room.w - 16, room.h - 16, 11, 11, 'soft')]),
   },
 ];
 

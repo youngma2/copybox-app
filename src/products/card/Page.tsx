@@ -19,6 +19,7 @@ import CardOptionsPanel from './OptionsPanel';
 import CardBackPicker from './CardBackPicker';
 import AiProofFields, { type AiAttachment } from './AiProofFields';
 import MakeChoice from './MakeChoice';
+import RefuseNote from './RefuseNote';
 import { useCardDesign } from './design/useCardDesign';
 import { DESIGN_ERROR } from '../../config/card-design';
 import type { CardDesign } from '../../lib/card-design';
@@ -26,6 +27,7 @@ import OwnFileFields, { FILE_USE_ERROR } from './OwnFileFields';
 import { proofShortLabel } from '../../lib/reorder';
 import { cardBackFile, loadBackLogo } from '../../lib/card-back';
 import { clearAiUses } from '../../lib/ai-uses';
+import { refusedCard } from '../../config/refuse';
 import { countOrdered, countPlates, templateKey } from '../../lib/logo-rank';
 import { sourceOf, whiteMissing } from '../../lib/card-image';
 import { cardBackPrice } from '../../config/card-back';
@@ -249,6 +251,7 @@ export default function CardProductPage({
 
   // 추천 뒷면 — 넣으면 양면, 빼면 단면. 인쇄 면을 손으로 바꾸면 추천 뒷면은 빠집니다.
   const back = make === 'ai' && !ownFile && options.print === 'double4' ? options.info.backDesign ?? null : null;
+  const refused = refusedCard(options.info.industry, options.info.company);
   const logoFile = aiFiles.find((row) => row.role === 'logo')?.file ?? null;
   const backShape = { size: cardSizeOption(options.size), portrait: false };
   const patchOptions = useCallback((next: Partial<CardOptions>) => {
@@ -380,6 +383,9 @@ export default function CardProductPage({
           <div className={`flex min-w-0 flex-col gap-4 ${steps.only(1, 2, 3)}`}>
             <div className={steps.only(1)}>
               <MakeChoice make={make} onChange={changeMake} />
+              <div className="mt-4">
+                <RefuseNote />
+              </div>
             </div>
             {(make === 'draw' || !AI_PROOF.enabled) && (
               <div className={steps.only(2)}>
@@ -461,6 +467,11 @@ export default function CardProductPage({
       </section>
 
       <div className={steps.only(5)}>
+        {refused && !receipt && (
+          <div className="container-page mb-4">
+            <RefuseNote found={refused} />
+          </div>
+        )}
         <OrderPanel
           view={view}
           pickup="delivery"
