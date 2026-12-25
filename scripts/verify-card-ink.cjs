@@ -67,7 +67,9 @@ async function inkOf(bytes) {
       return { limit: PROOF_PRINT_SPEC.maxInkPercent, sweep: { max, at, shift } };
     });
     ok(`모든 색에서 ${limit}% 이하`, sweep.max <= limit + 0.01, `가장 진한 색 ${sweep.max.toFixed(1)}% (${sweep.at})`);
-    ok('총량을 줄여도 색 차이는 작음(255 가운데 12 이하)', sweep.shift <= 12, sweep.shift.toFixed(1));
+    // 먹은 두고 두 색(합 200%)을 줄일 때 생길 수 있는 가장 큰 차이. 한도를 내리면 커집니다 (240%면 11.5, 235%면 13.5)
+    const least = ((3 - limit / 100) ** 2 / 8) * 255;
+    ok('한도에 꼭 필요한 만큼만 색을 줄임(255 가운데)', sweep.shift <= least + 0.1, `${sweep.shift.toFixed(1)} / ${least.toFixed(1)}`);
 
     const count = await page.evaluate(() => [...kit.TEMPLATES, ...kit.GALLERY].length);
     let solid = { fill: 0 }; const others = [];

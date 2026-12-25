@@ -459,7 +459,7 @@ begin
     'print_spec', case when v_job.kind = 'make_print_pdf' then jsonb_build_object(
       'bleed_mm', 1,
       'icc', 'Japan Color 2001 Coated',
-      'max_ink_percent', 240,
+      'max_ink_percent', 235,
       'min_dpi', 300,
       'black_text', 'K100',
       'overprint', false,

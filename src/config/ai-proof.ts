@@ -119,7 +119,8 @@ export const PROOF_PRINT_SPEC = {
   /** 재단 여유 — 사방 1mm (작업 사이즈 = 재단 + 2mm) */
   bleedMm: 1,
   icc: 'Japan Color 2001 Coated',
-  maxInkPercent: 240,
+  /** C+M+Y+K 합 한도 — 성원애드피아는 250%부터 뒷묻음이 자주 생긴다고 안내 (영민님 12-25 결정: 235) */
+  maxInkPercent: 235,
   minDpi: 300,
   blackText: 'K100',
   overprint: false,
