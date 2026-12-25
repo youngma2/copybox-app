@@ -29,8 +29,8 @@ async function run(browser, tag, viewport, mobile) {
   };
 
   await page.goto(`${BASE}#/card`, { waitUntil: 'load' });
-  await page.waitForTimeout(900);
-  if (await page.locator(T('notice-close')).count()) await page.click(T('notice-close'));
+  // 안내 창은 컴퓨터가 바쁘면 늦게 뜹니다
+  await page.waitForSelector(T('notice-close'), { timeout: 5000 }).then(() => page.click(T('notice-close')), () => undefined);
   await next();
   await page.fill(T('card-info-name'), '홍길동');
   await page.fill(T('card-info-phone'), '010-1111-2222');

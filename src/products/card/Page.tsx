@@ -23,6 +23,7 @@ import { DESIGN_ERROR } from '../../config/card-design';
 import OwnFileFields, { FILE_USE_ERROR } from './OwnFileFields';
 import { proofShortLabel } from '../../lib/reorder';
 import { cardBackFile, loadBackLogo } from '../../lib/card-back';
+import { whiteMissing } from '../../lib/card-image';
 import { cardBackPrice } from '../../config/card-back';
 import { useCopyrightCheck } from '../shared/copyright-check';
 import { AI_PROOF, AI_CREDIT_NOTICE, type AiProofMode } from '../../config/ai-proof';
@@ -95,6 +96,8 @@ function scrollTo(sectionId: string, delay = 40) {
   }, delay);
 }
 
+const WHITE_ERROR = '로고 안쪽 흰색을 비울지 골라 주세요.';
+
 /** 명함 페이지 — 이 메뉴의 설명·계산기·옵션·단가표만 이 안에 있습니다. */
 export default function CardProductPage({
   customer,
@@ -132,6 +135,9 @@ export default function CardProductPage({
   const card = useCardDesign({ info: options.info, english: options.english, size: options.size, logoFile: logoPicture?.file ?? null });
   const [designWarned, setDesignWarned] = useState(false);
   const usedAiFiles = AI_PROOF.enabled && !ownFile ? aiFiles.filter((row) => row.role === 'logo' || (AI_PROOF.cardPhoto && aiMode === 'auto')) : [];
+  /** 로고 안쪽 흰색을 비울지 아직 안 고름 */
+  const whiteOpen = usedAiFiles.some(whiteMissing);
+  const [whiteWarned, setWhiteWarned] = useState(false);
   const hasPhoto = usedAiFiles.some((row) => row.role === 'sample');
 
   const copyright = useCopyrightCheck({
@@ -170,10 +176,18 @@ export default function CardProductPage({
     window.setTimeout(() => document.getElementById('card-design')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 140);
   }
 
+  /** 로고 안쪽 흰색 고르는 칸으로 */
+  function fixWhite() {
+    setWhiteWarned(true);
+    if (steps.current !== 3) steps.go(3);
+    window.setTimeout(() => document.getElementById('card-logo-white')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 140);
+  }
+
   /** 단계 이동 — 완성된 파일로 만들 때는 시안에 쓸 것(3단계)이 없어 건너뜁니다. */
   function goStep(next: number) {
     if (useMissing && steps.current === 2 && next > 2) fixUse();
     else if (designing && !card.done && steps.current === 3 && next > 3) fixDesign();
+    else if (whiteOpen && steps.current === 3 && next > 3) fixWhite();
     else if (ownFile && next === 3) copyright.goStep(steps.current < 3 ? 4 : 2);
     else copyright.goStep(next);
   }
@@ -274,6 +288,7 @@ export default function CardProductPage({
     setAiFiles([]);
     card.reset();
     setDesignWarned(false);
+    setWhiteWarned(false);
     setFormNo((current) => current + 1);
     setOptions(DEFAULT_CARD_OPTIONS);
     setReorderSource(null);
@@ -374,6 +389,7 @@ export default function CardProductPage({
                     logoPicture={logoPicture}
                     onLogoChange={(picture) => setAiFiles((rows) => [...rows.filter((row) => row.role !== 'logo'), ...(picture ? [{ role: 'logo' as const, ...picture }] : [])])}
                     warned={designWarned}
+                    whiteError={whiteWarned && whiteOpen ? WHITE_ERROR : null}
                     copyright={card.design && copyright.field}
                   />
                 </Suspense>
@@ -386,7 +402,9 @@ export default function CardProductPage({
                   photoBase={options.info.photoBase}
                   businessName={options.info.company || options.info.name}
                   industry={options.info.industry}
+                  mood={options.info.mood}
                   attachments={aiFiles}
+                  whiteError={whiteWarned && whiteOpen ? WHITE_ERROR : null}
                   copyright={copyright.field}
                   onChange={(next) => setOptions((current) => ({ ...current, info: { ...current.info, ...next } }))}
                   onAttachmentsChange={setAiFiles}
@@ -431,7 +449,9 @@ export default function CardProductPage({
               ? { message: FILE_USE_ERROR, onFix: fixUse }
               : designing && !card.done
                 ? { message: DESIGN_ERROR, onFix: fixDesign }
-                : copyright.issue
+                : whiteOpen
+                  ? { message: WHITE_ERROR, onFix: fixWhite }
+                  : copyright.issue
           }
         />
       </div>

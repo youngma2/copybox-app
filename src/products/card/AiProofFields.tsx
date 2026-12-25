@@ -1,15 +1,13 @@
 import type { ReactNode } from 'react';
 import { AI_CREDIT_NOTICE, AI_PROOF } from '../../config/ai-proof';
 import { CARD_PHOTO_BASE_LABEL, CARD_PHOTO_BASE_NOTE, type CardPhotoBase } from '../../config/business-card';
-import type { CardImage } from '../../lib/card-image';
+import { prepareLogo, type CardImage } from '../../lib/card-image';
 import PicturePicker from './PicturePicker';
 import LogoMaker, { useLogoMaker } from './LogoMaker';
 
-export interface AiAttachment {
+/** 주문에 같이 보내는 그림. PDF·AI·SVG는 바꾼 그림과 원본을 함께 보냅니다 */
+export interface AiAttachment extends CardImage {
   role: 'logo' | 'sample';
-  file: File;
-  /** PDF·AI·SVG를 그림으로 바꿔 넣었을 때의 원본 — 인쇄에 쓰려고 같이 보냅니다 */
-  original?: File;
 }
 
 /** [자동 시안] 시안에 쓸 것 — 로고·지금 쓰는 명함 사진. [직접 만들기]는 design/DesignFields */
@@ -17,7 +15,9 @@ export default function AiProofFields({
   photoBase,
   businessName,
   industry,
+  mood,
   attachments,
+  whiteError,
   copyright,
   onChange,
   onAttachmentsChange,
@@ -27,7 +27,11 @@ export default function AiProofFields({
   businessName: string;
   /** 업종 칸 — 로고에 넣을 그림을 고릅니다 */
   industry: string;
+  /** 명함에 고른 분위기 — AI가 그린 로고에서 참고합니다 */
+  mood: string;
   attachments: AiAttachment[];
+  /** 흰색을 안 고르고 넘어가려 했을 때의 안내 */
+  whiteError: string | null;
   copyright: ReactNode;
   onChange: (next: { photoBase?: CardPhotoBase }) => void;
   onAttachmentsChange: (next: AiAttachment[]) => void;
@@ -60,6 +64,8 @@ export default function AiProofFields({
               hint="올려 주신 로고를 명함에 그대로 넣어 드려요. 색은 인쇄하면 조금 차분해질 수 있어요. 사진·PNG·PDF·AI·SVG 파일을 넣을 수 있어요."
               sources={['album', 'files']}
               skipLabel="로고 없이 하기"
+              prepare={prepareLogo}
+              whiteError={whiteError}
               value={pictureOf('logo')}
               onChange={(picture) => setFile('logo', picture)}
               extra={
@@ -90,7 +96,7 @@ export default function AiProofFields({
           </div>
 
           {showPhoto && pictureOf('sample') && <PhotoBase value={photoBase} onChange={(next) => onChange({ photoBase: next })} />}
-          {logoMaker.open && <LogoMaker maker={logoMaker} businessName={businessName} industry={industry} onDone={(file) => setFile('logo', { file })} />}
+          {logoMaker.open && <LogoMaker maker={logoMaker} businessName={businessName} industry={industry} mood={mood} onDone={(picture) => setFile('logo', picture)} />}
 
           <p className="mt-3 rounded-lg bg-brand-50 px-3 py-2 text-[11px] leading-relaxed text-brand-900">
             {AI_CREDIT_NOTICE} 시안이 나오면 메일로 알려 드리고, 링크를 누르면 시안 고르는 화면으로 바로 들어가요.

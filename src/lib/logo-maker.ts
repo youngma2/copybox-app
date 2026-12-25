@@ -60,7 +60,7 @@ function circle(ctx: Ctx, x: number, y: number, r: number) {
 }
 
 /** 상호 — 길면 두 줄 */
-function title(parts: Parts, size: number, { wrap = 9, align = 'center' as 'left' | 'center', spacing = 3 } = {}): Ink {
+function title(parts: Pick<Parts, 'name' | 'face'>, size: number, { wrap = 9, align = 'center' as 'left' | 'center', spacing = 3 } = {}): Ink {
   const rows = lines(parts.name, wrap);
   const scaled = rows.length > 1 ? size * 0.82 : size;
   return block(rows, fontOf(parts.face, scaled), scaled * 0.24, align, spacing);
@@ -283,7 +283,7 @@ const WORDS: Record<string, Build> = {
 
 /* ───────── 2·3. 기호 + 상호 ───────── */
 
-interface Mark {
+export interface Mark {
   w: number;
   h: number;
   draw: (ctx: Ctx, paint: Paint) => void;
@@ -291,7 +291,7 @@ interface Mark {
 
 type Layout = 'beside' | 'above' | 'divided';
 
-function lockup(mark: Mark, parts: Parts, layout: Layout): Drawing {
+function lockup(mark: Mark, parts: Pick<Parts, 'name' | 'face'>, layout: Layout): Drawing {
   if (layout === 'above') {
     const text = title(parts, 76, { spacing: 5 });
     const w = Math.max(mark.w, text.w);
@@ -750,6 +750,11 @@ export async function makeLogos(rawName: string, tradeId: string | null): Promis
   }));
 
   return words.flatMap((word, index) => [word, initials[index], pictures[index]]);
+}
+
+/** 밖에서 받은 그림(AI가 그린 로고)에 상호를 진짜 글꼴로 붙입니다 */
+export function pictureLogo(id: string, mark: Mark, name: string, face: Face, layout: 'beside' | 'above'): Logo {
+  return { id, kind: 'icon', drawing: lockup(mark, { name, face }, layout) };
 }
 
 /** 긴 변이 longPx인 투명 배경 그림 */

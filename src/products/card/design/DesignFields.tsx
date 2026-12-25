@@ -3,7 +3,7 @@ import { cardPrintOption, cardSizeOption, type CardSize } from '../../../config/
 import { DESIGN_ERROR } from '../../../config/card-design';
 import { TEMPLATES, buildDesign } from '../../../lib/card-templates';
 import { hasLogo } from '../../../lib/card-design';
-import { prepareCardImage, type CardImage } from '../../../lib/card-image';
+import { prepareLogo, whiteMissing, type CardImage } from '../../../lib/card-image';
 import { hashParam, withParam } from '../../../lib/hash';
 import { navigate, useHash } from '../../../lib/nav';
 import LogoMaker, { useLogoMaker } from '../LogoMaker';
@@ -23,6 +23,7 @@ export default function DesignFields({
   logoPicture,
   onLogoChange,
   warned,
+  whiteError,
   copyright,
 }: {
   card: ReturnType<typeof useCardDesign>;
@@ -35,6 +36,8 @@ export default function DesignFields({
   onLogoChange: (picture: CardImage | null) => void;
   /** 다 꾸미지 않고 넘어가려 했을 때 */
   warned: boolean;
+  /** 흰색을 안 고르고 넘어가려 했을 때의 안내 */
+  whiteError: string | null;
   copyright: ReactNode;
 }) {
   const { design, logo, fields, done } = card;
@@ -102,6 +105,8 @@ export default function DesignFields({
             hint="사진·PNG·PDF·AI·SVG 파일을 넣을 수 있어요."
             sources={['album', 'files']}
             skipLabel="로고 없이 하기"
+            prepare={prepareLogo}
+            whiteError={whiteError}
             value={logoPicture}
             onChange={onLogoChange}
             extra={
@@ -128,7 +133,11 @@ export default function DesignFields({
           logo={logo}
           onChange={card.change}
           onDouble={onDouble}
-          onPickLogo={async (file) => onLogoChange(await prepareCardImage(file))}
+          onPickLogo={async (file) => {
+            const picture = await prepareLogo(file);
+            onLogoChange(picture);
+            return whiteMissing(picture) ? '로고 안쪽 흰색은 다 꾸민 뒤 아래에서 고를 수 있어요.' : null;
+          }}
           onMakeLogo={logoMaker.show}
           onClose={hide}
           onDone={() => {
@@ -137,7 +146,7 @@ export default function DesignFields({
           }}
         />
       )}
-      {logoMaker.open && <LogoMaker maker={logoMaker} businessName={businessName} industry={industry} onDone={(file) => onLogoChange({ file })} />}
+      {logoMaker.open && <LogoMaker maker={logoMaker} businessName={businessName} industry={industry} onDone={onLogoChange} />}
     </section>
   );
 }

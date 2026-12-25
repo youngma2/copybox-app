@@ -76,7 +76,8 @@ export default function DesignEditor({
   logo: CardLogo | null;
   onChange: (next: CardDesign) => void;
   onDouble: () => void;
-  onPickLogo: (file: File) => Promise<void>;
+  /** 넣은 뒤 알려 줄 말이 있으면 돌려줍니다 */
+  onPickLogo: (file: File) => Promise<string | null>;
   onMakeLogo: () => void;
   onClose: () => void;
   onDone: () => void;
@@ -470,7 +471,7 @@ export default function DesignEditor({
                       onChange={(event) => {
                         const file = event.target.files?.[0];
                         event.target.value = '';
-                        if (file) onPickLogo(file).catch((error: unknown) => setNote(error instanceof Error ? error.message : '로고를 열지 못했어요. 다른 파일을 골라 주세요.'));
+                        if (file) onPickLogo(file).then((message) => message && setNote(message)).catch((error: unknown) => setNote(error instanceof Error ? error.message : '로고를 열지 못했어요. 다른 파일을 골라 주세요.'));
                       }}
                     />
                     <ToolButton testId="design-make-logo" onClick={onMakeLogo}>

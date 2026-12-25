@@ -49,6 +49,7 @@ import {
   type AiProofMode,
 } from '../../config/ai-proof';
 import { cardBackLabel, isCardBack } from '../../config/card-back';
+import { getDemoLogo, requestDemoLogo } from './demo-logo';
 import { buildDemoPreviewSvg } from '../ai-proof';
 import {
   LOOKUP_ERROR,
@@ -1436,6 +1437,14 @@ const demoStore: CopyboxStore = {
   async notifyProofReady() {
     // 데모에서는 실제로 보내지 않습니다 — 화면에서 안내 문구 복사·메일 쓰기로 대신합니다.
     return null;
+  },
+
+  async requestLogoPictures(input) {
+    return requestDemoLogo(input);
+  },
+
+  async getLogoPictures(id) {
+    return getDemoLogo(id);
   },
 
   async getPcStatus() {
