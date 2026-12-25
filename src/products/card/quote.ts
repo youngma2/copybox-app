@@ -31,6 +31,7 @@ import {
 import { CARD_FAR_NOTE, CARD_SHIPPING_FEE, cardDueShipDate, shippingFeesFor } from '../../config/delivery';
 import { makeQuote, type Quote } from '../../lib/quote';
 import { AI_PROOF, AI_PROOF_MODE_LABEL, EXTRA_CONTACT_LABEL, cleanExtraContacts } from '../../config/ai-proof';
+import { cardBackLabel } from '../../config/card-back';
 import type { CardDesign } from '../../lib/card-design';
 import type { QuoteView } from '../types';
 import { CARD_NAME, CARD_ORDER_TITLE } from './config';
@@ -107,6 +108,7 @@ export function calculateCardQuote(options: CardOptions, now: Date = new Date())
     aiMode: proofSource === 'ai' ? aiMode : undefined,
     manualRequest: proofSource === 'ai' && aiMode === 'manual' ? baseInfo.manualRequest?.trim() || undefined : undefined,
     extraContacts: cleanExtraContacts(baseInfo.extraContacts),
+    backDesign: proofSource === 'ai' && options.print === 'double4' ? baseInfo.backDesign : undefined,
   };
   const paperName = cardSheetLabel(options.paper);
   const printLabel = cardPrintOption(options.print).label;
@@ -179,6 +181,7 @@ export function calculateCardQuote(options: CardOptions, now: Date = new Date())
             ? `${AI_PROOF_MODE_LABEL[info.aiMode ?? 'auto']} (주문당 시안 ${AI_PROOF.credits}회)`
             : '매장 등록 시안 (수정 2회)',
       },
+      ...(info.backDesign ? [{ label: '뒷면', value: `추천 뒷면 · ${cardBackLabel(info.backDesign)}` }] : []),
       ...(info.manualRequest ? [{ label: '직접 만들기 요청', value: info.manualRequest }] : []),
       ...(info.photoBase ? [{ label: '명함 사진 바탕', value: CARD_PHOTO_BASE_LABEL[info.photoBase] }] : []),
     ],

@@ -35,7 +35,7 @@
 
 import { AwsClient } from 'aws4fetch';
 import { smsTextProblem } from '../../src/config/sms';
-import { buildPcJob, FormatError, parseUpload, pickLogoFile, type ClaimedRow, type ParsedImage, type ParsedUpload } from './pc-format';
+import { buildPcJob, FormatError, parseUpload, pickBackFile, pickLogoFile, type ClaimedRow, type ParsedImage, type ParsedUpload } from './pc-format';
 import { customerHtml, escapeHtml, orderLink, sendMail, sendQueuedMail } from './mail';
 import { sendInfoNotices, type NoticeEnv } from './info-notice';
 import { checkSentSms, sendReadySms, smsEnabled } from './sms';
@@ -224,9 +224,9 @@ function orderPrefix(order: Pick<OrderRow, 'customer_id' | 'order_number'>): str
 }
 
 /** 손님이 올릴 수 있는 파일 종류 — 인쇄 PDF(print)는 PC만 올립니다. */
-type CustomerFileRole = 'body' | 'cover' | 'logo' | 'sample';
+type CustomerFileRole = 'body' | 'cover' | 'logo' | 'sample' | 'back';
 const fileRole = (role: unknown): CustomerFileRole =>
-  role === 'cover' || role === 'logo' || role === 'sample' ? role : 'body';
+  role === 'cover' || role === 'logo' || role === 'sample' || role === 'back' ? role : 'body';
 const fileSort = (value: unknown): number =>
   typeof value === 'number' && Number.isFinite(value) ? Math.min(999, Math.max(1, Math.floor(value))) : 1;
 function filePrefix(role: unknown, sortOrder: unknown): string {
@@ -337,7 +337,7 @@ async function handleBackupFiles(request: Request, env: Env): Promise<Response> 
       const orderNumber = row.orders?.order_number ?? 'unknown';
       // 내려받을 때 이름: 주문번호_순서_파일명 (본문 01, 02… / 표지) — 받은 폴더에서 묶는 순서대로 정렬됩니다.
       const seq = String(row.sort_order ?? 1).padStart(2, '0');
-      const label = row.role === 'cover' ? `표지${seq}` : row.role === 'logo' ? `로고${seq}` : row.role === 'sample' ? `기존명함${seq}` : row.role === 'print' ? `인쇄용${seq}` : row.role === 'design' ? `시안용${seq}` : seq;
+      const label = row.role === 'cover' ? `표지${seq}` : row.role === 'logo' ? `로고${seq}` : row.role === 'sample' ? `기존명함${seq}` : row.role === 'back' ? `추천뒷면${seq}` : row.role === 'print' ? `인쇄용${seq}` : row.role === 'design' ? `시안용${seq}` : seq;
       const downloadName = `${orderNumber}_${label}_${row.file_name}`;
       return {
         id: row.id,
@@ -461,7 +461,9 @@ async function handlePc(path: string, request: Request, env: Env): Promise<Respo
     );
     const logo = pickLogoFile(row.files ?? []);
     const logoUrl = logo ? await presign(env, logo.storage_path, 'GET', PC_FILE_URL_SECONDS, { downloadName: logo.name }) : null;
-    return json(request, env, { job: buildPcJob(row, logoUrl, files) });
+    const back = pickBackFile(row.files ?? []);
+    const backUrl = back ? await presign(env, back.storage_path, 'GET', PC_FILE_URL_SECONDS, { downloadName: back.name }) : null;
+    return json(request, env, { job: buildPcJob(row, logoUrl, files, backUrl) });
   }
 
   // 시안 그림 올리기 — 그림은 R2에, DB엔 주소만 (③). 확정 끝(ready)도 같은 주소로 그림 한 장만.

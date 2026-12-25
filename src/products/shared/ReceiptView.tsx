@@ -1,4 +1,5 @@
 import { pageListText } from '../../lib/page-list';
+import { cardBackLabel } from '../../config/card-back';
 import { vatSplitText, won } from '../../lib/format';
 import { COLOR_LABEL, SIDES_LABEL } from '../../config/pricing';
 import { coverText } from '../../config/cover';
@@ -177,6 +178,7 @@ export default function ReceiptView({
                         record.cardInfo.proofSource === 'ai'
                           ? `시안 방식 ${AI_PROOF_MODE_LABEL[record.cardInfo.aiMode ?? 'auto']} (주문당 ${AI_PROOF.credits}회)`
                           : '',
+                        record.cardInfo.backDesign ? `추천 뒷면 ${cardBackLabel(record.cardInfo.backDesign)}` : '',
                         record.cardInfo.manualRequest ? `직접 요청 ${record.cardInfo.manualRequest}` : '',
                         record.cardInfo.fileUse ? `명함 파일 ${cardFileUseLabel(record.cardInfo)}` : '',
                         record.cardInfo.photoBase ? `명함 사진 바탕 ${CARD_PHOTO_BASE_LABEL[record.cardInfo.photoBase]}` : '',
