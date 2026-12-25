@@ -20,8 +20,9 @@ export const LOGO_MAKER = {
  * AI가 그린 로고 (영민님 결정 2026-12-25)
  * - 그림은 3060이 업종별로 미리 뽑아 둔 것 가운데 잘 나온 것만 쓰고, 상호 글씨는 앱이 진짜 글꼴로 넣습니다 → 한글이 틀리지 않고 기다리지 않음.
  * - 처음 + 두 번 더, 업종·느낌·색을 바꿔 다시 봐도 한 번으로 셉니다(영민님: 횟수가 있어야 함). 시안 횟수(3번)와는 따로입니다.
+ * - 추천 로고(best)는 여섯: 고를 것이 많아야 어떤 그림이 좋은지 더 잘 알 수 있음(영민님 2026-12-26). 그중 둘(fresh)은 덜 보인 그림.
  */
-export const LOGO_AI = { perRound: 3, rounds: 3 } as const;
+export const LOGO_AI = { perRound: 3, rounds: 3, best: 6, fresh: 2 } as const;
 
 /** 작은 로고 보정 — 확대 AI 한 번에 몇 초, 묻는 간격 10초까지. 파일마다 한 번만, 횟수는 보이지 않습니다(영민님 2026-12-25) */
 export const LOGO_ENHANCE = { waitSeconds: 30, pollMs: 2_000, timeoutMs: 90_000 } as const;
