@@ -41,17 +41,37 @@ export interface Customer {
  */
 export type OrderFileRole = 'body' | 'cover' | 'logo' | 'sample' | 'back' | 'print' | 'design';
 
-/** 주문서에서 올린 파일 한 개 (저장소에 넘기는 정보) */
+/** 보정한 로고에서 찾은 글줄. 자리와 크기는 그림에 대한 비율(0~1)이고 글씨가 칠해진 곳에 딱 맞습니다 */
+export interface LogoTextLine {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  /** #rrggbb */
+  color: string;
+  /** 읽은 글자. 못 읽었으면 빈 글자 */
+  text: string;
+  /** 키운 그림에서 글자가 잘 보임 */
+  clear: boolean;
+  /** 곧은 글이고 바탕을 깨끗하게 메울 수 있어 글꼴로 다시 넣을 수 있음 */
+  canType: boolean;
+}
+
+/** 작은 로고 보정 부탁과 결과 */
 export interface LogoEnhanceJob {
   id: string;
   /** off = 매장 PC가 꺼져 있거나 아직 연결 전 */
   status: 'waiting' | 'done' | 'failed' | 'off';
   /** 보정한 PNG 주소 */
   image?: string;
+  /** 글씨만 지운 PNG 주소. image 와 크기가 같습니다 */
+  clean?: string;
+  lines?: LogoTextLine[];
   /** 데모의 견본 — AI가 보정한 것이 아님 */
   sample?: boolean;
 }
 
+/** 주문서에서 올린 파일 한 개 (저장소에 넘기는 정보) */
 export interface OrderFileInput {
   name: string;
   size: number;

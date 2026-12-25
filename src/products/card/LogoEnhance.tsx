@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { LOGO_ENHANCE } from '../../config/logo-maker';
 import { prepareLogo, type CardImage, type EnhancePick } from '../../lib/card-image';
-import { cropLogo, readEnhanced } from '../../lib/logo-enhance';
+import { cropLogo, readEnhanced, redrawEnhanced, type Enhanced } from '../../lib/logo-enhance';
+import type { Letters } from '../../lib/logo-letters';
 import { store } from '../../lib/storage';
+import LogoLetters from './LogoLetters';
 
 type Status = 'idle' | 'waiting' | 'failed' | 'off' | 'changed';
 
@@ -11,6 +13,12 @@ const NOTICE: Record<Exclude<Status, 'idle' | 'waiting'>, string> = {
   failed: '보정한 로고를 받지 못했어요. 원래 로고로 계속하실 수 있어요.',
   changed: '보정하면서 로고 모양이 달라져 쓰지 않았어요. 원래 로고로 계속하거나 더 큰 파일을 넣어 주세요.',
 };
+
+/** 보정한 그림도 손님이 올린 로고처럼 안쪽 흰색과 크기를 봅니다 */
+async function ready(made: Enhanced): Promise<NonNullable<CardImage['enhanced']>> {
+  const { file, white, blurry } = await prepareLogo(made.file);
+  return { ...made, file, white, blurry };
+}
 
 /** 작은 로고 — 더 큰 파일이 없으면 보정할지 묻고, 결과를 나란히 보여 줘 고르게 합니다. 고르기 전에는 원래 로고 그대로입니다.
  *  보정은 파일마다 한 번. 결과를 보고 보정한 로고·원래 로고·새 파일 가운데 정합니다(영민님 2026-12-25). */
@@ -44,28 +52,28 @@ export default function LogoEnhance({ testId, value, onChange, onBigger }: { tes
         setStatus(job.status === 'off' ? 'off' : 'failed');
         return;
       }
-      const made = await readEnhanced(before, job.image, source.name, Boolean(job.sample));
+      const made = await readEnhanced(before, job, source.name);
       if (!live()) return;
       if (!made) {
         setStatus('changed');
         return;
       }
-      const { file, white, blurry } = await prepareLogo(made.file);
+      const enhanced = await ready(made);
       if (!live()) return;
       setStatus('idle');
-      latest.current.onChange({ ...latest.current.value, enhanced: { ...made, file, white, blurry } });
+      latest.current.onChange({ ...latest.current.value, enhanced });
     } catch {
       if (live()) setStatus('failed');
     }
   }
 
-  function pick(choice: EnhancePick) {
-    const version = choice === 'after' ? value.enhanced : small;
+  /** 고른 모습을 로고로. 안쪽 흰색을 이미 골랐으면 그 선택을 이어 갑니다 */
+  function pick(choice: EnhancePick, from: CardImage = value) {
+    const version = choice === 'after' ? from.enhanced : small;
     if (!version) return;
-    // 안쪽 흰색을 이미 골랐으면 그 선택을 이어 갑니다
-    const whitePicked = version.white ? value.whitePicked : undefined;
+    const whitePicked = version.white ? from.whitePicked : undefined;
     onChange({
-      ...value,
+      ...from,
       enhancedPicked: choice,
       file: version.white && whitePicked ? version.white[whitePicked] : version.file,
       white: version.white,
@@ -74,8 +82,19 @@ export default function LogoEnhance({ testId, value, onChange, onBigger }: { tes
     });
   }
 
+  /** 글자를 고쳤습니다. 보정한 로고를 이미 골랐으면 고친 것으로 바꿉니다 */
+  async function retype(made: Enhanced, letters: Letters) {
+    const mine = (current.current += 1);
+    const enhanced = await ready(await redrawEnhanced(made, letters));
+    if (current.current !== mine) return;
+    const next = { ...latest.current.value, enhanced };
+    if (next.enhancedPicked === 'after') pick('after', next);
+    else latest.current.onChange(next);
+  }
+
   if (value.enhanced) {
-    const { previews, sample } = value.enhanced;
+    const made = value.enhanced;
+    const { previews, sample, letters } = made;
     return (
       <div data-testid={`${testId}-compare`} className="mt-3">
         <p id={`${testId}-compare-title`} className="text-[13px] font-bold text-ink-900">
@@ -108,6 +127,7 @@ export default function LogoEnhance({ testId, value, onChange, onBigger }: { tes
             </button>
           ))}
         </div>
+        {letters && <LogoLetters testId={testId} letters={letters} picture={previews.after.whole} onChange={(next) => retype(made, next)} />}
         <button type="button" data-testid={`${testId}-compare-new`} onClick={onBigger} className="mt-2 min-h-11 w-full rounded-xl border border-ink-200 bg-white px-2 text-[13px] font-bold text-ink-800">
           새 파일 올리기
         </button>

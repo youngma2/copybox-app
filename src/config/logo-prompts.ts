@@ -46,6 +46,7 @@ export const LOGO_COMMON_TRADES = ['cafe', 'bakery', 'food', 'hair', 'beauty', '
 /**
  * 업종마다 세 가지 소재. 한 번에 하나씩 써서 세 장이 서로 다르게 나옵니다(씨드만 바꾸면 구도가 거의 같음, 3060 시험 12-25).
  * 막연한 도형(뻗어 오르는 곡선)은 손이나 잎으로 그려서 눈에 보이는 물건으로만 적습니다(3060 비교 12-25).
+ * 무늬 없는 공은 수정구슬처럼 나와서 쓰지 않습니다(운동, 3060 첫 81장 12-25).
  * 사람·손은 쓰지 않습니다. 필라테스 자세를 시켰더니 10장 모두 팔다리가 어색했습니다. 도구나 단순한 도형으로 대신합니다.
  */
 export const LOGO_SUBJECTS: Record<string, [string, string, string]> = {
@@ -57,7 +58,7 @@ export const LOGO_SUBJECTS: Record<string, [string, string, string]> = {
   beauty: ['a lotus flower', 'a drop with a small sparkle', 'a small round cream jar'],
   dental: ['a clean single tooth', 'a tooth with a small sparkle', 'a tooth inside a shield'],
   clinic: ['a rounded medical cross', 'a heart with a heartbeat line', 'a leaf with a small medical cross'],
-  fitness: ['a large round exercise ball resting on one curved mat line', 'a dumbbell', 'a kettlebell'],
+  fitness: ['a rolled-up exercise mat lying on its side with its spiral end showing', 'a dumbbell', 'a kettlebell'],
   music: ['a single music note', 'piano keys in a curve', 'an acoustic guitar'],
   art: ['a painter palette', 'a paint brush', 'a pencil'],
   academy: ['an open book', 'a graduation cap', 'a pencil growing a small leaf'],
