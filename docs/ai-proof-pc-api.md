@@ -54,7 +54,8 @@
   "round": 1, "mode": "auto|manual", "note": "직접 만들기 원문·다시 받기 메모 또는 null",
   "attempt": 1,
   "card": {"size": "standard|mini", "w": 90, "h": 50, "paper": "snow250", "print": "single4|double4", "qty": 200},
-  "files": [{"role": "logo|sample|body", "name": "logo.ai", "url": "10분짜리 주소"}],
+  "back_url": "10분짜리 https 주소 또는 null (손님이 고른 추천 뒷면, PNG·JPG 5MB 이하)",
+  "files": [{"role": "logo|sample|body|back", "name": "logo.ai", "url": "10분짜리 주소"}],
   "file_use": "edit 또는 null", "fields": {"name": "file_use 가 edit 일 때만"},
   "photo_base": "white|printed|paper|unknown 또는 null"
 }}
@@ -67,6 +68,9 @@
 - `hint`는 손님 입력(업종 글·분위기 5종·직접 만들기 원문)에서 카피박스가 골라 채움. 못 고르면 `''`.
   분위기: 깔끔→clean, 차분·신뢰→trust, 따뜻·친근→warm, 고급·모던→luxury, 화려·개성→cute.
 - `card`·`files`·`mode`·`note`·`attempt`는 덧붙임 칸(3060이 안 읽으면 버려도 됨). `files`엔 손님이 올린 원본 ai·pdf·svg 로고(그림으로 바꾼 PNG가 먼저, 원본이 다음)와 기존 명함 사진도 있음.
+
+- `back_url`(12-25 새 칸, 3060이 아직 안 읽음): 손님이 화면에서 보고 고른 뒷면. **있으면 뒷면을 새로 만들지 말고 이 그림을 뒷면 전체에 그대로** 씀.
+  크기는 작업 크기(재단 + 사방 1mm, 92×52 또는 88×54mm, 세로 명함은 반대) 600dpi, 색은 RGB라 인쇄 파일에서는 CMYK로 바꿔야 함. 시안(`previews`)과 확정(`confirm`) 작업에 모두 실림. null이면 지금처럼 3060이 뒷면을 고름.
 
 ### 확정 (`type: "confirm"`) — 손님이 고른 시안을 진짜 정보로
 

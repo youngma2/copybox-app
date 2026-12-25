@@ -17,6 +17,7 @@ export const ORDER_FILE_ROLE_LABEL: Record<OrderFileRole, string> = {
   cover: '표지',
   logo: '로고',
   sample: '기존 명함 사진',
+  back: '추천 뒷면',
   print: '인쇄용 PDF',
   design: '시안용 PDF',
 };
@@ -35,6 +36,6 @@ export function orderFileLabel(file: Pick<OrderFile, 'role' | 'sortOrder'>, cove
 
 /** 표지 먼저, 그다음 본문 순서대로 — 한 권으로 묶는 순서 */
 export function sortOrderFiles<T extends Pick<OrderFile, 'role' | 'sortOrder'>>(files: T[]): T[] {
-  const rank: Record<OrderFileRole, number> = { cover: 0, body: 1, logo: 2, sample: 3, print: 4, design: 5 };
+  const rank: Record<OrderFileRole, number> = { cover: 0, body: 1, logo: 2, sample: 3, back: 4, print: 5, design: 6 };
   return [...files].sort((a, b) => (a.role === b.role ? a.sortOrder - b.sortOrder : rank[a.role] - rank[b.role]));
 }

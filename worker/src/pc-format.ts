@@ -111,6 +111,10 @@ export function pickLogoFile(files: ClaimedRow['files']) {
 
 /** 앱 src/config/business-card.ts CardPhotoBase 와 같은 값 */
 const PHOTO_BASES = ['white', 'printed', 'paper', 'unknown'] as const;
+/** 손님이 고른 추천 뒷면 그림 (작업 크기 600dpi) */
+export function pickBackFile(files: ClaimedRow['files']) {
+  return files.find((file) => file.role === 'back' && /\.(png|jpe?g)$/i.test(file.name)) ?? null;
+}
 
 type ExtraContact = { kind?: unknown; value?: unknown };
 
@@ -148,7 +152,12 @@ export function fieldsOf(info: Record<string, unknown>): Record<string, string> 
 }
 
 /** DB에서 가져온 작업 → 3060 형식 작업 */
-export function buildPcJob(row: ClaimedRow, logoUrl: string | null, files: { role: string; name: string; url: string }[]) {
+export function buildPcJob(
+  row: ClaimedRow,
+  logoUrl: string | null,
+  files: { role: string; name: string; url: string }[],
+  backUrl: string | null = null,
+) {
   const info = (row.order.card_info ?? {}) as Record<string, unknown>;
   const size = CARD_MM[row.order.card_size ?? ''] ?? CARD_MM.standard;
   const common = {
@@ -166,6 +175,8 @@ export function buildPcJob(row: ClaimedRow, logoUrl: string | null, files: { rol
       print: row.order.card_print,
       qty: row.order.card_qty,
     },
+    // 손님이 고른 뒷면 — 있으면 뒷면 전체를 이 그림 그대로 (3060에 읽어 달라고 요청한 새 칸)
+    back_url: backUrl,
   };
 
   if (row.kind === 'make_previews') {

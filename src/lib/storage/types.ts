@@ -39,7 +39,7 @@ export interface Customer {
  * print·design = 확정 뒤 PC가 늘 함께 만드는 파일 2개(사장님만):
  *   print = 인쇄용(인쇄소 접수용, 글자 전부 아웃라인) · design = 시안용(글꼴 살아 있음, 다시 고칠 때)
  */
-export type OrderFileRole = 'body' | 'cover' | 'logo' | 'sample' | 'print' | 'design';
+export type OrderFileRole = 'body' | 'cover' | 'logo' | 'sample' | 'back' | 'print' | 'design';
 
 /** 주문서에서 올린 파일 한 개 (저장소에 넘기는 정보) */
 export interface OrderFileInput {
