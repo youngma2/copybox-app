@@ -10,6 +10,7 @@ import { STORE } from '../../config/store';
 import { formatOrderDate, formatPhone } from '../../lib/order';
 import { bodyPaperText } from '../../config/paper';
 import { bindingPart, mixedPagesText, formatDateLabel } from '../../lib/describe';
+import { licenseText } from '../../config/license';
 import { AI_CREDIT_NOTICE, AI_PROOF, AI_PROOF_MODE_LABEL, EXTRA_CONTACT_LABEL } from '../../config/ai-proof';
 import type { Customer, Order, StoreMode } from '../../lib/storage/types';
 import { canPay } from '../../lib/payment';
@@ -18,7 +19,8 @@ import { IconCheck, IconClock } from '../../components/Icons';
 
 function hasCardInfo(info: CardInfo): boolean {
   return Boolean(
-    info.name ||
+    info.license ||
+      info.name ||
       info.title ||
       info.company ||
       info.englishName ||
@@ -175,6 +177,7 @@ export default function ReceiptView({
                         ...(record.cardInfo.extraContacts ?? []).map((row) => `${EXTRA_CONTACT_LABEL[row.kind]} ${row.value}`),
                         record.cardInfo.email,
                         record.cardInfo.address,
+                        licenseText(record.cardInfo.license),
                         record.cardInfo.proofSource === 'ai' && !record.cardInfo.fileUse
                           ? `시안 방식 ${AI_PROOF_MODE_LABEL[record.cardInfo.aiMode ?? 'auto']} (주문당 ${AI_PROOF.credits}회)`
                           : '',

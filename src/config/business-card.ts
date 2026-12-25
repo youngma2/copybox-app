@@ -19,6 +19,7 @@
 
 import { clamp } from './pricing';
 import type { CardBackId } from './card-back';
+import type { CardLicense } from './license';
 import type { AiProofMode, CardMake, CardProofSource, ExtraContact } from './ai-proof';
 import type { CardDesign } from '../lib/card-design';
 
@@ -82,6 +83,8 @@ export interface CardInfo {
   photoBase?: CardPhotoBase;
   /** 추천 뒷면 — 단면 손님이 [이 뒷면 넣기]를 누른 것. 그림은 role 'back' 파일로 같이 올립니다 */
   backDesign?: CardBackId;
+  /** 등록번호가 필요한 업종(중고차 매매·폐차·철거)의 번호와 확인 */
+  license?: CardLicense;
 }
 
 /** 완성된 명함 파일로 무엇을 할지 (12-25 영민님)

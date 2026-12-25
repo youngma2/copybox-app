@@ -10,9 +10,9 @@ const ok = (label, pass, extra = '') => { console.log(`${pass ? 'PASS' : 'FAIL'}
 const work = fs.mkdtempSync(path.join(os.tmpdir(), 'refuse-'));
 buildSync({ entryPoints: [path.join(__dirname, '../src/config/refuse.ts')], outfile: path.join(work, 'refuse.cjs'), format: 'cjs', bundle: true, platform: 'node' });
 const { refusedCard } = require(path.join(work, 'refuse.cjs'));
-const caught = ['대부업', '일수', '일수 대출', '유흥주점', '스포츠 마사지', '룸살롱', '중고차 매매', '폐차장', '철거'].filter((text) => !refusedCard(text, ''));
+const caught = ['대부업', '일수', '일수 대출', '유흥주점', '스포츠 마사지', '룸살롱'].filter((text) => !refusedCard(text, ''));
 ok('받지 않는 업종을 알아봄', caught.length === 0 && refusedCard('', '가온대부') === '대부업·일수', caught.join());
-const wrong = ['대리운전', '이사', '용달', '미용실', '네일', '부동산', '자동차 정비', '세차', '건설', '술집', '횟집', ''].filter((text) => refusedCard(text, ''));
+const wrong = ['대리운전', '이사', '용달', '미용실', '네일', '부동산', '자동차 정비', '세차', '건설', '중고차 매매', '폐차장', '철거', '술집', '횟집', ''].filter((text) => refusedCard(text, ''));
 ok('받는 업종은 걸리지 않음', wrong.length === 0 && ['대부도 횟집', '김일수 건축', '안나 헤어'].every((name) => !refusedCard('', name)), wrong.join());
 
 async function screen(browser, U, width) {

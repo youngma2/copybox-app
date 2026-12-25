@@ -32,6 +32,7 @@ import { CARD_FAR_NOTE, CARD_SHIPPING_FEE, cardDueShipDate, shippingFeesFor } fr
 import { makeQuote, type Quote } from '../../lib/quote';
 import { AI_PROOF, AI_PROOF_MODE_LABEL, EXTRA_CONTACT_LABEL, cleanExtraContacts } from '../../config/ai-proof';
 import { cardBackLabel } from '../../config/card-back';
+import { licenseText, type CardLicense } from '../../config/license';
 import type { CardDesign } from '../../lib/card-design';
 import type { QuoteView } from '../types';
 import { CARD_NAME, CARD_ORDER_TITLE } from './config';
@@ -66,17 +67,18 @@ export interface CardQuote {
 /**
  * 화면에서 고른 방식에 필요한 값만 남깁니다 — 방식을 바꿔도 적어 둔 글자는 화면에 그대로 두고, 주문에는 쓰는 것만 보냅니다.
  * fileUse: 완성된 파일을 올렸을 때만 / hasPhoto: 지금 쓰는 명함 사진을 올렸을 때만
+ * license: 등록번호가 필요한 업종일 때만
  * design: 편집 화면에서 직접 꾸밀 때 (아직 안 꾸몄으면 null, 다른 방식이면 undefined)
  */
-export function cardOrderOptions(options: CardOptions, fileUse: CardFileUse | null, hasPhoto: boolean, design?: CardDesign | null): CardOptions {
+export function cardOrderOptions(options: CardOptions, fileUse: CardFileUse | null, hasPhoto: boolean, design?: CardDesign | null, license?: CardLicense): CardOptions {
   if (design !== undefined) {
     const { name, title, company, englishName, phone, email, address, extraContacts } = options.info;
-    const kept: CardInfo = { ...EMPTY_CARD_INFO, name, title, company, englishName, phone, email, address, extraContacts };
+    const kept: CardInfo = { ...EMPTY_CARD_INFO, name, title, company, englishName, phone, email, address, extraContacts, license };
     return { ...options, text: '', info: { ...kept, industry: design?.made === 'template' ? options.info.industry : '', proofSource: 'designer', fileUse: 'print', design: design ?? undefined } };
   }
-  const info: CardInfo = { ...options.info, make: undefined, fileUse: fileUse ?? undefined, photoBase: hasPhoto ? options.info.photoBase ?? 'unknown' : undefined };
+  const info: CardInfo = { ...options.info, license, make: undefined, fileUse: fileUse ?? undefined, photoBase: hasPhoto ? options.info.photoBase ?? 'unknown' : undefined };
   if (fileUse === 'print') {
-    return { ...options, text: '', english: false, info: { ...EMPTY_CARD_INFO, proofSource: 'designer', fileUse } };
+    return { ...options, text: '', english: false, info: { ...EMPTY_CARD_INFO, proofSource: 'designer', fileUse, license } };
   }
   if (fileUse === 'edit') return { ...options, info: { ...info, industry: '', brandDescription: '', mood: '', manualRequest: undefined } };
   return { ...options, info };
@@ -86,7 +88,7 @@ function cardInfoLine(info: CardInfo, english: boolean): string {
   const head = [info.name, info.title, info.company].filter(Boolean).join(' · ');
   const englishLine = english && info.englishName.trim() ? `영문 ${info.englishName.trim()}` : '';
   const extra = (info.extraContacts ?? []).map((row) => `${EXTRA_CONTACT_LABEL[row.kind]} ${row.value}`);
-  const tail = [info.phone, ...extra, info.email, info.address].filter(Boolean).join(' · ');
+  const tail = [info.phone, ...extra, info.email, info.address, licenseText(info.license)].filter(Boolean).join(' · ');
   return [head, englishLine, tail].filter(Boolean).join(' · ');
 }
 

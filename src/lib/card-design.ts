@@ -1,3 +1,4 @@
+import { licenseText } from '../config/license';
 import type { CardInfo, CardSizeOption } from '../config/business-card';
 import { PROOF_PRINT_SPEC, cleanExtraContacts } from '../config/ai-proof';
 import { CARD_FONTS, ITEM_MAX, LOGO_MM, LOGO_SOFT_DPI, MM_PER_PT, SAFE_MM, TEXT_MAX, TEXT_PT, type CardFont } from '../config/card-design';
@@ -171,8 +172,8 @@ export interface FieldText {
   text: string;
 }
 
-const EXTRA_MARK = { phone: 'T', mobile: 'M', fax: 'F', email: 'E' } as const;
-const EXTRA_LABEL = { phone: '전화', mobile: '휴대폰', fax: '팩스', email: '이메일' } as const;
+const EXTRA_MARK = { phone: 'T', mobile: 'M', fax: 'F', email: 'E', kakao: '카톡', daangn: '당근' } as const;
+const EXTRA_LABEL = { phone: '전화', mobile: '휴대폰', fax: '팩스', email: '이메일', kakao: '카톡 아이디', daangn: '당근 아이디' } as const;
 
 /** 명함에 들어갈 글자 — 주문서에 적은 것만 */
 export function fieldTexts(info: CardInfo, english: boolean): FieldText[] {
@@ -189,6 +190,7 @@ export function fieldTexts(info: CardInfo, english: boolean): FieldText[] {
     })),
     { key: 'email', label: '이메일', text: info.email },
     { key: 'address', label: '주소', text: info.address },
+    { key: 'license', label: '등록번호', text: licenseText(info.license) },
   ];
   return rows.map((row) => ({ ...row, text: row.text.trim() })).filter((row) => row.text);
 }

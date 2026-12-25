@@ -81,13 +81,15 @@ export function isAiProofMode(value: unknown): value is AiProofMode {
 }
 
 /** 여러 줄로 넣을 수 있는 연락처 종류 ([+ 추가]) */
-export type ExtraContactKind = 'phone' | 'mobile' | 'fax' | 'email';
+export type ExtraContactKind = 'phone' | 'mobile' | 'fax' | 'email' | 'kakao' | 'daangn';
 
 export const EXTRA_CONTACT_LABEL: Record<ExtraContactKind, string> = {
   phone: '전화',
   mobile: '휴대폰',
   fax: '팩스',
   email: '이메일',
+  kakao: '카톡 아이디',
+  daangn: '당근 아이디',
 };
 
 export const EXTRA_CONTACT_MAX = 6;
@@ -98,7 +100,7 @@ export interface ExtraContact {
 }
 
 export function isExtraContactKind(value: unknown): value is ExtraContactKind {
-  return value === 'phone' || value === 'mobile' || value === 'fax' || value === 'email';
+  return typeof value === 'string' && Object.keys(EXTRA_CONTACT_LABEL).includes(value);
 }
 
 /** 저장된 값이 이상해도 화면이 깨지지 않게 정리합니다. */

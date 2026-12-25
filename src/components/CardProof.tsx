@@ -1,3 +1,4 @@
+import { licenseText } from '../config/license';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import {
   CARD_PROOF,
@@ -714,8 +715,8 @@ export function CardProofAdmin({
 
 /** 사장님 — 손님이 올린 파일·명함 사진으로 무엇을 바라는지 */
 function CustomerFileNote({ order }: { order: OrderWithCustomer }) {
-  const { fileUse, photoBase, design } = order.cardInfo ?? {};
-  if (!fileUse && !photoBase) return null;
+  const { fileUse, photoBase, design, license } = order.cardInfo ?? {};
+  if (!fileUse && !photoBase && !license) return null;
   return (
     <div data-testid={`admin-card-file-${order.orderNumber}`} className="mt-2 rounded-lg bg-sun/20 px-2.5 py-2 text-[12px] leading-relaxed text-ink-900">
       {fileUse && (
@@ -723,6 +724,12 @@ function CustomerFileNote({ order }: { order: OrderWithCustomer }) {
           <strong>{design ? `손님이 ${cardFileUseLabel({ fileUse, design })}` : `올린 명함 파일 · ${CARD_FILE_USE[fileUse].label}`}</strong>
           <br />
           {design ? '[명함 파일] PDF가 인쇄용(재단 여유 1mm, CMYK, 글자 외곽선)이에요. 확인하고 그 파일을 시안으로 올려 주세요.' : fileUse === 'print' ? '파일을 확인하고 시안으로 올려 주세요.' : '시안이 올린 파일의 디자인 그대로인지, 바꿀 정보만 바뀌었는지 비교해 주세요.'}
+        </p>
+      )}
+      {license && (
+        <p data-testid="admin-card-license">
+          <strong>{licenseText(license)}</strong>
+          {license.agreedAt && ` · 손님이 등록 업체라고 확인 ${formatOrderDate(license.agreedAt)}`}
         </p>
       )}
       {photoBase && (
