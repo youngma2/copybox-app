@@ -214,6 +214,10 @@ export interface CardPaperOption {
   gsm: number;
   /** 질감 설명 (카피박스 자체 문구) */
   texture: string;
+  /** 그림 옆에 붙이는 아주 짧은 질감 설명 */
+  feel: string;
+  /** 그림에 칠하는 종이 색 */
+  color: string;
   /** 어울리는 용도 */
   best: string;
   /** 단면 4도(컬러) 200매 기준가 (원) */
@@ -229,6 +233,8 @@ export const CARD_PAPER_OPTIONS: CardPaperOption[] = [
     short: '스노우지 250g',
     gsm: 250,
     texture: '표면이 고르고 매끈한 무광 백색지 · 잉크가 번짐 없이 또렷하게 앉습니다.',
+    feel: '매끈한 무광',
+    color: '#FFFFFF',
     best: '사진·로고가 들어가는 기본 명함',
     price: 15000,
     photoUrl: null,
@@ -239,6 +245,8 @@ export const CARD_PAPER_OPTIONS: CardPaperOption[] = [
     short: '스노우지 300g',
     gsm: 300,
     texture: '스노우지 250g과 같은 질감에 두께를 더해 손에 잡히는 느낌이 단단합니다.',
+    feel: '도톰한 무광',
+    color: '#FFFFFF',
     best: '기본 명함을 조금 더 두껍게',
     price: 17000,
     photoUrl: null,
@@ -249,6 +257,8 @@ export const CARD_PAPER_OPTIONS: CardPaperOption[] = [
     short: '반누보 화이트',
     gsm: 250,
     texture: '살짝 아이보리 기운이 도는 자연스러운 백색 · 손끝에 닿는 결이 은은합니다.',
+    feel: '은은한 결',
+    color: '#FFFDF5',
     best: '차분한 톤을 좋아하는 분',
     price: 20000,
     photoUrl: null,
@@ -259,6 +269,8 @@ export const CARD_PAPER_OPTIONS: CardPaperOption[] = [
     short: '아르떼 울트라화이트',
     gsm: 310,
     texture: '비침이 적은 두툼한 백색 무광지 · 컬러 사진을 넣어도 색이 맑게 올라옵니다.',
+    feel: '두툼한 무광',
+    color: '#FFFFFF',
     best: '컬러 인쇄가 많은 명함',
     price: 24000,
     photoUrl: null,
@@ -269,6 +281,8 @@ export const CARD_PAPER_OPTIONS: CardPaperOption[] = [
     short: '랑데뷰 내추럴',
     gsm: 240,
     texture: '재생펄프 특유의 부드러운 베이지 톤 · 잔결이 살아 있어 손맛이 좋습니다.',
+    feel: '부드러운 베이지',
+    color: '#F6EFE1',
     best: '따뜻하고 자연스러운 분위기',
     price: 23000,
     photoUrl: null,

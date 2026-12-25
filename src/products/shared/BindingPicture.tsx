@@ -16,9 +16,9 @@ const HOLES = { coil: [15, 31, 47, 63, 79], wire: [14, 34, 54, 74] };
 
 /** 제본 모양 — 실물 사진이 있으면 사진, 없으면 간단한 그림 */
 export default function BindingPicture({ id }: { id: BindingId }) {
-  if (PHOTOS[id]) return <img src={PHOTOS[id]} alt="" className="aspect-[4/3] w-full rounded-lg object-cover" />;
+  if (PHOTOS[id]) return <img src={PHOTOS[id]} alt="" className="aspect-[4/3] w-full rounded-[13px] object-cover" />;
   return (
-    <svg viewBox="0 0 120 90" className="block aspect-[4/3] w-full rounded-lg bg-ink-50" aria-hidden="true">
+    <svg viewBox="0 0 120 90" className="block aspect-[4/3] w-full rounded-[13px] bg-white" aria-hidden="true">
       {id === 'none' ? (
         <g fill="#fff" stroke="#7A8397" strokeWidth="1.5">
           <path d="M40 16h48v62H40z" transform="rotate(7 64 47)" />

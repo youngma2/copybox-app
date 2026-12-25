@@ -27,7 +27,7 @@ export default function PriceView({
         <PriceSection />
       </div>
       <div className="container-page pb-10">
-        <button type="button" data-testid="price-order" onClick={() => onOrder(product)} className="btn-sun w-full lg:w-auto">
+        <button type="button" data-testid="price-order" onClick={() => onOrder(product)} className="btn-sun w-full !py-4 !text-[17px] lg:w-auto">
           {meta.navShort} 주문하기
           <IconArrowRight className="h-4 w-4" />
         </button>

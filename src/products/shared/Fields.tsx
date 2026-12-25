@@ -35,15 +35,11 @@ export function Segmented<T extends string>({
             aria-pressed={selected}
             data-testid={`${testIdPrefix}-${option.value}`}
             onClick={() => onChange(option.value)}
-            className={`min-w-0 rounded-xl border px-2 py-2.5 text-center transition ${
-              selected
-                ? 'border-brand-600 bg-brand-50 text-brand-700 ring-1 ring-brand-600'
-                : 'border-ink-200 bg-white text-ink-800 hover:border-brand-300 hover:bg-brand-50/50'
-            }`}
+            className={`min-h-[64px] min-w-0 px-2 py-2.5 text-center ${selected ? 'pick-on' : 'pick'}`}
           >
-            <span className="block truncate text-sm font-bold">{option.label}</span>
+            <span className="block truncate text-[16px] font-extrabold">{option.label}</span>
             {option.sub ? (
-              <span className={`mt-0.5 block truncate text-[10px] font-medium ${selected ? 'text-brand-600' : 'text-ink-400'}`}>
+              <span className={`mt-0.5 block truncate text-[13px] ${selected ? 'text-white' : 'text-ink-600'}`}>
                 {option.sub}
               </span>
             ) : null}
@@ -90,17 +86,17 @@ export function Stepper({
   }
 
   return (
-    <div className={`flex w-full max-w-[220px] items-stretch overflow-hidden rounded-xl border border-ink-200 bg-white focus-within:border-brand-500 focus-within:ring-2 focus-within:ring-brand-500/20 ${disabled ? 'bg-ink-50/70 opacity-70' : ''}`}>
+    <div className={`flex w-full items-center rounded-full bg-soft p-2 focus-within:ring-2 focus-within:ring-brand-500 ${disabled ? 'opacity-70' : ''}`}>
       <button
         type="button"
         aria-label={`${label} 줄이기`}
         onClick={() => commit(value - step)}
         disabled={disabled || value <= min}
-        className="grid w-10 shrink-0 place-items-center text-ink-600 transition hover:bg-ink-50 disabled:opacity-30"
+        className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-white text-brand-600 transition hover:bg-brand-100 disabled:opacity-40"
       >
         <IconMinus className="h-4 w-4" />
       </button>
-      <div className="flex min-w-0 flex-1 items-baseline justify-center gap-1 py-2.5">
+      <div className="flex min-w-0 flex-1 items-baseline justify-center gap-1">
         <input
           type="number"
           inputMode="numeric"
@@ -124,16 +120,16 @@ export function Stepper({
             }
             commit(Number(draft));
           }}
-          className="num w-12 bg-transparent text-center text-[15px] font-bold text-ink-900 outline-none"
+          className="num w-14 bg-transparent text-center text-[20px] font-extrabold text-ink-900 outline-none"
         />
-        <span className="text-xs font-medium text-ink-400">{unit}</span>
+        <span className="text-[14px] font-medium text-ink-600">{unit}</span>
       </div>
       <button
         type="button"
         aria-label={`${label} 늘리기`}
         onClick={() => commit(value + step)}
         disabled={disabled || value >= max}
-        className="grid w-10 shrink-0 place-items-center text-ink-600 transition hover:bg-ink-50 disabled:opacity-30"
+        className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-white text-brand-600 transition hover:bg-brand-100 disabled:opacity-40"
       >
         <IconPlus className="h-4 w-4" />
       </button>

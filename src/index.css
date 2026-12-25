@@ -72,7 +72,7 @@
   }
 
   .card {
-    @apply rounded-2xl border border-[#E3E9F6] bg-white shadow-card;
+    @apply rounded-3xl border border-[#E3E9F6] bg-white shadow-card;
   }
 
   /* 가격표·안내 화면 — 한 탭에 한 내용이라 위아래 여백을 줄입니다 */
@@ -81,20 +81,59 @@
   }
 
   .btn-primary {
-    @apply inline-flex items-center justify-center gap-2 rounded-xl bg-brand-600 px-5 py-3.5 text-[15px] font-semibold text-white shadow-lift transition hover:bg-brand-700 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-50 disabled:active:scale-100;
+    @apply inline-flex items-center justify-center gap-2 rounded-full bg-brand-600 px-5 py-3.5 text-[15px] font-semibold text-white shadow-lift transition hover:bg-brand-700 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-50 disabled:active:scale-100;
   }
 
   /* B안: 주문·견적처럼 가장 중요한 버튼은 노란색 */
   .btn-sun {
-    @apply inline-flex items-center justify-center gap-2 rounded-xl bg-sun px-5 py-3.5 text-[15px] font-extrabold text-ink-900 shadow-lift transition hover:bg-[#FFCF1F] active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-50 disabled:active:scale-100;
+    @apply inline-flex items-center justify-center gap-2 rounded-full bg-sun px-5 py-3.5 text-[15px] font-extrabold text-ink-900 shadow-lift transition hover:bg-[#FFCF1F] active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-50 disabled:active:scale-100;
   }
 
   .btn-ghost {
-    @apply inline-flex items-center justify-center gap-2 rounded-xl border border-ink-200 bg-white px-5 py-3.5 text-[15px] font-semibold text-ink-800 transition hover:border-ink-400 hover:bg-ink-50 active:scale-[0.99];
+    @apply inline-flex items-center justify-center gap-2 rounded-full border border-ink-200 bg-white px-5 py-3.5 text-[15px] font-semibold text-ink-800 transition hover:border-ink-400 hover:bg-ink-50 active:scale-[0.99];
   }
 
   .field {
-    @apply w-full rounded-xl border border-ink-200 bg-white px-4 py-3 text-[15px] text-ink-900 placeholder:text-[13px] placeholder:text-ink-400/70 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20;
+    @apply w-full rounded-2xl border border-ink-200 bg-white px-4 py-3 text-[15px] text-ink-900 placeholder:text-[13px] placeholder:text-ink-400/70 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20;
+  }
+
+  /* 고르는 칸 — 고르면 파랑, 아니면 연한 파랑 */
+  .pick {
+    @apply rounded-[18px] bg-soft text-ink-900 transition hover:bg-brand-100;
+  }
+
+  .pick-on {
+    @apply rounded-[18px] bg-brand-600 text-white transition;
+  }
+
+  /* 옵션 칸의 제목과 도움말 */
+  .opt-title {
+    @apply text-[17px] font-extrabold tracking-tight text-ink-900;
+  }
+
+  .opt-note {
+    @apply text-[13px] leading-relaxed text-ink-600;
+  }
+
+  /* 파란 머리 아래에서 올라오는 흰 종이의 둥근 윗변 */
+  .sheet-top {
+    @apply h-6 rounded-t-[26px] bg-white lg:hidden;
+  }
+
+  /* 폰·태블릿 주문 화면 — 흰 종이 한 장에 칸을 이어 놓습니다 */
+  @media (max-width: 1023px) {
+    .order-sheet .card {
+      margin-inline: -1rem;
+      border-width: 0;
+      border-radius: 0;
+      box-shadow: none;
+    }
+  }
+
+  @media (min-width: 640px) and (max-width: 1023px) {
+    .order-sheet .card {
+      margin-inline: -1.5rem;
+    }
   }
 
   .chip {

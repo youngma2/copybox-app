@@ -29,7 +29,22 @@ export interface HeroContent {
 
 const STEP_ICONS = [<IconFile className="h-5 w-5" />, <IconPrinter className="h-5 w-5" />, <IconStore className="h-5 w-5" />];
 
-/** 상품 소개 첫 화면 — 문구·그림은 상품 모듈이 각자 넘깁니다. 폰·태블릿은 제목과 단가만 짧게 보여 줍니다. */
+/** 대표 단가 세 칸 — 파란 바탕 위에 놓습니다 */
+export function PriceTags({ tags }: { tags: HeroContent['priceTags'] }) {
+  return (
+    <dl className="grid grid-cols-3 gap-2">
+      {tags.map((tag) => (
+        <div key={tag.label} className="min-w-0 rounded-[18px] bg-brand-deep px-3 py-3">
+          <dt className="truncate text-[12px] font-semibold text-brand-100">{tag.label}</dt>
+          <dd className="num mt-0.5 truncate text-[20px] font-black text-white">{tag.value}</dd>
+          <dd className="truncate text-[11px] text-brand-100">{tag.note}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+/** 상품 소개 첫 화면 — 문구·그림은 상품 모듈이 각자 넘깁니다. PC에만 나오고, 폰·태블릿은 단계 머리(OrderStepHeader)가 대신합니다. */
 export default function HeroLayout({
   product,
   content,
@@ -44,7 +59,7 @@ export default function HeroLayout({
   onViewPrice: () => void;
 }) {
   return (
-    <section id="top" data-testid={`product-hero-${product}`} className="relative">
+    <section id="top" data-testid={`product-hero-${product}`} className="relative max-lg:hidden">
       <div className="relative overflow-hidden bg-brand-600 text-white">
         <div
           className={`pointer-events-none absolute -right-28 -top-28 h-[420px] w-[420px] rounded-full ${
@@ -52,16 +67,16 @@ export default function HeroLayout({
           }`}
           aria-hidden="true"
         />
-        <div className="container-page relative py-5 lg:pb-28 lg:pt-16">
-          <div className="grid items-center gap-12 lg:grid-cols-[minmax(0,1fr)_380px] lg:gap-10">
+        <div className="container-page relative pb-28 pt-16">
+          <div className="grid items-center grid-cols-[minmax(0,1fr)_380px] gap-10">
             <div className="min-w-0">
-              <p className="inline-flex items-center gap-2 rounded-full bg-sun max-lg:hidden px-3 py-1 text-xs font-bold text-ink-900">
+              <p className="inline-flex items-center gap-2 rounded-full bg-sun px-3 py-1 text-xs font-bold text-ink-900">
                 {content.eyebrow}
               </p>
 
               <h1
                 data-testid="product-hero-title"
-                className="text-balance text-[24px] font-black leading-[1.2] tracking-[-0.035em] text-white lg:mt-5 lg:text-[54px] lg:leading-[1.15]"
+                className="text-balance mt-5 text-[54px] font-black leading-[1.15] tracking-[-0.035em] text-white"
               >
                 {content.titleLines.map((line, index) => (
                   <span key={index} className="block">
@@ -76,9 +91,9 @@ export default function HeroLayout({
                 ))}
               </h1>
 
-              <p className="mt-5 max-w-lg text-base leading-relaxed text-brand-100 max-lg:hidden">{content.description}</p>
+              <p className="mt-5 max-w-lg text-base leading-relaxed text-brand-100">{content.description}</p>
 
-              <div className="mt-7 flex flex-wrap items-center gap-2.5 max-lg:hidden">
+              <div className="mt-7 flex flex-wrap items-center gap-2.5">
                 <button type="button" onClick={onQuote} className="btn-sun" data-testid="hero-quote-cta">
                   바로 견적 내기
                   <IconArrowRight className="h-4 w-4" />
@@ -86,14 +101,14 @@ export default function HeroLayout({
                 <button
                   type="button"
                   onClick={onViewPrice}
-                  className="inline-flex items-center justify-center gap-2 rounded-xl bg-white/15 px-5 py-3.5 text-[15px] font-semibold text-white transition hover:bg-white/25 active:scale-[0.99]"
+                  className="inline-flex items-center justify-center gap-2 rounded-full bg-brand-deep px-5 py-3.5 text-[15px] font-semibold text-white transition hover:bg-brand-700 active:scale-[0.99]"
                   data-testid="hero-price-cta"
                 >
                   단가표 보기
                 </button>
               </div>
 
-              <ul className="mt-7 flex flex-wrap gap-x-4 gap-y-2 max-lg:hidden">
+              <ul className="mt-7 flex flex-wrap gap-x-4 gap-y-2">
                 {content.chips.map((chip) => (
                   <li key={chip} className="flex items-center gap-1.5 text-[13px] font-medium text-white/90">
                     <span className="grid h-4 w-4 shrink-0 place-items-center rounded-full bg-white/15 text-sun">
@@ -104,15 +119,9 @@ export default function HeroLayout({
                 ))}
               </ul>
 
-              <dl className="mt-3.5 grid max-w-md grid-cols-3 lg:mt-7 gap-2">
-                {content.priceTags.map((tag) => (
-                  <div key={tag.label} className="min-w-0 rounded-xl bg-white/10 px-2.5 py-2 ring-1 ring-inset ring-white/15">
-                    <dt className="truncate text-[11px] font-semibold text-brand-100">{tag.label}</dt>
-                    <dd className="num mt-0.5 truncate text-[16px] font-black text-white">{tag.value}</dd>
-                    <dd className="truncate text-[10px] text-brand-200">{tag.note}</dd>
-                  </div>
-                ))}
-              </dl>
+              <div className="mt-7 max-w-md">
+                <PriceTags tags={content.priceTags} />
+              </div>
             </div>
 
             {visual}
@@ -120,10 +129,10 @@ export default function HeroLayout({
         </div>
       </div>
 
-      <div className="container-page relative -mt-14 pb-12 max-lg:hidden">
-        <div className="grid gap-3 sm:grid-cols-3">
+      <div className="container-page relative -mt-14 pb-12">
+        <div className="grid grid-cols-3 gap-3">
           {content.steps.map((step, index) => (
-            <div key={step.no} className="flex items-start gap-3 rounded-2xl bg-white p-4 shadow-lift">
+            <div key={step.no} className="flex items-start gap-3 rounded-3xl bg-white p-5 shadow-lift">
               <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-brand-50 text-brand-600">
                 {STEP_ICONS[index]}
               </span>

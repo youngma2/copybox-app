@@ -65,9 +65,9 @@ export const ANNOUNCEMENT = {
   title: 'PDF만 올리면,\n출력해서 집으로',
   body: `한 부도 괜찮아요.\n가격은 바로 확인, 출고는 ${deliverySpeedOption('normal').sub.replace(' 내 출고', '')}.`,
   points: [
-    { icon: 'print', text: 'A4 흑백 양면', price: `한 쪽 ${won(A4_MONO_PRICE.double)}` },
-    { icon: 'binding', text: '제본', price: `한 권 ${won(Math.min(...BINDING_OPTIONS.filter((option) => option.tiers.length > 0).map((option) => option.price)))}부터` },
-    { icon: 'eco', text: '알뜰 출고', price: `출력·제본비 ${ECO_DISCOUNT_RATE * 100}% 할인` },
+    { text: 'A4 흑백 양면', price: `한 쪽 ${won(A4_MONO_PRICE.double)}` },
+    { text: '제본', price: `한 권 ${won(Math.min(...BINDING_OPTIONS.filter((option) => option.tiers.length > 0).map((option) => option.price)))}부터` },
+    { text: '알뜰 출고', price: `출력·제본비 ${ECO_DISCOUNT_RATE * 100}% 할인` },
   ],
   cta: '주문하러 가기',
   closeOnce: '오늘 하루 보지 않기',
