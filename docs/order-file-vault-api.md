@@ -3,7 +3,7 @@
 영민님 2026-12-25: "주문 파일은 3060으로 넣으면 되잖아", "하루에 한 번씩 백업을 하면 되지. 백업한 건 지우고", "3060도 있고 나스도 있고".
 
 주문 파일(본문·표지·로고·명함 사진·추천 뒷면)의 보관 장소는 **3060과 NAS**이고, R2는 받아서 작업하는 동안만 둡니다.
-코드: `worker/src/vault.ts` · `supabase/schema_batch36.sql` · 시험 `scripts/verify-file-vault.mjs`. **3060 쪽은 아직 없습니다**(로컬 AI 프로젝트가 만듦).
+코드: `worker/src/vault.ts` · `supabase/schema_batch36.sql`·`37` · 시험 `scripts/verify-file-vault.mjs`. **3060 쪽은 아직 없습니다**(로컬 AI 프로젝트가 만듦, 0.16.117 예정).
 
 ## 흐름
 
@@ -21,11 +21,12 @@
 
 | 주소 | 보내는 것 | 받는 것 |
 |---|---|---|
-| `/pc/files/next` | `{"pc":"3060"}` · 하루 한 번 `{"pc":"3060","store":true}` | `{store:[…], restore:[…], delete:[…]}` |
+| `/pc/files/next` | `{"pc":"3060"}` · 하루 한 번 `{"pc":"3060","store":true}` | `{store:[…], restore:[…], delete:[…], purge_drafts:[…], purge_orders:[…], purge_customers:[…]}` |
 | `/pc/files/stored` | `{"files":[{"file_id","size","md5","pc":true,"nas":true}]}` | `{ok, accepted:[file_id], rejected:[{file_id, reason}]}` |
 | `/pc/files/restored` | `{"file_id"}` | `{ok:true}` |
 | `/pc/files/failed` | `{"file_id","reason":"한 줄"}` | `{ok:true}` |
 | `/pc/files/deleted` | `{"file_ids":["…"]}` | `{ok:true, count}` |
+| `/pc/files/purged` | `{"drafts":["주문번호"],"orders":["주문번호"],"customers":["customer.id"]}` 중 해당하는 것만 | `{ok:true, count}` |
 
 ### store — 받아 둘 파일 (`store: true` 일 때만)
 
@@ -52,6 +53,24 @@
 - 3060과 NAS **두 곳에서 모두 지운 뒤에만** `/deleted`. 하나라도 못 지웠으면 보고하지 않습니다(다음에 또 나옵니다).
 - 보고하지 않은 사본(받다 만 것)도 나옵니다. 가진 것이 없으면 그대로 `/deleted` 하면 됩니다.
 - 이때는 손님 이름과 파일 이름이 이미 지워져 있으니, 3060은 **`file_id` 로 찾을 수 있게** 장부에 적어 둡니다.
+
+### purge_drafts · purge_orders · purge_customers — 3060이 만들어 둔 것 지우기
+
+`purge_drafts: ["주문번호"]`, `purge_orders: ["주문번호"]`, `purge_customers: ["customer.id"]` (글자 목록, 하나마다 100개까지)
+
+| 신호 | 지우는 것 | 언제 나오나 |
+|---|---|---|
+| `purge_drafts` | 그 주문의 고르지 않은 시안 | 마지막 시안 작업 14일 뒤. 기다리는 작업이 남아 있으면 아직 안 나옴 |
+| `purge_orders` | 그 주문으로 만든 것 모두(받은 로고·시안·확정 인쇄 파일·배경 원본) | 파일 보관에 동의하지 않은 주문은 출고·배송 완료 4개월 뒤, 동의했으면 마지막 주문 3년 뒤, 취소 14일 뒤, 미결제 30일 뒤, 탈퇴하면 바로 |
+| `purge_customers` | 손님 폴더와 장부의 이름·전화, 남은 시안까지 모두 | 모든 주문의 기간이 끝나거나 탈퇴했을 때 |
+
+- 3060이 시안 작업을 한 번이라도 가져간 주문·손님만 나옵니다. 파일 없는 주문과 결제하지 않은 주문도 나옵니다.
+- 손님이 올려 보관한 주문 파일은 여기 넣지 않고 지금처럼 `delete` 로 따로 나옵니다.
+- 3060·NAS와 그 사본(휴지통, 새벽 백업, 장부 복사본)에서 **모두 지운 뒤에만** `/purged`. 이미 없는 것도 지웠다고 답합니다. 답이 없으면 계속 나옵니다.
+- `count` 는 이번에 적은 수입니다. 이미 답한 것이나 지울 때가 아닌 번호는 세지 않습니다.
+- 지웠다고 답한 뒤 같은 주문으로 새 작업을 넘기면 기간이 끝났을 때 다시 나옵니다.
+- **기간이 끝나서** 나오는 `purge_customers` 에는 진행 중인 주문이 있는 손님이 없습니다. 손님의 모든 주문이 먼저 지워져야 나옵니다. **탈퇴**는 진행 중인 주문이 있어도 바로 나옵니다.
+- 법으로 5년 남기는 거래 기록은 카피박스 DB(`trade_records`)에만 있습니다. 3060은 남기지 않습니다.
 
 ## 3060 쪽이 지킬 것
 
