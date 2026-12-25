@@ -22,16 +22,18 @@ const bundle = (file, format = 'cjs') => {
 function order() {
   const { GALLERY, galleryFor } = require(bundle('src/lib/card-gallery.ts'));
   const all = GALLERY.map((row) => row.id);
-  const ids = (trade, picks = {}) => galleryFor(trade, Object.fromEntries(Object.entries(picks).map(([id, row]) => [`template-${id}`, row]))).map((row) => row.id);
+  const ids = (trade, picks = {}, bare = false) => galleryFor(trade, Object.fromEntries(Object.entries(picks).map(([id, row]) => [`template-${id}`, row])), bare).map((row) => row.id);
   const same = Object.fromEntries(all.map((id) => [id, [100, 5, 0]]));
   const trades = [null, 'hair', 'bakery', 'law', 'build'];
-  ok('기록이 없으면 우리가 정한 차례', ids('hair').slice(0, 2).join() === 'arch,sign' && ids(null)[0] === 'slant', ids('hair').join());
+  ok('기록이 없으면 우리가 정한 차례', ids('hair').slice(0, 2).join() === 'sign,arch' && ids(null)[0] === 'slant', ids('hair').join());
+  const light = (id) => GALLERY.some((row) => row.id === id && (row.quiet || row.calls));
+  ok('색을 빼는 용지는 업종에 맞는 것 안에서 색이 적은 디자인이 먼저', ids('hair', {}, true).slice(0, 2).join() === 'arch,sign' && ids(null, {}, true).slice(0, 4).every(light), ids(null, {}, true).join());
   ok('어떤 기록이어도 빠지거나 두 번 나오지 않음', trades.every((trade) => [{}, same, { wave: [3, 1, 1] }].every((picks) => ids(trade, picks).slice().sort().join() === all.slice().sort().join())));
   ok('업종에 맞는 것 안에서 많이 고른 것이 첫 칸', ids('hair', { ...same, sign: [100, 30, 0] })[0] === 'sign');
-  ok('주문까지 한 것이 고르기만 한 것보다 앞', ids('hair', { ...same, sign: [100, 20, 0], arch: [100, 12, 10] })[0] === 'arch');
+  ok('주문까지 한 것이 고르기만 한 것보다 앞', ids(null, { ...same, wave: [100, 20, 0], slant: [100, 12, 10] })[0] === 'slant');
   ok('다른 업종용은 많이 골라도 맞는 것보다 뒤', ids('hair', { ...same, blueprint: [100, 90, 90] }).indexOf('blueprint') >= 6);
   ok('업종을 모르면 많이 고른 것부터', ids(null, { ...same, blueprint: [100, 90, 90] })[0] === 'blueprint');
-  ok('한 번 보여 한 번 고른 것이 바로 1등이 되지 않음', ids(null, { ...same, frame: [1, 1, 0], seal: [100, 30, 0] })[0] === 'seal');
+  ok('한 번 보여 한 번 고른 것이 바로 1등이 되지 않음', ids(null, { ...same, wave: [1, 1, 0], slant: [100, 30, 0] })[0] === 'slant');
   ok('처음 보이는 여섯 가운데 하나는 덜 보인 것', ids(null, { ...same, talldoor: [0, 0, 0], wave: [500, 0, 0] })[5] === 'talldoor' || ids(null, { ...same, talldoor: [0, 0, 0] }).slice(0, 6).includes('talldoor'));
   return all;
 }

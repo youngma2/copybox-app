@@ -1,4 +1,5 @@
-import { M, brand, contactBlock, lastLine, logoIn, plate, put, rect, role, roughWidth, type CardTemplate, type Room } from './card-templates';
+import { M, brand, contactBlock, lastLine, logoIn, plate, put, rect, role, type CardTemplate, type Room } from './card-templates';
+import { CALL_TEMPLATES } from './card-calls';
 import type { CardFont } from '../config/card-design';
 import { score, templateKey, type Picks } from './logo-rank';
 import { ptToMm, type CardItem, type CardSide, type ColorRef } from './card-design';
@@ -12,6 +13,10 @@ export interface GalleryTemplate extends CardTemplate {
   trades?: string[];
   /** 미리 골라 둔 색 — 첫 번째가 처음 색 */
   colors: `#${string}`[];
+  /** 본래 색을 적게 쓰는 디자인 — 색을 빼는 용지에서 먼저 보입니다 */
+  quiet?: true;
+  /** 앞면은 전화번호, 뒷면은 아이디와 하는 일 */
+  calls?: true;
 }
 
 const shape = (id: string, name: string, x: number, y: number, w: number, h: number, color: ColorRef): CardItem => ({ kind: 'shape', id, shape: name, x, y, w, h, color });
@@ -38,21 +43,9 @@ const mark = (room: Room, x: number, middle: number, size: number, color: ColorR
 
 const GOODS = ['bakery', 'cafe', 'food', 'bar', 'farm', 'sea', 'shop', 'flower', 'pet'];
 const SOFT = ['hair', 'nail', 'beauty', 'flower', 'cafe', 'fashion', 'photo', 'care'];
-const BUILD = ['build', 'interior', 'electric', 'it', 'design', 'car', 'clean'];
+const BUILD = ['build', 'interior', 'electric', 'it', 'design', 'car', 'clean', 'usedcar', 'scrap', 'demolish'];
 const TRUST = ['law', 'estate', 'clinic', 'dental', 'academy', 'travel'];
 const PLAY = ['academy', 'art', 'music', 'pet', 'care', 'fitness', 'bakery'];
-
-/** 크게 놓는 전화번호와 나머지 연락처 */
-const callNumber = (room: Room, x: number, y: number, width: number, color: ColorRef = 'onAccent') =>
-  put('phone', room.text('phone'), x, y, { size: 22, bold: true, color, width });
-/** 이름 바로 옆에 직함 */
-const nameTitle = (room: Room, x: number, y: number, width: number) => {
-  const style = { size: 10, bold: true, spacing: 0.1, width: width / 2 };
-  const name = put('name', room.text('name'), x, y, style);
-  const used = Math.max(0, ...name.map((item) => Math.min(style.width, roughWidth(item.text, style.spacing) * ptToMm(item.sizePt))));
-  return [...name, ...put('title', room.text('title'), x + (used ? used + 2.5 : 0), y, { size: 7, width: width - used - 2.5 })];
-};
-const others = (room: Room) => room.contacts.filter((row) => row.key !== 'phone');
 
 /** 뒷면 — 포인트 색 바탕에 로고나 상호 */
 function plainBack(room: Room, extra: CardItem[] = []): CardSide {
@@ -114,6 +107,7 @@ export const GALLERY: GalleryTemplate[] = [
   },
   {
     id: 'arch',
+    quiet: true,
     label: '둥근 창',
     trades: SOFT,
     colors: ['#C2447A', '#5E3A22', '#1F6B45', '#56358A'],
@@ -161,6 +155,7 @@ export const GALLERY: GalleryTemplate[] = [
   },
   {
     id: 'frame',
+    quiet: true,
     label: '얇은 테두리',
     trades: TRUST,
     colors: ['#1F6B45', '#1B2B5E', '#5E3A22', '#141414'],
@@ -210,6 +205,7 @@ export const GALLERY: GalleryTemplate[] = [
   },
   {
     id: 'poster',
+    quiet: true,
     label: '큰 상호',
     colors: ['#141414', '#B8262C', '#1E4FD8', '#56358A'],
     accent: '#141414',
@@ -285,6 +281,7 @@ export const GALLERY: GalleryTemplate[] = [
   },
   {
     id: 'seal',
+    quiet: true,
     label: '붓글씨와 도장',
     trades: ['food', 'bar', 'cafe', 'art', 'farm', 'clinic', 'fashion'],
     colors: ['#B8262C', '#1B2B5E', '#5E3A22', '#1F6B45'],
@@ -329,83 +326,7 @@ export const GALLERY: GalleryTemplate[] = [
     },
     back: bigIconBack,
   },
-  // 전화번호가 가장 먼저 보여야 하는 업종 — 대리운전·이사·용달
-  {
-    id: 'nightroad',
-    label: '달밤의 길',
-    trades: ['driver', 'car'],
-    colors: ['#1B2B5E', '#141414', '#56358A', '#1F6B45'],
-    accent: '#1B2B5E',
-    front: (room) => {
-      const c = room.w - 20;
-      const top = 17;
-      const width = room.w - 34 - M;
-      return {
-        bg: 'accent',
-        items: [
-          shape('road', 'road', c - 24, top, 48, room.h + 1 - top, 'soft'),
-          shape('road-line', 'road-line', c - 24, top, 48, room.h + 1 - top, '#F4C542'),
-          shape('moon', 'moon', room.w - 15, 5, 8, 8, '#F4C542'),
-          ...icon(room, 'icon', c - 8, 25, 16, 'onAccent'),
-          ...(room.logo ? plate(logoIn(room.logo, M + 1, M, width - 2, 9), room.logo) : put('company', room.text('company'), M, 11, { size: 13, bold: true, down: true, width })),
-          ...callNumber(room, M, 27.5, width),
-          ...nameTitle(room, M, 36.5, width),
-          ...contactBlock(room, M, room.h - M, 6, { size: 7, width: width - 2 }, others(room)),
-        ],
-      };
-    },
-    back: bigIconBack,
-  },
-  {
-    id: 'onroad',
-    label: '달리는 차',
-    trades: ['delivery', 'driver', 'car'],
-    colors: ['#D2561A', '#1E4FD8', '#1F6B45', '#B8262C'],
-    accent: '#D2561A',
-    front: (room) => {
-      const road = room.h - 9.5;
-      const long = others(room);
-      return {
-        bg: 'paper',
-        items: [
-          rect('road', -1, road, room.w + 2, 10.5, 'accent'),
-          ...icon(room, 'icon', room.w - M - 25, road - 21.4, 25, 'accent'),
-          ...[0, 1, 2].map((at) => rect(`wind-${at}`, room.w - M - 35 + at * 1.5, road - 14 + at * 4, 7, 0.8, 'soft')),
-          ...brand(room, M, M - 1, 48, 9, 'left', { size: 13, bold: true, color: 'accent' }),
-          ...put('name', room.text('name'), room.w - M, 10, { size: 11, bold: true, spacing: 0.1, align: 'right', width: 26 }),
-          ...put('title', room.text('title'), room.w - M, 14, { down: true, size: 7, align: 'right', width: 26 }),
-          ...callNumber(room, M, 29, room.w - M * 2 - 36, 'text'),
-          ...contactBlock(room, M, room.h - 3.6, 5.5, { size: 7, color: 'onAccent', width: room.w - M * 2 }, long),
-        ],
-      };
-    },
-    back: bigIconBack,
-  },
-  {
-    id: 'parcel',
-    label: '이삿짐 상자',
-    trades: ['delivery', 'shop'],
-    colors: ['#5E3A22', '#B8262C', '#1B2B5E', '#1F6B45'],
-    accent: '#5E3A22',
-    front: (room) => {
-      const tape = room.w - 27;
-      return {
-        bg: '#E9D2AC',
-        items: [
-          rect('tape', tape, -1, 13, room.h + 2, '#F5E8CF'),
-          rect('seam-a', tape + 6.4, -1, 0.3, room.h / 2 - 4, '#C9A873'),
-          rect('seam-b', tape + 6.4, room.h / 2 + 5, 0.3, room.h / 2 - 4, '#C9A873'),
-          shape('up', 'this-side-up', room.w - 11.5, room.h - 14, 8, 8, 'accent'),
-          ...icon(room, 'icon', tape + 1.5, room.h / 2 - 5, 10, 'accent'),
-          ...brand(room, M, M - 1, tape - M - 4, 9, 'left', { size: 13, bold: true, color: 'accent' }),
-          ...callNumber(room, M, 26.5, tape - M - 4, 'text'),
-          ...nameTitle(room, M, 35, tape - M - 4),
-          ...contactBlock(room, M, room.h - M, 6, { size: 7, width: tape - M - 4 }, others(room)),
-        ],
-      };
-    },
-    back: (room) => plainBack(room, [shape('up', 'this-side-up', room.w - 16, room.h - 16, 11, 11, 'soft')]),
-  },
+  ...CALL_TEMPLATES,
 ];
 
 /** [템플릿 고르기]에서 처음에 보이는 수 */
@@ -413,13 +334,15 @@ export const GALLERY_FIRST = 6;
 
 /**
  * 업종에 맞는 것 → 어디에나 어울리는 것 → 다른 업종용. 그 안에서는 많이 고른 것부터(영민님 2026-12-25).
+ * 같은 자리에서는 고른 용지에 맞는 것 먼저 — 스노우지는 색을 가득 쓴 것, 나머지 용지는 색이 적은 것(영민님 2026-12-26).
  * 업종을 모르면 모두 한데 놓고 많이 고른 것부터. 처음 보이는 마지막 자리는 가장 덜 보인 것에 줍니다.
  */
-export function galleryFor(trade: string | null, picks: Picks = {}): GalleryTemplate[] {
+export function galleryFor(trade: string | null, picks: Picks = {}, bare = false): GalleryTemplate[] {
   const rank = (row: GalleryTemplate) => (!row.trades ? 1 : trade && row.trades.includes(trade) ? 0 : 2);
   const at = (row: GalleryTemplate) => picks[templateKey(row.id)] ?? [0, 0, 0];
+  const paper = (row: GalleryTemplate) => (Boolean(row.quiet) === bare || (bare && row.calls) ? 0 : 1);
   const tier = (row: GalleryTemplate) => (trade ? rank(row) : 0);
-  const best = [...GALLERY].sort((a, b) => rank(a) - rank(b)).sort((a, b) => tier(a) - tier(b) || score(at(b)) - score(at(a)));
+  const best = [...GALLERY].sort((a, b) => rank(a) - rank(b)).sort((a, b) => tier(a) - tier(b) || paper(a) - paper(b) || score(at(b)) - score(at(a)));
   const top = best.slice(0, GALLERY_FIRST - 1);
   const rest = best.slice(GALLERY_FIRST - 1);
   const fitting = rest.filter((row) => tier(row) < 2);

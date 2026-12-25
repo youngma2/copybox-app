@@ -155,7 +155,7 @@ export default function CardProductPage({
     [options.info, license.trade],
   );
   // 방법을 바꿔 봐도 각각 만들던 것이 남게 따로 둡니다.
-  const written = { info: textInfo, english: options.english, size: options.size, logoFile: logoPicture?.file ?? null };
+  const written = { info: textInfo, english: options.english, size: options.size, paper: options.paper, double: options.print === 'double4', logoFile: logoPicture?.file ?? null };
   const drawn = useCardDesign({ draft: 'card-design', ...written });
   const templated = useCardDesign({ draft: 'card-template', ...written });
   const card = make === 'template' ? templated : drawn;
@@ -452,6 +452,7 @@ export default function CardProductPage({
                     onFillIn={fillIn}
                     size={options.size}
                     double={options.print === 'double4'}
+                    backPrice={cardBackPrice(options.paper, options.units)}
                     onDouble={() => patch({ print: 'double4' })}
                     businessName={options.info.company || options.info.name}
                     industry={options.info.industry}

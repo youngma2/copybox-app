@@ -221,6 +221,8 @@ export interface CardPaperOption {
   feel: string;
   /** 그림에 칠하는 종이 색 */
   color: string;
+  /** 아트지·스노우지처럼 잉크가 잘 앉아 바탕에 색을 가득 넣어도 되는 용지. 나머지는 종이 결이 보이게 색을 뺍니다 (영민님 2026-12-26) */
+  fullColor: boolean;
   /** 어울리는 용도 */
   best: string;
   /** 단면 4도(컬러) 200매 기준가 (원) */
@@ -238,6 +240,7 @@ export const CARD_PAPER_OPTIONS: CardPaperOption[] = [
     texture: '표면이 고르고 매끈한 무광 백색지 · 잉크가 번짐 없이 또렷하게 앉습니다.',
     feel: '매끈한 무광',
     color: '#FFFFFF',
+    fullColor: true,
     best: '사진·로고가 들어가는 기본 명함',
     price: 15000,
     photoUrl: null,
@@ -250,6 +253,7 @@ export const CARD_PAPER_OPTIONS: CardPaperOption[] = [
     texture: '스노우지 250g과 같은 질감에 두께를 더해 손에 잡히는 느낌이 단단합니다.',
     feel: '도톰한 무광',
     color: '#FFFFFF',
+    fullColor: true,
     best: '기본 명함을 조금 더 두껍게',
     price: 17000,
     photoUrl: null,
@@ -262,6 +266,7 @@ export const CARD_PAPER_OPTIONS: CardPaperOption[] = [
     texture: '살짝 아이보리 기운이 도는 자연스러운 백색 · 손끝에 닿는 결이 은은합니다.',
     feel: '은은한 결',
     color: '#FFFDF5',
+    fullColor: false,
     best: '차분한 톤을 좋아하는 분',
     price: 20000,
     photoUrl: null,
@@ -271,10 +276,11 @@ export const CARD_PAPER_OPTIONS: CardPaperOption[] = [
     name: '아르떼 울트라화이트 310g',
     short: '아르떼 울트라화이트',
     gsm: 310,
-    texture: '비침이 적은 두툼한 백색 무광지 · 컬러 사진을 넣어도 색이 맑게 올라옵니다.',
+    texture: '비침이 적은 두툼한 백색 무광지 · 글자와 로고만 넣어도 단정합니다.',
     feel: '두툼한 무광',
     color: '#FFFFFF',
-    best: '컬러 인쇄가 많은 명함',
+    fullColor: false,
+    best: '두툼하고 단정한 명함',
     price: 24000,
     photoUrl: null,
   },
@@ -286,6 +292,7 @@ export const CARD_PAPER_OPTIONS: CardPaperOption[] = [
     texture: '재생펄프 특유의 부드러운 베이지 톤 · 잔결이 살아 있어 손맛이 좋습니다.',
     feel: '부드러운 베이지',
     color: '#F6EFE1',
+    fullColor: false,
     best: '따뜻하고 자연스러운 분위기',
     price: 23000,
     photoUrl: null,
@@ -379,6 +386,12 @@ export function isCardPrintMode(value: unknown): value is CardPrintMode {
 /** "스노우지 250g" 처럼 평량까지 붙인 품명 */
 export function cardSheetLabel(paper: CardPaper | string | null | undefined): string {
   return cardPaperOption(paper).name;
+}
+
+/** 색을 빼는 용지면 그 종이 색, 색을 가득 넣어도 되면 null */
+export function bareSheet(paper: CardPaper | string | null | undefined): string | null {
+  const option = cardPaperOption(paper);
+  return option.fullColor ? null : option.color;
 }
 
 /** 200매 1묶음 판매가 = 용지 기준가 + 인쇄 면 차액 */

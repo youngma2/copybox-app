@@ -75,6 +75,9 @@ export const ACCENT_COLORS: NamedColor[] = [
   { hex: '#C2447A', label: '분홍' },
 ];
 
+/** 전화번호가 큰 템플릿에만 있는 색 */
+export const CALL_COLOR_NAMES: Record<string, string> = { '#14213D': '짙은 남색', '#D8431A': '다홍', '#17479E': '짙은 파랑', '#13603A': '짙은 초록', '#1F1D1A': '검정', '#0B5D4A': '청록' };
+
 export const PAPER_COLORS: NamedColor[] = [
   { hex: '#FFFFFF', label: '흰색' },
   { hex: '#FBF6EA', label: '크림색' },

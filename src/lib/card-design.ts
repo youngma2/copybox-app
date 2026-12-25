@@ -5,8 +5,8 @@ import { CARD_FONTS, ITEM_MAX, LOGO_MM, LOGO_SOFT_DPI, MM_PER_PT, SAFE_MM, TEXT_
 
 /** 손님이 직접 꾸민 명함 — 자리·크기는 mm, 원점은 재단선 왼쪽 위 (docs/card-design-format.md) */
 
-/** 'text'·'accent'·'onAccent'·'soft'(바탕에 은은하게 깔리는 포인트 색) 는 전체 색을 따라 바뀌고, '#RRGGBB' 는 그 색 그대로입니다. */
-export type ColorRef = 'text' | 'accent' | 'onAccent' | 'soft' | 'paper' | `#${string}`;
+/** 'text'·'accent'·'onAccent'·'soft'(바탕에 은은하게 깔리는 포인트 색)·'tint'·'deep'(포인트 색보다 밝은·어두운 색) 는 전체 색을 따라 바뀌고, '#RRGGBB' 는 그 색 그대로입니다. */
+export type ColorRef = 'text' | 'accent' | 'onAccent' | 'soft' | 'tint' | 'deep' | 'paper' | `#${string}`;
 export type Align = 'left' | 'center' | 'right';
 
 export interface TextItem {
@@ -86,6 +86,12 @@ export interface CardDesign {
   back: CardSide;
   /** 손님이 손댄 뒤에는 주문서가 바뀌어도 틀부터 다시 만들지 않습니다. */
   edited?: true;
+  /** 손님이 적은 '하는 일' — 없으면 업종에 맞춰 넣습니다 */
+  works?: string[];
+  /** 색을 빼는 용지의 종이 색. 화면에서만 흰 곳에 보이고 인쇄하지 않습니다 */
+  sheet?: `#${string}`;
+  /** 앞면만 인쇄 */
+  single?: true;
 }
 export type SideKey = 'front' | 'back';
 
@@ -115,7 +121,7 @@ function rgb(hex: string): [number, number, number] {
   return [1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), 16) / 255) as [number, number, number];
 }
 
-function luminance(hex: string): number {
+export function luminance(hex: string): number {
   const [r, g, b] = rgb(hex).map((value) => (value <= 0.03928 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4));
   return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 }
@@ -139,11 +145,19 @@ function readableOn(bg: string, dark: string): string {
 export function colorOf(ref: ColorRef, design: CardDesign, side: CardSide): string {
   const bg = side.bg === 'accent' ? design.accent : side.bg.startsWith('#') ? side.bg : '#FFFFFF';
   if (ref === 'paper') return '#FFFFFF';
+  if (ref === 'tint') return mix(design.accent, '#FFFFFF', 0.24);
+  if (ref === 'deep') return mix(design.accent, '#000000', 0.26);
   if (ref === 'onAccent') return readableOn(design.accent, design.text);
   if (ref === 'soft') return side.bg === 'accent' ? mix(bg, readableOn(bg, design.text), 0.14) : mix(bg, design.accent, 0.13);
   if (ref === 'text') return readableOn(bg, design.text);
   if (ref === 'accent') return side.bg === 'accent' || contrast(design.accent, bg) >= 1.8 ? design.accent : readableOn(bg, design.text);
   return ref;
+}
+
+/** 화면에 보일 색 — 잉크가 없는 흰 곳은 고른 종이 색으로 */
+export function screenColor(ref: ColorRef, design: CardDesign, side: CardSide): string {
+  const hex = colorOf(ref, design, side);
+  return design.sheet && hex.toUpperCase() === '#FFFFFF' ? design.sheet : hex;
 }
 
 /** 화면 색 → 인쇄 4색(0~1). 회색 성분을 모두 먹(K)으로 보내 검은 글자는 K100 */
@@ -197,6 +211,24 @@ export function fieldTexts(info: CardInfo, english: boolean): FieldText[] {
 
 const flat = (text: string) => text.replace(/\s+/g, ' ').trim();
 
+/** 전화번호를 끊어 읽는 대로 나눕니다 (010 · 1234 · 5678) */
+function phoneParts(text: string): string[] {
+  const parts = text.split(/[^0-9]+/).filter(Boolean);
+  if (parts.length > 1) return parts.length > 3 ? [...parts.slice(0, 2), parts.slice(2).join('')] : parts;
+  const all = parts[0] ?? '';
+  if (all.length < 9) return all.length > 4 ? [all.slice(0, -4), all.slice(-4)] : [all];
+  const head = all.startsWith('02') ? 2 : 3;
+  return [all.slice(0, head), all.slice(head, -4), all.slice(-4)];
+}
+
+/** 칸 하나를 나눠 쓰는 글자 — 'phone/0' 은 번호의 첫 토막, 'extra0/id' 는 '카톡' 을 뺀 아이디 */
+export function fieldText(texts: Map<string, string>, field: string): string | undefined {
+  const [key, part] = field.split('/');
+  const text = texts.get(key);
+  if (part === undefined || text === undefined) return text;
+  return part === 'id' ? text.replace(/^\S+\s+/, '') : phoneParts(text)[Number(part)];
+}
+
 /** 주문서 글자가 바뀌면 손대지 않은 글자만 따라 바꿉니다. 바뀐 게 없으면 받은 것을 그대로 돌려줍니다. */
 export function syncDesign(design: CardDesign, fields: FieldText[]): CardDesign {
   const texts = new Map(fields.map((row) => [row.key, row.text]));
@@ -205,7 +237,7 @@ export function syncDesign(design: CardDesign, fields: FieldText[]): CardDesign 
     ...value,
     items: value.items.flatMap((item): CardItem[] => {
       if (item.kind !== 'text' || !item.field || item.typed) return [item];
-      const text = texts.get(item.field);
+      const text = fieldText(texts, item.field);
       if (text === undefined && item.sample) return [item];
       // 틀이 줄을 나눠 놓은 글자는 내용이 같으면 그대로 둡니다.
       if (text !== undefined && flat(text) === flat(item.text)) return [item];
@@ -332,7 +364,7 @@ export function findProblems(design: CardDesign, sides: SideKey[], measure: Meas
 // ── 저장된 값 읽기 ────────────────────────────────────────────────────────────
 
 const HEX = /^#[0-9a-f]{6}$/i;
-const isColor = (value: unknown): value is ColorRef => typeof value === 'string' && (['text', 'accent', 'onAccent', 'soft', 'paper'].includes(value) || HEX.test(value));
+const isColor = (value: unknown): value is ColorRef => typeof value === 'string' && (['text', 'accent', 'onAccent', 'soft', 'tint', 'deep', 'paper'].includes(value) || HEX.test(value));
 const num = (value: unknown, low: number, high: number) => (typeof value === 'number' && Number.isFinite(value) ? Math.min(high, Math.max(low, value)) : null);
 
 /** 저장된 주문에서 꺼낸 값이 이상하면 null — 다시 주문할 때 화면이 깨지지 않게 */
@@ -386,7 +418,10 @@ export function readDesign(value: unknown): CardDesign | null {
   if (!front || !back) return null;
   const made = raw.made === 'template' ? { made: raw.made } : {};
   const trade = typeof raw.trade === 'string' ? { trade: raw.trade.slice(0, 20) } : {};
-  return { v: 1, template: String(raw.template), ...made, ...trade, widthMm, heightMm, text: raw.text, accent: raw.accent, front, back, edited: true };
+  const works = Array.isArray(raw.works) ? { works: raw.works.filter((row) => typeof row === 'string').slice(0, 4).map((row) => row.slice(0, 12)) } : {};
+  const sheet = HEX.test(String(raw.sheet)) ? { sheet: raw.sheet } : {};
+  const single = raw.single === true ? { single: raw.single } : {};
+  return { v: 1, template: String(raw.template), ...made, ...trade, ...works, ...sheet, ...single, widthMm, heightMm, text: raw.text, accent: raw.accent, front, back, edited: true };
 }
 
 export const ptToMm = (pt: number) => pt * MM_PER_PT;
