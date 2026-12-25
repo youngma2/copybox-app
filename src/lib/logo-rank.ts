@@ -3,6 +3,7 @@
  * 그림 번호와 횟수만 세고 손님 정보는 보내지 않습니다. 파일 Worker 가 없으면(시안 운영) 이 브라우저에만 셉니다.
  */
 import { FILES_API_URL } from '../config/files';
+import { kindAt } from '../config/logo-prompts';
 import { shuffled, type Plate } from './logo-library';
 
 /** 그림마다 [본 수, 고른 수, 주문한 수] */
@@ -14,7 +15,7 @@ const KINDS: Kind[] = ['seen', 'picked', 'ordered'];
 const score = ([seen, picked, ordered]: Picks[string]) => (picked + 2 * ordered + 1) / (seen + 10);
 
 /**
- * 그 업종 그림에서 많이 고른 것부터, 느낌이 서로 다르게. 마지막 한 자리는 가장 덜 보인 그림에 줍니다.
+ * 그 업종 그림에서 많이 고른 것부터, 갈래와 느낌이 서로 다르게. 마지막 한 자리는 가장 덜 보인 그림에 줍니다.
  * 기록이 없을 때는 우리가 정한 목록(list.json) 차례대로 나옵니다.
  */
 export function recommend(all: Plate[], trade: string, picks: Picks, name: string, count: number): Plate[] {
@@ -24,7 +25,10 @@ export function recommend(all: Plate[], trade: string, picks: Picks, name: strin
   const chosen: Plate[] = [];
   const add = (from: Plate[]) => {
     const rest = from.filter((row) => !chosen.includes(row));
-    const next = rest.find((row) => chosen.every((other) => other.look !== row.look)) ?? rest[0];
+    const newLook = (row: Plate) => chosen.every((other) => other.look !== row.look);
+    // 갈래를 나누기 전 그림(-1)은 서로 다른 것으로 봅니다
+    const newKind = (row: Plate) => kindAt(row.id) < 0 || chosen.every((other) => kindAt(other.id) !== kindAt(row.id));
+    const next = rest.find((row) => newLook(row) && newKind(row)) ?? rest.find(newKind) ?? rest.find(newLook) ?? rest[0];
     if (next) chosen.push(next);
   };
   const best = [...pool].sort((a, b) => score(at(b)) - score(at(a)));

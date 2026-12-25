@@ -3,7 +3,7 @@ import { LOGO_AI, LOGO_FACE_LABEL, LOGO_MAKER, type LogoColor } from '../../conf
 import { aiUses, saveAiUses } from '../../lib/ai-uses';
 import { needPixels, type CardImage } from '../../lib/card-image';
 import { fontOf, loadFaces, type Face } from '../../lib/logo-draw';
-import { loadLibrary, nextPlates, plateUrl, shuffled, toneColors, toneFor, type LogoWish, type Plate } from '../../lib/logo-library';
+import { loadLibrary, nextPlates, plateUrl, shuffled, toneColors, tonesFor, type LogoWish, type Plate } from '../../lib/logo-library';
 import { findTrade, logoFile, renderLogo } from '../../lib/logo-maker';
 import { countPlates, loadPicks, pickPlate, recommend } from '../../lib/logo-rank';
 import { loadSymbol, symbolLogo, type LogoSymbol } from '../../lib/logo-symbol';
@@ -56,7 +56,8 @@ export function useAiLogos() {
     async (trade: string, name: string, mood: string) => {
       const shown = [...symbols, ...Object.values(best).flat()].map((row) => row.id);
       const next = recommend(plates.filter((row) => !shown.includes(row.id)), trade, await loadPicks(), name, LOGO_AI.perRound);
-      const loaded = await Promise.allSettled(next.map((plate, index) => loadSymbol(plate.id, plateUrl(plate), toneColors(toneFor({ name, trade, mood, look: 'auto', tone: 'auto' }, index)))));
+      const tones = tonesFor(next, { name, trade, mood, look: 'auto', tone: 'auto' }, []);
+      const loaded = await Promise.allSettled(next.map((plate, index) => loadSymbol(plate.id, plateUrl(plate), toneColors(tones[index]))));
       const got = loaded.flatMap((row) => (row.status === 'fulfilled' ? [row.value] : []));
       setBest((before) => (before[trade] ? before : { ...before, [trade]: got }));
       countPlates('seen', got.map((row) => row.id));
@@ -68,7 +69,7 @@ export function useAiLogos() {
     async (wish: LogoWish) => {
       setStatus('loading');
       const next = nextPlates(plates, wish, [...symbols, ...Object.values(best).flat()].map((row) => row.id), LOGO_AI.perRound);
-      const tones = next.map((_, index) => toneFor(wish, symbols.length + index));
+      const tones = tonesFor(next, wish, aiUses().logos.map((row) => row.tone));
       const loaded = await Promise.allSettled(next.map((plate, index) => loadSymbol(plate.id, plateUrl(plate), toneColors(tones[index]))));
       const got = loaded.flatMap((row) => (row.status === 'fulfilled' ? [row.value] : []));
       if (!got.length) return setStatus('failed');
