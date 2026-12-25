@@ -23,6 +23,10 @@
  *   POST /pc/jobs/fail            PC: 실패 알림 (3번까지 다시 시도)
  *   PC는 헤더 `X-PC-Key` 로 인증합니다 (wrangler secret PC_API_KEY). 포트를 열 필요가 없습니다.
  *
+ *   ── 주문 파일 보관 (3060·NAS, vault.ts · docs/order-file-vault-api.md) ──
+ *   POST /pc/files/next · stored · restored · failed · deleted   PC: 하루 한 번 받아 두기, 꺼내기, 지우기
+ *   cron (매일)                    3060·NAS 두 곳에 있다고 확인된 끝난 주문 파일을 R2에서 지웁니다.
+ *
  *   ── 고객 알림 ──
  *   POST /notify/proof-ready      사장님: [고객에게 보내기]를 누를 때만 시안 알림 (처음엔 메일 → 나중에 알림톡)
  *   cron (1분)                    주문 접수·문의·답글 메일 (mail.ts, AUTO_MAIL = "on" 일 때만)
@@ -39,6 +43,7 @@ import { buildPcJob, FormatError, parseUpload, pickBackFile, pickLogoFile, type 
 import { customerHtml, escapeHtml, orderLink, sendMail, sendQueuedMail } from './mail';
 import { sendInfoNotices, type NoticeEnv } from './info-notice';
 import { checkSentSms, sendReadySms, smsEnabled } from './sms';
+import { handlePcFiles, releaseStoredFiles, requestFromVault, vaultProblem, type VaultDeps } from './vault';
 import { cleanMirror, findGaps, lastMirroredAt, mirrorOrders, restoreGaps, type Rpc } from './mirror';
 
 export interface Env {
@@ -294,14 +299,22 @@ async function handleDownloadUrl(request: Request, env: Env): Promise<Response> 
   const body = (await request.json()) as { fileId?: string };
   if (!body.fileId) throw new HttpError(400, '파일을 골라 주세요.');
   // RLS 덕분에 본인 파일 또는 사장님만 행이 보입니다.
-  const rows = await db<{ storage_path: string | null; file_name: string }[]>(
+  const rows = await db<{ storage_path: string | null; file_name: string; in_vault: boolean }[]>(
     env,
     token,
-    `order_files?select=storage_path,file_name&id=eq.${encodeURIComponent(body.fileId)}&limit=1`,
+    `order_files?select=storage_path,file_name,in_vault&id=eq.${encodeURIComponent(body.fileId)}&limit=1`,
   );
   const file = rows[0];
   if (!file) throw new HttpError(404, '파일을 찾을 수 없어요.');
   if (!file.storage_path) throw new HttpError(410, '보관 기간이 지나 파기된 파일이에요.');
+  // R2에 없으면 3060·NAS에 있는 사본을 꺼내 달라고 합니다. 화면은 잠시 뒤 다시 물어봅니다.
+  const missing = !file.in_vault && !(await env.BUCKET.head(file.storage_path));
+  if (file.in_vault || missing) {
+    const vault = await requestFromVault(vaultDeps(env), body.fileId, missing);
+    if (vault.state === 'waiting') return json(request, env, { preparing: true, pcOnline: vault.pc_online === true });
+    if (vault.state === 'failed') throw new HttpError(503, '보관해 둔 파일을 꺼내지 못했어요. 10분쯤 뒤에 다시 눌러 주세요.');
+    if (vault.state === 'missing') throw new HttpError(404, '파일을 찾지 못했어요. 문의를 남겨 주세요.');
+  }
   const url = await presign(env, file.storage_path, 'GET', DOWNLOAD_URL_SECONDS, { downloadName: file.file_name });
   return json(request, env, { url, expiresIn: DOWNLOAD_URL_SECONDS });
 }
@@ -326,6 +339,7 @@ async function handleBackupFiles(request: Request, env: Env): Promise<Response> 
   const params = [
     'select=id,file_name,file_size,storage_path,created_at,retain,role,sort_order,orders(order_number,pdf_purge_at,customers(name))',
     'storage_path=not.is.null',
+    'in_vault=is.false', // 3060·NAS로 옮긴 파일은 그쪽에 이미 있습니다
     'order=created_at.asc',
     'limit=1000',
   ];
@@ -410,6 +424,18 @@ function rpcService<T>(env: Env, name: string, args: Record<string, unknown>): P
   return db<T>(env, env.SUPABASE_SERVICE_ROLE_KEY, `rpc/${name}`, { method: 'POST', body: JSON.stringify(args) });
 }
 
+const vaultDeps = (env: Env): VaultDeps => ({
+  bucket: env.BUCKET,
+  rpc: (name, args) => rpcService(env, name, args),
+  paths: (ids) =>
+    db(env, env.SUPABASE_SERVICE_ROLE_KEY, `order_files?select=id,storage_path&storage_path=not.is.null&id=in.(${ids.join(',')})`),
+  waitingMd5: async (fileId) => {
+    const rows = await db<{ md5: string | null }[]>(env, env.SUPABASE_SERVICE_ROLE_KEY, `file_vault?select=md5&requested_at=not.is.null&file_id=eq.${fileId}&limit=1`);
+    return rows[0]?.md5 ?? null;
+  },
+  presign: (key, method, seconds, contentLength) => presign(env, key, method, seconds, { contentLength }),
+});
+
 interface JobRow {
   id: string;
   kind: string;
@@ -436,6 +462,12 @@ function proofPrefix(order: { customer_id: string; order_number: string }): stri
 async function handlePc(path: string, request: Request, env: Env): Promise<Response> {
   assertPc(request, env);
   const body = (await request.json().catch(() => ({}))) as Record<string, unknown>;
+
+  if (path.startsWith('/pc/files/')) {
+    const result = await handlePcFiles(path, body, vaultDeps(env));
+    if ('error' in result) throw new HttpError(result.status, result.error);
+    return json(request, env, result.body);
+  }
 
   if (path === '/pc/jobs/next') {
     const agent = String(body.pc ?? body.agent ?? '').slice(0, 80);
@@ -668,6 +700,8 @@ async function alertLateBackup(env: Env): Promise<void> {
   const problems: string[] = [];
   const mirror = await lateMirror(env);
   if (mirror) problems.push(mirror);
+  const vault = await vaultProblem(vaultDeps(env));
+  if (vault) problems.push(vault);
   try {
     const rows = await db<{ created_at: string; ok: boolean }[]>(
       env,
@@ -685,7 +719,7 @@ async function alertLateBackup(env: Env): Promise<void> {
     problems.push('백업 기록을 읽지 못했어요. DB가 멈췄을 수도 있어요.');
   }
   if (problems.length === 0) return;
-  const response = await mailOwner(env, '[카피박스] DB 백업을 확인해 주세요', problems.join('\n'));
+  const response = await mailOwner(env, '[카피박스] 백업을 확인해 주세요', problems.join('\n'));
   if (!response.ok) console.error(`백업 알림 메일 실패 (${response.status})`);
 }
 
@@ -828,6 +862,7 @@ export default {
         sendInfoNotices(env as NoticeEnv, mirrorRpc(env), event.scheduledTime),
         purgeDueFiles(env),
         purgeDueProofImages(env),
+        releaseStoredFiles(vaultDeps(env)),
         purgeDuePickupPhotos(env),
         alertLateBackup(env),
         alertBusyMonth(env, event.scheduledTime),
