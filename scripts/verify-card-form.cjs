@@ -6,7 +6,7 @@ const { chromium } = require('playwright');
   const ok = (name, pass, extra = '') => { console.log(pass ? 'PASS' : 'FAIL', name, extra); if (!pass) process.exitCode = 1; };
   const browser = await chromium.launch();
   for (const [width, height] of [[360, 740], [1280, 900]]) {
-    const context = await browser.newContext({ viewport: { width, height } });
+    const context = await browser.newContext({ viewport: { width, height }, isMobile: width < 700, hasTouch: width < 700 });
     await context.addInitScript(() => localStorage.setItem('copybox.notice.dismissUntil', String(Date.now() + 9e9)));
     await context.route('https://js.tosspayments.com/**', (route) => route.abort());
     let blocked = false;
@@ -25,6 +25,10 @@ const { chromium } = require('playwright');
     const [a, b] = [await shape('standard'), await shape('mini')];
     ok(`${tag} 명함 그림이 실제 비율`, Math.abs(a.width / a.height - 90 / 50) < 0.03 && Math.abs(b.width / b.height - 86 / 52) < 0.03);
     ok(`${tag} 두 그림이 같은 배율`, Math.abs(a.width / b.width - 90 / 86) < 0.02);
+    for (const id of ['standard', 'mini']) {
+      const [cell, card] = [await page.locator(T(`card-size-${id}`)).boundingBox(), await shape(id)];
+      ok(`${tag} 명함 그림이 칸 안에 여백을 두고 들어감 (${id})`, card.x - cell.x >= 6 && card.y - cell.y >= 6 && cell.x + cell.width - card.x - card.width >= 6 && cell.y + cell.height - card.y - card.height >= 6);
+    }
     const text = await page.locator('main').innerText();
     ok(`${tag} 지류·도수·임시 단가·계산 안내 문구 없음`, !/지류|도수|임시 단가|바로 계산|즉시 견적|대표 2종|표준 규격/.test(text));
     ok(`${tag} 오픈 특가는 그대로`, text.includes('오픈 특가'));
@@ -60,6 +64,9 @@ const { chromium } = require('playwright');
     const put = async (id, name, mimeType, buffer) => { await page.setInputFiles(T(id), { name, mimeType, buffer }); };
     const accept = (id) => page.getAttribute(T(id), 'accept');
     ok(`${tag} 사진첩은 그림만`, (await accept('card-ai-logo-album')) === 'image/*');
+    const buttons = await page.locator(`${T('card-ai-logo')} [data-testid^=card-ai-logo-open-]`).allInnerTexts();
+    ok(`${tag} ${width < 700 ? '휴대폰은 사진첩과 파일' : 'PC는 내 컴퓨터에서 고르기 하나'}`,
+      width < 700 ? buttons.includes('사진첩에서 고르기') : buttons.length === 1 && buttons[0].startsWith('내 컴퓨터에서'), buttons.join());
     const photo = page.locator(T('card-ai-sample'));
     // 설정 AI_PROOF.cardPhoto 를 켠 빌드에서도 돌릴 수 있습니다.
     if (await photo.count()) {

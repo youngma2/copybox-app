@@ -164,19 +164,19 @@ export default function CardOptionsPanel({
                   aria-pressed={selected}
                   data-testid={`card-size-${option.id}`}
                   onClick={() => onChange({ size: option.id as CardSize })}
-                  className={`relative grid min-h-[112px] min-w-0 place-items-center rounded-xl border text-center transition ${
+                  className={`relative grid h-24 min-w-0 place-items-center rounded-xl border text-center transition ${
                     selected
                       ? 'border-brand-600 bg-brand-50 ring-1 ring-brand-600'
                       : 'border-ink-100 bg-ink-50/60 hover:border-ink-200'
                   }`}
                 >
-                  {/* 실제 비율 그대로, 두 칸을 같은 배율로 그린 명함 */}
+                  {/* 실제 비율 그대로, 두 칸을 같은 배율(1mm = 1.36px)로 연하게 그린 명함 — 칸보다 늘 작습니다 */}
                   <span
                     aria-hidden="true"
                     data-testid={`card-shape-${option.id}`}
-                    style={{ width: `${option.widthMm * 0.98}%`, aspectRatio: `${option.widthMm} / ${option.heightMm}` }}
-                    className={`absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-[3px] border bg-white shadow-card ${
-                      selected ? 'border-brand-300' : 'border-ink-200'
+                    style={{ width: option.widthMm * 1.36, height: option.heightMm * 1.36 }}
+                    className={`absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-[3px] border bg-white/60 ${
+                      selected ? 'border-brand-200' : 'border-ink-200/70'
                     }`}
                   />
                   <span className="relative">
