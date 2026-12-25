@@ -42,6 +42,7 @@ export default function InkOptionsPanel({
   fileName,
   scan,
   allMono,
+  colorPages,
   onRescan,
   onChange,
 }: {
@@ -55,6 +56,8 @@ export default function InkOptionsPanel({
   scan: InkScanState;
   /** 모두 흑백일 때 A4 흑백으로 안내하는 칸 */
   allMono: ReactNode;
+  /** 컬러 쪽을 하나씩 보고 흑백으로 바꾸는 칸 */
+  colorPages: ReactNode;
   onRescan: () => void;
   onChange: (patch: Partial<InkOptions>) => void;
 }) {
@@ -156,7 +159,7 @@ export default function InkOptionsPanel({
                 <div>
                   <p className="mb-1 text-[10px] font-semibold text-ink-500">컬러 쪽수</p>
                   <Stepper
-                    value={value.colorPages}
+                    value={mixedLocked ? quote.colorPages : value.colorPages}
                     min={0}
                     max={MAX_PAGES}
                     onChange={(colorPages) => onChange({ colorPages })}
@@ -169,7 +172,7 @@ export default function InkOptionsPanel({
                 <div>
                   <p className="mb-1 text-[10px] font-semibold text-ink-500">흑백 쪽수</p>
                   <Stepper
-                    value={value.monoPages}
+                    value={mixedLocked ? quote.monoPages : value.monoPages}
                     min={0}
                     max={MAX_PAGES}
                     onChange={(monoPages) => onChange({ monoPages })}
@@ -220,6 +223,8 @@ export default function InkOptionsPanel({
               onManual={(pagesManual) => onChange({ pagesManual })}
             />
           )}
+
+          {mixed && colorPages && <div className="sm:col-span-2 sm:-mt-2">{colorPages}</div>}
 
           <p data-testid="ink-paper" className="self-center text-[13px] text-ink-800">
             <strong className="font-bold">용지</strong> {INK_PAPER_TEXT}

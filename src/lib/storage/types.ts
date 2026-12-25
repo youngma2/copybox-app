@@ -128,6 +128,10 @@ export interface Order {
   colorPages: number | null;
   /** 안료 잉크 혼합 주문의 흑백 쪽수 (1부 기준) */
   monoPages: number | null;
+  /** 혼합 — 컬러로 뽑는 쪽 번호 (본문을 이어 붙인 순서, 1부터). 직접 적은 쪽수·예전 주문은 null */
+  colorPageList: number[] | null;
+  /** 혼합 — 색이 있지만 손님이 흑백으로 뽑기로 한 쪽 번호. 없으면 null */
+  grayPageList: number[] | null;
   copies: number;
   binding: BindingId;
   cardPaper: CardPaper | null;
@@ -504,6 +508,8 @@ export interface CopyboxStore {
   readonly filesEnabled: boolean;
   /** 파일 내려받기 주소 (본인 파일 또는 사장님). 보관하지 않는 모드면 null */
   getFileDownloadUrl(fileId: string): Promise<string | null>;
+  /** 주문 파일 원본을 화면 안에서 읽습니다 (인쇄용 파일 만들기). 원본이 없으면 null */
+  readOrderFile(file: OrderFile): Promise<Uint8Array | null>;
   /** 사장님 — 파일 [보관](파기 예외) 켜기/끄기 */
   setFileRetain(fileId: string, retain: boolean): Promise<void>;
   /** 사장님 — 명함 시안 [보관] 켜기/끄기 */

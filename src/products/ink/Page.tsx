@@ -8,7 +8,7 @@ import { bindingPlan, sheetsPerCopy } from '../../config/pricing';
 /** 첫 화면 예시 견적 — 컬러 4쪽 + 흑백 6쪽 단면 · 크리스탈링 1부 */
 const HERO_PRINT = INK_PAGE_PRICE.color.single * 4 + INK_PAGE_PRICE.mono.single * 6;
 const HERO_BINDING = bindingPlan('coil', sheetsPerCopy({ pages: 10, sides: 'single', coverPages: 0, coverPaper: null, coverSides: null })).unitPrice;
-import { scanPdfColors } from '../../lib/pdf';
+import { scanPdfColors, type PdfColorScanResult } from '../../lib/pdf';
 import FileListUploader, { summarizeFiles, sumPages, type ListedFile } from '../../components/FileListUploader';
 import CoverField from '../shared/CoverField';
 import { fileRanges, splitCheck } from '../shared/BindingSplitField';
@@ -24,7 +24,8 @@ import { OrderStepBar, OrderStepHeader, useOrderSteps, type OrderStep } from '..
 import type { ProductPageProps } from '../types';
 import type { OrderFormValues } from '../../lib/order';
 import { INK_HERO, INK_META, INK_QUOTE_INTRO } from './config';
-import { DEFAULT_INK_OPTIONS, calculateInkQuote, isAllMono, toPrintOptions, type InkOptions } from './quote';
+import { DEFAULT_INK_OPTIONS, calculateInkQuote, isAllMono, toPrintOptions, usedPageColors, type InkOptions } from './quote';
+import ColorPages, { GRAY_CONFIRM_ERROR, GRAY_CONFIRM_ID } from './ColorPages';
 import AllMonoNotice, { ALL_MONO_ERROR, ALL_MONO_ID } from './AllMonoNotice';
 import { PRINT_META } from '../print/config';
 import { navigate } from '../../lib/nav';
@@ -127,7 +128,13 @@ export default function InkProductPage({
   const [scanToken, setScanToken] = useState(0);
   const scannedKey = useRef<string>('');
   // 파일별 색 판별 결과 (같은 파일을 다시 검사하지 않도록)
-  const scanCache = useRef(new Map<string, { colorPages: number; monoPages: number; pages: number }>());
+  const scanCache = useRef(new Map<string, PdfColorScanResult>());
+  // 흑백으로 바꾸면 연한 색이 잘 안 보일 수 있는 쪽 · 바뀐 모습을 확인했는지 · 바꿀 수 없는 까닭
+  const [faintPages, setFaintPages] = useState<number[]>([]);
+  const [grayConfirmed, setGrayConfirmed] = useState(false);
+  const [grayIssue, setGrayIssue] = useState<string | null>(null);
+  const [grayBusy, setGrayBusy] = useState(false);
+  const grayChecked = useRef(new Map<string, string | null>());
 
   const firstOrder = useFirstOrderOffer(customer, receipt);
   const { record, view } = useMemo(
@@ -144,6 +151,50 @@ export default function InkProductPage({
     window.setTimeout(() => document.getElementById(ALL_MONO_ID)?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 140);
   }
 
+  const pageColors = usedPageColors(options);
+  const viewFiles = useMemo(
+    () => bodyFiles.flatMap((item) => (item.raw && item.pages ? [{ raw: item.raw, pages: item.pages }] : [])),
+    [bodyFiles],
+  );
+  const grayUnseen = Boolean(pageColors?.gray.length) && !allMono && !grayConfirmed;
+
+  function fixGrayConfirm() {
+    if (steps.current !== 2) steps.go(2);
+    window.setTimeout(() => document.getElementById(GRAY_CONFIRM_ID)?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 140);
+  }
+
+  /** 흑백으로 뽑을 쪽 바꾸기 — 바꿀 수 있는 파일인지 먼저 보고, 확인 체크는 다시 받습니다. */
+  async function changeGray(gray: number[]) {
+    if (!pageColors) return;
+    setGrayIssue(null);
+    if (gray.length > pageColors.gray.length) {
+      setGrayBusy(true);
+      try {
+        const { grayProblem } = await import('../../lib/print-file/convert');
+        let start = 0;
+        for (const item of bodyFiles) {
+          const pages = pageColors.color.filter((page) => page > start && page <= start + (item.pages ?? 0)).map((page) => page - start);
+          if (pages.length > 0 && item.raw && !grayChecked.current.has(item.id)) {
+            grayChecked.current.set(item.id, await grayProblem(new Uint8Array(await item.raw.arrayBuffer()), pages));
+          }
+          const issue = pages.length > 0 ? grayChecked.current.get(item.id) : null;
+          if (issue) {
+            setGrayIssue(bodyFiles.length > 1 ? `${item.name}: ${issue}` : issue);
+            return;
+          }
+          start += item.pages ?? 0;
+        }
+      } catch {
+        setGrayIssue('파일을 확인하지 못했어요. 잠시 뒤 다시 눌러 주세요.');
+        return;
+      } finally {
+        setGrayBusy(false);
+      }
+    }
+    setGrayConfirmed(false);
+    patch({ pageColors: { ...pageColors, gray } });
+  }
+
   function moveToPrint() {
     writeDraft('print', toPrintOptions(options));
     setMovedFiles({ body: bodyFiles, cover: options.cover === 'none' ? [] : coverFiles });
@@ -155,11 +206,12 @@ export default function InkProductPage({
     hasFiles: bodyFiles.length > 0 || (options.cover !== 'none' && coverFiles.length > 0),
     fileStep: 1,
     current: steps.current,
-    go: (next) => (monoBlocked && next > 2 ? fixAllMono() : split.go(next)),
+    go: (next) => (monoBlocked && next > 2 ? fixAllMono() : grayUnseen && next > 2 ? fixGrayConfirm() : split.go(next)),
   });
 
   useEffect(() => {
-    writeDraft('ink', options);
+    // 올린 파일은 화면을 나가면 사라지므로 쪽 번호는 남기지 않습니다.
+    writeDraft('ink', { ...options, pageColors: null });
   }, [options]);
 
   // 본문 파일 페이지 합계 → 페이지 수 (직접 입력을 켜지 않았을 때)
@@ -180,6 +232,7 @@ export default function InkProductPage({
     if (bodyFiles.length === 0) {
       setScan({ status: 'idle', done: 0, total: 0 });
       scannedKey.current = '';
+      patch({ pageColors: null });
       return;
     }
     const key = `${bodyFiles.map((item) => item.id).join(',')}:${scanToken}`;
@@ -190,22 +243,30 @@ export default function InkProductPage({
     let alive = true;
     const total = bodyFiles.reduce((sum, item) => sum + (item.pages ?? 0), 0);
     setScan({ status: 'scanning', done: 0, total });
+    // 파일이나 순서가 바뀌면 쪽 번호도 바뀌므로 흑백으로 뽑을 쪽은 다시 고릅니다.
+    patch({ pageColors: null });
+    setGrayConfirmed(false);
+    setGrayIssue(null);
     (async () => {
       let color = 0;
       let mono = 0;
       let done = 0;
+      const colorNumbers: number[] = [];
+      const faintNumbers: number[] = [];
       for (const item of bodyFiles) {
         if (item.kind !== 'pdf' || !item.raw) continue;
         let result = scanCache.current.get(item.id);
         if (!result) {
           const base = done;
-          const scanned = await scanPdfColors(item.raw, (progress) => {
+          result = await scanPdfColors(item.raw, (progress) => {
             if (alive) setScan((current) => ({ ...current, done: base + progress.done }));
           });
-          result = { colorPages: scanned.colorPages, monoPages: scanned.monoPages, pages: scanned.pages };
           scanCache.current.set(item.id, result);
         }
         if (!alive) return;
+        const start = done;
+        colorNumbers.push(...result.colorPageNumbers.map((page) => start + page));
+        faintNumbers.push(...result.faintPageNumbers.map((page) => start + page));
         color += result.colorPages;
         mono += result.monoPages;
         done += result.pages;
@@ -221,11 +282,13 @@ export default function InkProductPage({
       } else {
         setScan({ status: 'done', done, total: done });
       }
+      const pageColors = unreadable.length ? null : { color: colorNumbers, gray: [] };
+      setFaintPages(faintNumbers);
       // 직접 적은 쪽수는 덮어쓰지 않습니다.
       setOptions((current) =>
         current.pagesManual && current.colorPages + current.monoPages > 0
-          ? current
-          : { ...current, colorPages: color, monoPages: mono, pages: Math.max(1, color + mono) },
+          ? { ...current, pageColors }
+          : { ...current, pageColors, colorPages: color, monoPages: mono, pages: Math.max(1, color + mono) },
       );
     })().catch((error: unknown) => {
       if (!alive) return;
@@ -253,8 +316,10 @@ export default function InkProductPage({
       color: order.colorMode === 'color' ? 'color' : 'mixed',
       sides: order.sides,
       pages: order.pages,
-      colorPages: order.colorPages ?? 0,
-      monoPages: order.colorMode === 'mono' ? order.pages : order.monoPages ?? 0,
+      // 흑백으로 뽑기로 했던 쪽은 파일을 다시 올려야 고를 수 있어 컬러로 돌려 셉니다.
+      colorPages: (order.colorPages ?? 0) + (order.grayPageList?.length ?? 0),
+      monoPages: order.colorMode === 'mono' ? order.pages : (order.monoPages ?? 0) - (order.grayPageList?.length ?? 0),
+      pageColors: null,
       copies: order.copies,
       binding: order.binding,
       singleVolume: order.singleVolume,
@@ -322,6 +387,7 @@ export default function InkProductPage({
     setBodyFiles([]);
     setCoverFiles([]);
     scanCache.current.clear();
+    grayChecked.current.clear();
     setOptions(DEFAULT_INK_OPTIONS);
     setReorderSource(null);
     setScan({ status: 'idle', done: 0, total: 0 });
@@ -394,6 +460,22 @@ export default function InkProductPage({
                     <AllMonoNotice options={options} total={record.total} firstOrderOpen={firstOrder.open} onMove={moveToPrint} />
                   )
                 }
+                colorPages={
+                  scan.status === 'done' && pageColors && pageColors.color.length > 0 && (
+                    <ColorPages
+                      files={viewFiles}
+                      value={pageColors}
+                      mono={options.monoPages}
+                      faint={faintPages}
+                      saving={(INK_PAGE_PRICE.color[options.sides] - INK_PAGE_PRICE.mono[options.sides]) * record.copies}
+                      confirmed={grayConfirmed}
+                      onConfirm={setGrayConfirmed}
+                      onGray={(gray) => void changeGray(gray)}
+                      problem={grayIssue}
+                      busy={grayBusy}
+                    />
+                  )
+                }
                 onRescan={() => {
                   patch({ pagesManual: false });
                   setScanToken((token) => token + 1);
@@ -436,7 +518,11 @@ export default function InkProductPage({
           onViewHistory={onViewHistory}
           onPay={onPay}
           payingOrderId={payingOrderId}
-          fileIssue={copyright.issue ?? (monoBlocked ? { message: ALL_MONO_ERROR, onFix: fixAllMono } : split.issue)}
+          fileIssue={copyright.issue ?? (monoBlocked
+              ? { message: ALL_MONO_ERROR, onFix: fixAllMono }
+              : grayUnseen
+                ? { message: GRAY_CONFIRM_ERROR, onFix: fixGrayConfirm }
+                : split.issue)}
         />
       </div>
 

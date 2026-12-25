@@ -6,7 +6,7 @@
  */
 import type { PDFPageProxy } from 'pdfjs-dist';
 import { inkBox, type Box } from './ink-box';
-import { loadPdfjs } from './pdf';
+import { loadPdfjs } from './pdfjs';
 
 const OUTPUT_EDGE = 2000;
 /** 여백을 찾을 때 그려 보는 크기 */

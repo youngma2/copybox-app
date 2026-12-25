@@ -9,6 +9,8 @@
  * - 파일은 서버로 보내지 않고 브라우저 메모리 안에서만 읽습니다.
  */
 
+import { openPdfDocument } from './pdfjs';
+
 /** 1mm 남짓한 점도 보이게 A4 폭을 600픽셀로 그립니다 (1픽셀 = 0.35mm) */
 const RENDER_WIDTH = 600;
 /** 뚜렷한 색 — 색 차이가 이만큼 큰 픽셀이 몇 개만 있어도 컬러 */
@@ -27,6 +29,8 @@ export interface PdfColorScanResult {
   monoPages: number;
   /** 컬러로 판별된 페이지 번호 (1부터) */
   colorPageNumbers: number[];
+  /** 그중 흑백으로 바꾸면 연한 색이 잘 안 보일 수 있는 페이지 */
+  faintPageNumbers: number[];
 }
 
 export interface PdfColorScanProgress {
@@ -34,17 +38,9 @@ export interface PdfColorScanProgress {
   total: number;
 }
 
-export async function loadPdfjs() {
-  const pdfjs = await import('pdfjs-dist');
-  const worker = await import('pdfjs-dist/build/pdf.worker.min.mjs?url');
-  pdfjs.GlobalWorkerOptions.workerSrc = worker.default;
-  return pdfjs;
-}
-
 /** PDF 페이지 수 (A4 흑백·안료 잉크 업로드 공통) — 파일은 서버로 보내지 않고 브라우저에서만 읽습니다. */
 export async function countPdfPages(file: File): Promise<number> {
-  const pdfjs = await loadPdfjs();
-  const doc = await pdfjs.getDocument({ data: new Uint8Array(await file.arrayBuffer()) }).promise;
+  const doc = await openPdfDocument(new Uint8Array(await file.arrayBuffer()));
   try {
     return doc.numPages;
   } finally {
@@ -52,26 +48,36 @@ export async function countPdfPages(file: File): Promise<number> {
   }
 }
 
-function pageHasColor(canvas: HTMLCanvasElement): boolean {
-  const context = canvas.getContext('2d', { willReadFrequently: true });
-  if (!context) return false;
-  const { width, height } = canvas;
-  if (width === 0 || height === 0) return false;
+/** 컬러로 세는 픽셀인지 — 화면에서 색이 있는 곳을 표시할 때도 같은 기준을 씁니다. */
+export function isColorPixel(r: number, g: number, b: number): boolean {
+  const max = Math.max(r, g, b);
+  const chroma = max - Math.min(r, g, b);
+  return chroma >= VIVID_CHROMA || isPale(max, chroma);
+}
+
+/** 노란 글자처럼 색은 뚜렷한데 흑백으로 바꾸면 흰 종이와 비슷해지는 밝기 */
+const FAINT_GRAY = 190;
+const FAINT_PIXEL_MIN = 40;
+
+function readPageColor(context: CanvasRenderingContext2D): { color: boolean; faint: boolean } {
+  const { width, height } = context.canvas;
   const { data } = context.getImageData(0, 0, width, height);
   let vivid = 0;
   let pale = 0;
+  let faint = 0;
   for (let offset = 0; offset < data.length; offset += 4) {
-    if (data[offset + 3] < 24) continue; // 투명 픽셀은 건너뜁니다.
     const r = data[offset];
     const g = data[offset + 1];
     const b = data[offset + 2];
     const max = Math.max(r, g, b);
     const chroma = max - Math.min(r, g, b);
-    if (chroma >= VIVID_CHROMA) vivid += 1;
+    if (chroma >= VIVID_CHROMA) {
+      vivid += 1;
+      if (r * 30 + g * 59 + b * 11 >= FAINT_GRAY * 100) faint += 1;
+    }
     if (isPale(max, chroma)) pale += 1;
-    if (vivid >= VIVID_PIXEL_MIN || pale >= PALE_PIXEL_MIN) return true;
   }
-  return false;
+  return { color: vivid >= VIVID_PIXEL_MIN || pale >= PALE_PIXEL_MIN, faint: faint >= FAINT_PIXEL_MIN };
 }
 
 /** PDF를 페이지별로 훑어 컬러·흑백 쪽수를 셉니다. */
@@ -79,11 +85,10 @@ export async function scanPdfColors(
   file: File,
   onProgress?: (progress: PdfColorScanProgress) => void,
 ): Promise<PdfColorScanResult> {
-  const pdfjs = await loadPdfjs();
-  const data = new Uint8Array(await file.arrayBuffer());
-  const doc = await pdfjs.getDocument({ data }).promise;
+  const doc = await openPdfDocument(new Uint8Array(await file.arrayBuffer()));
   const total = doc.numPages;
   const colorPageNumbers: number[] = [];
+  const faintPageNumbers: number[] = [];
 
   try {
     for (let pageNumber = 1; pageNumber <= total; pageNumber += 1) {
@@ -99,7 +104,9 @@ export async function scanPdfColors(
         context.fillStyle = '#ffffff';
         context.fillRect(0, 0, canvas.width, canvas.height);
         await page.render({ canvasContext: context, viewport, background: '#ffffff' }).promise;
-        if (pageHasColor(canvas)) colorPageNumbers.push(pageNumber);
+        const found = readPageColor(context);
+        if (found.color) colorPageNumbers.push(pageNumber);
+        if (found.color && found.faint) faintPageNumbers.push(pageNumber);
       }
       page.cleanup();
       canvas.width = 0;
@@ -115,5 +122,6 @@ export async function scanPdfColors(
     colorPages: colorPageNumbers.length,
     monoPages: total - colorPageNumbers.length,
     colorPageNumbers,
+    faintPageNumbers,
   };
 }

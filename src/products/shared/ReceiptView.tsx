@@ -1,3 +1,4 @@
+import { pageListText } from '../../lib/page-list';
 import { cardBackLabel } from '../../config/card-back';
 import { vatSplitText, won } from '../../lib/format';
 import { COLOR_LABEL, SIDES_LABEL } from '../../config/pricing';
@@ -8,7 +9,7 @@ import { ORDER_STATUS_LABEL, PAYMENT_METHOD_LABEL, PAYMENT_STATUS_LABEL } from '
 import { STORE } from '../../config/store';
 import { formatOrderDate, formatPhone } from '../../lib/order';
 import { bodyPaperText } from '../../config/paper';
-import { bindingPart, formatDateLabel } from '../../lib/describe';
+import { bindingPart, mixedPagesText, formatDateLabel } from '../../lib/describe';
 import { AI_CREDIT_NOTICE, AI_PROOF, AI_PROOF_MODE_LABEL, EXTRA_CONTACT_LABEL } from '../../config/ai-proof';
 import type { Customer, Order, StoreMode } from '../../lib/storage/types';
 import { canPay } from '../../lib/payment';
@@ -62,7 +63,7 @@ export default function ReceiptView({
     : isInk
       ? `안료 잉크 A4 ${
           inkMixed
-            ? `혼합 (컬러 ${record.colorPages ?? 0}쪽 · 흑백 ${record.monoPages ?? 0}쪽)`
+            ? `혼합 (${mixedPagesText(record)}${record.grayPageList ? `, 흑백으로 바꾼 쪽 ${pageListText(record.grayPageList)}` : ''})`
             : COLOR_LABEL[record.colorMode]
         } ${SIDES_LABEL[record.sides]} · ${record.pages}페이지 × ${record.copies}부${paperText} · ${bindingText}`
       : `${isEco ? '알뜰 출고 · ' : ''}A4 흑백 ${SIDES_LABEL[record.sides]} · ${record.pages}페이지 × ${record.copies}부${paperText} · ${bindingText}`;
