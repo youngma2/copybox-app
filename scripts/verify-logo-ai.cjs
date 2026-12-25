@@ -34,7 +34,7 @@ async function open(browser, U, [width, height], mode, ok, company = '달무늬 
   await page.click(T('logo-maker-open'));
   await page.waitForSelector(T('logo-option-3'));
   // 맨 위 추천 로고는 바로 받습니다 — 아래 시험은 누른 뒤 받은 그림만 봅니다 (추천은 verify-logo-rank.cjs)
-  if (!mode) await page.waitForSelector(T('logo-best-3'));
+  if (!mode) await page.waitForSelector(T('logo-best-6'));
   asked.length = 0;
   return { context, page, asked };
 }

@@ -55,7 +55,7 @@ export function useAiLogos() {
   const suggest = useCallback(
     async (trade: string, name: string, mood: string) => {
       const shown = [...symbols, ...Object.values(best).flat()].map((row) => row.id);
-      const next = recommend(plates.filter((row) => !shown.includes(row.id)), trade, await loadPicks(), name, LOGO_AI.perRound);
+      const next = recommend(plates.filter((row) => !shown.includes(row.id)), trade, await loadPicks(), name);
       const tones = tonesFor(next, { name, trade, mood, look: 'auto', tone: 'auto' }, []);
       const loaded = await Promise.allSettled(next.map((plate, index) => loadSymbol(plate.id, plateUrl(plate), toneColors(tones[index]))));
       const got = loaded.flatMap((row) => (row.status === 'fulfilled' ? [row.value] : []));

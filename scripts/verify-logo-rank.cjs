@@ -32,17 +32,20 @@ function order() {
   countOrdered([mine]);
   ok('그 그림으로 주문까지 하면 한 번 더 셈, 다른 로고 주문은 안 셈', before === '{"cafe-line-4":[0,1,0]}' && kept['copybox.demo.logo-picks'] === '{"cafe-line-4":[0,1,1]}', JSON.stringify(kept));
   const all = PLATES.map((id) => { const [, set, look] = /^(.+)-([a-z]+)-\d+$/.exec(id); return { id, set, look }; });
-  const ids = (trade, picks, name = '가온') => recommend(all, trade, picks, name, 3).map((row) => row.id);
+  const ids = (trade, picks, name = '가온') => recommend(all, trade, picks, name).map((row) => row.id);
   const none = ids('bakery', {});
-  ok('기록이 없으면 우리가 정한 차례, 느낌은 서로 다름', none[0] === 'bakery-badge-4' && none[1] === 'bakery-line-4' && new Set(none.map((id) => id.split('-')[1])).size === 3, none.join());
+  ok('기록이 없으면 우리가 정한 차례, 느낌은 서로 다름', none[0] === 'bakery-badge-4' && none[1] === 'bakery-line-4' && none.length === 6 && new Set(none).size === 6 && new Set(none.slice(0, 4).map((id) => id.split('-')[1])).size === 4, none.join());
   const seen = Object.fromEntries(PLATES.map((id) => [id, [100, 5, 0]]));
   ok('많이 고른 그림이 맨 앞', ids('bakery', { ...seen, 'bakery-block-5': [100, 30, 0] })[0] === 'bakery-block-5');
   ok('주문까지 한 그림은 고르기만 한 그림보다 앞', ids('bakery', { ...seen, 'bakery-cute-4': [100, 12, 10], 'bakery-line-5': [100, 20, 0] })[0] === 'bakery-cute-4');
   ok('한 번 보여 한 번 뽑힌 그림이 바로 1등이 되지 않음', ids('bakery', { ...seen, 'bakery-block-5': [1, 1, 0], 'bakery-cute-5': [100, 30, 0] })[0] === 'bakery-cute-5');
-  ok('마지막 자리는 덜 보인 그림', ids('bakery', { ...seen, 'bakery-block-4': [0, 0, 0] })[2] === 'bakery-block-4' || ids('bakery', { ...seen, 'bakery-block-4': [0, 0, 0] }).includes('bakery-block-4'));
+  // 앞 네 자리에 늘 뽑힐 그림 넷을 두고, 덜 보인 둘이 같은 느낌이어도 뒤 두 자리에 나오는지
+  const top = Object.fromEntries(['badge', 'line', 'cute', 'block'].map((look) => [`bakery-${look}-4`, [100, 40, 0]]));
+  const late = ids('bakery', { ...seen, ...top, 'bakery-badge-5': [3, 0, 0], 'bakery-line-5': [9, 0, 0] });
+  ok('마지막 두 자리는 가장 덜 보인 그림', late.slice(4).join() === 'bakery-badge-5,bakery-line-5' && late.slice(0, 4).every((id) => top[id]), late.join());
   ok('다른 업종 그림은 안 나옴', ids('cafe', { 'bakery-line-4': [10, 10, 10] }).every((id) => id.startsWith('cafe-')));
   ok('업종을 모르면 달·별 같은 그림', ids('', {}).every((id) => id.startsWith('mean-')) && ids('law', {}).length === 3);
-  ok('그림이 모자라도 있는 만큼', recommend(all.slice(0, 1), 'bakery', {}, '가온', 3).length === 1 && recommend([], 'bakery', {}, '가온', 3).length === 0);
+  ok('그림이 모자라도 있는 만큼', recommend(all.slice(0, 1), 'bakery', {}, '가온').length === 1 && recommend([], 'bakery', {}, '가온').length === 0);
 }
 
 async function screen(browser, U) {
@@ -69,23 +72,23 @@ async function screen(browser, U) {
     await page.fill(T('card-info-company'), '가온 과자점');
     await step('logo-maker-open');
     await page.click(T('logo-maker-open'));
-    await page.waitForSelector(T('logo-best-3'));
+    await page.waitForSelector(T('logo-best-6'));
     await page.waitForSelector(T('logo-ai-ask'));
     return page;
   };
   const picks = (page) => page.evaluate(() => JSON.parse(localStorage.getItem('copybox.demo.logo-picks')));
   let page = await start();
   const first = [...asked];
-  ok('[로고 만들기]를 열면 추천 로고 3개가 맨 위에', first.length === 3 && first.every((id) => id.startsWith('bakery-')) && (await page.evaluate(() => document.querySelector('[data-testid=logo-best-1]').getBoundingClientRect().top < document.querySelector('[data-testid=logo-option-1]').getBoundingClientRect().top)), first.join());
+  ok('[로고 만들기]를 열면 추천 로고 6개가 맨 위에', first.length === 6 && first.every((id) => id.startsWith('bakery-')) && (await page.evaluate(() => document.querySelector('[data-testid=logo-best-1]').getBoundingClientRect().top < document.querySelector('[data-testid=logo-option-1]').getBoundingClientRect().top)), first.join());
   ok('추천은 AI 로고 횟수를 줄이지 않음', (await page.innerText(T('logo-ai'))).includes('2번 더 볼 수 있어요') && (await page.evaluate(() => sessionStorage.getItem('copybox.ai-uses'))) === null);
-  ok('본 그림 셋을 한 번씩만 셈, 손님 정보 없음', JSON.stringify(Object.values(await picks(page))) === '[[1,0,0],[1,0,0],[1,0,0]]' && !JSON.stringify(await picks(page)).includes('가온'));
+  ok('본 그림 여섯을 한 번씩만 셈, 손님 정보 없음', JSON.stringify(Object.values(await picks(page))) === JSON.stringify(Array(6).fill([1, 0, 0])) && !JSON.stringify(await picks(page)).includes('가온'));
   await page.selectOption(T('logo-maker-trade'), 'cafe');
-  await page.waitForFunction(() => document.querySelectorAll('[data-testid^=logo-best-]').length >= 3);
+  await page.waitForFunction(() => document.querySelectorAll('[data-testid^=logo-best-]').length >= 6);
   await page.waitForTimeout(600);
-  ok('업종을 바꾸면 그 업종 추천', asked.slice(3).length === 3 && asked.slice(3).every((id) => id.startsWith('cafe-')), asked.join());
+  ok('업종을 바꾸면 그 업종 추천', asked.slice(6).length === 6 && asked.slice(6).every((id) => id.startsWith('cafe-')), asked.join());
   await page.selectOption(T('logo-maker-trade'), 'bakery');
   await page.waitForTimeout(600);
-  ok('돌아오면 앞의 추천 그대로, 다시 받지 않음', asked.length === 6);
+  ok('돌아오면 앞의 추천 그대로, 다시 받지 않음', asked.length === 12);
   if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}/best-0.png` });
   await page.click(T('logo-best-3'));
   ok('고르면 바로 아래에 글꼴·배치, 단추는 한 벌만', (await page.locator(T('logo-ai-beside')).count()) === 1 && (await page.isVisible(`${T('logo-best')} ${T('logo-ai-beside')}`)));
@@ -94,7 +97,7 @@ async function screen(browser, U) {
   await page.click(T('logo-ai-ask'));
   await page.click(T('logo-wizard-auto'));
   await page.waitForSelector(T('logo-ai-option-3'));
-  ok('더 보기에서 추천 그림이 또 나오지 않음', new Set(asked).size === asked.length && asked.length === 9, asked.join());
+  ok('더 보기에서 추천 그림이 또 나오지 않음', new Set(asked).size === asked.length && asked.length === 15, asked.join());
   await page.click(T('logo-maker-done'));
   await page.waitForSelector(T('card-ai-logo-preview'));
   ok('쓴 그림만 고른 것으로 셈', Object.entries(await picks(page)).filter(([, row]) => row[1] > 0).map(([id]) => id).join() === first[2], JSON.stringify(await picks(page)));
