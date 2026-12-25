@@ -6,6 +6,7 @@ import {
   revisionCounterLabel,
   canRequestRevision,
   CARD_FILE_USE,
+  cardFileUseLabel,
   CARD_PHOTO_BASE_LABEL,
 } from '../config/business-card';
 import type { CardProofLog, CardProofUploadInput, Order, OrderWithCustomer } from '../lib/storage/types';
@@ -197,7 +198,7 @@ function ModePicker({ value, onChange, testId }: { value: AiProofMode; onChange:
   );
 }
 
-/** 고객 — AI 시안 (직접 만들기 / 자동 시안, 주문당 총 3회) */
+/** 고객 — AI 시안 (주문당 총 3회) */
 function AiProofCustomer({
   order,
   logs,
@@ -406,7 +407,7 @@ function AiProofCustomer({
               onClick={() => void run(() => onRequestAiRound(order.id, mode, note.trim()).then(() => setNote('')))}
               className="mt-1.5 w-full rounded-lg border border-ink-300 bg-white px-3 py-1.5 text-[11px] font-bold text-ink-800 transition hover:bg-ink-50 disabled:opacity-40"
             >
-              {left === 0 ? '남은 횟수가 없어요' : `${AI_PROOF_MODE_LABEL[mode]}로 ${latestRound + 1}차 시안 받기 (1회 사용)`}
+              {left === 0 ? '남은 횟수가 없어요' : `${latestRound + 1}차 시안 받기 (1회 사용)`}
             </button>
           </div>
           </>)}
@@ -719,7 +720,7 @@ function CustomerFileNote({ order }: { order: OrderWithCustomer }) {
     <div data-testid={`admin-card-file-${order.orderNumber}`} className="mt-2 rounded-lg bg-sun/20 px-2.5 py-2 text-[12px] leading-relaxed text-ink-900">
       {fileUse && (
         <p>
-          <strong>{design ? '손님이 직접 꾸민 명함' : `올린 명함 파일 · ${CARD_FILE_USE[fileUse].label}`}</strong>
+          <strong>{design ? `손님이 ${cardFileUseLabel({ fileUse, design })}` : `올린 명함 파일 · ${CARD_FILE_USE[fileUse].label}`}</strong>
           <br />
           {design ? '[명함 파일] PDF가 인쇄용(재단 여유 1mm, CMYK, 글자 외곽선)이에요. 확인하고 그 파일을 시안으로 올려 주세요.' : fileUse === 'print' ? '파일을 확인하고 시안으로 올려 주세요.' : '시안이 올린 파일의 디자인 그대로인지, 바꿀 정보만 바뀌었는지 비교해 주세요.'}
         </p>

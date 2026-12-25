@@ -44,6 +44,7 @@ import { calculateCardQuote } from '../../products/card/quote';
 import {
   AI_PROOF,
   cleanExtraContacts,
+  AI_PROOF_MODE_LABEL,
   isAiProofMode,
   isOwnerOnlyFileRole,
   type AiProofMode,
@@ -589,7 +590,7 @@ function formatCardInfo(info: CardInfo): string {
     info.email ? `이메일 ${info.email}` : null,
     info.address ? `주소 ${info.address}` : null,
     ...(info.extraContacts ?? []).map((row) => `${row.kind} ${row.value}`),
-    info.proofSource === 'ai' ? `시안 방식 ${info.aiMode === 'manual' ? '직접 만들기' : '자동 시안'}` : null,
+    info.proofSource === 'ai' && !info.fileUse ? `시안 방식 ${AI_PROOF_MODE_LABEL[info.aiMode ?? 'auto']}` : null,
     info.backDesign ? `추천 뒷면 ${cardBackLabel(info.backDesign)}` : null,
     info.manualRequest ? `직접 요청 ${info.manualRequest}` : null,
     info.fileUse ? `명함 파일 ${cardFileUseLabel(info)}` : null,
@@ -1302,7 +1303,7 @@ const demoStore: CopyboxStore = {
       throw new StoreError('아직 사장님이 시안을 확인해 보내 드리지 않았습니다. 시안 확인 요청이 오면 수정을 요청해 주세요.');
     }
     if (order.cardInfo?.proofSource === 'ai') {
-      throw new StoreError('이 주문은 [시안 다시 받기]로 직접 만들기·자동 시안 중 골라 다시 받아 주세요.');
+      throw new StoreError('이 주문은 [시안 다시 받기]로 다시 받아 주세요.');
     }
     const trimmed = body.trim();
     if (!trimmed) throw new StoreError('수정하실 내용을 적어 주세요.');
@@ -1416,8 +1417,8 @@ const demoStore: CopyboxStore = {
     if (order.proofStatus !== 'requested') {
       throw new StoreError('지금 받은 시안을 확인한 뒤에 다시 받을 수 있어요.');
     }
-    if (!isAiProofMode(mode)) throw new StoreError('직접 만들기·자동 시안 중 하나를 골라 주세요.');
-    if (mode === 'manual' && !note.trim()) throw new StoreError('직접 만들기는 원하는 배경·색·배치를 적어 주세요.');
+    if (!isAiProofMode(mode)) throw new StoreError('시안 받을 방법을 골라 주세요.');
+    if (mode === 'manual' && !note.trim()) throw new StoreError('원하는 배경·색·배치를 적어 주세요.');
     const createdAt = nowIso();
     const job = queueAiJob(db, order, { kind: 'make_previews', mode, charged: true, note }, createdAt);
     proofLog(
@@ -1427,7 +1428,7 @@ const demoStore: CopyboxStore = {
         orderId,
         kind: 'revision',
         version: latestProofVersion(db, orderId) || null,
-        body: `[${mode === 'manual' ? '직접 만들기' : '자동 시안'}] ${note.trim() || '다른 시안으로 다시 받기'}`,
+        body: `[${AI_PROOF_MODE_LABEL[mode]}] ${note.trim() || '다른 시안으로 다시 받기'}`,
         actor: 'customer',
       },
       createdAt,
@@ -1477,7 +1478,7 @@ const demoStore: CopyboxStore = {
               kind: 'proof',
               version,
               variant,
-              body: `PC 시안 v${version}-${variant} (${job.mode === 'manual' ? '직접 만들기' : '자동 시안'} · 사장님 확인 대기)`,
+              body: `PC 시안 v${version}-${variant} (${AI_PROOF_MODE_LABEL[job.mode ?? 'auto']} · 사장님 확인 대기)`,
               proofUrl: buildDemoPreviewSvg(order, version, variant),
               proofFileName: `AI시안_v${version}-${variant}.svg`,
               proofFileType: 'image',

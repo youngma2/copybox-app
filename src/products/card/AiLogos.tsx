@@ -33,7 +33,7 @@ export function useAiLogos() {
 
   const open = useCallback(() => {
     loadLibrary().then(async (all) => {
-      // 새로고침했거나 다른 화면([자동 시안]·[직접 만들기])에서 본 것도 그대로 보여 줍니다
+      // 새로고침했거나 다른 화면(다른 만드는 방법)에서 본 것도 그대로 보여 줍니다
       const { rounds, logos } = aiUses();
       if (kept.current >= logos.length) return setPlates(all);
       const before = await Promise.allSettled(

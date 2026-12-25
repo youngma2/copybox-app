@@ -19,7 +19,7 @@
 
 import { clamp } from './pricing';
 import type { CardBackId } from './card-back';
-import type { AiProofMode, CardProofSource, ExtraContact } from './ai-proof';
+import type { AiProofMode, CardMake, CardProofSource, ExtraContact } from './ai-proof';
 import type { CardDesign } from '../lib/card-design';
 
 /** 용지 id — 제지사 품명 기준 */
@@ -66,15 +66,17 @@ export interface CardInfo {
   address: string;
   /** 시안 방식 — 새 주문은 ai. designer 또는 빈 값은 예전 주문(매장이 시안 파일을 올리던 방식) */
   proofSource?: CardProofSource;
-  /** 첫 시안을 받는 방법 — 직접 만들기 / 자동 시안 */
+  /** AI 시안을 받는 방법 */
   aiMode?: AiProofMode;
-  /** [직접 만들기](손님이 직접) — 배경 색·무늬·배치를 고객이 직접 적은 내용 */
+  /** 화면에서만 쓰는 값 — 명함 만드는 방법. 주문에는 넣지 않습니다 */
+  make?: CardMake;
+  /** AI 시안을 글로 정할 때 — 배경 색·무늬·배치를 고객이 직접 적은 내용 */
   manualRequest?: string;
   /** [+ 추가]로 넣은 연락처 줄 (전화 2개 등) */
   extraContacts?: ExtraContact[];
   /** 완성된 명함 파일을 올렸을 때만 — 그대로 인쇄 / 적은 정보만 바꾸기 */
   fileUse?: CardFileUse;
-  /** [직접 만들기]에서 꾸민 명함 — 인쇄 PDF는 body 파일로 같이 올립니다(fileUse 는 print). 다시 주문할 때 이어서 고칩니다. */
+  /** [직접 제작]·[템플릿 고르기]로 만든 명함 — 인쇄 PDF는 body 파일로 같이 올립니다(fileUse 는 print). 다시 주문할 때 이어서 고칩니다. */
   design?: CardDesign;
   /** 지금 쓰는 명함 사진을 올렸을 때만 — 바탕 색 */
   photoBase?: CardPhotoBase;
@@ -90,9 +92,9 @@ export const CARD_FILE_USE: Record<CardFileUse, { label: string; hint: string }>
   edit: { label: '내 정보만 바꾸기', hint: '디자인은 그대로 두고 적어 주신 정보만 바꿔 드려요. 인쇄 전에 시안으로 확인하실 수 있어요.' },
 };
 
-/** 주문에 적는 이름 — '이대로 인쇄' / '내 정보만 바꾸기' / '직접 꾸민 명함' */
+/** 주문에 적는 이름 — '이대로 인쇄' / '내 정보만 바꾸기' / '직접 꾸민 명함' / '템플릿으로 만든 명함' */
 export function cardFileUseLabel(info: Pick<CardInfo, 'fileUse' | 'design'>): string | null {
-  if (info.design) return '직접 꾸민 명함';
+  if (info.design) return info.design.made === 'template' ? '템플릿으로 만든 명함' : '직접 꾸민 명함';
   return info.fileUse ? CARD_FILE_USE[info.fileUse].label : null;
 }
 

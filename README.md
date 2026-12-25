@@ -46,7 +46,13 @@ PDF를 끌어다 놓으면 브라우저 안에서 페이지 수를 세고, 옵�
 - QR 안의 열쇠로는 넣기만 됩니다. 파일은 그 QR을 띄운 화면만 받습니다.
 - 켜는 방법은 `worker/README.md` 'QR로 파일 받기'. 시험: `scripts/verify-qr-drop.cjs`
 
-## 명함 직접 만들기 편집 화면
+## 명함 만드는 방법 세 가지 (2026-12-25)
+
+- 직접 제작(`draw`) / AI로 만들기(`ai`) / 템플릿 고르기(`template`) — `MakeChoice.tsx`, 이름은 `CARD_MAKE_LABEL`. 완성된 파일은 [직접 제작]에서 올립니다. AI 시안 횟수(3번)는 [AI로 만들기]만 씁니다.
+- 템플릿은 `src/lib/card-gallery.ts`의 `GALLERY`, 그림은 `src/lib/card-art.ts`. 모두 직접 그린 것이고 업종 그림만 Phosphor Icons입니다. 업종에 맞는 것부터 보이고, 고르면 적은 글자가 들어가 바로 완성됩니다(`TemplatePicker.tsx`).
+- 템플릿을 더할 때는 `node scripts/verify-card-template.cjs`로 긴 글자·로고·두 규격에서 겹치지 않는지 확인합니다.
+
+## 명함 편집 화면
 
 - 화면 `src/products/card/design/`, 틀 `src/lib/card-templates.ts`, 글꼴·색·크기 기준 `src/config/card-design.ts`, 인쇄 PDF `src/lib/card-pdf.ts`
 - 화면과 PDF가 같은 글자 외곽선(`src/lib/card-type.ts`)을 써서 자리와 모양이 같습니다. 저장 형식은 [docs/card-design-format.md](docs/card-design-format.md)

@@ -18,7 +18,7 @@
 export type CardProofSource = 'designer' | 'ai';
 
 export const AI_PROOF = {
-  /** [자동 시안]·[직접 만들기]를 보일지 (끄면 매장이 시안 파일을 올리는 예전 방식) */
+  /** [직접 제작]·[AI로 만들기]·[템플릿 고르기]를 보일지 (끄면 매장이 시안 파일을 올리는 예전 방식) */
   enabled: true,
   /** 기본 선택 */
   defaultSource: 'ai' as CardProofSource,
@@ -51,17 +51,24 @@ export const AI_PROOF = {
 } as const;
 
 /** 고객 안내 — 시안 횟수 */
-export const AI_CREDIT_NOTICE = `시안은 주문 하나에 총 ${AI_PROOF.credits}번 받을 수 있어요. [직접 만들기]든 [자동 시안]이든 한 번 받을 때마다 1번씩 씁니다.`;
+export const AI_CREDIT_NOTICE = `AI 시안은 주문 하나에 총 ${AI_PROOF.credits}번 받을 수 있어요.`;
 
-/** 시안 한 번 받을 때 고르는 방법 — 직접 만들기(manual) / 자동 시안(auto)
- *  직접 만들기 = 우리가 아니라 '손님이' 직접 만듦. 새 주문은 편집 화면(src/products/card/design)에서 꾸며 AI 시안을 쓰지 않습니다.
- *  아래 manual 안내는 자동 시안을 받은 뒤 [다시 받기]에서 글로 정할 때 씁니다. 그때 AI에 전해지는 것은
+/** 명함 만드는 방법 (영민님 12-25). draw·template 은 손님 기기에서 만들어 시안 횟수를 쓰지 않습니다. */
+export type CardMake = 'draw' | 'ai' | 'template';
+export const CARD_MAKE_LABEL: Record<CardMake, string> = {
+  draw: '직접 제작',
+  ai: 'AI로 만들기',
+  template: '템플릿 고르기',
+};
+
+/** AI 시안 한 번 받을 때 고르는 방법 — 맡기기(auto) / 원하는 것을 글로 적기(manual). 새 주문의 첫 시안은 늘 auto 입니다.
+ *  manual 은 시안을 받은 뒤 [다시 받기]에서 글로 정할 때 씁니다. 그때 AI에 전해지는 것은
  *  색 6가지·정렬·가로세로·분위기뿐입니다(worker/src/pc-format.ts). */
 export type AiProofMode = 'manual' | 'auto';
 
 export const AI_PROOF_MODE_LABEL: Record<AiProofMode, string> = {
-  manual: '직접 만들기',
-  auto: '자동 시안',
+  manual: '원하는 대로 적기',
+  auto: 'AI로 만들기',
 };
 
 export const AI_PROOF_MODE_HINT: Record<AiProofMode, string> = {
