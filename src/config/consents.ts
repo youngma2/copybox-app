@@ -4,6 +4,7 @@
  * 근거: 개인정보 보호법 제15조 제2항(항목·목적·기간·거부할 권리), 전자상거래법 제17조 제2항 제6호(주문 제작 환불 제한)
  */
 import type { ProductKind } from './pricing';
+import { needsProof, proofProductName } from './goods';
 import { INFO_DROP_LABEL, INFO_KEEP_LABEL, INFO_KEEP_YEARS, INFO_NOTICE_DAYS, LAW_KEEP_TEXT } from './retention';
 
 export interface Consent {
@@ -16,14 +17,14 @@ export interface Consent {
 }
 
 export function privacyConsent(product: ProductKind, delivery: boolean): Consent {
-  const card = product === 'card';
+  const card = needsProof(product);
   return {
     required: true,
     title: '개인정보 수집·이용에 동의합니다',
     rows: [
       {
         label: '항목',
-        text: `이름, 연락처, ${delivery ? '받으실 곳, ' : ''}이메일, 요청 사항, 올리신 파일${card ? ', 명함에 넣을 글자와 로고' : ', 완성 사진'}`,
+        text: `이름, 연락처, ${delivery ? '받으실 곳, ' : ''}이메일, 요청 사항, 올리신 파일${card ? `, ${proofProductName(product)}에 넣을 글자와 로고` : ', 완성 사진'}`,
       },
       {
         label: '목적',
@@ -36,7 +37,7 @@ export function privacyConsent(product: ProductKind, delivery: boolean): Consent
 }
 
 export function refundConsent(product: ProductKind): Consent {
-  const card = product === 'card';
+  const card = needsProof(product);
   return {
     required: true,
     title: '주문 제작 상품의 취소·환불 제한에 동의합니다',
@@ -68,7 +69,7 @@ export const INFO_CONSENT: Consent = {
 
 /** 파일은 주인을 알 수 있을 때만 보관합니다 — 위 정보 보관에 동의해야 고를 수 있습니다 (DB schema_batch25.sql·33 과 같은 규칙) */
 export function fileConsent(product: ProductKind): Consent {
-  const what = product === 'card' ? '이번 주문 파일, 확정한 시안과 그 시안으로 만든 인쇄 파일' : '이번 주문 파일';
+  const what = needsProof(product) ? '이번 주문 파일, 확정한 시안과 그 시안으로 만든 인쇄 파일' : '이번 주문 파일';
   return {
     required: false,
     title: '다시 주문할 때 쓰도록 파일도 함께 보관합니다',

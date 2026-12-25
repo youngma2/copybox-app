@@ -13,10 +13,10 @@ export const MAX_FILE_BYTES = MAX_FILE_MB * 1024 * 1024;
 export const FILES_API_URL = (import.meta.env.VITE_FILES_API_URL ?? '').trim().replace(/\/+$/, '');
 
 /**
- * 파일 보관 동의 — 모든 상품(A4 출력·잉크·명함) 주문서에서 손님이 (선택)으로 고릅니다.
+ * 파일 보관 동의 — 모든 상품 주문서에서 손님이 (선택)으로 고릅니다.
  * 특정 상품에서 빼려면 여기서 지우고 DB(schema_batch6.sql)에도 같은 규칙을 넣어 주세요.
  */
-export const RETENTION_PRODUCTS = ['print', 'ink', 'card'] as const;
+export const RETENTION_PRODUCTS = ['print', 'ink', 'card', 'envelope', 'flyer'] as const;
 
 export function offersFileRetention(product: string): boolean {
   return (RETENTION_PRODUCTS as readonly string[]).includes(product);

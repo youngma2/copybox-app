@@ -5,7 +5,7 @@
  *  - Supabase·R2: 운영 저장소(VITE_SUPABASE_URL)를 켜면 자동으로 보입니다. DB를 만든 뒤 DB_REGION 을 꼭 채웁니다.
  *  - 주문 사본(D1)·메일(Resend): 실제로 켤 때 아래 값을 true 로 바꿉니다.
  *  - 국내 업체(토스페이먼츠, 카카오 우편번호 서비스, NHN Cloud 문자)는 components/PrivacyPolicy.tsx 6번에 적습니다.
- *  - 아직 없는 것(출시 전에 추가): 토스페이먼츠, 택배사, 명함 인쇄소, 카카오·네이버·구글 로그인
+ *  - 아직 없는 것(출시 전에 추가): 토스페이먼츠, 택배사, 명함·봉투·전단지 인쇄소, 카카오·네이버·구글 로그인
  * 내용이 바뀌면 config/terms.ts 의 LEGAL_EFFECTIVE_DATE 도 고칩니다.
  *
  * 근거: 개인정보 보호법 제26조·제28조의8·제30조, 시행령 제31조
@@ -70,7 +70,7 @@ const RECIPIENTS: (OverseasRecipient & { on: boolean })[] = [
     country: `싱가포르 (운영 지원: 미국 Supabase, Inc.)${DB_REGION ? ` · 데이터베이스 보관 지역: ${DB_REGION}` : ''}`,
     contact: 'privacy@supabase.io · 65 Chulia Street #38-02/03, OCBC Centre, Singapore 049513',
     purpose: '주문 데이터베이스 운영',
-    items: '이름, 연락처, 이메일, 배송 주소, 주문 내용, 요청사항·문의 글, 명함에 넣을 정보',
+    items: '이름, 연락처, 이메일, 배송 주소, 주문 내용, 요청사항·문의 글, 명함·봉투·전단지에 넣을 정보',
     when: '주문하거나 문의 글을 남길 때 암호화 통신으로 전송',
     period: '3번의 보관 기간과 같음',
     refuse: '고객센터로 거부하실 수 있습니다. 주문 처리에 꼭 필요해 거부하시면 온라인 주문은 이용할 수 없습니다.',
@@ -82,7 +82,7 @@ const RECIPIENTS: (OverseasRecipient & { on: boolean })[] = [
     country: '미국',
     contact: 'dpo@cloudflare.com · 101 Townsend St., San Francisco, CA 94107',
     purpose: '주문 파일을 받아 작업하는 동안 보관, 시안 보관, QR로 보내신 파일 전달, 주문 전 로고 보정, 사진 명함을 휴대폰으로 옮기는 동안 잠시 보관',
-    items: '올리신 인쇄 파일, 명함 자료, 시안 그림, 보정하려고 보내신 로고, 사진 명함',
+    items: '올리신 인쇄 파일, 명함·봉투·전단지 자료, 시안 그림, 보정하려고 보내신 로고, 사진 명함',
     when: '파일을 올리거나 시안을 만들 때, [보정해 보기]를 누를 때, PC에서 사진 명함을 만들 때, 보관한 파일을 다시 열 때 암호화 통신으로 전송',
     period: '주문 파일은 제작이 끝나고 매장 저장 장치로 옮긴 것을 확인할 때까지(다시 열면 하루 더). 옮기지 못한 파일과 시안, QR로 보내신 파일, 보정하려고 보내신 로고, 사진 명함은 3번의 보관 기간까지',
     refuse: '고객센터로 거부하실 수 있습니다. 파일을 받을 수 없어 온라인 주문은 이용할 수 없습니다.',

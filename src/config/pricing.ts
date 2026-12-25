@@ -22,14 +22,15 @@
  */
 
 import { IVORY_PAGE_PRICE, type BodyPaper } from './paper';
+import { isGoods, type GoodsKind } from './goods';
 
 export type PaperSize = 'A4';
 /** 'mixed' = 안료 잉크의 혼합(컬러·흑백 페이지 자동 판별) — A4 출력은 항상 'mono' 입니다. */
 export type ColorMode = 'mono' | 'color' | 'mixed';
 export type Sides = 'single' | 'double';
 export type BindingId = 'none' | 'coil' | 'wire';
-/** 상품 종류 — A4 흑백 출력 / 명함 / 안료 잉크 / (예전 주문 기록용) 알뜰 출고 */
-export type ProductKind = 'print' | 'card' | 'ink' | 'eco';
+/** 상품 종류 — A4 흑백 출력 / 명함 / 안료 잉크 / 봉투 · 전단지 / (예전 주문 기록용) 알뜰 출고 */
+export type ProductKind = 'print' | 'card' | 'ink' | 'eco' | GoodsKind;
 
 /** A4 흑백 1페이지(1면)당 인쇄 단가 (원) — 흑백 전용 */
 export const A4_MONO_PRICE: Record<Sides, number> = { single: 50, double: 40 };
@@ -170,7 +171,7 @@ export const COLOR_LABEL: Record<ColorMode, string> = { mono: '흑백', color: '
 export const SIDES_LABEL: Record<Sides, string> = { single: '단면', double: '양면' };
 
 export function isProductKind(value: unknown): value is ProductKind {
-  return value === 'print' || value === 'card' || value === 'ink' || value === 'eco';
+  return value === 'print' || value === 'card' || value === 'ink' || value === 'eco' || isGoods(value);
 }
 
 export function bindingById(id: BindingId): BindingOption {

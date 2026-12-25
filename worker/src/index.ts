@@ -47,6 +47,7 @@ import { AwsClient } from 'aws4fetch';
 import { cleanDrop, handleDrop, type DropEnv } from './drop';
 import { HttpError } from './http-error';
 import { smsTextProblem } from '../../src/config/sms';
+import { proofProductName } from '../../src/config/goods';
 import { buildPcJob, FormatError, parseUpload, pickBackFile, pickLogoFile, type ClaimedRow, type ParsedImage, type ParsedUpload } from './pc-format';
 import { customerHtml, escapeHtml, orderLink, sendMail, sendQueuedMail } from './mail';
 import { sendInfoNotices, type NoticeEnv } from './info-notice';
@@ -611,6 +612,8 @@ async function purgeDueProofImages(env: Env): Promise<void> {
 interface ProofReadyMessage {
   to: { name: string; email: string | null; phone: string };
   orderNumber: string;
+  /** 명함 · 봉투 · 전단지 */
+  item: string;
   link: string;
 }
 
@@ -622,9 +625,9 @@ async function sendProofReady(env: Env, message: ProofReadyMessage): Promise<{ c
     if (!message.to.email) throw new HttpError(400, '고객 이메일이 없어 메일 알림을 보낼 수 없어요. 안내 문구를 복사해 문자로 보내 주세요.');
     const response = await sendMail(env, {
       to: message.to.email,
-      subject: `[카피박스] 명함 시안 확인 요청 - ${message.orderNumber}`,
+      subject: `[카피박스] ${message.item} 시안 확인 요청 - ${message.orderNumber}`,
       html: customerHtml(
-        `<p>${escapeHtml(message.to.name)}님, 주문하신 명함 시안이 준비됐어요.</p>\n<p>아래 버튼을 누르면 시안 확인 화면으로 바로 들어가요.</p>`,
+        `<p>${escapeHtml(message.to.name)}님, 주문하신 ${message.item} 시안이 준비됐어요.</p>\n<p>아래 버튼을 누르면 시안 확인 화면으로 바로 들어가요.</p>`,
         { label: '시안 확인하기', link: message.link },
         message.orderNumber,
       ),
@@ -774,10 +777,10 @@ async function handleNotifyProofReady(request: Request, env: Env): Promise<Respo
   if (!staff) throw new HttpError(403, '사장님 계정만 알림을 보낼 수 있어요.');
   const body = (await request.json()) as { orderId?: string };
   if (!body.orderId) throw new HttpError(400, '주문을 골라 주세요.');
-  const rows = await db<{ id: string; order_number: string; proof_status: string; customers: { name: string; email: string | null; phone: string } | null }[]>(
+  const rows = await db<{ id: string; order_number: string; product: string; proof_status: string; customers: { name: string; email: string | null; phone: string } | null }[]>(
     env,
     token,
-    `orders?select=id,order_number,proof_status,customers(name,email,phone)&id=eq.${encodeURIComponent(body.orderId)}&limit=1`,
+    `orders?select=id,order_number,product,proof_status,customers(name,email,phone)&id=eq.${encodeURIComponent(body.orderId)}&limit=1`,
   );
   const order = rows[0];
   if (!order || !order.customers) throw new HttpError(404, '주문을 찾을 수 없어요.');
@@ -786,7 +789,7 @@ async function handleNotifyProofReady(request: Request, env: Env): Promise<Respo
   const link = orderLink(env, await rpcService<string>(env, 'copybox_order_key', { p_order_id: order.id }));
   let result: { channel: string; detail: string };
   try {
-    result = await sendProofReady(env, { to: order.customers, orderNumber: order.order_number, link });
+    result = await sendProofReady(env, { to: order.customers, orderNumber: order.order_number, item: proofProductName(order.product), link });
   } catch (error) {
     await db(env, env.SUPABASE_SERVICE_ROLE_KEY, 'notification_logs', {
       method: 'POST',

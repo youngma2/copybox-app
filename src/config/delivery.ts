@@ -22,6 +22,7 @@
  */
 
 import type { ProductKind } from './pricing';
+import type { GoodsKind } from './goods';
 import { INFO_DROP_MONTHS } from './retention';
 
 /** delivery = 우체국 등기소포(집 앞) · gs_half = GS25 반값택배(편의점 수령) · store = 매장 방문 수령 */
@@ -234,8 +235,9 @@ export const CARD_PACKAGING_FEE = 0;
  * A4·안료 잉크는 무게별 택배비(우체국/반값택배) + 포장비(안전봉투 800원 · 상자마다 1,000원) / 방문 수령은 택배비 0원, 포장을 고르면 포장비만.
  * 반값택배를 고를 수 없는 무게면 우체국 요금으로 계산합니다(화면에서 반값택배 버튼을 막음).
  */
+/** 봉투·전단지는 종류와 수량으로 정한 배송비를 받습니다 (config/goods.ts goodsPrice) */
 export function shippingFeesFor(
-  product: ProductKind,
+  product: Exclude<ProductKind, GoodsKind>,
   pickup: PickupMethod,
   packaging: PickupPackaging = 'none',
   parcel: ParcelEstimate | number = 0,

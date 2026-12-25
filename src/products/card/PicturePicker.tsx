@@ -240,7 +240,7 @@ function WhiteQuestion({ white, picked, testId, error, onPick }: { white: WhiteC
       <p id={`${testId}-white-title`} className="text-[13px] font-bold text-ink-900">
         로고 안쪽 흰색을 어떻게 할까요?
       </p>
-      <p className="mt-0.5 text-[12px] leading-relaxed text-ink-700">색 있는 명함에 올리면 이렇게 달라요.</p>
+      <p className="mt-0.5 text-[12px] leading-relaxed text-ink-700">색 있는 바탕에 올리면 이렇게 달라요.</p>
       <div role="radiogroup" aria-labelledby={`${testId}-white-title`} className="mt-2 grid grid-cols-2 gap-2">
         {(['clear', 'keep'] as const).map((choice) => (
           <button
