@@ -13,7 +13,7 @@ export interface LogoAnswers {
 
 export const LOGO_WIZARD_STEPS = 3;
 
-/** AI에게 그림을 부탁하기 전에 한 번에 하나씩 묻는 화면 — 누르면 바로 다음, 마지막 답을 누르면 그리기 시작. */
+/** AI가 그린 그림을 고르기 전에 한 번에 하나씩 묻는 화면 — 누르면 바로 다음, 마지막 답을 누르면 그림이 나옴. */
 export default function LogoWizard({
   step,
   answers,

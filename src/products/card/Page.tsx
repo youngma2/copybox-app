@@ -23,7 +23,8 @@ import { DESIGN_ERROR } from '../../config/card-design';
 import OwnFileFields, { FILE_USE_ERROR } from './OwnFileFields';
 import { proofShortLabel } from '../../lib/reorder';
 import { cardBackFile, loadBackLogo } from '../../lib/card-back';
-import { whiteMissing } from '../../lib/card-image';
+import { clearAiUses } from '../../lib/ai-uses';
+import { sourceOf, whiteMissing } from '../../lib/card-image';
 import { cardBackPrice } from '../../config/card-back';
 import { useCopyrightCheck } from '../shared/copyright-check';
 import { AI_PROOF, AI_CREDIT_NOTICE, type AiProofMode } from '../../config/ai-proof';
@@ -274,12 +275,13 @@ export default function CardProductPage({
         ...(ownFile ? [{ name: ownFile.name, size: ownFile.size, pages: ownFile.pages, raw: ownFile.raw, role: 'body' as const }] : []),
         // 바꾼 그림이 먼저, 원본이 다음 — 시안 PC는 첫 번째 그림을 씁니다.
         ...usedAiFiles.flatMap((row) =>
-          [row.file, ...(row.original ? [row.original] : [])].map((raw) => ({ name: raw.name, size: raw.size, pages: null, raw, role: row.role })),
+          [row.file, sourceOf(row)].flatMap((raw) => (raw ? [{ name: raw.name, size: raw.size, pages: null, raw, role: row.role }] : [])),
         ),
         ...(await backFiles()),
       ],
       reorderOf: reuse && useLastProof ? reuse.orderId : null,
     });
+    clearAiUses();
   }
 
   function handleReset() {

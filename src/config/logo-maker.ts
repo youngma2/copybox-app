@@ -18,18 +18,13 @@ export const LOGO_MAKER = {
 
 /**
  * AI가 그린 로고 (영민님 결정 2026-12-25)
- * - 그림은 매장 PC(3060)가 그리고, 상호 글씨는 앱이 진짜 글꼴로 넣습니다 → 한글이 틀리지 않음.
- * - 손님이 누를 때만 부탁합니다. 처음 + 두 번 더. 시안 횟수(3번)와는 따로입니다.
- * - 부탁·답 형식: docs/ai-proof-pc-api.md 의 '로고 그림'
+ * - 그림은 3060이 업종별로 미리 뽑아 둔 것 가운데 잘 나온 것만 쓰고, 상호 글씨는 앱이 진짜 글꼴로 넣습니다 → 한글이 틀리지 않고 기다리지 않음.
+ * - 처음 + 두 번 더, 업종·느낌·색을 바꿔 다시 봐도 한 번으로 셉니다(영민님: 횟수가 있어야 함). 시안 횟수(3번)와는 따로입니다.
  */
-export const LOGO_AI = {
-  perRound: 3,
-  rounds: 3,
-  /** 손님에게 알리는 기다리는 시간 — 묻는 간격 10초 + 한 장 8초 × 3장 */
-  waitSeconds: 35,
-  pollMs: 2_000,
-  timeoutMs: 100_000,
-} as const;
+export const LOGO_AI = { perRound: 3, rounds: 3 } as const;
+
+/** 작은 로고 보정 — 확대 AI 한 번에 몇 초, 묻는 간격 10초까지. 파일마다 한 번만, 횟수는 보이지 않습니다(영민님 2026-12-25) */
+export const LOGO_ENHANCE = { waitSeconds: 30, pollMs: 2_000, timeoutMs: 90_000 } as const;
 
 export const LOGO_FACE_LABEL: Record<Face, string> = {
   sans: '반듯한',
@@ -71,7 +66,7 @@ export const LOGO_COLORS: LogoColor[] = [
   { id: 'mint', label: '청록과 민트', main: '#0F5E66', accent: '#7FD1BE' },
 ];
 
-export const LOGO_NOTICE = '간단한 로고예요. 상표 등록이 되는지, 다른 곳 로고와 비슷한지는 확인해 드리지 않아요.';
+export const LOGO_NOTICE = '준비된 그림과 글꼴로 만들어 다른 가게 로고와 비슷할 수 있어요. 상표로 등록하실 거면 먼저 따로 확인해 주세요.';
 
 export interface LogoTrade {
   id: string;
