@@ -12,6 +12,7 @@ import AdminBackup from './admin/AdminBackup';
 import ParcelAccuracy from './admin/ParcelAccuracy';
 import { DbBackupAlert, useDbBackupStatus } from './admin/DbBackupStatus';
 import { BusyMonthAlert } from './admin/BusyMonth';
+import { FileVaultAlert, useFileVaultStatus } from './admin/FileVault';
 import { OrderMirrorAlert, useOrderMirrorStatus } from './admin/OrderMirror';
 import { AdminReviews } from './Reviews';
 import { IconShield } from './Icons';
@@ -88,6 +89,7 @@ export default function AdminSection({
   const waiting = orders.filter((order) => order.needsReply).length;
   const dbBackup = useDbBackupStatus();
   const orderMirror = useOrderMirrorStatus();
+  const fileVault = useFileVaultStatus();
 
   return (
     <section className="container-page py-10 sm:py-14">
@@ -115,6 +117,7 @@ export default function AdminSection({
 
       <DbBackupAlert loaded={dbBackup} />
       <OrderMirrorAlert loaded={orderMirror} />
+      <FileVaultAlert loaded={fileVault} />
       <BusyMonthAlert orders={orders} />
 
       <div className="mt-4 flex gap-1 overflow-x-auto border-b border-ink-100 pb-px" role="tablist" aria-label="관리자 메뉴">
@@ -197,6 +200,7 @@ export default function AdminSection({
             proofLogs={proofLogs}
             dbBackup={dbBackup}
             orderMirror={orderMirror}
+            fileVault={fileVault}
             onNotice={onNotice}
           />
         )}

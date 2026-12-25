@@ -1,7 +1,11 @@
-import { useState } from 'react';
-import { store, type OrderFile } from '../lib/storage';
+import { useEffect, useRef, useState } from 'react';
+import { FilePreparingError, store, type OrderFile } from '../lib/storage';
 import { IconFile } from './Icons';
 import RetainToggle from './admin/RetainToggle';
+
+/** 3060에서 꺼내는 동안 다시 묻는 간격과 횟수 (약 3분) */
+const RETRY_MS = 10_000;
+const RETRY_MAX = 18;
 
 /**
  * 주문 첨부파일 한 줄 — 보관 중이면 [받기] 버튼으로 원본을 내려받습니다.
@@ -20,18 +24,36 @@ export default function FileLink({
 }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [preparing, setPreparing] = useState(false);
+  const alive = useRef(true);
+  useEffect(() => {
+    alive.current = true;
+    return () => {
+      alive.current = false;
+    };
+  }, []);
   const stored = store.filesEnabled && Boolean(file.storagePath);
 
   async function download() {
     setBusy(true);
     setError(null);
     try {
-      const url = await store.getFileDownloadUrl(file.id);
-      if (url) window.location.assign(url);
+      for (let tries = 0; alive.current; tries += 1) {
+        try {
+          const url = await store.getFileDownloadUrl(file.id);
+          if (url && alive.current) window.location.assign(url);
+          return;
+        } catch (err) {
+          if (!(err instanceof FilePreparingError) || !err.pcOnline || tries >= RETRY_MAX) throw err;
+          setPreparing(true);
+          await new Promise((resolve) => window.setTimeout(resolve, RETRY_MS));
+        }
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : '내려받지 못했어요.');
     } finally {
       setBusy(false);
+      setPreparing(false);
     }
   }
 
@@ -52,6 +74,16 @@ export default function FileLink({
           >
             {busy ? '준비 중…' : '받기'}
           </button>
+        )}
+        {stored && admin && file.inVault && (
+          <span className="ml-1 text-[10px] font-semibold text-ink-500" data-testid="file-in-vault">
+            3060·NAS에 보관
+          </span>
+        )}
+        {preparing && (
+          <span role="status" className="block text-[10px] text-ink-500" data-testid="file-preparing">
+            보관해 둔 파일을 꺼내고 있어요. 준비되면 바로 받아져요(1~2분).
+          </span>
         )}
         {store.filesEnabled && !file.storagePath && <span className="ml-1 text-[10px] text-ink-400">(원본 없음·파기됨)</span>}
         {admin ? (

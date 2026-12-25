@@ -75,6 +75,8 @@ export interface OrderFile {
   sortOrder: number;
   /** 사장님 [보관] 체크 — 4개월 파기에서 제외, 마지막 주문 3년 뒤·탈퇴 때 지움 */
   retain: boolean;
+  /** 원본이 3060·NAS에만 있음 — 열면 3060이 꺼내 올 때까지 조금 걸립니다 */
+  inVault?: boolean;
   createdAt: string;
 }
 
@@ -404,6 +406,21 @@ export interface DbBackupStatus {
   lastOk: DbBackupRun | null;
 }
 
+/** 주문 파일 보관(3060·NAS) 상태 */
+export interface FileVaultStatus {
+  /** 두 곳에 모두 있는 파일 수 */
+  kept: number;
+  lastAt: string | null;
+  waiting: number;
+  /** 아직 못 옮긴 파일 중 가장 오래된 것의 시각 */
+  waitingSince: string | null;
+  /** 보관 기간이 끝나 3060·NAS에서 지울 파일 수 */
+  deleting: number;
+  deletingSince: string | null;
+  /** 옮기거나 꺼내다 실패한 파일 수 */
+  failed: number;
+}
+
 /** 주문·결제 사본(Cloudflare) 상태 */
 export interface OrderMirrorStatus {
   enabled: boolean;
@@ -466,6 +483,18 @@ export interface ReviewInput {
   photoUrl: string | null;
 }
 
+/** 3060·NAS에 보관한 파일을 꺼내는 중 — 잠시 뒤 다시 부르면 주소가 나옵니다 */
+export class FilePreparingError extends Error {
+  constructor(readonly pcOnline: boolean) {
+    super(
+      pcOnline
+        ? '보관해 둔 파일을 꺼내고 있어요. 1~2분 뒤에 다시 눌러 주세요.'
+        : '지금은 보관함이 쉬는 시간이에요. 다시 열리면 파일을 준비해 둘게요. 나중에 다시 눌러 주세요.',
+    );
+    this.name = 'FilePreparingError';
+  }
+}
+
 export class StoreError extends Error {
   constructor(message: string) {
     super(message);
@@ -517,7 +546,7 @@ export interface CopyboxStore {
   isFirstOrderOpen(): Promise<boolean>;
   /** 손님 파일이 실제로 보관되는지 (운영 모드 + 파일 Worker 연결) */
   readonly filesEnabled: boolean;
-  /** 파일 내려받기 주소 (본인 파일 또는 사장님). 보관하지 않는 모드면 null */
+  /** 파일 내려받기 주소 (본인 파일 또는 사장님). 보관하지 않는 모드면 null, 3060에서 꺼내는 중이면 FilePreparingError */
   getFileDownloadUrl(fileId: string): Promise<string | null>;
   /** 주문 파일 원본을 화면 안에서 읽습니다 (인쇄용 파일 만들기). 원본이 없으면 null */
   readOrderFile(file: OrderFile): Promise<Uint8Array | null>;
@@ -529,6 +558,8 @@ export interface CopyboxStore {
   listBackupFiles(range: { from?: string; to?: string }): Promise<BackupFile[]>;
   /** 사장님 — DB 자동 백업이 잘 되고 있는지. 시안 모드는 DB가 없어 null */
   getDbBackupStatus(): Promise<DbBackupStatus | null>;
+  /** 사장님 — 주문 파일이 3060·NAS로 잘 옮겨지는지. 시안 모드이거나 파일 Worker가 없으면 null */
+  getFileVaultStatus(): Promise<FileVaultStatus | null>;
   /** 사장님 — 주문 사본 상태. 시안 모드이거나 파일 Worker가 없으면 null */
   getOrderMirrorStatus(): Promise<OrderMirrorStatus | null>;
   /** 사장님 — 사본에는 있는데 DB에 없거나 옛 내용인 주문 */
