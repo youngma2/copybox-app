@@ -42,7 +42,7 @@ export default function MakeChoice({ make, onChange }: { make: CardMake; onChang
   if (!AI_PROOF.enabled) return null;
   return (
     <section className="card px-4 py-5 sm:px-5 md:px-6" data-testid="card-make-choice">
-      <h3 id="card-make-title" className="text-[15px] font-bold tracking-tight text-ink-900">
+      <h3 id="card-make-title" className="opt-title">
         명함을 어떻게 만들까요?
       </h3>
       <div className="mt-3 grid gap-2 sm:grid-cols-3" role="radiogroup" aria-labelledby="card-make-title">
@@ -54,16 +54,14 @@ export default function MakeChoice({ make, onChange }: { make: CardMake; onChang
             aria-checked={make === value}
             data-testid={`card-make-${value}`}
             onClick={() => onChange(value)}
-            className={`flex items-center gap-3 rounded-xl border px-3.5 py-3 text-left transition sm:flex-col sm:items-start ${
-              make === value ? 'border-brand-500 bg-brand-50 ring-1 ring-brand-500' : 'border-ink-200 bg-white hover:border-ink-300'
-            }`}
+            className={`flex items-center gap-3 px-4 py-3.5 text-left sm:flex-col sm:items-start ${make === value ? 'pick-on' : 'pick'}`}
           >
-            <svg viewBox="0 0 54 42" aria-hidden="true" className={`h-11 w-14 shrink-0 ${make === value ? 'text-brand-600' : 'text-ink-500'}`}>
+            <svg viewBox="0 0 54 42" aria-hidden="true" className="h-12 w-16 shrink-0 rounded-xl bg-white p-1.5 text-brand-600">
               {PICTURE[value]}
             </svg>
             <span className="min-w-0">
-              <span className="block text-[15px] font-extrabold text-ink-900">{CARD_MAKE_LABEL[value]}</span>
-              <span className="mt-0.5 block break-keep text-[12px] leading-relaxed text-ink-600">{HINT[value]}</span>
+              <span className="block text-[16px] font-extrabold">{CARD_MAKE_LABEL[value]}</span>
+              <span className={`mt-0.5 block break-keep text-[13px] leading-snug ${make === value ? 'text-white' : 'text-ink-600'}`}>{HINT[value]}</span>
             </span>
           </button>
         ))}

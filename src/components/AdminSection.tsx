@@ -95,7 +95,7 @@ export default function AdminSection({
   const fileVault = useFileVaultStatus();
 
   return (
-    <section className="container-page py-10 sm:py-14">
+    <section className="container-page py-10 max-lg:pt-3 sm:py-14">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div className="min-w-0">
           <p className="text-xs font-bold tracking-[0.18em] text-brand-600">ADMIN</p>

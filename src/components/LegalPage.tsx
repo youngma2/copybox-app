@@ -28,7 +28,7 @@ export default function LegalPage({
   return (
     <div data-testid={tab === 'privacy' ? 'page-privacy' : 'page-terms'}>
       <PageTabs label="약관과 방침" testIdPrefix="legal-tab" tabs={TABS} value={tab} onChange={onChange} />
-      <article className="container-page max-w-3xl py-8 sm:py-12">
+      <article className="container-page max-w-3xl py-8 max-lg:pt-3 sm:py-12">
         <h1 className="text-[24px] font-extrabold tracking-tight text-ink-900 sm:text-[30px]">{title}</h1>
         <p className="num mt-1.5 text-[12px] text-ink-600">시행일: {effectiveDate}</p>
         <p className="mt-4 text-[14px] leading-[1.75] text-ink-600">{intro}</p>

@@ -57,7 +57,7 @@ export function ReviewSummary({ reviews }: { reviews: Review[] }) {
   const average = count > 0 ? visible.reduce((sum, review) => sum + review.rating, 0) / count : 0;
 
   return (
-    <section id="reviews" className="bg-white/60 py-14 sm:py-20">
+    <section id="reviews" className="bg-white/60 py-14 max-lg:pt-3 sm:py-20">
       <div className="container-page">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div className="min-w-0">

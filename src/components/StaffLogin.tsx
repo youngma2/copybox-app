@@ -38,7 +38,7 @@ export default function StaffLogin({ checking, onLogin }: StaffLoginProps) {
   }
 
   return (
-    <section className="container-page py-14 sm:py-20">
+    <section className="container-page py-14 max-lg:pt-3 sm:py-20">
       <div className="mx-auto max-w-sm rounded-2xl border border-ink-100 bg-white p-6 shadow-sm">
         <div className="flex items-center gap-2 text-brand-600">
           <IconShield className="h-5 w-5" />
