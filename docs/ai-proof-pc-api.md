@@ -148,10 +148,10 @@
 
 ## 로고 그림 — 미리 뽑아 두기 (12-25, 작업 API 없음)
 
-영민님 결정(12-25): 로고 그림은 손님이 기다리는 동안 그리지 않습니다. 3060이 Z-Image Turbo로 업종별 그림을 **미리 뽑아 두고**, 잘 나온 것만 골라 앱에 넣습니다(`public/logo-library/`). 손님은 바로 보고, 3060이 꺼져 있어도 됩니다. 상호 글씨·글꼴·색·배치는 앱이 넣습니다.
+영민님 결정(12-25): 로고 그림은 손님이 기다리는 동안 그리지 않습니다. 3060이 Z-Image Turbo로 업종별 그림을 **미리 뽑아 두고**, 잘 나온 것만 골라 파일 보관함(R2 `logo-library/`)에 넣습니다. 그림은 깃허브에 올리지 않습니다. 손님은 바로 보고, 3060이 꺼져 있어도 됩니다. 상호 글씨·글꼴·색·배치는 앱이 넣습니다.
 
 - 목록과 부탁 내용: work-log `06_카피박스/로고그림/`. 문장은 `src/config/logo-prompts.ts`에서만 고치고 `node scripts/make-logo-list.mjs 저장할파일.json`으로 다시 만듭니다.
-- 받은 그림 넣기: `python3 scripts/import-logos.py 받은그림폴더 저장할폴더` → 고른 것만 `public/logo-library/{id}.png`에 두고 `list.json`에 id를 적습니다.
+- 받은 그림 넣기: `python3 scripts/import-logos.py 받은그림폴더 저장할폴더` → 고른 것만 R2에 올립니다([worker/README.md](../worker/README.md) 'AI 로고 그림').
 - `type: "logo"` 작업과 `/pc/jobs/logos`는 만들지 않습니다.
 
 ## 로고 보정 (`type: "logo_fix"`) — 형식만 정함, 아직 연결 전 (12-25)
