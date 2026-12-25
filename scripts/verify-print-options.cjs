@@ -56,6 +56,11 @@ const ok = (label, cond, detail = '') => {
     await p.waitForSelector(T('receipt'));
   };
   const cost = async (p, id) => Number((await p.locator(T(id)).first().textContent()).match(/([\d,]+)원?$/)[1].replace(/,/g, ''));
+  /** 화면에 반영될 때까지 잠깐(2초) 기다려 값을 봅니다. 끝내 다르면 실패입니다. */
+  const becomes = async (input, value) => {
+    for (let i = 0; i < 40 && (await input.inputValue()) !== value; i += 1) await new Promise((done) => setTimeout(done, 50));
+    return (await input.inputValue()) === value;
+  };
   const summary = (p) => p.locator('#quote').textContent();
 
   for (const [route, x] of [['#/a4', ''], ['#/ink', 'ink-']]) {
@@ -70,13 +75,13 @@ const ok = (label, cond, detail = '') => {
     await input.fill('24');
     ok(`${route} 체크하면 고침`, (await input.inputValue()) === '24' && (await plus.isEnabled()));
     await manual.uncheck();
-    ok(`${route} 체크를 풀면 1쪽으로`, (await input.inputValue()) === '1');
+    ok(`${route} 체크를 풀면 1쪽으로`, await becomes(input, '1'));
     await upload(p, PDF);
     ok(`${route} PDF · 6쪽에 잠김`, (await input.inputValue()) === '6' && (await input.isDisabled()) && (await plus.isDisabled()));
     await manual.check();
     await input.fill('9');
     await manual.uncheck();
-    ok(`${route} 체크를 풀면 파일 쪽수로`, (await input.inputValue()) === '6');
+    ok(`${route} 체크를 풀면 파일 쪽수로`, await becomes(input, '6'));
     await p.click(T('order-step-1'));
     await p.click(T('body-remove'));
     await upload(p, DOC);
@@ -94,7 +99,7 @@ const ok = (label, cond, detail = '') => {
   await ink.locator(T('ink-pages-manual')).check();
   await color.fill('5');
   await ink.locator(T('ink-pages-manual')).uncheck();
-  ok('혼합 · 체크를 풀면 판별 값으로', (await color.inputValue()) === '3');
+  ok('혼합 · 체크를 풀면 판별 값으로', await becomes(color, '3'));
   const dots = await open('#/ink');
   const GRAY = '0.3 g 60 700 400 12 re f 60 660 400 1 re f';
   await upload(dots, { name: '점.pdf', mimeType: 'application/pdf', buffer: drawPdf([`${GRAY} 1 0 0 rg 300 400 4 4 re f`, `${GRAY} 0 0 1 rg 60 500 120 0.8 re f`, GRAY, '0.96 0.96 0.93 rg 0 0 595 842 re f 0 g 60 700 400 12 re f']) });

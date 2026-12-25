@@ -157,6 +157,64 @@ const ok = (name, pass, extra = '') => { console.log(pass ? 'PASS' : 'FAIL', nam
   await card.locator(`${T('print-file-pair')} img`).nth(1).waitFor();
   ok('원본과 나란히 보기', (await card.locator(T('print-file-pair')).innerText()).includes('2쪽 (1/3)'));
   if (SHOTS) await card.locator(T('print-file')).screenshot({ path: `${SHOTS}/c.png` });
+
+  // ── 쪽 번호를 줄여 적은 가짜 주문: 주문을 저장하는 순간 값을 바꿔 넣고 관리 화면이 잡는지 봅니다.
+  const order = async (name, files, forge, manual) => {
+    const page = await start(1280, 900, false, files);
+    await page.waitForFunction((n) => document.querySelector('[data-testid=ink-page-summary]')?.textContent.startsWith(`컬러 ${n}쪽`), files.length * 3);
+    if (manual) await manual(page);
+    await page.click(T('summary-pickup-store'));
+    await page.fill(T('order-name'), '홍길동');
+    await page.fill(T('order-phone'), '01012345678');
+    await page.fill(T('order-email'), 'hong@example.com');
+    await page.click(T('order-agree'));
+    await page.click(T('order-refund-agree'));
+    if (await page.isVisible(T('ink-gray-agree'))) await page.check(T('ink-gray-agree'));
+    if (forge) {
+      await page.evaluate((patch) => {
+        const push = Array.prototype.unshift;
+        const add = Array.prototype.push;
+        const change = (rows) => rows.forEach((row) => row && row.orderNumber && row.product === 'ink' && 'colorPageList' in row && Object.assign(row, patch));
+        Array.prototype.unshift = function (...rows) { change(rows); return push.apply(this, rows); };
+        Array.prototype.push = function (...rows) { change(rows); return add.apply(this, rows); };
+      }, forge);
+    }
+    await page.click(T('submit-order'));
+    await page.waitForSelector(T('payment-step'));
+    await page.click(T('confirm-payment'));
+    await page.waitForSelector(T('receipt'));
+    const no = (await page.innerText(T('receipt-order-no'))).trim();
+    await page.click(T('tab-admin'));
+    const box = page.locator(`${T('admin-order')}[data-order-number="${no}"] ${T('print-file')}`);
+    await box.locator(`${T('print-file-gap')}, ${T('print-file-ok')}, ${T('print-file-stop')}`).first().waitFor({ timeout: 60000 });
+    return { name, page, box, text: await box.innerText(), gap: (await box.locator(T('print-file-gap')).count()) > 0, save: (await box.locator(T('print-file-save')).count()) > 0 };
+  };
+  const one = [file('하나.pdf')];
+  const two = [file('앞.pdf'), file('뒤.pdf')];
+  const pick = async (page) => {
+    await page.click(T('ink-page-2'));
+    await page.click(T('ink-page-toggle'));
+    await page.waitForSelector(T('ink-gray-agree'));
+  };
+  const cases = [
+    () => order('정상', one),
+    () => order('컬러만 줄임', one, { colorPageList: [2], colorPages: 1, monoPages: 5 }),
+    () => order('흑백 목록도 있음', one, { colorPageList: [5], colorPages: 1, monoPages: 5, grayPageList: [2] }, pick),
+    () => order('파일 두 개', two, { colorPageList: [2, 4, 5, 8], colorPages: 4, monoPages: 8 }),
+    () => order('번호를 뺌', one, { colorPageList: null, grayPageList: null, colorPages: 1, monoPages: 5 }),
+    () => order('전체 쪽수를 줄임', one, { colorPageList: [2], colorPages: 1, monoPages: 2, pages: 3 }),
+  ];
+  const [normal, less, mixed, pair, bare, short] = await Promise.all(cases.map((run) => run()));
+  ok('정상 주문은 원본을 다시 세어 맞다고 알림', !normal.gap && normal.text.includes('주문서와 맞아요') && normal.text.includes('그대로 인쇄하세요'), normal.text);
+  ok('가짜: 파일 하나에 컬러를 줄여 적음', less.gap && !less.save && less.text.includes('주문서보다 컬러 쪽이 많아요 (4~5쪽)'), less.text);
+  ok('가짜: 흑백 목록이 있어도 빠진 쪽을 잡고 파일을 안 줌', mixed.gap && !mixed.save && mixed.text.includes('많아요 (4쪽)'), mixed.text);
+  ok('가짜: 두 번째 파일의 쪽도 이어진 번호로 잡음', pair.gap && !pair.save && pair.text.includes('많아요 (10~11쪽)'), pair.text);
+  ok('가짜: 쪽 번호를 빼고 쪽수만 적음', bare.gap && bare.text.includes('색 있는 쪽: 2, 4~5쪽'), bare.text);
+  ok('가짜: 전체 쪽수를 줄여 적음', short.gap && short.text.includes('원본 6쪽, 주문서 3쪽'), short.text);
+  await less.box.locator(T('print-file-compare')).click();
+  await less.box.locator(`${T('print-file-pair')} img`).waitFor();
+  ok('빠진 컬러 쪽의 원본을 보여 줌', (await less.box.locator(T('print-file-pair')).innerText()).includes('4쪽 (1/2)'));
+  if (SHOTS) await less.box.screenshot({ path: `${SHOTS}/d.png` });
   fs.rmSync(folder, { recursive: true, force: true });
   await browser.close();
   console.log(failed ? `실패 ${failed}` : '모두 통과');

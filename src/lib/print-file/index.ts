@@ -9,7 +9,7 @@ import type { WorkerReply, WorkerRequest } from './worker';
 
 export type { CheckFailure, CheckKind } from './compare';
 
-export type PrintFileStep = 'build' | 'compare';
+export type PrintFileStep = 'scan' | 'build' | 'compare';
 export interface PrintFileProgress {
   step: PrintFileStep;
   done: number;

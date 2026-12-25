@@ -5,14 +5,17 @@
 import { useSyncExternalStore } from 'react';
 import { store, type Order } from '../storage';
 import { makePrintFile, type CheckFailure, type PrintFileProgress } from './index';
+import { findOrderGap, scanOriginals, type OrderGap } from './order-check';
 
 export interface PrintJob {
-  status: 'waiting' | 'working' | 'ready' | 'different' | 'error';
+  /** gap 은 원본이 주문서보다 많은 주문 — 인쇄용 파일을 만들지 않습니다. bytes 없는 ready 는 확인만 한 주문입니다. */
+  status: 'waiting' | 'working' | 'ready' | 'different' | 'gap' | 'error';
   progress?: PrintFileProgress;
   /** 만든 파일 — different 는 어디가 다른지 보여 주는 데만 씁니다 */
   bytes?: Uint8Array;
   originals?: { raw: File; pages: number }[];
   failures?: CheckFailure[];
+  gap?: OrderGap;
   message?: string;
 }
 
@@ -69,12 +72,26 @@ async function run(order: Order): Promise<void> {
   try {
     set(order.id, { status: 'working' });
     const files: Uint8Array[] = [];
-    const originals: PrintJob['originals'] = [];
+    const raws: File[] = [];
     for (const file of bodyFiles(order)) {
+      if (!/\.pdf$/i.test(file.fileName)) throw new Error('PDF가 아닌 파일이 있어요.');
       const bytes = await store.readOrderFile(file);
       if (!bytes) throw new Error('원본 파일이 없어요.');
       files.push(bytes);
-      originals.push({ raw: new File([bytes as BlobPart], file.fileName, { type: 'application/pdf' }), pages: file.pageCount ?? 0 });
+      raws.push(new File([bytes as BlobPart], file.fileName, { type: 'application/pdf' }));
+    }
+    const { colored, pageCounts, pages } = await scanOriginals(raws, (done, total) =>
+      set(order.id, { status: 'working', progress: { step: 'scan', done, total } }),
+    );
+    const originals = raws.map((raw, index) => ({ raw, pages: pageCounts[index] }));
+    const gap = findOrderGap(order, colored, pages);
+    if (gap) {
+      set(order.id, { status: 'gap', gap, originals });
+      return;
+    }
+    if (!needsPrintFile(order)) {
+      set(order.id, { status: 'ready' });
+      return;
     }
     const { ok, bytes, failures } = await makePrintFile(files, order.grayPageList ?? [], (progress) =>
       set(order.id, { status: 'working', progress }),
