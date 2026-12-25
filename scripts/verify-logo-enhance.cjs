@@ -1,4 +1,6 @@
 // 작은 로고 보정하고 고르기 — 사용: npm run build && npx vite preview --port 4175 후 node scripts/verify-logo-enhance.cjs [BASE] (그림 저장: SHOT=폴더)
+const { buildSync } = require('esbuild');
+const path = require('node:path');
 const { chromium } = require('playwright');
 
 const T = (id) => `[data-testid=${id}]`;
@@ -143,6 +145,63 @@ async function trouble(browser, U, mode, words, ok) {
   await context.close();
 }
 
+/** 글자·숫자 하나만 바뀐 보정도 막는지 — 앱의 sameShape 를 그대로 돌립니다 */
+async function letters(browser, U, ok) {
+  const { outputFiles } = buildSync({ entryPoints: [path.join(__dirname, '../src/lib/logo-enhance.ts')], bundle: true, write: false, format: 'iife', globalName: 'enhance' });
+  const page = await (await browser.newContext()).newPage();
+  await page.route('https://js.tosspayments.com/**', (route) => route.abort());
+  await page.goto(U);
+  await page.addScriptTag({ content: outputFiles[0].text });
+  const rows = await page.evaluate(async () => {
+    await document.fonts.load('800 40px "Pretendard Variable"', '카피박스수0COPYBQX');
+    const sheet = (width, height) => {
+      const canvas = document.createElement('canvas');
+      [canvas.width, canvas.height] = [width, height];
+      const ctx = canvas.getContext('2d', { willReadFrequently: true });
+      ctx.imageSmoothingQuality = 'high';
+      return { canvas, ctx };
+    };
+    /** 자리를 고정해 쓰므로 바꾼 글자만 달라집니다 */
+    const write = (text, scale, { size, fill = '#1b2b5e', paper = '#ffffff' }) => {
+      const step = size * (/[가-힣]/.test(text) ? 1 : 0.68);
+      const { canvas, ctx } = sheet(Math.round(step * text.length + size) * scale, Math.round(size * 1.7) * scale);
+      if (paper) { ctx.fillStyle = paper; ctx.fillRect(0, 0, canvas.width, canvas.height); }
+      ctx.scale(scale, scale);
+      ctx.fillStyle = fill;
+      ctx.font = `800 ${size}px "Pretendard Variable"`;
+      [ctx.textAlign, ctx.textBaseline] = ['center', 'middle'];
+      [...text].forEach((letter, at) => ctx.fillText(letter, size / 2 + step * (at + 0.5), size * 0.85));
+      return canvas;
+    };
+    const resize = (source, width, height) => { const { canvas, ctx } = sheet(width, height); ctx.drawImage(source, 0, 0, width, height); return canvas; };
+    const jpg = async (source) => { const image = new Image(); image.src = source.toDataURL('image/jpeg', 0.6); await image.decode(); return resize(image, source.width, source.height); };
+    const test = window.enhance.sameShape;
+    const found = [];
+    for (const size of [16, 20, 28, 36]) {
+      for (const [kind, look] of [['흰 바탕', {}], ['투명', { paper: '' }], ['노란 글자', { fill: '#e8a51c' }], ['짙은 바탕', { fill: '#ffffff', paper: '#1b2b5e' }]]) {
+        const style = { size, ...look };
+        const tag = `${size}px ${kind}`;
+        const low = write('COPYBOX 2781', 1, style);
+        found.push([`${tag} 그대로 4배`, true, test(low, resize(low, low.width * 4, low.height * 4))]);
+        found.push([`${tag} 또렷하게`, true, test(low, write('COPYBOX 2781', 4, style))]);
+        if (style.paper !== '') {
+          const soft = await jpg(resize(resize(low, Math.round(low.width * 0.7), Math.round(low.height * 0.7)), low.width, low.height));
+          found.push([`${tag} 흐린 JPG를 또렷하게`, true, test(soft, write('COPYBOX 2781', 4, style))]);
+        }
+        for (const [from, to] of [['COPYBOX 2781', 'COPYBOX 2701'], ['COPYBOX 2781', 'COPYBQX 2781'], ['카피박스', '카피박수'], ['TEL 031-975-2781', 'TEL 031-975-2787']]) {
+          found.push([`${tag} ${from} → ${to}`, false, test(write(from, 1, style), write(to, 4, style))]);
+        }
+      }
+    }
+    return found;
+  });
+  for (const [label, want] of [['그대로 키우거나 또렷하게만 한 보정은 통과', true], ['숫자·글자·받침 하나만 바뀌어도 막음', false]]) {
+    const some = rows.filter((row) => row[1] === want);
+    const wrong = some.filter((row) => row[2] !== want);
+    ok(`[글자] ${label} (${some.length}가지)`, some.length > 0 && !wrong.length, wrong.map((row) => row[0]).join(' / '));
+  }
+}
+
 (async () => {
   const ok = (name, pass, extra = '') => { console.log(pass ? 'PASS' : 'FAIL', name, pass ? '' : extra); if (!pass) process.exitCode = 1; };
   const U = process.argv[2] || 'http://127.0.0.1:4175/';
@@ -152,6 +211,7 @@ async function trouble(browser, U, mode, words, ok) {
     guard('360', flow(browser, U, [360, 740], ok)),
     guard('1280', flow(browser, U, [1280, 900], ok)),
     guard('흰색+보정', both(browser, U, ok)),
+    guard('글자', letters(browser, U, ok)),
     guard('off', trouble(browser, U, 'off', '쉬고 있어요', ok)),
     guard('failed', trouble(browser, U, 'failed', '받지 못했어요', ok)),
     guard('changed', trouble(browser, U, 'changed', '모양이 달라져', ok)),
