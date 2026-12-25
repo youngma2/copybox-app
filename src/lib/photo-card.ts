@@ -1,6 +1,6 @@
 /**
  * 사진 명함 — 명함 주문 손님이 카톡 등으로 보내는 그림 (12-25 영민님)
- * 손님 기기 안에서만 만들고 서버에 올리지 않습니다. 인쇄용 파일은 건드리지 않습니다.
+ * 손님 기기 안에서 만듭니다. PC에서만 QR로 휴대폰에 옮기는 동안 서버에 잠시 둡니다. 인쇄용 파일은 건드리지 않습니다.
  */
 import { cardSizeOption, type CardSizeOption } from '../config/business-card';
 import { artOf } from './card-art';
@@ -14,6 +14,10 @@ import { FilePreparingError, store, type Order, type OrderFile } from './storage
 const LONG_PX = 1440;
 /** 명함 둘레 여백 */
 const PAD_PX = 80;
+/** 명함 아래 바탕 — '카피박스'를 작게 적습니다. 명함 그림에는 넣지 않습니다 (12-25 영민님) */
+const FOOT_PX = 136;
+const BRAND_PX = 34;
+const BRAND_FONT = `700 ${BRAND_PX}px "Pretendard Variable", sans-serif`;
 /** 모서리 반지름 */
 const RADIUS_MM = 4;
 /** 모서리를 투명하게 두면 카톡에서 검거나 하얗게 바뀔 수 있어 옅은 바탕 위에 올립니다. 흰 명함도 모서리가 보이는 색 */
@@ -154,13 +158,37 @@ async function drawFile(file: OrderFile, bytes: Uint8Array<ArrayBuffer>, count: 
   }
 }
 
+/** 가운데(x, y)에 작은 로고와 '카피박스' — 로고 모양은 public/logo/copybox-mark.svg 와 같습니다 */
+function drawBrand(context: CanvasRenderingContext2D, x: number, y: number) {
+  const mark = BRAND_PX * 1.15;
+  const gap = BRAND_PX * 0.3;
+  context.save();
+  context.font = BRAND_FONT;
+  context.textBaseline = 'middle';
+  context.fillStyle = '#46536B';
+  const left = x - (mark + gap + context.measureText('카피박스').width) / 2;
+  context.fillText('카피박스', left + mark + gap, y);
+  context.translate(left, y - mark / 2);
+  context.scale(mark / 64, mark / 64);
+  context.lineWidth = 11;
+  context.lineCap = 'round';
+  context.strokeStyle = '#1E4FD8';
+  context.stroke(new Path2D('M50 12H22a10 10 0 0 0-10 10v20a10 10 0 0 0 10 10h28'));
+  context.fillStyle = '#FFD84D';
+  context.fill(new Path2D('M36 25h14l6 6v10H36z'));
+  context.fillStyle = '#E8B800';
+  context.fill(new Path2D('M50 25v6h6z'));
+  context.restore();
+}
+
 /** 옅은 바탕 위에 모서리를 둥글린 명함을 올립니다 */
 function mount(card: HTMLCanvasElement, longMm: number): HTMLCanvasElement {
-  const [canvas, context] = canvasOf(card.width + PAD_PX * 2, card.height + PAD_PX * 2);
+  const [canvas, context] = canvasOf(card.width + PAD_PX * 2, card.height + PAD_PX + FOOT_PX);
   const outline = new Path2D();
   outline.roundRect(PAD_PX, PAD_PX, card.width, card.height, (RADIUS_MM / longMm) * LONG_PX);
   context.fillStyle = BACKDROP;
   context.fillRect(0, 0, canvas.width, canvas.height);
+  drawBrand(context, canvas.width / 2, canvas.height - FOOT_PX / 2 + 10);
   context.save();
   context.shadowColor = 'rgba(14, 26, 54, 0.24)';
   context.shadowBlur = 40;
@@ -201,6 +229,8 @@ async function drawCards(order: Order, signal: AbortSignal, onPreparing: () => v
 export async function makePhotoCards(order: Order, signal: AbortSignal, onPreparing: () => void): Promise<File[]> {
   const size = cardSizeOption(order.cardSize);
   const cards = await drawCards(order, signal, onPreparing);
+  // 글꼴을 못 받으면 기기 글꼴로 적습니다.
+  await document.fonts.load(BRAND_FONT, '카피박스').catch(() => undefined);
   return Promise.all(
     cards.map(async (card, index) => {
       const blob = await toBlob(mount(card, size.widthMm), 'image/png');

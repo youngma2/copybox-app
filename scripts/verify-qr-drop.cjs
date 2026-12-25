@@ -359,7 +359,7 @@ async function screens() {
     }
     await phone.waitForSelector(T('photo-card-save'));
     const size = await phone.locator(`${T('phone-take')} img`).evaluate(async (image) => { await image.decode(); return [image.naturalWidth, image.naturalHeight]; });
-    ok(`${name}: 휴대폰에 그대로 옴`, size.join() === '1600,960', size.join());
+    ok(`${name}: 휴대폰에 그대로 옴`, size.join() === '1600,1016', size.join());
     await shot(phone, '9_사진명함_휴대폰.png');
     const [saved] = await Promise.all([phone.waitForEvent('download'), phone.click(T('photo-card-save'))]);
     ok(`${name}: 휴대폰에 저장`, fs.readFileSync(await saved.path()).subarray(1, 4).toString() === 'PNG');

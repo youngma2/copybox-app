@@ -87,7 +87,7 @@ function PhotoCardDialog({ order, onClose }: { order: Order; onClose: () => void
           <>
             {!isTouchDevice() && <QrGive files={step.files} />}
             <PhotoSave files={step.files} />
-            <p className="mt-3 text-[13px] leading-relaxed text-ink-600">받은 사람에게 남은 사진은 되돌릴 수 없으니, 보내기 전에 연락처를 확인해 주세요.</p>
+            <p className="mt-3 text-[13px] leading-relaxed text-ink-600">받은 사람에게 남은 사진은 되돌릴 수 없으니, 보내기 전에 연락처를 확인해 주세요. 화면 색은 인쇄한 색과 조금 다를 수 있어요.</p>
           </>
         ) : step.name === 'failed' ? (
           <div className="py-6 text-center">

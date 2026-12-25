@@ -59,11 +59,16 @@ try {
     if (made.status !== 0) return made.stderr;
     return { id, gift: sql(`select photo_card from public.reviews where order_id = '${id}';`) };
   };
-  const file = (name) => (id) => `insert into public.order_files (order_id, customer_id, file_name, role, storage_path) values ('${id}', '${customer}', '${name}', 'body', 'orders/x/${id}');`;
+  const file = (name, role = 'body', kept = true) => (id) => `insert into public.order_files (order_id, customer_id, file_name, role, storage_path) values ('${id}', '${customer}', '${name}', '${role}', ${kept ? `'orders/x/${id}'` : 'null'});`;
+  const logoOn = (side) => ({ card_info: JSON.stringify({ fileUse: 'print', design: { v: 1, front: { items: [] }, back: { items: [] }, [side]: { items: [{ kind: 'text' }, { kind: 'logo', w: 20 }] } } }) });
 
   const good = review();
   check('결제·확정·배송 완료 명함은 별 하나여도 받은 후기로 표시', good.gift === 't', good);
   check('올린 PDF를 그대로 인쇄한 명함도', review({ card_info: '{"fileUse":"print"}' }, file('명함.PDF')).gift === 't');
+  check('보관 기간이 끝나 지운 PDF는 아님', review({ card_info: '{"fileUse":"print"}' }, file('명함.pdf', 'body', false), 'true').gift === 'f');
+  for (const side of ['front', 'back']) {
+    check(`로고가 든 디자인(${side})은 로고 파일이 있을 때만`, review(logoOn(side), file('logo.png', 'logo')).gift === 't' && review(logoOn(side), file('logo.png', 'logo', false), 'true').gift === 'f' && review(logoOn(side), undefined, 'true').gift === 'f');
+  }
   check('그릴 수 없는 파일은 아님', review({ card_info: '{"fileUse":"print"}' }, file('card.psd'), 'true').gift === 'f');
   check('결제 확인 전이면 손님이 true 를 보내도 아님', review({ payment_status: 'awaiting_deposit' }, undefined, 'true').gift === 'f');
   check('AI 시안 명함은 아직 아님', review({ card_info: '{"proofSource":"ai"}' }, undefined, 'true').gift === 'f');

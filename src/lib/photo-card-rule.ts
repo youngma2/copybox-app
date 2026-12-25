@@ -1,10 +1,15 @@
 import type { CardProofLog, Order, OrderFile } from './storage/types';
 
-/** 사진으로 그릴 수 있는 완성 파일 */
-export const isDrawable = (file: OrderFile) => file.role === 'body' && /\.(pdf|png|jpe?g)$/i.test(file.fileName);
+/** 사진으로 그릴 수 있는 완성 파일. 보관 기간이 끝나 지운 파일은 이름만 남고 저장 위치가 비어 있습니다 */
+export const isDrawable = (file: OrderFile) => file.storagePath !== null && file.role === 'body' && /\.(pdf|png|jpe?g)$/i.test(file.fileName);
 
-/** 디자인이나 그릴 파일이 있는지. 보관 기간이 끝나 지워진 주문은 false */
-export const hasCardPicture = (order: Order) => Boolean(order.cardInfo?.design) || order.files.some(isDrawable);
+/** 디자인이나 그릴 파일이 있는지. 디자인에 로고가 있으면 로고 파일도 남아 있어야 합니다 */
+export function hasCardPicture(order: Order): boolean {
+  const design = order.cardInfo?.design;
+  if (!design) return order.files.some(isDrawable);
+  const usesLogo = [design.front, design.back].some((side) => side?.items.some((item) => item.kind === 'logo'));
+  return !usesLogo || order.files.some((file) => file.role === 'logo' && file.storagePath !== null);
+}
 
 /**
  * 후기를 남기면 사진 명함을 주는 주문인지 (12-25 영민님: 배송 완료 뒤 후기를 쓴 손님에게).
