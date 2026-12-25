@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useRef } from 'react';
 import PostcodeSearch from '../../components/PostcodeSearch';
 import { CARD_DUMMY } from '../../config/business-card';
 import { hashParam, withParam } from '../../lib/hash';
@@ -8,7 +8,6 @@ import { navigate, useHash } from '../../lib/nav';
 export default function CardAddressField({ value, onChange }: { value: string; onChange: (value: string) => void }) {
   const hash = useHash();
   const searching = hashParam('zip', hash) === 'card';
-  const [failed, setFailed] = useState(false);
   const input = useRef<HTMLInputElement>(null);
   const toggle = (open: boolean) => navigate(withParam(hash, 'zip', open ? 'card' : null));
 
@@ -33,10 +32,7 @@ export default function CardAddressField({ value, onChange }: { value: string; o
           type="button"
           data-testid="card-find-address"
           aria-expanded={searching}
-          onClick={() => {
-            setFailed(false);
-            toggle(!searching);
-          }}
+          onClick={() => toggle(!searching)}
           className="min-h-11 shrink-0 rounded-xl border border-brand-600 bg-white px-3 text-[13px] font-bold text-brand-700"
         >
           {searching ? '닫기' : '주소 찾기'}
@@ -50,14 +46,14 @@ export default function CardAddressField({ value, onChange }: { value: string; o
             toggle(false);
             window.setTimeout(() => input.current?.focus(), 150);
           }}
-          onFail={() => {
-            setFailed(true);
+          onManual={() => {
             toggle(false);
+            window.setTimeout(() => input.current?.focus(), 150);
           }}
         />
       )}
-      <p role={failed ? 'status' : undefined} data-testid="card-address-note" className="text-[11px] text-ink-600">
-        {failed ? '주소 찾기를 열지 못했어요. 칸에 직접 적어 주세요.' : '명함에 인쇄할 주소예요. 층·호수는 뒤에 이어서 적어 주세요.'}
+      <p data-testid="card-address-note" className="text-[11px] text-ink-600">
+        명함에 인쇄할 주소예요. 층·호수는 뒤에 이어서 적어 주세요.
       </p>
     </>
   );
