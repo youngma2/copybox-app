@@ -8,7 +8,7 @@
 -- 3060에 작업을 한 번이라도 넘긴 것(claimed_at)만 나옵니다. 파일 없는 주문·결제하지 않은 주문도 들어갑니다.
 --
 -- schema_batch36.sql 다음에 실행 (여러 번 실행해도 안전). Worker 배포보다 먼저 실행합니다.
--- 21차나 36차를 다시 실행하면 이 파일도 다시 실행합니다.
+-- 9차·21차·33차·36차를 다시 실행하면 이 파일도 다시 실행합니다.
 
 create table if not exists public.pc_purges (
   kind    text not null check (kind in ('drafts', 'orders', 'customers')),
@@ -180,6 +180,34 @@ begin
          and o.payment_status = 'confirmed' and (v.pc_at is null or v.nas_at is null) as waiting
     ) w
   );
+end;
+$$;
+
+-- 5) 취소·탈퇴·개인정보를 지운 주문의 작업은 3060에 새로 내주지 않습니다 ------------------------------
+-- 내주면 지우라고 한 뒤에 시안과 손님 이름이 3060에 다시 생깁니다. 작업은 줄에 그대로 두어, 취소를 되돌리면 이어집니다.
+create or replace function public.copybox_job_order_open(p_order_id uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select o.status <> 'canceled' and o.info_purged_at is null and c.deleted_at is null
+    from public.orders o join public.customers c on c.id = o.customer_id where o.id = p_order_id;
+$$;
+revoke all on function public.copybox_job_order_open(uuid) from public, anon, authenticated;
+
+do $$
+declare
+  v_def  text := pg_get_functiondef('public.copybox_pc_claim_job(text, boolean)'::regprocedure);
+  v_line text := 'where status = ''queued''';
+begin
+  if position('copybox_job_order_open' in v_def) > 0 then return; end if;
+  -- 있는지 세기·미리 보기·가져가기 세 곳
+  if (length(v_def) - length(replace(v_def, v_line, ''))) / length(v_line) <> 3 then
+    raise exception 'copybox_pc_claim_job 의 줄 고르는 곳을 찾지 못했어요.';
+  end if;
+  execute replace(v_def, v_line, v_line || ' and public.copybox_job_order_open(order_id)');
 end;
 $$;
 

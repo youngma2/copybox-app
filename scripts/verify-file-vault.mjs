@@ -55,7 +55,7 @@ globalThis.fetch = async (input, init = {}) => {
       const name = path.slice(4);
       const [setOf, isVoid] = sql(`select proretset, prorettype = 'void'::regtype from pg_proc where proname = ${quote(name)}`).split('|');
       const out = sql(setOf === 't' ? `${role} select coalesce(json_agg(r), '[]') from public.${name}(${args}) r;` : `${role} select ${isVoid === 't' ? '' : 'to_json('}public.${name}(${args})${isVoid === 't' ? '' : ')'};`);
-      return isVoid === 't' ? new Response(null, { status: 204 }) : new Response(out);
+      return isVoid === 't' ? new Response(null, { status: 204 }) : new Response(out || 'null');
     }
     const where = [...url.searchParams].filter(([key]) => !['select', 'order', 'limit'].includes(key)).map(([key, value]) =>
       value === 'not.is.null' ? `${key} is not null` : value === 'is.false' ? `not ${key}` : value.startsWith('in.(') ? `${key} in (${value.slice(4, -1).split(',').map(quote)})` : `${key} = ${quote(value.replace('eq.', ''))}`);
@@ -209,10 +209,22 @@ try {
   check('답 모양이 틀리면 400', (await pc('purged', {})).status === 400 && (await pc('purged', { orders: 'CB' })).status === 400 && (await pc('purged', { orders: [1] })).status === 400);
   check('지울 때가 아닌 주문은 지웠다고 해도 세지 않음', (await purged({ drafts: [num(1), num(3)], orders: [num(2), num(6), "x') --"], customers: [P] })) === 0);
   check('밀린 것이 있으면 사장님 화면에 셈', JSON.parse(sql(`set role service_role; select public.copybox_vault_status();`)).deleting === 4);
+  check('답할 때까지 계속 알림', (await purges()) === '2,6|5,7|' && (await purges()) === '2,6|5,7|');
   check('해당하는 것만 답해도 됨', (await purged({ drafts: [num(2), num(6)] })) === 2 && (await purged({ orders: [num(5), num(7)] })) === 2 && (await purges()) === '||', await purges());
   check('두 번 답하면 0', (await purged({ orders: [num(5)] })) === 0);
   sql(`update public.pc_purges set done_at = now() - interval '20 days' where ref = '${id('e', 2)}'; insert into public.ai_proof_jobs (order_id, kind, status, claimed_at) values ('${id('e', 2)}', 'make_previews', 'done', now() - interval '15 days');`);
   check('지운 뒤 새 시안을 만들었으면 다시 알림', (await purges()) === '2||', await purges());
+  // 취소한 주문: 줄에 있던 작업도, 가져갔다가 15분 넘게 끊긴 작업도 새로 내주지 않음
+  const nextJob = async (body = { pc: '3060' }) => (await call('/pc/jobs/next', body, { 'X-PC-Key': PC_KEY })).body;
+  const status3 = (value) => sql(`alter table public.orders disable trigger user; update public.orders set status = '${value}' where id = '${id('e', 3)}'; alter table public.orders enable trigger user;`);
+  status3('canceled');
+  check('취소한 주문의 작업은 내주지 않음', (await nextJob()).job === null && (await nextJob({ peek: true })).queued === 0);
+  sql(`update public.ai_proof_jobs set status = 'claimed', claimed_at = now() - interval '20 minutes' where order_id = '${id('e', 3)}';`);
+  check('가져갔다가 끊긴 작업도 취소했으면 다시 내주지 않음', (await nextJob()).job === null);
+  status3('printing');
+  check('취소를 되돌리면 이어서 내줌', (await nextJob()).job?.order_number === num(3));
+  sql(`update public.ai_proof_jobs set status = 'done', finished_at = now(), claimed_at = now() - interval '15 days' where order_id = '${id('e', 3)}';`);
+
   // 3060이 확정 파일을 만드는 사이에 탈퇴: 작업은 취소되지만 3060은 아직 만드는 중
   sql(`insert into public.ai_proof_jobs (order_id, kind, status, claimed_at) values ('${id('e', 1)}', 'make_print_pdf', 'claimed', now());
     set role authenticated; set request.jwt.claim.sub = '${OTHER}'; select public.copybox_delete_my_data('${P}');`);
