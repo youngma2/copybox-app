@@ -74,13 +74,13 @@ export const closeDrop = (box: DropBox) => (box.demo ? Promise.resolve() : call(
 /* ── 거꾸로 휴대폰에 주기 (사진 명함) ── */
 
 /** 사진을 잠깐 올려 두고 휴대폰이 열 주소를 받습니다. 다 쓰면 closeDrop 으로 닫아야 바로 지워집니다. */
-export async function openGive(files: File[]): Promise<DropBox> {
+export async function openGive(file: File): Promise<DropBox> {
   const url = (key: string) => pageUrl(key, 'p');
   if (!FILES_API_URL) return { key: '', no: 0, url: url('demo'), demo: true };
   const opened = await call<{ key: string; phoneKey: string }>('/drop/give/open', null);
   const box = { key: opened.key, no: 0, url: url(opened.phoneKey), demo: false };
   try {
-    for (const file of files) await upload('/drop/give/upload', box.key, file);
+    await upload('/drop/give/upload', box.key, file);
   } catch (error) {
     void closeDrop(box);
     throw error;
@@ -89,10 +89,12 @@ export async function openGive(files: File[]): Promise<DropBox> {
 }
 
 /** 휴대폰 — 올려 둔 사진을 가져옵니다. */
-export async function takeGiven(key: string): Promise<File[]> {
+export async function takeGiven(key: string): Promise<File> {
   if (!FILES_API_URL || !key) throw new DropError(key === 'demo' ? '아직 문을 열기 전이라 사진을 받을 수 없어요.' : 'QR 시간이 지났어요.', 410);
   const { files } = await call<{ files: { id: string; name: string }[] }>('/drop/give/status', key);
-  return Promise.all(files.map(async (file) => new File([await (await post('/drop/give/file', key, { fileId: file.id })).blob()], file.name, { type: 'image/png' })));
+  if (files.length === 0) throw new DropError('사진을 찾지 못했어요.', 404);
+  const response = await post('/drop/give/file', key, { fileId: files[0].id });
+  return new File([await response.blob()], files[0].name, { type: 'image/png' });
 }
 
 /* ── 휴대폰 ── */

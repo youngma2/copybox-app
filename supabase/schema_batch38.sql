@@ -30,9 +30,9 @@ begin
       and o.card_info ->> 'fileUse' = 'print'
       and not exists (select 1 from public.card_proof_logs l where l.order_id = o.id and l.kind = 'revision')
       and (
-        -- 보관 기간이 끝나 지운 파일은 이름만 남고 storage_path 가 비어 있어 사진을 만들 수 없습니다.
+        -- 사진은 앞면만 만듭니다. 보관 기간이 끝나 지운 파일은 이름만 남고 storage_path 가 비어 있어 사진을 만들 수 없습니다.
         case when jsonb_typeof(o.card_info -> 'design') = 'object'
-          then not coalesce(o.card_info #> '{design,front,items}' @> '[{"kind":"logo"}]' or o.card_info #> '{design,back,items}' @> '[{"kind":"logo"}]', false)
+          then not coalesce(o.card_info #> '{design,front,items}' @> '[{"kind":"logo"}]', false)
             or exists (select 1 from public.order_files f where f.order_id = o.id and f.role = 'logo' and f.storage_path is not null)
           else exists (select 1 from public.order_files f where f.order_id = o.id and f.role = 'body' and f.storage_path is not null and f.file_name ~* '\.(pdf|png|jpe?g)$')
         end

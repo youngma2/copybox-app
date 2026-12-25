@@ -23,7 +23,7 @@ export default function PhotoCard({ order }: { order: Order }) {
   );
 }
 
-type Step = { name: 'making' } | { name: 'preparing' } | { name: 'failed'; message: string } | { name: 'done'; files: File[] };
+type Step = { name: 'making' } | { name: 'preparing' } | { name: 'failed'; message: string } | { name: 'done'; file: File };
 
 function PhotoCardDialog({ order, onClose }: { order: Order; onClose: () => void }) {
   const [step, setStep] = useState<Step>({ name: 'making' });
@@ -38,9 +38,9 @@ function PhotoCardDialog({ order, onClose }: { order: Order; onClose: () => void
     const stop = new AbortController();
     setStep({ name: 'making' });
     import('../lib/photo-card')
-      .then(({ makePhotoCards }) => makePhotoCards(target.current, stop.signal, () => !stop.signal.aborted && setStep({ name: 'preparing' })))
-      .then((files) => {
-        if (!stop.signal.aborted) setStep({ name: 'done', files });
+      .then(({ makePhotoCard }) => makePhotoCard(target.current, stop.signal, () => !stop.signal.aborted && setStep({ name: 'preparing' })))
+      .then((file) => {
+        if (!stop.signal.aborted) setStep({ name: 'done', file });
       })
       .catch((error: unknown) => {
         if (!stop.signal.aborted) setStep({ name: 'failed', message: error instanceof Error && error.message ? error.message : '사진을 만들지 못했어요.' });
@@ -85,8 +85,8 @@ function PhotoCardDialog({ order, onClose }: { order: Order; onClose: () => void
 
         {step.name === 'done' ? (
           <>
-            {!isTouchDevice() && <QrGive files={step.files} />}
-            <PhotoSave files={step.files} />
+            {!isTouchDevice() && <QrGive file={step.file} />}
+            <PhotoSave file={step.file} />
             <p className="mt-3 text-[13px] leading-relaxed text-ink-600">받은 사람에게 남은 사진은 되돌릴 수 없으니, 보내기 전에 연락처를 확인해 주세요. 화면 색은 인쇄한 색과 조금 다를 수 있어요.</p>
           </>
         ) : step.name === 'failed' ? (
@@ -114,7 +114,7 @@ const POLL_MS = 3000;
 type Give = { name: 'opening' } | { name: 'ready'; box: DropBox; opened: boolean } | { name: 'over'; message: string };
 
 /** PC — 만든 사진을 잠깐 올려 두고 QR을 보여 줍니다. 창이 사라지면 서버에서 바로 지웁니다. */
-function QrGive({ files }: { files: File[] }) {
+function QrGive({ file }: { file: File }) {
   const [give, setGive] = useState<Give>({ name: 'opening' });
   const [round, setRound] = useState(0);
 
@@ -137,7 +137,7 @@ function QrGive({ files }: { files: File[] }) {
       if (alive) timer = window.setTimeout(() => void watch(current), POLL_MS);
     }
 
-    openGive(files).then(
+    openGive(file).then(
       (next) => {
         if (!alive) return void closeDrop(next);
         box = next;
@@ -151,7 +151,7 @@ function QrGive({ files }: { files: File[] }) {
       window.clearTimeout(timer);
       if (box) void closeDrop(box);
     };
-  }, [files, round]);
+  }, [file, round]);
 
   return (
     <div className="mt-3 text-center">

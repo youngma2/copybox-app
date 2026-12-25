@@ -66,9 +66,8 @@ try {
   check('결제·확정·배송 완료 명함은 별 하나여도 받은 후기로 표시', good.gift === 't', good);
   check('올린 PDF를 그대로 인쇄한 명함도', review({ card_info: '{"fileUse":"print"}' }, file('명함.PDF')).gift === 't');
   check('보관 기간이 끝나 지운 PDF는 아님', review({ card_info: '{"fileUse":"print"}' }, file('명함.pdf', 'body', false), 'true').gift === 'f');
-  for (const side of ['front', 'back']) {
-    check(`로고가 든 디자인(${side})은 로고 파일이 있을 때만`, review(logoOn(side), file('logo.png', 'logo')).gift === 't' && review(logoOn(side), file('logo.png', 'logo', false), 'true').gift === 'f' && review(logoOn(side), undefined, 'true').gift === 'f');
-  }
+  check('앞면에 로고가 든 디자인은 로고 파일이 있을 때만', review(logoOn('front'), file('logo.png', 'logo')).gift === 't' && review(logoOn('front'), file('logo.png', 'logo', false), 'true').gift === 'f' && review(logoOn('front'), undefined, 'true').gift === 'f');
+  check('로고가 뒷면에만 있으면 앞면 사진은 그대로 줌', review(logoOn('back'), file('logo.png', 'logo', false)).gift === 't');
   check('그릴 수 없는 파일은 아님', review({ card_info: '{"fileUse":"print"}' }, file('card.psd'), 'true').gift === 'f');
   check('결제 확인 전이면 손님이 true 를 보내도 아님', review({ payment_status: 'awaiting_deposit' }, undefined, 'true').gift === 'f');
   check('AI 시안 명함은 아직 아님', review({ card_info: '{"proofSource":"ai"}' }, undefined, 'true').gift === 'f');

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { DropError, phoneKeyFromHash, takeGiven } from '../lib/qr-drop';
 import PhotoSave from './PhotoSave';
 
-type Step = { name: 'loading' } | { name: 'ready'; files: File[] } | { name: 'failed'; title: string; again: boolean };
+type Step = { name: 'loading' } | { name: 'ready'; file: File } | { name: 'failed'; title: string; again: boolean };
 
 /** PC의 사진 명함 QR을 찍으면 열리는 휴대폰 화면 (#/p?k=열쇠) — 로그인 없이 사진만 저장합니다. */
 export default function PhoneTake() {
@@ -22,7 +22,7 @@ export default function PhoneTake() {
     let alive = true;
     setStep({ name: 'loading' });
     takeGiven(key).then(
-      (files) => alive && setStep(files.length > 0 ? { name: 'ready', files } : { name: 'failed', title: '사진을 찾지 못했어요.', again: false }),
+      (file) => alive && setStep({ name: 'ready', file }),
       (error: unknown) => {
         if (!alive) return;
         const over = error instanceof DropError && [401, 404, 410].includes(error.status);
@@ -46,7 +46,7 @@ export default function PhoneTake() {
         {step.name === 'ready' ? (
           <>
             <h1 className="text-center text-[24px] font-extrabold tracking-tight text-ink-900">사진 명함이 왔어요</h1>
-            <PhotoSave files={step.files} />
+            <PhotoSave file={step.file} />
           </>
         ) : step.name === 'failed' ? (
           <div role="status" data-testid="phone-take-over" className="grid flex-1 content-center pb-16 text-center">

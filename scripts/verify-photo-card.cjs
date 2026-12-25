@@ -1,4 +1,4 @@
-// 사진 명함: 배송 완료 뒤 후기를 쓴 손님에게만(별점이 낮아도), 받은 후기 표시, 둥근 모서리와 옅은 바탕, 양면 두 장, 휴대폰 저장, 완성 파일의 재단 여유, 밖으로 안 보냄 (PC에서 QR로 휴대폰에 옮기기는 verify-qr-drop.cjs)
+// 사진 명함: 배송 완료 뒤 후기를 쓴 손님에게만(별점이 낮아도), 받은 후기 표시, 둥근 모서리와 옅은 바탕, 양면도 앞면 한 장, 휴대폰 저장, 완성 파일의 재단 여유, 밖으로 안 보냄 (PC에서 QR로 휴대폰에 옮기기는 verify-qr-drop.cjs)
 // 사용: npm run build && npx vite preview --port 4175 후 node scripts/verify-photo-card.cjs [BASE] [화면을 남길 폴더]
 const path = require('node:path');
 const { chromium, devices } = require('playwright');
@@ -158,24 +158,24 @@ async function run(browser, row) {
   })));
   const close = (a, b) => a.slice(0, 3).every((value, i) => Math.abs(value - b[i]) < 45);
   const paper = [221, 227, 238];
-  ok2(`${row.double ? '앞뒤 두 장' : '한 장'}`, pictures.length === (row.double ? 2 : 1), pictures.length);
+  ok2('앞면 한 장', pictures.length === 1, pictures.length);
   ok2('크기 888×564', pictures.every(({ w, h }) => w === 888 && Math.abs(h - 564) <= 1), JSON.stringify(pictures.map(({ w, h }) => [w, h])));
   ok2('모서리는 옅은 바탕, 투명한 곳 없음', pictures.every((p) => close(p.corner, paper) && close(p.back, paper) && p.clear === 0), JSON.stringify(pictures));
   ok2('아래 바탕에 카피박스', pictures.every((p) => p.brand > 250 && p.brand < 4000 && p.side === 0), JSON.stringify(pictures.map(({ brand, side }) => [brand, side])));
-  if (row.file) ok2('재단 여유를 잘라 냄', pictures.every((p) => p.red === 0) && close(pictures[0].edge, [0, 0, 255]) && close(pictures[1].middle, [0, 153, 0]), JSON.stringify(pictures));
+  if (row.file) ok2('재단 여유를 잘라 냄', pictures.every((p) => p.red === 0) && close(pictures[0].edge, [0, 0, 255]) && close(pictures[0].middle, [0, 0, 255]), JSON.stringify(pictures));
   else if (row.double) ok2('로고가 들어감', pictures.some((p) => p.green > 150), JSON.stringify(pictures));
 
   const saves = page.locator(T('photo-card-save'));
   if (row.share) {
     ok2('아이폰: 저장 단추 하나와 방법 안내', !(await saves.count()) && (await page.innerText(T('photo-card-hint'))).includes('이미지 저장'));
     await page.click(T('photo-card-sheet'));
-    ok2('아이폰: 저장 창에 PNG 두 장', JSON.stringify(await page.evaluate(() => window.shared)) === JSON.stringify([['사진명함_앞.png|image/png', '사진명함_뒤.png|image/png']]));
+    ok2('아이폰: 저장 창에 PNG 한 장', JSON.stringify(await page.evaluate(() => window.shared)) === JSON.stringify([['사진명함.png|image/png']]));
   } else {
-    ok2('저장 단추는 장마다 하나', (await saves.count()) === pictures.length && !(await see('photo-card-sheet')) && (await see('photo-card-hint')) === phone);
+    ok2('저장 단추 하나', (await saves.count()) === pictures.length && !(await see('photo-card-sheet')) && (await see('photo-card-hint')) === phone);
     const [download] = await Promise.all([page.waitForEvent('download'), saves.first().click()]);
     const saved = require('node:fs').readFileSync(await download.path());
     // 한글 파일 이름은 이 브라우저가 못 읽을 수 있어 단추에 적힌 이름을 봅니다.
-    ok2('저장', saved.readUInt32BE(0) === 0x89504e47 && saved.readUInt32BE(16) === 888 && /^사진명함(_앞)?\.png$/.test(await saves.first().getAttribute('download')));
+    ok2('저장', saved.readUInt32BE(0) === 0x89504e47 && saved.readUInt32BE(16) === 888 && /^사진명함\.png$/.test(await saves.first().getAttribute('download')));
   }
   ok2(phone ? '휴대폰에는 QR이 없음' : 'PC에는 QR', phone ? !(await see('qr-receive-code')) : /#\/p\?k=/.test(await page.getAttribute(T('qr-receive-code'), 'data-url')));
   ok2('밖으로 보낸 것이 없음', sent.length === 0, sent.join());

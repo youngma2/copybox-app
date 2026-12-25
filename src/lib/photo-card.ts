@@ -4,7 +4,7 @@
  */
 import { cardSizeOption, type CardSizeOption } from '../config/business-card';
 import { artOf } from './card-art';
-import { colorOf, logoBox, readDesign, type CardDesign, type CardLogo, type SideKey } from './card-design';
+import { colorOf, logoBox, readDesign, type CardDesign, type CardLogo } from './card-design';
 import { toBlob } from './card-image';
 import { isDrawable } from './photo-card-rule';
 import { loadGlyphs, shapeScale, shapeText } from './card-type';
@@ -31,7 +31,6 @@ const RETRY_MAX = 18;
 const UNREADABLE = '이 명함 파일로는 사진을 만들지 못했어요. 명함 한 장만 들어 있는 PDF·PNG·JPG 파일이어야 해요.';
 const GONE = '명함 파일이 남아 있지 않아 사진을 만들지 못했어요.';
 
-const sidesOf = (order: Order): SideKey[] => (order.cardPrint === 'double4' ? ['front', 'back'] : ['front']);
 /** 주문 파일을 읽습니다. 보관함에서 꺼내는 중이면 준비될 때까지 다시 묻습니다. */
 async function readFile(file: OrderFile | undefined, signal: AbortSignal, onPreparing: () => void): Promise<Uint8Array<ArrayBuffer>> {
   for (let tries = 0; file; tries += 1) {
@@ -66,11 +65,11 @@ async function loadImage(url: string): Promise<HTMLImageElement> {
   return image;
 }
 
-/** 직접 꾸민 명함·템플릿 한 면 */
-function drawDesign(design: CardDesign, key: SideKey, logo: { image: HTMLImageElement; size: CardLogo } | null): HTMLCanvasElement {
+/** 직접 꾸민 명함·템플릿의 앞면 */
+function drawDesign(design: CardDesign, logo: { image: HTMLImageElement; size: CardLogo } | null): HTMLCanvasElement {
   const scale = LONG_PX / Math.max(design.widthMm, design.heightMm);
   const [canvas, context] = canvasOf(design.widthMm * scale, design.heightMm * scale);
-  const side = design[key];
+  const side = design.front;
   context.scale(scale, scale);
   context.fillStyle = colorOf(side.bg, design, side);
   context.fillRect(0, 0, design.widthMm, design.heightMm);
@@ -105,7 +104,7 @@ function drawDesign(design: CardDesign, key: SideKey, logo: { image: HTMLImageEl
   return canvas;
 }
 
-/** 손님이 올린 완성 파일 한 면 — 재단 여유가 붙어 있으면 잘라 냅니다 */
+/** 손님이 올린 완성 파일의 앞면 — 재단 여유가 붙어 있으면 잘라 냅니다 */
 function trimCard(source: CanvasImageSource, width: number, height: number, size: CardSizeOption): HTMLCanvasElement {
   const portrait = height > width;
   const ratio = Math.max(width, height) / Math.min(width, height);
@@ -126,14 +125,14 @@ function trimCard(source: CanvasImageSource, width: number, height: number, size
   return canvas;
 }
 
-async function drawFile(file: OrderFile, bytes: Uint8Array<ArrayBuffer>, count: number, size: CardSizeOption): Promise<HTMLCanvasElement[]> {
+async function drawFile(file: OrderFile, bytes: Uint8Array<ArrayBuffer>, size: CardSizeOption): Promise<HTMLCanvasElement> {
   if (!/\.pdf$/i.test(file.fileName)) {
     const url = URL.createObjectURL(new Blob([bytes]));
     try {
       const image = await loadImage(url).catch(() => {
         throw new Error(UNREADABLE);
       });
-      return [trimCard(image, image.naturalWidth, image.naturalHeight, size)];
+      return trimCard(image, image.naturalWidth, image.naturalHeight, size);
     } finally {
       URL.revokeObjectURL(url);
     }
@@ -143,16 +142,12 @@ async function drawFile(file: OrderFile, bytes: Uint8Array<ArrayBuffer>, count: 
     throw new Error(UNREADABLE);
   });
   try {
-    const cards: HTMLCanvasElement[] = [];
-    for (let number = 1; number <= Math.min(doc.numPages, count); number += 1) {
-      const page = await doc.getPage(number);
-      const base = page.getViewport({ scale: 1 });
-      const viewport = page.getViewport({ scale: (LONG_PX * 1.1) / Math.max(base.width, base.height) });
-      const [canvas, context] = canvasOf(viewport.width, viewport.height);
-      await page.render({ canvasContext: context, viewport, background: '#ffffff' }).promise;
-      cards.push(trimCard(canvas, canvas.width, canvas.height, size));
-    }
-    return cards;
+    const page = await doc.getPage(1);
+    const base = page.getViewport({ scale: 1 });
+    const viewport = page.getViewport({ scale: (LONG_PX * 1.1) / Math.max(base.width, base.height) });
+    const [canvas, context] = canvasOf(viewport.width, viewport.height);
+    await page.render({ canvasContext: context, viewport, background: '#ffffff' }).promise;
+    return trimCard(canvas, canvas.width, canvas.height, size);
   } finally {
     await doc.destroy();
   }
@@ -201,17 +196,16 @@ function mount(card: HTMLCanvasElement, longMm: number): HTMLCanvasElement {
   return canvas;
 }
 
-async function drawCards(order: Order, signal: AbortSignal, onPreparing: () => void): Promise<HTMLCanvasElement[]> {
-  const sides = sidesOf(order);
+async function drawCard(order: Order, signal: AbortSignal, onPreparing: () => void): Promise<HTMLCanvasElement> {
   const design = readDesign(order.cardInfo?.design);
   if (!design) {
     const body = order.files.find(isDrawable);
     const bytes = await readFile(body, signal, onPreparing);
-    return drawFile(body!, bytes, sides.length, cardSizeOption(order.cardSize));
+    return drawFile(body!, bytes, cardSizeOption(order.cardSize));
   }
-  const items = sides.flatMap((key) => design[key].items);
+  const { items } = design.front;
   await loadGlyphs(items.filter((item) => item.kind === 'text'));
-  if (!items.some((item) => item.kind === 'logo')) return sides.map((key) => drawDesign(design, key, null));
+  if (!items.some((item) => item.kind === 'logo')) return drawDesign(design, null);
   // 두 번째 로고 파일은 그림으로 바꾸기 전 원본이라 첫 번째를 씁니다.
   const file = order.files.filter((row) => row.role === 'logo').sort((a, b) => a.sortOrder - b.sortOrder)[0];
   const bytes = await readFile(file, signal, onPreparing);
@@ -219,23 +213,18 @@ async function drawCards(order: Order, signal: AbortSignal, onPreparing: () => v
   try {
     const image = await loadImage(url);
     const logo = { image, size: { url, width: image.naturalWidth, height: image.naturalHeight } };
-    return sides.map((key) => drawDesign(design, key, logo));
+    return drawDesign(design, logo);
   } finally {
     URL.revokeObjectURL(url);
   }
 }
 
-/** 앞면, 양면이면 뒷면까지 PNG 로 */
-export async function makePhotoCards(order: Order, signal: AbortSignal, onPreparing: () => void): Promise<File[]> {
-  const size = cardSizeOption(order.cardSize);
-  const cards = await drawCards(order, signal, onPreparing);
+/** 앞면만 PNG 로 — 양면 명함도 앞면 한 장입니다 (12-25 영민님) */
+export async function makePhotoCard(order: Order, signal: AbortSignal, onPreparing: () => void): Promise<File> {
+  const card = await drawCard(order, signal, onPreparing);
   // 글꼴을 못 받으면 기기 글꼴로 적습니다.
   await document.fonts.load(BRAND_FONT, '카피박스').catch(() => undefined);
-  return Promise.all(
-    cards.map(async (card, index) => {
-      const blob = await toBlob(mount(card, size.widthMm), 'image/png');
-      if (!blob) throw new Error('사진을 만들지 못했어요. 다시 눌러 주세요.');
-      return new File([blob], cards.length > 1 ? `사진명함_${index === 0 ? '앞' : '뒤'}.png` : '사진명함.png', { type: 'image/png' });
-    }),
-  );
+  const blob = await toBlob(mount(card, cardSizeOption(order.cardSize).widthMm), 'image/png');
+  if (!blob) throw new Error('사진을 만들지 못했어요. 다시 눌러 주세요.');
+  return new File([blob], '사진명함.png', { type: 'image/png' });
 }
