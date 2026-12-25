@@ -146,6 +146,100 @@ async function decide(browser, U, ok) {
   await context.close();
 }
 
+/** 세 줄 로고를 그리고, 매장 PC가 찾은 글줄도 같이 만듭니다. 상호는 잘 보이고, 둘째 줄은 AI가 망가뜨렸고, 셋째 줄은 못 읽었습니다 */
+const drawLines = async (paper) => {
+  await Promise.all(['400', '600', '800'].map((weight) => document.fonts.load(`${weight} 40px "Pretendard Variable"`, '달무늬수제쌀과자전문점')));
+  const [k, width, height] = [6, 200, 100];
+  const canvas = document.createElement('canvas');
+  [canvas.width, canvas.height] = [width * k, height * k];
+  const ctx = canvas.getContext('2d');
+  if (paper) { ctx.fillStyle = paper; ctx.fillRect(0, 0, canvas.width, canvas.height); }
+  ctx.fillStyle = '#7a4526';
+  ctx.beginPath(); ctx.arc(200, 220, 150, 0, 7); ctx.fill();
+  const lines = [['달무늬', '800 210px', 300, true, true], ['수제 쌀과자 전문점', '400 66px', 410, false, true], ['SINCE 1998 GOYANG', '600 50px', 500, false, false]].map(([text, font, y, clear, read]) => {
+    ctx.font = `${font} "Pretendard Variable"`;
+    ctx.fillText(text, 430, y);
+    const box = ctx.measureText(text);
+    return { left: 430 - box.actualBoundingBoxLeft, top: y - box.actualBoundingBoxAscent, right: 430 + box.actualBoundingBoxRight, bottom: y + box.actualBoundingBoxDescent, text: read ? text : '', clear, canType: true, broken: !clear, color: '#7a4526' };
+  });
+  const small = document.createElement('canvas');
+  [small.width, small.height] = [width, height];
+  const low = small.getContext('2d');
+  low.imageSmoothingQuality = 'high';
+  low.drawImage(canvas, 0, 0, width, height);
+  // 앱이 여백을 자른 자리(cropLogo, PAD 8)에 대한 비율로
+  const { data } = low.getImageData(0, 0, width, height);
+  let [left, top, right, bottom] = [width, height, 0, 0];
+  for (let y = 0; y < height; y += 1) for (let x = 0; x < width; x += 1) {
+    const at = (y * width + x) * 4;
+    if (paper ? Math.min(data[at], data[at + 1], data[at + 2]) > 244 : data[at + 3] < 8) continue;
+    [left, right, top, bottom] = [Math.min(left, x), Math.max(right, x), Math.min(top, y), Math.max(bottom, y)];
+  }
+  [left, top, right, bottom] = [Math.max(0, left - 8), Math.max(0, top - 8), Math.min(width, right + 9), Math.min(height, bottom + 9)];
+  localStorage.setItem('copybox.demo.logo-ai', JSON.stringify(lines.map(({ left: l, top: t, right: r, bottom: b, ...line }) => ({ ...line, x: (l / k - left) / (right - left), y: (t / k - top) / (bottom - top), w: (r - l) / k / (right - left), h: (b - t) / k / (bottom - top) }))));
+  return small.toDataURL('image/png').split(',')[1];
+};
+
+/** 안 보이는 글만 글꼴로 다시 넣고, 틀리면 눌러서 입력 (영민님 2026-12-25) */
+async function retype(browser, U, view, paper, ok) {
+  const tag = `[글 ${view[0]} ${paper ? '흰 종이' : '투명'}]`;
+  const { context, page, seen } = await open(browser, U, view, null, ok);
+  const I = (id) => T(`card-ai-logo-${id}`);
+  await page.setInputFiles(I('files'), { name: '로고.png', mimeType: 'image/png', buffer: Buffer.from(await page.evaluate(drawLines, paper), 'base64') });
+  await page.click(I('enhance-ask'));
+  await page.waitForSelector(I('letters'));
+  ok(`${tag} 잘 보이는 글은 그대로, 안 보이는 두 줄만 따로 알림`, !(await seen('card-ai-logo-letters-row-0')) && (await seen('card-ai-logo-letters-row-1')) && (await seen('card-ai-logo-letters-row-2')));
+  ok(`${tag} 읽은 글은 새로 넣고, 못 읽은 글은 지어내지 않음`, (await page.innerText(I('letters-row-1'))).includes('수제 쌀과자 전문점') && (await page.innerText(I('letters-row-2'))).includes('읽지 못해'));
+  await page.click(I('letters-row-2'));
+  ok(`${tag} 빈칸이면 넣을 수 없음`, await page.isDisabled(I('letters-save')));
+  await page.fill(I('letters-text'), 'SINCE 1998 GOYANG');
+  await page.waitForSelector(I('letters-draft'));
+  const weight = await page.locator(`${I('letters-face')}[aria-checked=true]`).evaluate((element) => getComputedStyle(element).fontWeight + getComputedStyle(element).fontFamily.split(',')[0]);
+  ok(`${tag} 가장 닮은 글꼴을 먼저 골라 둠`, weight.startsWith('600') && weight.includes('Pretendard'), weight);
+  ok(`${tag} 옆으로 넘치지 않음`, await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth && [...document.querySelectorAll('[data-testid=card-ai-logo] *')].every((element) => element.getBoundingClientRect().right <= innerWidth + 1)));
+  if (process.env.SHOT) {
+    await page.setViewportSize({ width: view[0], height: 2400 });
+    await page.locator(T('card-ai-logo')).screenshot({ path: `${process.env.SHOT}/letters-${view[0]}-${paper ? 'paper' : 'clear'}-1.png` });
+  }
+  await page.click(I('letters-save'));
+  await page.waitForSelector(I('letters-editor'), { state: 'detached' });
+  ok(`${tag} 입력한 글이 들어가고, 아직 고르지는 않음`, (await page.innerText(I('letters-row-2'))).includes('SINCE 1998 GOYANG') && (await page.getAttribute(I('compare-after'), 'aria-checked')) === 'false');
+  await page.click(I('compare-after'));
+  const shown = () => page.locator(`${I('preview')} img`).evaluate(async (image) => {
+    await image.decode();
+    const canvas = document.createElement('canvas');
+    [canvas.width, canvas.height] = [image.naturalWidth, image.naturalHeight];
+    const ctx = canvas.getContext('2d');
+    ctx.drawImage(image, 0, 0);
+    const { data } = ctx.getImageData(0, 0, canvas.width, canvas.height);
+    let sum = 0;
+    for (let at = 0; at < data.length; at += 4) sum += data[at + 3] ? 255 - data[at] : 0;
+    return { width: image.naturalWidth, corner: data[3], sum };
+  });
+  await page.waitForTimeout(300);
+  const typed = await shown();
+  ok(`${tag} 고르면 글을 넣은 큰 그림으로, 투명한 바탕은 그대로`, typed.width >= 1500 && (paper ? true : typed.corner === 0), JSON.stringify(typed));
+  // 잘 보이던 상호도 눌러서 고칠 수 있음
+  await page.click(I('letters-spot-0'));
+  ok(`${tag} 잘 보이는 글도 누르면 읽은 글이 적혀 있음`, (await page.inputValue(I('letters-text'))) === '달무늬');
+  await page.fill(I('letters-text'), '달무리');
+  await page.waitForTimeout(700);
+  await page.click(I('letters-save'));
+  await page.waitForSelector(I('letters-editor'), { state: 'detached' });
+  await page.waitForTimeout(300);
+  const changed = await shown();
+  ok(`${tag} 이미 고른 뒤에 고쳐도 명함에 넣을 로고가 바뀜`, changed.sum !== typed.sum && (await page.getAttribute(I('compare-after'), 'aria-checked')) === 'true');
+  await page.click(I('letters-spot-0'));
+  await page.click(I('letters-undo'));
+  await page.waitForSelector(I('letters-row-0'), { state: 'detached' });
+  await page.waitForTimeout(300);
+  ok(`${tag} [원래 글자로 두기]로 되돌림`, (await shown()).sum === typed.sum);
+  if (process.env.SHOT) await page.locator(T('card-ai-logo')).screenshot({ path: `${process.env.SHOT}/letters-${view[0]}-${paper ? 'paper' : 'clear'}-2.png` });
+  await page.click(I('compare-before'));
+  ok(`${tag} 원래 로고로도 돌아갈 수 있음`, (await page.getAttribute(I('compare-before'), 'aria-checked')) === 'true');
+  await context.close();
+}
+
 async function trouble(browser, U, mode, words, ok) {
   const { context, page, put, seen, size } = await open(browser, U, [360, 740], mode, ok);
   await put({ size: 150 });
@@ -163,7 +257,7 @@ async function trouble(browser, U, mode, words, ok) {
 
 /** 글자·숫자 하나만 바뀐 보정도 막는지 — 앱의 sameShape 를 그대로 돌립니다 */
 async function letters(browser, U, ok) {
-  const { outputFiles } = buildSync({ entryPoints: [path.join(__dirname, '../src/lib/logo-enhance.ts')], bundle: true, write: false, format: 'iife', globalName: 'enhance' });
+  const { outputFiles } = buildSync({ entryPoints: [path.join(__dirname, '../src/lib/logo-pixels.ts')], bundle: true, write: false, format: 'iife', globalName: 'enhance' });
   const page = await (await browser.newContext()).newPage();
   await page.route('https://js.tosspayments.com/**', (route) => route.abort());
   await page.goto(U);
@@ -228,6 +322,8 @@ async function letters(browser, U, ok) {
     guard('1280', flow(browser, U, [1280, 900], ok)),
     guard('흰색+보정', both(browser, U, ok)),
     guard('결정', decide(browser, U, ok)),
+    guard('글 투명', retype(browser, U, [360, 740], '', ok)),
+    guard('글 흰 종이', retype(browser, U, [1280, 900], '#ffffff', ok)),
     guard('글자', letters(browser, U, ok)),
     guard('off', trouble(browser, U, 'off', '쉬고 있어요', ok)),
     guard('failed', trouble(browser, U, 'failed', '받지 못했어요', ok)),
