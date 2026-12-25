@@ -1,5 +1,5 @@
 import type { CardInfo, CardSizeOption } from '../config/business-card';
-import { cleanExtraContacts } from '../config/ai-proof';
+import { PROOF_PRINT_SPEC, cleanExtraContacts } from '../config/ai-proof';
 import { CARD_FONTS, ITEM_MAX, LOGO_MM, LOGO_SOFT_DPI, MM_PER_PT, SAFE_MM, TEXT_MAX, TEXT_PT, type CardFont } from '../config/card-design';
 
 /** 손님이 직접 꾸민 명함 — 자리·크기는 mm, 원점은 재단선 왼쪽 위 (docs/card-design-format.md) */
@@ -145,17 +145,22 @@ export function colorOf(ref: ColorRef, design: CardDesign, side: CardSide): stri
   return ref;
 }
 
-/** 화면 색 → 인쇄 4색(0~1). 회색 성분을 모두 먹(K)으로 보내 검은 글자는 K100, 총 잉크는 200%를 넘지 않습니다. */
+/** 화면 색 → 인쇄 4색(0~1). 회색 성분을 모두 먹(K)으로 보내 검은 글자는 K100 */
 export function cmykOf(hex: string): [number, number, number, number] {
   return rgbToCmyk(...rgb(hex));
 }
 
+const MAX_INK = PROOF_PRINT_SPEC.maxInkPercent / 100;
+
 export function rgbToCmyk(r: number, g: number, b: number): [number, number, number, number] {
   const max = Math.max(r, g, b);
-  if (max === 0) return [0, 0, 0, 1];
-  // 거의 검은 회색 글자는 K100
-  if (max <= 0.13 && max - Math.min(r, g, b) < 0.02) return [0, 0, 0, 1];
-  return [1 - r / max, 1 - g / max, 1 - b / max, 1 - max];
+  // 검정과 거의 검은 회색은 먹 하나로 — 사진 압축으로 살짝 물든 검은 글자도 여러 색이 겹쳐 번지지 않게
+  if (max === 0 || (max <= 0.13 && max - Math.min(r, g, b) < 0.06)) return [0, 0, 0, 1];
+  const k = 1 - max;
+  const color = [1 - r / max, 1 - g / max, 1 - b / max];
+  // 잉크 총량이 한도를 넘으면 뒷장에 묻어납니다. 먹은 그대로 두고 나머지를 같은 비율로 줄이면 색감이 남습니다.
+  const rate = Math.min(1, (MAX_INK - k) / (color[0] + color[1] + color[2]));
+  return [color[0] * rate, color[1] * rate, color[2] * rate, k];
 }
 
 // ── 주문서 글자 ───────────────────────────────────────────────────────────────
