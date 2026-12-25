@@ -43,6 +43,7 @@ export const CARD_FONTS = {
   playfair: { label: '우아한', pkg: 'playfair-display', weights: [400, 700], instead: ['myeongjo', 'gothic'] },
   cinzel: { label: '고전', pkg: 'cinzel', weights: [400, 700], instead: ['myeongjo', 'gothic'] },
   bebas: { label: '길쭉한', pkg: 'bebas-neue', weights: [400], instead: ['gothic'], heavy: true },
+  anton: { label: '두꺼운', pkg: 'anton', weights: [400], instead: ['heavy', 'gothic'], heavy: true },
   josefin: { label: '가벼운', pkg: 'josefin-sans', weights: [400, 700], instead: ['gothic'] },
   pacifico: { label: '필기체', pkg: 'pacifico', weights: [400], instead: ['gothic'] },
 } as const satisfies Record<string, CardFontSpec>;
@@ -51,7 +52,7 @@ export type CardFont = keyof typeof CARD_FONTS;
 /** 글꼴 고르는 화면의 묶음 — 보기 글자와 글꼴 */
 export const CARD_FONT_GROUPS: { id: string; label: string; sample: string; fonts: CardFont[] }[] = [
   { id: 'hangul', label: '한글', sample: '명함', fonts: ['gothic', 'myeongjo', 'heavy', 'round', 'modern', 'sign', 'hand', 'brush'] },
-  { id: 'latin', label: '영어', sample: 'Card', fonts: ['playfair', 'cinzel', 'bebas', 'josefin', 'pacifico'] },
+  { id: 'latin', label: '영어', sample: 'Card', fonts: ['playfair', 'cinzel', 'bebas', 'anton', 'josefin', 'pacifico'] },
   { id: 'hanja', label: '한자', sample: '名銜', fonts: ['gothic', 'myeongjo', 'brushHanja'] },
 ];
 

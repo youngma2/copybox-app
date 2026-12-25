@@ -1,3 +1,4 @@
+import { GOODS_LEAD, goodsLeadLabel, goodsTextRows, isGoods, needsProof, proofProductName } from '../../config/goods';
 import { pageListText } from '../../lib/page-list';
 import { cardBackLabel } from '../../config/card-back';
 import { vatSplitText, won } from '../../lib/format';
@@ -9,7 +10,7 @@ import { ORDER_STATUS_LABEL, PAYMENT_METHOD_LABEL, PAYMENT_STATUS_LABEL } from '
 import { STORE } from '../../config/store';
 import { formatOrderDate, formatPhone } from '../../lib/order';
 import { bodyPaperText } from '../../config/paper';
-import { bindingPart, mixedPagesText, formatDateLabel } from '../../lib/describe';
+import { bindingPart, describeOrderOptions, mixedPagesText, formatDateLabel } from '../../lib/describe';
 import { licenseText } from '../../config/license';
 import { AI_CREDIT_NOTICE, AI_PROOF, AI_PROOF_MODE_LABEL, EXTRA_CONTACT_LABEL } from '../../config/ai-proof';
 import type { Customer, Order, StoreMode } from '../../lib/storage/types';
@@ -51,7 +52,10 @@ export default function ReceiptView({
   onPay: (order: Order) => void;
   paying: boolean;
 }) {
-  const isCard = record.product === 'card';
+  const goods = isGoods(record.product) ? record.product : null;
+  const isCard = needsProof(record.product);
+  const goodsRows = goods && record.goodsText ? goodsTextRows(goods, record.goodsText) : [];
+  const leadLabel = goods ? goodsLeadLabel(goods) : CARD_PROOF.leadLabel;
   const unpaid = canPay(record);
   const bindingText = bindingPart(record);
   const isInk = record.product === 'ink';
@@ -60,7 +64,9 @@ export default function ReceiptView({
   const speed = deliverySpeedOption(record.deliverySpeed);
   const size = cardSizeOption(record.cardSize);
   const paperText = record.bodyPaper ? ` · ${bodyPaperText(record.bodyPaper, record.product)}` : '';
-  const productLine = isCard
+  const productLine = goods
+    ? describeOrderOptions(record)
+    : isCard
     ? `명함 ${cardSheetLabel(record.cardPaper)} · ${size.short} · ${cardPrintOption(record.cardPrint).label} · ${record.cardQty}매`
     : isInk
       ? `안료 잉크 A4 ${
@@ -143,7 +149,7 @@ export default function ReceiptView({
                       .map((file) => `${file.fileName}${file.pageCount ? ` (${file.pageCount}페이지)` : ''}`)
                       .join(', ')
                   : isCard
-                    ? '명함 · 문구 접수'
+                    ? `${proofProductName(record.product)} · 문구 접수`
                     : '미첨부'}
               </dd>
             </div>
@@ -163,6 +169,12 @@ export default function ReceiptView({
                     {CARD_PROOF_STATUS_LABEL[record.proofStatus]}
                   </dd>
                 </div>
+                {goodsRows.map((row) => (
+                  <div key={row.label} className="flex justify-between gap-4">
+                    <dt className="shrink-0 text-ink-400">{row.label}</dt>
+                    <dd className="min-w-0 whitespace-pre-line break-words text-right font-medium text-ink-800">{row.value}</dd>
+                  </div>
+                ))}
                 {record.cardInfo && hasCardInfo(record.cardInfo) && (
                   <div className="flex justify-between gap-4">
                     <dt className="shrink-0 text-ink-400">명함 정보</dt>
@@ -209,7 +221,7 @@ export default function ReceiptView({
                 {isCard
                   ? record.proofStatus === 'confirmed'
                     ? `시안 확정 완료 · ${formatDateLabel(record.dueShipDate)}까지`
-                    : CARD_PROOF.leadLabel
+                    : leadLabel
                   : `${speed.emoji} ${speed.short} · ${formatDateLabel(record.dueShipDate)}까지`}
               </dd>
             </div>
@@ -227,7 +239,7 @@ export default function ReceiptView({
               <div className="flex justify-between gap-3">
                 <span>
                   {isCard
-                    ? '명함 인쇄'
+                    ? `${proofProductName(record.product)} 인쇄`
                     : isInk
                       ? inkMixed
                         ? '인쇄비 (컬러·흑백 쪽수별 합산)'
@@ -301,10 +313,10 @@ export default function ReceiptView({
 
       {isCard && (
         <div className="mt-4 rounded-xl border border-amber-200 bg-amber-50/70 px-4 py-3 text-[11px] leading-relaxed text-amber-900">
-          <p className="font-bold">명함은 시안 확인 후 인쇄합니다</p>
+          <p className="font-bold">{proofProductName(record.product)}{goods ? '는' : '은'} 시안 확인 후 인쇄합니다</p>
           <p className="mt-1">
-            {record.cardInfo?.design ? '꾸며 주신 명함으로 만든 시안을' : record.cardInfo?.fileUse === 'print' ? '올려 주신 파일로 만든 시안을' : 'AI가 만든 시안을'} 보내 드리면 <strong className="font-semibold">내 주문 이력</strong>에서 고르고{' '}
-            <strong className="font-semibold">[시안 확정(OK)]</strong>를 눌러 주세요. 확정 후 인쇄가 시작되어 영업일 2~3일 내 출고됩니다.
+            {goods ? (record.goodsText?.make === 'file' ? '올려 주신 파일로 만든 시안을' : '고르신 디자인으로 만든 시안을') : record.cardInfo?.design ? '꾸며 주신 명함으로 만든 시안을' : record.cardInfo?.fileUse === 'print' ? '올려 주신 파일로 만든 시안을' : 'AI가 만든 시안을'} 보내 드리면 <strong className="font-semibold">내 주문 이력</strong>에서 고르고{' '}
+            <strong className="font-semibold">[시안 확정(OK)]</strong>를 눌러 주세요. 확정 후 인쇄가 시작되어 영업일 {goods ? GOODS_LEAD[goods].text : '2~3일'} 내 출고됩니다.
           </p>
           <p className="mt-1 font-semibold">{record.cardInfo?.proofSource === 'ai' ? `※ ${AI_CREDIT_NOTICE}` : CARD_PROOF.revisionNotice}</p>
           <p className="mt-1">{CARD_PROOF.confirmWarning}</p>

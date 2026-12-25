@@ -1,5 +1,7 @@
 import type { ReactNode } from 'react';
 import { SIDES_LABEL, type BindingId, type Sides } from '../../config/pricing';
+import { ENVELOPE_SIZES, envelopePaper, envelopeSize, flyerPaper, flyerSize, type GoodsSpec, type GoodsText } from '../../config/goods';
+import { EnvelopeFace, FlyerFace } from '../goods/designs';
 import { cardPaperOption, cardPrintOption, cardSizeOption, type CardPaper, type CardPrintMode, type CardSize } from '../../config/business-card';
 
 /**
@@ -210,6 +212,47 @@ export function CardArt({ size, paper, print }: { size: CardSize; paper: CardPap
         <rect x={x + 17} y={y + height - 16} width="60" height="3.5" rx="1.7" fill="#C3CCDD" />
       </g>
       <Callouts rows={rows} top={42} />
+    </Frame>
+  );
+}
+
+const ART_TEXT: Record<GoodsSpec['type'], Partial<GoodsText>> = {
+  envelope: { company: '한결디자인', phone: '031-000-0000', address: '고양시 일산동구 중앙로 1' },
+  flyer: { headline: '1월 5일 문 엽니다', body: '문 여는 주 내내\n소금빵 3개 사면 1개 더', company: '오늘빵집', phone: '031-000-0000', address: '고양시 일산동구 중앙로 1' },
+};
+
+/** 봉투 또는 전단지 — 고른 크기·종이·면에 맞춰 바뀝니다 */
+export function GoodsArt({ spec, text }: { spec: GoodsSpec; text: GoodsText }) {
+  const envelope = spec.type === 'envelope';
+  const size = envelope ? envelopeSize(spec.size) : flyerSize(spec.size);
+  const paper = envelope ? envelopePaper(spec.paper) : flyerPaper(spec.paper);
+  // 큰 것이 더 커 보이게 그리되, 작은 봉투의 글자도 읽히게 차이를 줄입니다. 가장 큰 것이 왼쪽 칸에 꼭 맞습니다.
+  const scale = envelope ? (176 / size.widthMm) * (size.widthMm / ENVELOPE_SIZES[2].widthMm) ** 0.35 : 184 / 297;
+  // 아직 안 적은 칸은 예시 글자로 채웁니다.
+  const shown = { ...text };
+  for (const [key, value] of Object.entries(ART_TEXT[spec.type])) if (!text[key as keyof GoodsText]) Object.assign(shown, { [key]: value });
+  const width = size.widthMm * scale;
+  const height = size.heightMm * scale;
+  const frame = envelope ? 186 : 214;
+  const x = 100 - width / 2;
+  const y = frame / 2 - height / 2;
+  const right = x + width;
+  const back = !envelope && spec.sides === 'double';
+  const rows: Callout[] = [
+    { title: `${envelope ? '' : `${size.name} `}${size.widthMm} × ${size.heightMm} mm`, sub: envelope ? `${size.name} · ${size.use}` : size.use, dot: [right - 4, y + Math.min(24, height * 0.24)] },
+    { title: paper.stock, sub: paper.name, dot: [right - 2, y + height * 0.5] },
+    envelope
+      ? { title: spec.base === 'fill' ? '바탕까지 색으로' : '바탕은 종이 그대로', sub: '바깥 한 면 컬러', dot: [right - 4, y + height - 8] }
+      : { title: back ? '뒷면도 인쇄해요' : '뒷면은 비어요', sub: back ? '양면 컬러' : '한 면 컬러', dot: [right, y + height - 10] },
+  ];
+  return (
+    <Frame height={frame} label={`${envelope ? '봉투' : '전단지'} 그림. ${describe(rows)}`} testId={`product-art-${spec.type}`}>
+      <rect x={x} y={y} width={width} height={height} fill={back ? '#FFD84D' : '#DDE4F2'} transform={`rotate(6 100 ${frame / 2})`} />
+      <g transform={`rotate(-3 100 ${frame / 2})`}>
+        <Shadow x={x} y={y + 4} width={width} height={height - 4} />
+        <g transform={`translate(${x} ${y}) scale(${scale})`}>{envelope ? <EnvelopeFace spec={spec} text={shown} /> : <FlyerFace spec={spec} text={shown} />}</g>
+      </g>
+      <Callouts rows={rows} top={envelope ? 42 : 56} />
     </Frame>
   );
 }

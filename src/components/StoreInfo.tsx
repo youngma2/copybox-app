@@ -32,7 +32,7 @@ export default function StoreInfo({ onAsk, onSampleAction }: StoreInfoProps) {
               <div>
                 <h3 className="text-[17px] font-extrabold tracking-tight text-ink-900">{STORE.name}</h3>
                 <p className="mt-1 text-[12px] leading-relaxed text-ink-600">
-                  복사 · 출력 · 제본 · 스캔 · 명함 · 포스터
+                  복사 · 출력 · 제본 · 스캔 · 명함 · 봉투 · 전단지 · 포스터
                 </p>
               </div>
             </div>

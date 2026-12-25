@@ -1,4 +1,5 @@
 import { licenseText } from '../config/license';
+import { goodsLeadLabel, goodsNote, isGoods, proofProductName } from '../config/goods';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import {
   CARD_PROOF,
@@ -81,7 +82,7 @@ function ProofPreview({ log, testId }: { log: CardProofLog | null; testId?: stri
       >
         <img
           src={log.proofUrl}
-          alt={`명함 시안 ${log.version ? `v${log.version}` : ''}`}
+          alt={`시안 ${log.version ? `v${log.version}` : ''}`}
           data-testid={testId}
           className="mx-auto h-auto max-h-[220px] w-auto max-w-full object-contain"
         />
@@ -492,7 +493,7 @@ function UploadedProofCustomer({
     >
       <div className="flex flex-wrap items-center justify-between gap-1.5">
         <p className="flex items-center gap-1.5 text-[12px] font-extrabold text-ink-900">
-          명함 시안 확인
+          {proofProductName(order.product)} 시안 확인
         </p>
         <div className="flex flex-wrap items-center gap-1.5">
           <ProofBadge order={order} />
@@ -525,7 +526,7 @@ function UploadedProofCustomer({
           <strong className="font-bold">시안 확정 완료</strong> · {order.proofConfirmedAt ? formatOrderDate(order.proofConfirmedAt) : '-'} (v
           {order.proofConfirmedVersion ?? '-'})
           <br />
-          확정된 시안으로 인쇄가 진행됩니다. {CARD_PROOF.leadLabel}.
+          확정된 시안으로 인쇄가 진행됩니다. {isGoods(order.product) ? goodsLeadLabel(order.product) : CARD_PROOF.leadLabel}.
         </p>
       ) : (
         <>
@@ -715,6 +716,19 @@ export function CardProofAdmin({
 
 /** 사장님 — 손님이 올린 파일·명함 사진으로 무엇을 바라는지 */
 function CustomerFileNote({ order }: { order: OrderWithCustomer }) {
+  if (isGoods(order.product)) {
+    return (
+      <div data-testid={`admin-goods-text-${order.orderNumber}`} className="mt-2 break-words rounded-lg bg-sun/20 px-2.5 py-2 text-[12px] leading-relaxed text-ink-900">
+        <strong>{proofProductName(order.product)}에 넣을 내용</strong>
+        {goodsNote(order.product, order.goodsText).map((line) => (
+          <p key={line} className="whitespace-pre-line">
+            {line}
+          </p>
+        ))}
+        <p className="mt-1 font-semibold">만들지 않는 업종이 아닌지 먼저 확인해 주세요.</p>
+      </div>
+    );
+  }
   const { fileUse, photoBase, design, license } = order.cardInfo ?? {};
   if (!fileUse && !photoBase && !license) return null;
   return (
@@ -1156,7 +1170,7 @@ function UploadedProofAdmin({
       className="min-w-0 rounded-xl border border-amber-200 bg-amber-50/40 px-3 py-3"
     >
       <div className="flex flex-wrap items-center justify-between gap-1.5">
-        <p className="text-[12px] font-extrabold text-ink-900">명함 시안 관리</p>
+        <p className="text-[12px] font-extrabold text-ink-900">{proofProductName(order.product)} 시안 관리</p>
         <div className="flex flex-wrap items-center gap-1.5">
           <ProofBadge order={order} />
           <span className="rounded-full bg-white px-2 py-1 text-[10px] font-bold text-ink-600 ring-1 ring-ink-200">

@@ -16,6 +16,7 @@ import brushHanjaRanges from '@fontsource/yuji-syuku/unicode.json';
 import playfairRanges from '@fontsource/playfair-display/unicode.json';
 import cinzelRanges from '@fontsource/cinzel/unicode.json';
 import bebasRanges from '@fontsource/bebas-neue/unicode.json';
+import antonRanges from '@fontsource/anton/unicode.json';
 import josefinRanges from '@fontsource/josefin-sans/unicode.json';
 import pacificoRanges from '@fontsource/pacifico/unicode.json';
 import { CARD_FONTS, type CardFont, type CardFontSpec } from '../config/card-design';
@@ -24,7 +25,7 @@ import { LINE_HEIGHT, ptToMm, type Box, type TextItem } from './card-design';
 const FILES = import.meta.glob<string>(
   [
     '/node_modules/@fontsource/{noto-sans-kr,noto-serif-kr,gaegu,playfair-display,cinzel,josefin-sans}/files/*-{400,700}-normal.woff',
-    '/node_modules/@fontsource/{black-han-sans,jua,gugi,yeon-sung,nanum-brush-script,yuji-syuku,bebas-neue,pacifico}/files/*-400-normal.woff',
+    '/node_modules/@fontsource/{black-han-sans,jua,gugi,yeon-sung,nanum-brush-script,yuji-syuku,bebas-neue,anton,pacifico}/files/*-400-normal.woff',
     '!**/*-{korean,japanese}-*',
     '!**/*-{cyrillic,cyrillic-ext,vietnamese}-*',
   ],
@@ -44,6 +45,7 @@ const RANGES: Record<CardFont, Record<string, string>> = {
   playfair: playfairRanges,
   cinzel: cinzelRanges,
   bebas: bebasRanges,
+  anton: antonRanges,
   josefin: josefinRanges,
   pacifico: pacificoRanges,
 };
