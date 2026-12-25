@@ -7,6 +7,7 @@
  *  - 뽑은 뒤에는 갈래와 그림의 차례를 바꾸거나 지우지 않고 뒤에 붙이기만 합니다. 번호가 어긋납니다(logo-prompts.ts idOf). 그림은 갈래마다 열 가지까지.
  *  - 다른 업종에도 어울리는 장식(월계수·별·해·잎·리본·하트)은 그 갈래에 꼭 맞을 때만, 그 업종 물건과 합쳐서 적습니다.
  *  - 눈에 보이는 물건으로만 적습니다. 막연한 도형이나 무늬 없는 공은 엉뚱한 그림이 됩니다(3060 시험 12-25). 사람·손은 쓰지 않습니다.
+ *  - 가게 이름을 가려도 그 업종인 줄 바로 떠올라야 합니다(영민님 12-25, 미용실의 양·꽃). 친환경·고급 같은 가게 성격도 그 업종 물건을 그리고, 성격은 색과 분위기로만 드러냅니다.
  *  - 이름이 있는 물건 하나를 크게. 곁들인 작은 물건은 빠지거나 딴 물건이 되고, 비유(무엇처럼 생긴 무엇)와 물건에 붙인 얼굴은 엉뚱하게 나옵니다(3060 미용실 10장 12-25). 웃는 얼굴은 동물에만.
  *  - 글자·숫자가 붙기 쉬운 물건(계산기, 꼬리표, 약병, 저울)은 blank·plain 을 붙입니다. 분위기에는 색·물건을 부르는 말(golden, smoky, natural)을 쓰지 않습니다.
  *  - 더하기 모양 십자는 쓰지 않습니다. 빨강으로 칠하면 적십자 표장과 닮습니다.
@@ -59,11 +60,11 @@ export const LOGO_KINDS: Record<string, LogoKind[]> = {
     { label: '네일', feel: 'glossy, playful and dainty', tones: ['pink', 'sky'], ideas: ['a nail polish bottle with its brush lifted out', 'a nail file crossing a small round bottle', 'three nail polish bottles of different heights'] },
     { label: '피부 관리', feel: 'pure, calm and clinical', tones: ['mint', 'slate'], ideas: ['a dropper bottle with one large drop falling', 'a small cream jar with a swirl of cream on top', 'a facial roller with a thick handle'] },
     { label: '메이크업·화장품', feel: 'glamorous, confident and chic', tones: ['red', 'mono'], ideas: ['a tall lipstick with its cap standing next to it', 'a round compact mirror opened like a shell', 'a makeup brush sweeping one thick curved stroke'] },
-    { label: '스파·향', feel: 'serene, soft and unhurried', tones: ['forest', 'mocha'], ideas: ['a folded towel with a smooth round stone on top', 'a perfume bottle with a round stopper', 'an orchid flower with broad petals beside a drop'] },
+    { label: '스파·향', feel: 'serene, soft and unhurried', tones: ['forest', 'mocha'], ideas: ['a folded towel with a smooth round stone on top', 'a perfume bottle with a round stopper', 'an aroma oil burner with a small candle below'] },
   ],
   dental: [
     { label: '동네 치과', feel: 'clean, trustworthy and calm', tones: ['sky', 'mint'], ideas: ['a clean molar tooth with two roots and a small shine mark', 'a toothbrush with a wave of toothpaste on the bristles', 'a tooth resting on a smiling curved line'] },
-    { label: '어린이 치과', feel: 'cheerful, round and playful', tones: ['coral', 'green'], ideas: ['a tooth wearing a small round cap', 'a tube of toothpaste squeezed into a curl', 'a smiling crocodile with big square teeth'] },
+    { label: '어린이 치과', feel: 'cheerful, round and playful', tones: ['coral', 'green'], ideas: ['a tooth wearing a small round cap', 'a tube of toothpaste squeezed into a curl', 'a toothbrush standing in a small round cup'] },
     { label: '교정·심미', feel: 'polished, precise and elegant', tones: ['mocha', 'purple'], ideas: ['a row of three teeth with a brace wire and square brackets', 'a dental mirror leaning on a tooth', 'a tooth framed by an oval table mirror'] },
     { label: '임플란트', feel: 'solid, expert and dependable', tones: ['dark', 'gold'], ideas: ['a dental implant screw below a tooth crown', 'a tooth inside a simple shield', 'a tooth standing on a short classical column'] },
   ],
@@ -75,7 +76,7 @@ export const LOGO_KINDS: Record<string, LogoKind[]> = {
   ],
   fitness: [
     { label: '헬스장', feel: 'powerful, heavy and bold', tones: ['red', 'ember'], ideas: ['a dumbbell with thick hexagonal ends tilted diagonally', 'a barbell bending slightly under two big round plates on each side', 'a kettlebell with a wide handle and a flat base'] },
-    { label: '필라테스·요가', feel: 'soft, balanced and graceful', tones: ['mocha', 'forest'], ideas: ['a rolled-up exercise mat with its spiral end showing', 'a round exercise ring standing upright', 'a swan with a long curved neck'] },
+    { label: '필라테스·요가', feel: 'soft, balanced and graceful', tones: ['mocha', 'forest'], ideas: ['a rolled-up exercise mat with its spiral end showing', 'a large exercise ball with ridged bands on an unrolled mat', 'a round exercise ring with two padded grips leaning on a rolled mat'] },
     { label: '격투·태권도', feel: 'fierce, disciplined and sharp', tones: ['mono', 'gold'], ideas: ['a boxing glove punching to the right', 'a folded martial arts uniform with a knotted belt on top', 'a hanging punching bag on a short chain'] },
     { label: '골프·구기·달리기', feel: 'fresh, fast and sporty', tones: ['green', 'sky'], ideas: ['a running shoe with speed lines behind it', 'a golf flag in a hole with a golf ball beside it', 'a badminton racket with a shuttlecock flying off'] },
   ],
@@ -88,17 +89,17 @@ export const LOGO_KINDS: Record<string, LogoKind[]> = {
   art: [
     { label: '화실·입시', feel: 'serious, skilled and expressive', tones: ['mono', 'red'], ideas: ['an easel holding a canvas with a mountain picture', 'a wide paint brush leaving one bold curved stroke', 'a pencil whose shaving peels off in a spiral'] },
     { label: '어린이 미술', feel: 'bright, messy and joyful', tones: ['coral', 'sky'], ideas: ['three crayons fanned out from one point', 'a paint tube squeezing out a curl of paint', 'a painter palette with five paint drops and a thumb hole'] },
-    { label: '도예·공예', feel: 'earthy, tactile and quiet', tones: ['brick', 'forest'], ideas: ["a potter's vase on a round turning wheel", 'a woven basket with a wooden handle', 'a mug and a plate drying on a small wooden rack'] },
-    { label: '가죽·목공방', feel: 'rugged, precise and crafted', tones: ['mocha', 'slate'], ideas: ['a leather belt rolled into a coil with a square buckle', 'a chisel and a wooden mallet crossed', 'a leather wallet with thick stitches and an awl'] },
+    { label: '도예·공예', feel: 'earthy, tactile and quiet', tones: ['brick', 'forest'], ideas: ["a potter's vase on a round turning wheel", 'a ball of yarn with two thick knitting needles', 'a clay pot beside a wooden carving tool'] },
+    { label: '가죽·목공방', feel: 'rugged, precise and crafted', tones: ['mocha', 'slate'], ideas: ['a wood plane pushing out one curled shaving', 'a chisel and a wooden mallet crossed', 'a leather wallet with thick stitches and an awl'] },
   ],
   academy: [
     { label: '입시·보습', feel: 'focused, reliable and strong', tones: ['dark', 'gold'], ideas: ['a graduation cap resting on two stacked books', 'stairs made of three books with a small flag on top', 'an open book with one page turning up'] },
-    { label: '영어·어학', feel: 'open, bright and confident', tones: ['sky', 'red'], ideas: ['a desk globe on a curved stand', 'two overlapping speech bubbles above an open book', 'an owl sitting on a closed book'] },
-    { label: '유아·초등', feel: 'cheerful, round and curious', tones: ['coral', 'green'], ideas: ['a school backpack with a pencil sticking out', 'a small toy rocket with three fins', 'three toy building blocks stacked as a small tower'] },
-    { label: '과학·코딩', feel: 'clever, modern and inventive', tones: ['purple', 'mint'], ideas: ['a light bulb with one thick looped filament', 'a laboratory flask with three bubbles', 'a small wheeled robot carrying a book'] },
+    { label: '영어·어학', feel: 'open, bright and confident', tones: ['sky', 'red'], ideas: ['a desk globe on a curved stand', 'two overlapping speech bubbles above an open book', 'a headset with a microphone around a closed book'] },
+    { label: '유아·초등', feel: 'cheerful, round and curious', tones: ['coral', 'green'], ideas: ['a school backpack with a pencil sticking out', 'a pencil and a ruler standing in a cup', 'three toy building blocks stacked as a small tower'] },
+    { label: '과학·코딩', feel: 'clever, modern and inventive', tones: ['purple', 'mint'], ideas: ['a laptop with two angled brackets on its screen', 'a laboratory flask with three bubbles', 'a small wheeled robot carrying a book'] },
   ],
   photo: [
-    { label: '사진관', feel: 'friendly, neat and trustworthy', tones: ['slate', 'warm'], ideas: ['a camera seen from the front with a big round lens', 'two overlapping photo prints with a mountain on the front one', 'a picture frame with a bird inside'] },
+    { label: '사진관', feel: 'friendly, neat and trustworthy', tones: ['slate', 'warm'], ideas: ['a camera seen from the front with a big round lens', 'two overlapping photo prints with a mountain on the front one', 'a camera with a flash on top seen from the side'] },
     { label: '스튜디오', feel: 'sleek, bright and professional', tones: ['mono', 'coral'], ideas: ['a studio spotlight with four flaps on a stand', 'a camera on a three-legged tripod', 'an open white umbrella light above a stool'] },
     { label: '필름·감성', feel: 'nostalgic, soft and analog', tones: ['mocha', 'forest'], ideas: ['a film roll with a strip pulled out', 'an old folding camera with bellows', 'an instant camera with a photo sliding out'] },
     { label: '영상 제작', feel: 'dynamic, sharp and modern', tones: ['purple', 'red'], ideas: ['a blank film clapperboard slightly open', 'a camera aperture made of six curved blades', 'a movie camera with two round reels on top'] },
@@ -122,7 +123,7 @@ export const LOGO_KINDS: Record<string, LogoKind[]> = {
     { label: '중고차·렌터카', feel: 'smart, honest and smooth', tones: ['slate', 'green'], ideas: ['a compact car seen from the front with two round headlights', 'a steering wheel with a road running through its center', 'a car key fob with a small car hanging from it'] },
   ],
   interior: [
-    { label: '모던 인테리어', feel: 'minimal, spacious and modern', tones: ['mono', 'slate'], ideas: ['an armchair with a floor lamp bending over it', 'a pendant lamp above a small round table', 'a staircase seen from the side with a door at the top'] },
+    { label: '모던 인테리어', feel: 'minimal, spacious and modern', tones: ['mono', 'slate'], ideas: ['an armchair with a floor lamp bending over it', 'a pendant lamp above a small round table', 'a sofa below a blank framed picture'] },
     { label: '원목 가구', feel: 'warm, solid and crafted', tones: ['mocha', 'forest'], ideas: ['a chair made of a few straight wooden boards', 'a hammer crossing a wood plane', 'a wooden dresser with three drawers on short legs'] },
     { label: '도배·페인트', feel: 'neat, bright and practical', tones: ['coral', 'sky'], ideas: ['a paint roller leaving one wide stripe', 'a wallpaper roll half unrolled with a simple pattern', 'a paint bucket with a brush lying across the top'] },
     { label: '홈 스타일링', feel: 'cozy, stylish and gentle', tones: ['wine', 'mint'], ideas: ['a window with curtains opened to both sides', 'a sofa with two cushions and thin legs', 'an arched mirror beside a tall vase'] },
@@ -134,7 +135,7 @@ export const LOGO_KINDS: Record<string, LogoKind[]> = {
     { label: '타일·미장', feel: 'rugged, skilled and earthy', tones: ['brick', 'ember'], ideas: ['a trowel spreading a thick layer of mortar', 'a brick wall with one brick being placed on top', 'a hard hat with a thick ridge over the middle'] },
   ],
   electric: [
-    { label: '전기 공사', feel: 'energetic, safe and professional', tones: ['gold', 'ember'], ideas: ['a power plug with its cord making one loop', 'a utility pole with three wires', 'a screwdriver crossing a pair of pliers'] },
+    { label: '전기 공사', feel: 'energetic, safe and professional', tones: ['gold', 'ember'], ideas: ['a power plug with its cord making one loop', 'a utility pole with three wires', 'a pair of pliers cutting a thick cable'] },
     { label: '조명', feel: 'bright, warm and stylish', tones: ['blackgold', 'coral'], ideas: ['a desk lamp with a cone shade', 'a ceiling lamp with three round shades', 'a switch lever on a small square panel'] },
     { label: '태양광·에너지', feel: 'clean, forward-looking and calm', tones: ['green', 'sky'], ideas: ['a solar panel tilted on a stand', 'a wind turbine with three broad blades on a low hill', 'a battery with a bolt cut through its middle'] },
     { label: '가전·수리', feel: 'handy, neat and technical', tones: ['slate', 'mint'], ideas: ['a wall socket with two round holes and a plug beside it', 'an electric drill with a thick drill bit', 'an air conditioner with three curved lines of air'] },
@@ -146,16 +147,16 @@ export const LOGO_KINDS: Record<string, LogoKind[]> = {
     { label: '토지·전원주택', feel: 'open, simple and earthy', tones: ['forest', 'brick'], ideas: ['a house with a chimney and a big door', 'a house on a folded paper floor plan', 'a wooden survey stake in a field with a small house behind'] },
   ],
   law: [
-    { label: '법률', feel: 'authoritative, balanced and dignified', tones: ['dark', 'wine'], ideas: ['a balance scale with two deep pans', "a judge's gavel on its round block", 'a classical column with a wide capital'] },
+    { label: '법률', feel: 'authoritative, balanced and dignified', tones: ['dark', 'wine'], ideas: ['a balance scale with two deep pans', "a judge's gavel on its round block", 'a gavel lying on a thick closed book'] },
     { label: '세무·회계', feel: 'orderly, clear and dependable', tones: ['green', 'slate'], ideas: ['a rising bar chart with one thick arrow', 'a calculator with blank round buttons', 'an abacus with thick beads'] },
-    { label: '보험·금융', feel: 'protective, warm and stable', tones: ['sky', 'gold'], ideas: ['an umbrella over a stack of coins', 'a tall lighthouse with one wide beam', 'a safe with a plain round knob and its door ajar'] },
+    { label: '보험·금융', feel: 'protective, warm and stable', tones: ['sky', 'gold'], ideas: ['an umbrella over a stack of coins', 'an umbrella over a small house', 'a safe with a plain round knob and its door ajar'] },
     { label: '컨설팅·특허', feel: 'sharp, modern and insightful', tones: ['mono', 'purple'], ideas: ['a fountain pen nib with a line of ink', 'a folded document with a round wax seal', 'a briefcase with a round lock'] },
   ],
   design: [
-    { label: '디자인 스튜디오', feel: 'minimal, clever and precise', tones: ['mono', 'coral'], ideas: ['a pen tool nib drawing a smooth curve with two handles', 'a pencil crossing a ruler with plain marks', 'a cube unfolding into flat squares'] },
+    { label: '디자인 스튜디오', feel: 'minimal, clever and precise', tones: ['mono', 'coral'], ideas: ['a pen tool nib drawing a smooth curve with two handles', 'a pencil crossing a ruler with plain marks', 'a drawing tablet with a pen lying on it'] },
     { label: '인쇄·출판', feel: 'steady, crafted and dependable', tones: ['sky', 'brick'], ideas: ['a printing roller rolling out one wide band of ink', 'a stack of three paper sheets with a folded corner', 'a rubber stamp with a round handle'] },
-    { label: '광고·마케팅', feel: 'loud, bold and energetic', tones: ['red', 'purple'], ideas: ['a megaphone with three thick sound waves', 'a dart in the middle of a plain round target', 'a billboard on two posts with a blank panel'] },
-    { label: '색·굿즈', feel: 'colorful, fun and youthful', tones: ['mint', 'gold'], ideas: ['a color fan of five long swatches', 'a color wheel made of six wedges', 'a pair of scissors cutting a dotted line around a shape'] },
+    { label: '광고·마케팅', feel: 'loud, bold and energetic', tones: ['red', 'purple'], ideas: ['a megaphone with three thick sound waves', 'a blank leaflet with a megaphone in front', 'a billboard on two posts with a blank panel'] },
+    { label: '색·굿즈', feel: 'colorful, fun and youthful', tones: ['mint', 'gold'], ideas: ['a color fan of five long swatches', 'a color wheel made of six wedges', 'a round blank sticker peeling off its sheet'] },
   ],
   it: [
     { label: '소프트웨어', feel: 'sleek, smart and modern', tones: ['purple', 'mono'], ideas: ['two angled brackets around a small gear', 'a laptop with a cursor arrow on its screen', 'a chat bubble with three big round dots'] },
@@ -165,13 +166,13 @@ export const LOGO_KINDS: Record<string, LogoKind[]> = {
   ],
   game: [
     { label: '컴퓨터', feel: 'solid, clear and modern', tones: ['dark', 'mono'], ideas: ['a wide monitor with a blank screen on a stand', 'a headset resting on its stand', 'a computer mouse with its cable making one loop'] },
-    { label: '게임', feel: 'playful, bold and adventurous', tones: ['purple', 'red'], ideas: ['a game controller with two sticks and four round buttons', 'a sword crossing a round shield', 'an arcade joystick on a square box'] },
-    { label: '빠른 속도', feel: 'fast, sharp and energetic', tones: ['ember', 'gold'], ideas: ['a computer mouse with three thick speed lines behind it', 'a monitor with a lightning bolt on its screen', 'a rocket flying up with one thick flame'] },
-    { label: '쾌적·친환경', feel: 'fresh, clean and comfortable', tones: ['forest', 'mint'], ideas: ['a monitor with a small sprout growing from its top edge', 'a high-backed gaming chair beside a potted plant', 'a desk fan blowing three curved lines of air'] },
+    { label: '게임', feel: 'playful, bold and adventurous', tones: ['purple', 'red'], ideas: ['a game controller with two sticks and four round buttons', 'a game controller with a headset above it', 'an arcade joystick on a square box'] },
+    { label: '빠른 속도', feel: 'fast, sharp and energetic', tones: ['ember', 'gold'], ideas: ['a computer mouse with three thick speed lines behind it', 'a monitor with a lightning bolt on its screen', 'a blank keyboard with a lightning bolt above it'] },
+    { label: '쾌적·친환경', feel: 'fresh, clean and comfortable', tones: ['forest', 'mint'], ideas: ['a monitor with a small sprout growing from its top edge', 'a high-backed gaming chair beside a potted plant', 'a monitor with two leaves growing from its stand'] },
   ],
   travel: [
-    { label: '여행사', feel: 'adventurous, bright and free', tones: ['sky', 'coral'], ideas: ['a paper airplane leaving a looping trail', 'a suitcase with two straps', 'a hot air balloon with wide stripes'] },
-    { label: '펜션·민박', feel: 'cozy, simple and restful', tones: ['forest', 'mocha'], ideas: ['a wooden cabin with a chimney between two pine trees', 'a hammock tied between two trees', 'a small sailboat between two islands'] },
+    { label: '여행사', feel: 'adventurous, bright and free', tones: ['sky', 'coral'], ideas: ['an airplane circling a globe', 'a suitcase with two straps', 'a blank passport with a small airplane on its cover'] },
+    { label: '펜션·민박', feel: 'cozy, simple and restful', tones: ['forest', 'mocha'], ideas: ['a wooden cabin with a chimney between two pine trees', 'a hammock tied between two trees', 'a wooden cabin with a deck beside a lake'] },
     { label: '호텔', feel: 'luxurious, quiet and polished', tones: ['blackgold', 'dark'], ideas: ['a reception bell on a round base', 'a room key with a long plain tag', 'a bed with a tall headboard and two pillows'] },
     { label: '캠핑·등산', feel: 'rugged, outdoorsy and warm', tones: ['ember', 'green'], ideas: ['a tent under a tall pine tree', 'a hiking boot on a rocky step', 'a camper van with a surfboard on the roof'] },
   ],
@@ -189,26 +190,26 @@ export const LOGO_KINDS: Record<string, LogoKind[]> = {
   ],
   sea: [
     { label: '횟집', feel: 'fresh, sharp and lively', tones: ['sky', 'red'], ideas: ['a whole fish curving like an arc with big scales', 'a squid diving downward with trailing arms', 'a fish on a wooden board with a long knife'] },
-    { label: '조개·게', feel: 'fresh, bold and hearty', tones: ['coral', 'dark'], ideas: ['a crab with two raised claws', 'an open scallop shell with a pearl', 'a spiral conch shell with a wide opening'] },
+    { label: '조개·게', feel: 'fresh, bold and hearty', tones: ['coral', 'dark'], ideas: ['a crab with two raised claws', 'a wide scallop shell with thick ridges', 'one large clam slightly open'] },
     { label: '건어물', feel: 'traditional, sturdy and honest', tones: ['mocha', 'forest'], ideas: ['three small fish hanging from one rope', 'a shrimp curled into a circle shape', 'a woven tray with two dried fish'] },
-    { label: '어선·유통', feel: 'strong, seaworthy and dependable', tones: ['slate', 'gold'], ideas: ['a fishing boat on two thick waves', 'an anchor with a rope wound around it', 'an octopus with thick curling arms'] },
+    { label: '어선·유통', feel: 'strong, seaworthy and dependable', tones: ['slate', 'gold'], ideas: ['a fishing boat on two thick waves', 'an anchor with a rope wound around it', 'a fishing net holding three fish'] },
   ],
   delivery: [
     { label: '택배·퀵', feel: 'fast, sharp and energetic', tones: ['red', 'sky'], ideas: ['a small truck with speed lines behind it', 'a delivery scooter with a box on the back', 'a parcel tied with string and carrying two small wings'] },
     { label: '이사', feel: 'careful, friendly and sturdy', tones: ['green', 'warm'], ideas: ['a push cart loaded with three boxes', 'an open cardboard box with an arrow rising out of it', 'a small moving truck with its back door open'] },
     { label: '화물·물류', feel: 'heavy, industrial and dependable', tones: ['ember', 'dark'], ideas: ['a forklift lifting one box', 'a cargo ship loaded with square containers', 'a long trailer truck seen from the side'] },
-    { label: '퀵커머스·지도', feel: 'smart, light and modern', tones: ['purple', 'mint'], ideas: ['a map pin standing on a folded map', 'a winding road leading to a box', 'a grocery bag with a long bread and a leafy vegetable on top'] },
+    { label: '퀵커머스·지도', feel: 'smart, light and modern', tones: ['purple', 'mint'], ideas: ['a map pin standing on a folded map', 'a map pin with a box inside', 'a grocery bag with a long bread and a leafy vegetable on top'] },
   ],
   clean: [
     { label: '집 청소', feel: 'fresh, cheerful and tidy', tones: ['mint', 'coral'], ideas: ['a bucket full of foam with a sponge on the rim', 'a broom sweeping a curved trail', 'a vacuum cleaner with its hose making a loop'] },
     { label: '세탁소', feel: 'crisp, neat and careful', tones: ['sky', 'purple'], ideas: ['a washing machine with a round door and a wave inside', 'a steam iron with a puff of steam', 'a folded shirt with one soap bar on top'] },
-    { label: '유리·건물', feel: 'clear, professional and bright', tones: ['slate', 'green'], ideas: ['a window pane with a squeegee and three big soap bubbles', 'a mop standing next to a wet floor puddle', 'a tall building with one wide shining stripe across its windows'] },
-    { label: '방역·특수', feel: 'protective, strong and technical', tones: ['dark', 'ember'], ideas: ['a pressure sprayer tank with a long nozzle', 'a shield with three water drops', 'a pair of thick rubber gloves crossed over a brush'] },
+    { label: '유리·건물', feel: 'clear, professional and bright', tones: ['slate', 'green'], ideas: ['a window pane with a squeegee and three big soap bubbles', 'a mop standing next to a wet floor puddle', 'a bucket with a squeegee standing in it'] },
+    { label: '방역·특수', feel: 'protective, strong and technical', tones: ['dark', 'ember'], ideas: ['a pressure sprayer tank with a long nozzle', 'a spray bottle in front of a shield', 'a pair of thick rubber gloves crossed over a brush'] },
   ],
   care: [
-    { label: '돌봄·복지', feel: 'gentle, warm and safe', tones: ['coral', 'green'], ideas: ['two birds sitting close together in a nest', 'a warm knitted blanket folded over a rocking chair', 'a big tree sheltering a small bench'] },
+    { label: '돌봄·복지', feel: 'gentle, warm and safe', tones: ['coral', 'green'], ideas: ['a house with a heart on its door', 'a rocking chair with a heart-shaped cushion', 'a lunch box with a heart on its lid'] },
     { label: '교회', feel: 'peaceful, bright and reverent', tones: ['dark', 'gold'], ideas: ['a small church with a tall steeple', 'a dove carrying a small branch', 'an open bible with a simple cross rising behind it'] },
-    { label: '상담·마음', feel: 'calm, soft and attentive', tones: ['purple', 'mint'], ideas: ['a teapot and two warm cups close together', 'two empty armchairs facing each other', 'a lantern with a steady flame'] },
+    { label: '상담·마음', feel: 'calm, soft and attentive', tones: ['purple', 'mint'], ideas: ['two speech bubbles with a heart inside one', 'two armchairs facing each other with a speech bubble above', 'a couch with a speech bubble above it'] },
     { label: '육아·어르신', feel: 'kind, homely and reassuring', tones: ['mocha', 'sky'], ideas: ['a baby stroller with large round wheels', 'a walking cane leaning on a park bench', 'a wheelchair with a heart on its back'] },
   ],
   shop: [
