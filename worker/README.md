@@ -126,6 +126,21 @@ Cloudflare가 멈춰도 주문은 막히지 않고, DB의 보낼 목록에 남�
 - NHN 이 답하지 않으면 '나갔는지 확인 안 됨'으로 남기고 다시 보내지 않습니다.
 - 시험: `node scripts/verify-ready-sms.mjs` (로컬 PostgreSQL 필요, 진짜 문자는 나가지 않음)
 
+## QR로 파일 받기 (12-25)
+
+명함 칸의 [QR로 받기]와 3060의 [QR로 받기]가 함께 씁니다. 파일은 비공개 R2 `drop/` 아래에 잠깐만 있고, 받은 쪽이 가져가면 바로 지웁니다.
+3060이 꺼져 있어도 홈페이지 QR은 됩니다. Supabase 에는 실행할 SQL이 없습니다.
+
+1. `npx wrangler d1 create copybox-drop` → 나온 id를 `wrangler.toml` 의 `DROP_DB` 칸에 넣고 주석 풀기
+2. `npx wrangler d1 execute copybox-drop --remote --file drop-schema.sql`
+3. 3060도 쓰려면 `npx wrangler secret put DROP_PC_KEY` (24자 이상 무작위, `PC_API_KEY` 와 다른 값) → 같은 값을 3060 [QR 연결 설정]에 넣기
+4. `npx wrangler deploy`
+
+- 사이트는 `VITE_FILES_API_URL` 이 있어야 실제로 받습니다. 없으면 QR과 휴대폰 화면만 보입니다.
+- 못 가져간 파일은 1분 예약이 지웁니다: 홈페이지 QR은 닫거나 끝난 지 한 시간 뒤, 3060 QR은 연 지 3일 뒤.
+- 한 접속 주소에서 QR은 한 시간에 30번, 파일은 하루 300MB, 모두 합쳐 하루 2GB까지입니다(`drop.ts` 의 `LIMIT`). 접속 주소는 알아볼 수 없게 바꿔 세고 이틀 뒤 지웁니다.
+- 3060이 부르는 형식: `docs/qr-drop-api.md` · 시험: `node scripts/verify-qr-drop.cjs` (Cloudflare 계정 없이 로컬에서)
+
 ## 백업
 
 - 관리자 화면 **[백업] 탭**: 주문 내역 CSV(엑셀)·전체 JSON(보관용), 기간별 손님 파일 받기(‘주문번호_파일명’)

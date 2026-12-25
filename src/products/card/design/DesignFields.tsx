@@ -104,6 +104,7 @@ export default function DesignFields({
             title="로고"
             hint="사진·PNG·PDF·AI·SVG 파일을 넣을 수 있어요."
             sources={['album', 'files']}
+            qrKind="logo"
             skipLabel="로고 없이 하기"
             prepare={prepareLogo}
             whiteError={whiteError}

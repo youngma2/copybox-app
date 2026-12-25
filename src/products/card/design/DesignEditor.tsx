@@ -6,6 +6,7 @@ import { won } from '../../../lib/format';
 import { hashParam } from '../../../lib/hash';
 import { findProblems, isMovable, type CardDesign, type CardLogo, type FieldText, type MovableItem, type Problem, type SideKey, type TextItem } from '../../../lib/card-design';
 import { IconClose } from '../../../components/Icons';
+import { QrReceiveButton } from '../../../components/QrReceive';
 import { CardFace, frameOf, measureItem, useGlyphs } from './CardFace';
 import { ColorPanel, FontPanel, PalettePanel, PlacePanel, SizePanel, TemplatePanel, TextPanel, type Edit } from './panels';
 import { ToolButton } from './parts';
@@ -473,6 +474,13 @@ export default function DesignEditor({
                         event.target.value = '';
                         if (file) onPickLogo(file).then((message) => message && setNote(message)).catch((error: unknown) => setNote(error instanceof Error ? error.message : '로고를 열지 못했어요. 다른 파일을 골라 주세요.'));
                       }}
+                    />
+                    <QrReceiveButton
+                      kind="logo"
+                      testId="design-qr-logo"
+                      label={logo ? 'QR로 로고 바꾸기' : 'QR로 로고 받기'}
+                      onFile={async (file) => setNote(await onPickLogo(file))}
+                      className="min-h-11 rounded-xl border border-ink-200 bg-white px-3.5 text-[14px] font-bold text-ink-800"
                     />
                     <ToolButton testId="design-make-logo" onClick={onMakeLogo}>
                       로고 만들기

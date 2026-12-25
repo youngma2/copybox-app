@@ -63,6 +63,7 @@ export default function AiProofFields({
               title="로고"
               hint="올려 주신 로고를 명함에 그대로 넣어 드려요. 색은 인쇄하면 조금 차분해질 수 있어요. 사진·PNG·PDF·AI·SVG 파일을 넣을 수 있어요."
               sources={['album', 'files']}
+              qrKind="logo"
               skipLabel="로고 없이 하기"
               prepare={prepareLogo}
               whiteError={whiteError}
@@ -85,6 +86,7 @@ export default function AiProofFields({
                 title="지금 쓰는 명함 사진"
                 hint="사진을 올려 주시면 최대한 비슷하게 만들어 드려요."
                 sources={['camera', 'album']}
+                qrKind="photo"
                 value={pictureOf('sample')}
                 onChange={(picture) => {
                   // 참고만 하고 인쇄하지 않으므로 흐림 안내는 뺍니다.
