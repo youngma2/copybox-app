@@ -55,7 +55,7 @@ globalThis.fetch = async (input, init = {}) => {
       const name = path.slice(4);
       const [setOf, isVoid] = sql(`select proretset, prorettype = 'void'::regtype from pg_proc where proname = ${quote(name)}`).split('|');
       const out = sql(setOf === 't' ? `${role} select coalesce(json_agg(r), '[]') from public.${name}(${args}) r;` : `${role} select ${isVoid === 't' ? '' : 'to_json('}public.${name}(${args})${isVoid === 't' ? '' : ')'};`);
-      return isVoid === 't' ? new Response(null, { status: 204 }) : new Response(out);
+      return isVoid === 't' ? new Response(null, { status: 204 }) : new Response(out || 'null');
     }
     const where = [...url.searchParams].filter(([key]) => !['select', 'order', 'limit'].includes(key)).map(([key, value]) =>
       value === 'not.is.null' ? `${key} is not null` : value === 'is.false' ? `not ${key}` : value.startsWith('in.(') ? `${key} in (${value.slice(4, -1).split(',').map(quote)})` : `${key} = ${quote(value.replace('eq.', ''))}`);
@@ -71,7 +71,7 @@ try {
   sql(readFileSync(join(root, 'tools/db-backup/test_backup.py'), 'utf8').match(/SUPABASE = """([\s\S]*?)"""/)[1]);
   const order = (name) => Number(name.replace(/\D/g, '') || 0);
   const files = readdirSync(join(root, 'supabase')).filter((name) => /^schema.*\.sql$/.test(name)).sort((a, b) => order(a) - order(b));
-  sql([...files, 'schema_batch36.sql'].map((file) => readFileSync(join(root, 'supabase', file), 'utf8')).join('\n')); // 36차는 두 번
+  sql([...files, 'schema_batch37.sql'].map((file) => readFileSync(join(root, 'supabase', file), 'utf8')).join('\n')); // 37차는 두 번
 
   await build({ entryPoints: [join(root, 'worker/src/index.ts')], bundle: true, format: 'esm', outfile: join(folder, 'worker.mjs'), logLevel: 'error' });
   const worker = (await import(pathToFileURL(join(folder, 'worker.mjs')))).default;
@@ -175,10 +175,69 @@ try {
   check('지웠다는 답을 받으면 목록에서 빠짐', (await pc('deleted', { file_ids: gone.delete.map((f) => f.file_id) })).body.count === 4 && (await pc('next')).body.delete.length === 0);
   check('파기된 파일은 410', (await open(1, STAFF)).status === 410);
 
-  /* 4) 권한 */
+  /* 4) 3060이 만들어 둔 것 지우기 — 시안 작업을 가져간 주문만 */
+  const P = '00000000-0000-0000-0000-0000000000cb';
+  const purges = async () => {
+    const { purge_drafts, purge_orders, purge_customers } = (await pc('next')).body;
+    return [purge_drafts, purge_orders, purge_customers].map((list) => list.map((name) => name.replace('CB-CARD-', '')).sort().join()).join('|');
+  };
+  const purged = async (body) => (await pc('purged', body)).body.count;
+  const num = (n) => `CB-CARD-${n}`;
+  sql(`insert into public.customers (id, auth_user_id, name, phone) values ('${P}', '${OTHER}', '시안손님', '01033334444');`);
+  // 시안 작업: 며칠 전에 가져갔는지, 확정했는지. 파일은 하나도 없습니다.
+  function card(n, { days, status = 'printing', pay = 'confirmed', info = false, file = false, purge = null, kind = 'make_previews', job = 'done', claimed = true, confirm = false }) {
+    const at = `now() - interval '${days} days'`;
+    sql(`alter table public.orders disable trigger user; alter table public.card_proof_logs disable trigger user;
+      insert into public.orders (id, order_number, customer_id, status, color_mode, sides, pages, copies, page_unit_price, print_cost, total_price, payment_status, info_retention_consent, file_retention_consent, created_at, updated_at, pdf_purge_at)
+        values ('${id('e', n)}', '${num(n)}', '${P}', '${status}', 'mono', 'single', 10, 1, 50, 500, 500, '${pay}', ${info}, ${file}, ${at}, ${at}, ${purge === null ? 'null' : `now() - interval '${purge} days'`});
+      insert into public.ai_proof_jobs (order_id, kind, status, claimed_at, created_at) values ('${id('e', n)}', '${kind}', '${job}', ${claimed ? at : 'null'}, ${at});
+      insert into public.card_proof_logs (order_id, customer_id, kind, version, variant, body, retain, created_at) values ('${id('e', n)}', '${P}', 'proof', 1, 1, '시안', ${file && confirm}, ${at});
+      ${confirm ? `insert into public.card_proof_logs (order_id, customer_id, kind, version, variant, body, created_at) values ('${id('e', n)}', '${P}', 'confirm', 1, 1, '확정', ${at});` : ''}
+      alter table public.orders enable trigger user; alter table public.card_proof_logs enable trigger user;`);
+  }
+  check('시안 작업을 넘긴 적 없으면 지울 것도 없음 (탈퇴한 손님도)', (await purges()) === '||', await purges());
+  card(1, { days: 13 });
+  card(2, { days: 15, confirm: true });
+  card(3, { days: 15, job: 'queued' });
+  card(4, { days: 15, claimed: false, job: 'canceled' });
+  card(5, { days: 200, status: 'delivered', info: true, purge: 1, confirm: true });
+  card(6, { days: 200, status: 'delivered', info: true, file: true, purge: 1, confirm: true });
+  card(7, { days: 31, status: 'received', pay: 'awaiting_deposit' });
+  check('안 고른 시안은 14일 뒤, 기다리는 작업이 있거나 넘긴 적 없으면 빠짐. 파일 보관에 동의 안 한 주문은 통째로', (await purges()) === '2,6,7|5|', await purges());
+  await night();
+  check('결제 안 한 주문은 30일 뒤 통째로, 진행 중인 주문이 있으면 손님은 안 나옴', (await purges()) === '2,6|5,7|', await purges());
+  check('답 모양이 틀리면 400', (await pc('purged', {})).status === 400 && (await pc('purged', { orders: 'CB' })).status === 400 && (await pc('purged', { orders: [1] })).status === 400);
+  check('지울 때가 아닌 주문은 지웠다고 해도 세지 않음', (await purged({ drafts: [num(1), num(3)], orders: [num(2), num(6), "x') --"], customers: [P] })) === 0);
+  check('밀린 것이 있으면 사장님 화면에 셈', JSON.parse(sql(`set role service_role; select public.copybox_vault_status();`)).deleting === 4);
+  check('답할 때까지 계속 알림', (await purges()) === '2,6|5,7|' && (await purges()) === '2,6|5,7|');
+  check('해당하는 것만 답해도 됨', (await purged({ drafts: [num(2), num(6)] })) === 2 && (await purged({ orders: [num(5), num(7)] })) === 2 && (await purges()) === '||', await purges());
+  check('두 번 답하면 0', (await purged({ orders: [num(5)] })) === 0);
+  sql(`update public.pc_purges set done_at = now() - interval '20 days' where ref = '${id('e', 2)}'; insert into public.ai_proof_jobs (order_id, kind, status, claimed_at) values ('${id('e', 2)}', 'make_previews', 'done', now() - interval '15 days');`);
+  check('지운 뒤 새 시안을 만들었으면 다시 알림', (await purges()) === '2||', await purges());
+  // 취소한 주문: 줄에 있던 작업도, 가져갔다가 15분 넘게 끊긴 작업도 새로 내주지 않음
+  const nextJob = async (body = { pc: '3060' }) => (await call('/pc/jobs/next', body, { 'X-PC-Key': PC_KEY })).body;
+  const status3 = (value) => sql(`alter table public.orders disable trigger user; update public.orders set status = '${value}' where id = '${id('e', 3)}'; alter table public.orders enable trigger user;`);
+  status3('canceled');
+  check('취소한 주문의 작업은 내주지 않음', (await nextJob()).job === null && (await nextJob({ peek: true })).queued === 0);
+  sql(`update public.ai_proof_jobs set status = 'claimed', claimed_at = now() - interval '20 minutes' where order_id = '${id('e', 3)}';`);
+  check('가져갔다가 끊긴 작업도 취소했으면 다시 내주지 않음', (await nextJob()).job === null);
+  status3('printing');
+  check('취소를 되돌리면 이어서 내줌', (await nextJob()).job?.order_number === num(3));
+  sql(`update public.ai_proof_jobs set status = 'done', finished_at = now(), claimed_at = now() - interval '15 days' where order_id = '${id('e', 3)}';`);
+
+  // 3060이 확정 파일을 만드는 사이에 탈퇴: 작업은 취소되지만 3060은 아직 만드는 중
+  sql(`insert into public.ai_proof_jobs (order_id, kind, status, claimed_at) values ('${id('e', 1)}', 'make_print_pdf', 'claimed', now());
+    set role authenticated; set request.jwt.claim.sub = '${OTHER}'; select public.copybox_delete_my_data('${P}');`);
+  check('만드는 중에 탈퇴하면 작업은 취소되고, 그 주문과 손님은 아직 지우라고 하지 않음', sql(`select status from public.ai_proof_jobs where order_id = '${id('e', 1)}' and kind = 'make_print_pdf'`) === 'canceled' && (await purges()) === '|2,3,6|', await purges());
+  check('그때 지웠다고 답해도 적지 않음', (await purged({ orders: [num(1)], customers: [P] })) === 0);
+  sql(`update public.ai_proof_jobs set claimed_at = now() - interval '16 minutes' where order_id = '${id('e', 1)}' and kind = 'make_print_pdf';`);
+  check('작업 시간이 지나면 넘긴 적 있는 주문과 손님을 모두 알림 (답한 것은 빼고)', (await purges()) === `|1,2,3,6|${P}`, await purges());
+  check('손님까지 다 지웠다는 답', (await purged({ orders: [1, 2, 3, 6].map(num), customers: [P] })) === 5 && (await purges()) === '||', await purges());
+
+  /* 5) 권한 */
   const status = JSON.parse(sql(`set role authenticated; set request.jwt.claim.sub = '${STAFF}'; select public.copybox_vault_status();`));
   check('사장님은 상태를 봄', status.kept === 0 && status.waiting === 0 && status.deleting === 0, status);
-  for (const text of ['select public.copybox_vault_status();', `select public.copybox_vault_request('${id('f', 1)}');`, 'select * from public.file_vault;', 'select public.copybox_vault_release();']) {
+  for (const text of ['select public.copybox_vault_status();', `select public.copybox_vault_request('${id('f', 1)}');`, 'select * from public.file_vault;', 'select public.copybox_vault_release();', 'select public.copybox_vault_purge_next();', "select public.copybox_vault_purged('{}');", 'select * from public.copybox_vault_purges();', 'select * from public.pc_purges;']) {
     let denied = false;
     try { sql(`set role authenticated; set request.jwt.claim.sub = '${GUEST}'; ${text}`); } catch { denied = true; }
     check(`손님은 못 부름: ${text.slice(0, 45)}`, denied);

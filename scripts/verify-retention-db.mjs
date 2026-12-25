@@ -102,7 +102,8 @@ try {
   check('완료에서 멈춘 주문은 4개월 뒤', cleared(o.waiting) && kept(o.waitingNew));
   check('작업 중인 주문은 오래돼도 그대로', kept(o.working));
   const due = sql('select image_key from public.copybox_purge_due_proof_images()');
-  check('확정 시안 그림도 함께 (동의한 주문은 남김)', due.includes(o.mixedNo) && due.includes(o.done) && !due.includes(o.mixedYes), due);
+  check('확정 시안 그림도 함께 (파일 보관에 동의한 주문만 남김)', due.includes(o.mixedNo) && due.includes(o.done) && !due.includes(o.keep), due);
+  check('정보 보관에만 동의하면 확정 시안은 4개월 뒤 지움', due.includes(o.mixedYes) && due.includes(o.yes), due);
   const filesDue = sql('select order_id from public.copybox_purge_due_pdfs()');
   const files = (id) => sql(`select file_name || '|' || retain from public.order_files where order_id = '${id}'`);
   check('재주문용 [보관] 파일은 3년까지 남음', kept(o.keep) && files(o.keep) === '홍길동.pdf|true' && !filesDue.includes(o.keep));

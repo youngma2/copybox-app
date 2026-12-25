@@ -306,6 +306,7 @@ VITE_SUPABASE_ANON_KEY=<anon key>
 - `supabase/schema_batch32.sql` 은 24차 뒤에 실행합니다. 24차를 다시 실행했으면 32차와 33차도 다시 실행하세요.
 - `supabase/schema_batch35.sql` 은 33차 뒤에 실행합니다. 안료 잉크 혼합 주문의 컬러 쪽 번호와 손님이 흑백으로 뽑기로 한 쪽 번호를 저장합니다.
 - `supabase/schema_batch36.sql` 은 35차 뒤에 실행합니다. 끝난 주문 파일을 3060·NAS에 보관하고 R2에서 지우는 장부입니다(`docs/order-file-vault-api.md`).
+- `supabase/schema_batch37.sql` 은 36차 뒤에 실행합니다. 3060이 만든 시안·인쇄 파일과 손님 정보도 기간이 끝나면 지우라고 알립니다. 9차·21차·33차·36차를 다시 실행하면 37차도 다시 실행합니다.
 
 ### 안료 잉크 인쇄용 파일
 - 손님이 [흑백으로 뽑기]를 고르거나 본문 PDF가 여러 개면, 관리 화면을 열어 둔 브라우저가 인쇄용 PDF를 미리 만듭니다(`src/lib/print-file/`). 새로 고치면 다시 만들고, 서버에는 올리지 않습니다.
