@@ -85,7 +85,7 @@ export const LOGO_TRADES: LogoTrade[] = [
   { id: 'hair', label: '미용', words: /미용|헤어|이발|바버|hair|barber/i, icons: ['scissors', 'hair-dryer', 'sparkle'] },
   { id: 'beauty', label: '네일·피부', words: /네일|뷰티|피부|에스테틱|속눈썹|왁싱|메이크업|화장품|향수|nail|beauty|skin/i, icons: ['sparkle', 'flower-lotus', 'flower'] },
   { id: 'dental', label: '치과', words: /치과|dental/i, icons: ['tooth', 'sparkle', 'heartbeat'] },
-  { id: 'clinic', label: '병원·약국', words: /병원|의원|약국|클리닉|의료|정형|소아과|한의|요양|간호|clinic|pharm/i, icons: ['stethoscope', 'first-aid', 'heartbeat', 'pill'] },
+  { id: 'clinic', label: '병원·약국', words: /병원|의원|약국|클리닉|의료|정형|소아과|한의|요양|간호|clinic|pharm/i, icons: ['stethoscope', 'bandaids', 'heartbeat', 'pill'] },
   { id: 'fitness', label: '운동', words: /필라테스|요가|헬스|피트니스|체육|태권도|운동|골프|수영|축구|짐\b|pilates|yoga|fitness|gym/i, icons: ['person-simple-tai-chi', 'barbell', 'person-simple-run', 'flower-lotus'] },
   { id: 'music', label: '음악', words: /음악|피아노|기타 ?교실|보컬|악기|밴드|music|piano/i, icons: ['music-notes', 'piano-keys', 'guitar'] },
   { id: 'art', label: '미술·공방', words: /미술|공방|화실|도예|캘리|공예|art\b|craft/i, icons: ['palette', 'paint-brush', 'pencil'] },
