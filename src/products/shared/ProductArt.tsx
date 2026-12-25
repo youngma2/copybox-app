@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { SIDES_LABEL, type BindingId, type Sides } from '../../config/pricing';
-import { ENVELOPE_SIZES, envelopePaper, envelopeSize, flyerPaper, flyerSize, type GoodsSpec, type GoodsText } from '../../config/goods';
-import { EnvelopeFace, FlyerFace } from '../goods/designs';
+import { ENVELOPE_SIZES, envelopeInk, envelopePaper, envelopeSize, flyerPaper, flyerSize, type GoodsSpec, type GoodsText } from '../../config/goods';
+import { EnvelopeBack, EnvelopeFace, FlyerFace } from '../goods/designs';
 import { cardPaperOption, cardPrintOption, cardSizeOption, type CardPaper, type CardPrintMode, type CardSize } from '../../config/business-card';
 
 /**
@@ -242,7 +242,7 @@ export function GoodsArt({ spec, text }: { spec: GoodsSpec; text: GoodsText }) {
     { title: `${envelope ? '' : `${size.name} `}${size.widthMm} × ${size.heightMm} mm`, sub: envelope ? `${size.name} · ${size.use}` : size.use, dot: [right - 4, y + Math.min(24, height * 0.24)] },
     { title: paper.stock, sub: paper.name, dot: [right - 2, y + height * 0.5] },
     envelope
-      ? { title: spec.base === 'fill' ? '바탕까지 색으로' : '바탕은 종이 그대로', sub: '바깥 한 면 컬러', dot: [right - 4, y + height - 8] }
+      ? { title: envelopeInk(spec.ink).name, sub: spec.ink === 'fill' ? '봉투 전체에' : shown.layout === 'flap' ? '뚜껑에만 넣어요' : '바탕은 종이 그대로', dot: [right - 4, y + height - 8] }
       : { title: back ? '뒷면도 인쇄해요' : '뒷면은 비어요', sub: back ? '양면 컬러' : '한 면 컬러', dot: [right, y + height - 10] },
   ];
   return (
@@ -250,7 +250,7 @@ export function GoodsArt({ spec, text }: { spec: GoodsSpec; text: GoodsText }) {
       <rect x={x} y={y} width={width} height={height} fill={back ? '#FFD84D' : '#DDE4F2'} transform={`rotate(6 100 ${frame / 2})`} />
       <g transform={`rotate(-3 100 ${frame / 2})`}>
         <Shadow x={x} y={y + 4} width={width} height={height - 4} />
-        <g transform={`translate(${x} ${y}) scale(${scale})`}>{envelope ? <EnvelopeFace spec={spec} text={shown} /> : <FlyerFace spec={spec} text={shown} />}</g>
+        <g transform={`translate(${x} ${y}) scale(${scale})`}>{envelope ? shown.layout === 'flap' ? <EnvelopeBack spec={spec} text={shown} /> : <EnvelopeFace spec={spec} text={shown} /> : <FlyerFace spec={spec} text={shown} />}</g>
       </g>
       <Callouts rows={rows} top={envelope ? 42 : 56} />
     </Frame>

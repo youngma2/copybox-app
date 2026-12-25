@@ -43,7 +43,8 @@ export function goodsLeadLabel(kind: GoodsKind): string {
 
 export type EnvelopeSize = 'small' | 'medium' | 'large';
 export type EnvelopePaper = 'white120' | 'check110' | 'kraft100';
-export type EnvelopeBase = 'plain' | 'fill';
+/** 인쇄 색 — 한 색 / 검정과 한 색 / 컬러 / 바탕까지 컬러(흰 봉투만) */
+export type EnvelopeInk = 'one' | 'two' | 'full' | 'fill';
 
 export const ENVELOPE_QTY = [500, 1000, 2000] as const;
 
@@ -55,28 +56,35 @@ export const ENVELOPE_SIZES: { id: EnvelopeSize; name: string; widthMm: number; 
 
 export const ENVELOPE_PAPERS: { id: EnvelopePaper; name: string; stock: string; note: string; fill: string }[] = [
   { id: 'white120', name: '흰 봉투', stock: '모조지 120g', note: '로고 색이 또렷해요.', fill: '#FFFFFF' },
-  { id: 'check110', name: '체크무늬 봉투', stock: '레쟈크지 110g', note: '은은한 체크무늬가 있는 흰 종이예요.', fill: '#FBFBF8' },
-  { id: 'kraft100', name: '크라프트 봉투', stock: '크라프트지 100g', note: '갈색 종이라 색이 조금 어둡게 나와요.', fill: '#CFAE82' },
+  { id: 'check110', name: '체크무늬 봉투', stock: '레쟈크지 110g', note: '은은한 체크무늬가 있어 고급스러워요.', fill: '#FBFBF8' },
+  { id: 'kraft100', name: '크라프트 봉투', stock: '크라프트지 98~100g', note: '갈색 종이에 검정으로 인쇄하면 멋스러워요.', fill: '#CFAE82' },
 ];
 
 /** 판매가 (원, 부가세 포함) — 순서는 ENVELOPE_QTY 와 같습니다. 임시 가격 */
-export const ENVELOPE_PRICE: Record<EnvelopeSize, Record<EnvelopePaper, [number, number, number]>> = {
+export const ENVELOPE_PRICE: Record<EnvelopeSize, Record<EnvelopePaper, Record<'one' | 'two' | 'full', [number, number, number]>>> = {
   small: {
-    white120: [39000, 46000, 79000],
-    check110: [45000, 59000, 104000],
-    kraft100: [50000, 60000, 106000],
+    white120: { one: [39000, 46000, 79000], two: [39000, 46000, 79000], full: [39000, 46000, 79000] },
+    check110: { one: [45000, 59000, 104000], two: [45000, 59000, 104000], full: [45000, 59000, 104000] },
+    kraft100: { one: [41000, 58000, 89000], two: [50000, 60000, 106000], full: [50000, 60000, 106000] },
   },
   medium: {
-    white120: [90000, 105000, 194000],
-    check110: [94000, 119000, 222000],
-    kraft100: [103000, 120000, 224000],
+    white120: { one: [90000, 105000, 194000], two: [90000, 105000, 194000], full: [90000, 105000, 194000] },
+    check110: { one: [94000, 119000, 222000], two: [94000, 119000, 222000], full: [94000, 119000, 222000] },
+    kraft100: { one: [54000, 81000, 132000], two: [66000, 100000, 160000], full: [103000, 120000, 224000] },
   },
   large: {
-    white120: [90000, 105000, 194000],
-    check110: [94000, 119000, 222000],
-    kraft100: [103000, 120000, 224000],
+    white120: { one: [59000, 90000, 150000], two: [71000, 105000, 180000], full: [90000, 105000, 194000] },
+    check110: { one: [69000, 111000, 192000], two: [81000, 119000, 221000], full: [94000, 119000, 222000] },
+    kraft100: { one: [59000, 90000, 150000], two: [72000, 109000, 179000], full: [103000, 120000, 224000] },
   },
 };
+
+export const ENVELOPE_INKS: { id: EnvelopeInk; name: string; note: string }[] = [
+  { id: 'one', name: '한 색', note: '검정·남색·빨강 가운데 하나로 찍어요' },
+  { id: 'two', name: '두 색', note: '글자는 검정, 회사 이름은 남색이나 빨강' },
+  { id: 'full', name: '컬러', note: '로고 색 그대로. 뚜껑에도 색을 넣을 수 있어요' },
+  { id: 'fill', name: '바탕까지 컬러', note: '봉투 전체를 한 가지 색으로 채워요' },
+];
 
 /** 바탕을 색으로 채울 때 더하는 금액 (수량과 상관없음). 임시 가격 */
 export const ENVELOPE_FILL_PRICE: Record<EnvelopeSize, number> = { small: 30000, medium: 42000, large: 42000 };
@@ -121,7 +129,7 @@ export interface EnvelopeSpec {
   type: 'envelope';
   size: EnvelopeSize;
   paper: EnvelopePaper;
-  base: EnvelopeBase;
+  ink: EnvelopeInk;
   qty: number;
 }
 
@@ -139,7 +147,7 @@ export interface FlyerSpec {
 export type GoodsSpec = EnvelopeSpec | FlyerSpec;
 
 export type GoodsMake = 'design' | 'file';
-export type GoodsLayout = 'line' | 'side' | 'mark' | 'warm' | 'bold' | 'clean';
+export type GoodsLayout = 'plain' | 'line' | 'side' | 'mark' | 'flap' | 'warm' | 'bold' | 'clean';
 export type GoodsColor = 'navy' | 'green' | 'red' | 'brown' | 'black';
 
 export const GOODS_COLORS: { id: GoodsColor; name: string; main: string; point: string; pale: string }[] = [
@@ -152,9 +160,11 @@ export const GOODS_COLORS: { id: GoodsColor; name: string; main: string; point: 
 
 export const GOODS_LAYOUTS: Record<GoodsKind, { id: GoodsLayout; name: string }[]> = {
   envelope: [
+    { id: 'plain', name: '글자만' },
     { id: 'line', name: '아래 줄' },
     { id: 'side', name: '옆 줄' },
     { id: 'mark', name: '로고 크게' },
+    { id: 'flap', name: '뚜껑 포인트' },
   ],
   flyer: [
     { id: 'bold', name: '또렷하게' },
@@ -162,6 +172,48 @@ export const GOODS_LAYOUTS: Record<GoodsKind, { id: GoodsLayout; name: string }[
     { id: 'clean', name: '깔끔하게' },
   ],
 };
+
+/**
+ * 봉투 종이마다 어울리는 디자인 — 맨 앞이 추천이고, 없는 것은 고를 수 없습니다 (영민님 2026-12-26)
+ * · 갈색 종이: 검정 한 색이나 두 색
+ * · 무늬 있는 종이: 무늬를 살려 깔끔하게, 색은 뚜껑 정도에만
+ * · 흰 종이: 색은 일부에만 (바탕 채우기는 고를 수 있지만 추천하지 않음)
+ * 전단지 종이는 모두 아트지·스노우지라 색이 잘 나와 바탕까지 채운 디자인을 그대로 씁니다. 다른 종이를 더하면 여기처럼 나눕니다.
+ */
+export const ENVELOPE_STYLES: Record<EnvelopePaper, { inks: EnvelopeInk[]; layouts: GoodsLayout[]; color: GoodsColor; tip: string }> = {
+  white120: { inks: ['full', 'one', 'two', 'fill'], layouts: ['line', 'mark', 'flap', 'side', 'plain'], color: 'navy', tip: '흰 봉투는 색을 조금만 쓰면 깔끔해요.' },
+  check110: { inks: ['full', 'one', 'two'], layouts: ['flap', 'plain', 'mark'], color: 'navy', tip: '종이 무늬가 보이게 색은 뚜껑에만 넣는 것이 어울려요.' },
+  kraft100: { inks: ['one', 'two', 'full'], layouts: ['plain', 'mark', 'flap'], color: 'black', tip: '갈색 종이에는 검정 한 색이 가장 또렷해요.' },
+};
+
+/** 한 색·두 색은 다 만든 봉투에 찍어서 가장자리와 뚜껑에는 색을 넣을 수 없습니다 */
+const INNER_LAYOUTS: GoodsLayout[] = ['plain', 'mark'];
+const INK_COLORS: Partial<Record<EnvelopeInk, GoodsColor[]>> = { one: ['black', 'navy', 'red'], two: ['navy', 'red'] };
+
+/** 고른 상품에서 고를 수 있는 모양 — 맨 앞이 추천 */
+export function layoutOptions(spec: GoodsSpec): { id: GoodsLayout; name: string }[] {
+  if (spec.type === 'flyer') return GOODS_LAYOUTS.flyer;
+  const wide = spec.ink === 'full' || spec.ink === 'fill';
+  return ENVELOPE_STYLES[spec.paper].layouts.filter((id) => wide || INNER_LAYOUTS.includes(id)).flatMap((id) => GOODS_LAYOUTS.envelope.filter((row) => row.id === id));
+}
+
+/** 고른 상품에서 고를 수 있는 색 */
+export function colorOptions(spec: GoodsSpec): typeof GOODS_COLORS {
+  const ids = spec.type === 'envelope' ? INK_COLORS[spec.ink] : undefined;
+  return ids ? ids.flatMap((id) => GOODS_COLORS.filter((row) => row.id === id)) : GOODS_COLORS;
+}
+
+/** 종이나 인쇄 색을 바꿨을 때 — 종이가 바뀌면 그 종이의 추천으로, 아니면 못 쓰게 된 것만 바꿉니다 */
+export function fitStyle(spec: EnvelopeSpec, text: GoodsText, paperChanged: boolean): GoodsText {
+  const layouts = layoutOptions(spec).map((row) => row.id);
+  const colors = colorOptions(spec).map((row) => row.id);
+  const color = paperChanged ? ENVELOPE_STYLES[spec.paper].color : text.color;
+  return {
+    ...text,
+    layout: !paperChanged && layouts.includes(text.layout) ? text.layout : layouts[0],
+    color: colors.includes(color) ? color : colors[0],
+  };
+}
 
 /** 봉투·전단지에 넣을 내용과 고른 디자인 — orders.card_info 에 함께 둡니다 (보관 기간이 끝나면 같이 지워집니다) */
 export interface GoodsText {
@@ -187,6 +239,7 @@ export const EMPTY_GOODS_TEXT: Record<GoodsKind, GoodsText> = {
 const pick = <T extends { id: string }>(rows: T[], id: unknown): T => rows.find((row) => row.id === id) ?? rows[0];
 export const envelopeSize = (id: unknown) => pick(ENVELOPE_SIZES, id);
 export const envelopePaper = (id: unknown) => pick(ENVELOPE_PAPERS, id);
+export const envelopeInk = (id: unknown) => ENVELOPE_INKS.find((row) => row.id === id) ?? ENVELOPE_INKS[2];
 export const flyerSize = (id: unknown) => pick(FLYER_SIZES, id);
 export const flyerPaper = (id: unknown) => pick(FLYER_PAPERS, id);
 export const goodsColor = (id: unknown) => pick(GOODS_COLORS, id);
@@ -209,16 +262,17 @@ export function goodsPrice(spec: GoodsSpec): GoodsPrice | null {
   const index = goodsQtyOptions(spec).indexOf(spec.qty);
   if (index < 0) return null;
   if (spec.type === 'envelope') {
-    const base = ENVELOPE_PRICE[spec.size]?.[spec.paper]?.[index];
-    if (!base) return null;
-    const fill = spec.base === 'fill' ? ENVELOPE_FILL_PRICE[spec.size] : 0;
+    const base = ENVELOPE_PRICE[spec.size]?.[spec.paper]?.[spec.ink === 'fill' ? 'full' : spec.ink]?.[index];
+    // 바탕 채우기는 흰 봉투만 — 다른 종이는 색이 잘 먹지 않습니다.
+    if (!base || !ENVELOPE_STYLES[spec.paper].inks.includes(spec.ink)) return null;
+    const fill = spec.ink === 'fill' ? ENVELOPE_FILL_PRICE[spec.size] : 0;
     return { price: base + fill, fill, shipping: ENVELOPE_SHIPPING[spec.size][index] };
   }
   const price = FLYER_PRICE[spec.paper]?.[spec.sides]?.[index];
   return price ? { price, fill: 0, shipping: FLYER_SHIPPING[spec.paper] } : null;
 }
 
-/** "대봉투 330×245mm · 크라프트지 100g · 바탕 채움 · 500장" */
+/** "대봉투 330×245mm · 크라프트지 98~100g · 한 색 · 500장" */
 export function goodsSpecText(spec: GoodsSpec): string {
   const qty = `${spec.qty.toLocaleString('ko-KR')}장`;
   if (spec.type === 'envelope') {
@@ -226,7 +280,7 @@ export function goodsSpecText(spec: GoodsSpec): string {
     return [
       `${size.name} ${size.widthMm}×${size.heightMm}mm`,
       envelopePaper(spec.paper).stock,
-      ...(spec.base === 'fill' ? ['바탕 색으로 채움'] : []),
+      envelopeInk(spec.ink).name,
       qty,
     ].join(' · ');
   }
