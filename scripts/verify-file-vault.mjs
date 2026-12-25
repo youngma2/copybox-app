@@ -213,8 +213,13 @@ try {
   check('두 번 답하면 0', (await purged({ orders: [num(5)] })) === 0);
   sql(`update public.pc_purges set done_at = now() - interval '20 days' where ref = '${id('e', 2)}'; insert into public.ai_proof_jobs (order_id, kind, status, claimed_at) values ('${id('e', 2)}', 'make_previews', 'done', now() - interval '15 days');`);
   check('지운 뒤 새 시안을 만들었으면 다시 알림', (await purges()) === '2||', await purges());
-  sql(`set role authenticated; set request.jwt.claim.sub = '${OTHER}'; select public.copybox_delete_my_data('${P}');`);
-  check('탈퇴하면 넘긴 적 있는 주문과 손님을 바로 알림 (답한 것은 빼고)', (await purges()) === `|1,2,3,6|${P}`, await purges());
+  // 3060이 확정 파일을 만드는 사이에 탈퇴: 작업은 취소되지만 3060은 아직 만드는 중
+  sql(`insert into public.ai_proof_jobs (order_id, kind, status, claimed_at) values ('${id('e', 1)}', 'make_print_pdf', 'claimed', now());
+    set role authenticated; set request.jwt.claim.sub = '${OTHER}'; select public.copybox_delete_my_data('${P}');`);
+  check('만드는 중에 탈퇴하면 작업은 취소되고, 그 주문과 손님은 아직 지우라고 하지 않음', sql(`select status from public.ai_proof_jobs where order_id = '${id('e', 1)}' and kind = 'make_print_pdf'`) === 'canceled' && (await purges()) === '|2,3,6|', await purges());
+  check('그때 지웠다고 답해도 적지 않음', (await purged({ orders: [num(1)], customers: [P] })) === 0);
+  sql(`update public.ai_proof_jobs set claimed_at = now() - interval '16 minutes' where order_id = '${id('e', 1)}' and kind = 'make_print_pdf';`);
+  check('작업 시간이 지나면 넘긴 적 있는 주문과 손님을 모두 알림 (답한 것은 빼고)', (await purges()) === `|1,2,3,6|${P}`, await purges());
   check('손님까지 다 지웠다는 답', (await purged({ orders: [1, 2, 3, 6].map(num), customers: [P] })) === 5 && (await purges()) === '||', await purges());
 
   /* 5) 권한 */

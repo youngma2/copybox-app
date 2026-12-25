@@ -78,23 +78,26 @@ security definer
 set search_path = public
 as $$
   with handed as (
-    select o.id, o.order_number, o.customer_id, c.deleted_at, j.last_at, j.drafts_at, j.busy,
+    select o.id, o.order_number, o.customer_id, c.deleted_at, j.last_at, j.drafts_at, j.busy, j.running,
            coalesce(least(c.deleted_at, o.info_purged_at),
                     case when public.copybox_order_files_ended(o.id) then o.pdf_purge_at end) as ended_at
       from (
         select a.order_id, max(a.claimed_at) as last_at,
                max(a.claimed_at) filter (where a.kind = 'make_previews') as drafts_at,
-               bool_or(a.status in ('queued', 'claimed')) as busy
+               bool_or(a.status in ('queued', 'claimed')) as busy,
+               -- 3060이 지금 만드는 중. 탈퇴하면 작업은 바로 canceled 가 되지만 3060은 아직 만들고 있을 수 있어,
+               -- 가져간 지 15분(작업 시간 제한)이 지나야 지우라고 합니다. 먼저 지우면 뒤늦게 저장한 결과가 남습니다.
+               bool_or(a.status in ('claimed', 'canceled') and a.claimed_at > now() - interval '15 minutes') as running
           from public.ai_proof_jobs a group by a.order_id having max(a.claimed_at) is not null
       ) j
       join public.orders o on o.id = j.order_id
       join public.customers c on c.id = o.customer_id
   ), due as (
     select 'customers' as kind, h.customer_id as ref, null::text as order_number, min(h.deleted_at) as since, max(h.last_at) as changed_at
-      from handed h where h.deleted_at is not null group by h.customer_id
+      from handed h where h.deleted_at is not null group by h.customer_id having not bool_or(h.running)
     union all
     select 'orders', h.id, h.order_number, h.ended_at, h.last_at
-      from handed h where h.ended_at is not null
+      from handed h where h.ended_at is not null and not h.running
     union all
     -- 기다리는 작업이 있으면 아직 알리지 않습니다: 확정한 시안을 3060이 모르는 채로 지울 수 있습니다.
     select 'drafts', h.id, h.order_number, t.at + interval '14 days', t.at
