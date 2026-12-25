@@ -4,8 +4,8 @@
  * ⚠ 지금 금액은 모두 **임시 가격**입니다 (12-26 영민님: "일단 중간 가격으로", 용지별 최종 가격은 영민님이 정함).
  * 금액을 바꾸는 순서:
  *   1) 아래 ENVELOPE_PRICE · ENVELOPE_FILL_PRICE · FLYER_PRICE · 배송비 표의 숫자를 고칩니다.
- *   2) `node scripts/goods-price-sql.mjs --write` 를 실행하면 supabase/schema_batch40.sql 의 금액표가 같은 숫자로 바뀝니다.
- *   3) 바뀐 schema_batch40.sql 을 DB에 다시 실행합니다 (여러 번 실행해도 안전).
+ *   2) `node scripts/goods-price-sql.mjs --write` 를 실행하면 supabase/schema_batch41.sql 의 금액표가 같은 숫자로 바뀝니다.
+ *   3) 바뀐 schema_batch41.sql 을 DB에 다시 실행합니다 (여러 번 실행해도 안전).
  * DB가 새 주문 금액을 다시 계산하므로 둘이 다르면 주문이 거절됩니다.
  *
  * 이 파일은 worker(메일)와 시험 코드도 함께 읽으므로 다른 설정을 불러오지 않습니다.

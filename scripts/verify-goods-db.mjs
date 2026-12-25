@@ -51,7 +51,7 @@ const order = (name) => Number(name.replace(/\D/g, '') || 0);
 for (const file of readdirSync(join(root, 'supabase')).filter((name) => /^schema.*\.sql$/.test(name)).sort((a, b) => order(a) - order(b))) {
   sql(readFileSync(join(root, 'supabase', file), 'utf8'));
 }
-const last = readFileSync(join(root, 'supabase/schema_batch40.sql'), 'utf8');
+const last = readFileSync(join(root, 'supabase/schema_batch41.sql'), 'utf8');
 
 /* ---- 앱 저장 코드가 부르는 Supabase 흉내: 손님 권한(authenticated)·비로그인(anon)으로 실제로 바꿔 부릅니다 ---- */
 let tamper = (row) => row;
@@ -129,7 +129,7 @@ const as = (user, statement) => attempt(async () => sql(`set role authenticated;
 
 try {
   sql(last);
-  check('40차를 두 번 실행해도 됨', true);
+  check('41차를 두 번 실행해도 됨', true);
 
   const wrong = [];
   const specs = allSpecs(goods);
