@@ -24,6 +24,8 @@ ok('업종 목록 모두에 소재가 있음', missing.length === 0, missing.joi
 ok('자주 오는 업종은 모두 목록에 있음', LOGO_COMMON_TRADES.every((id) => LOGO_TRADES.some((row) => row.id === id)), LOGO_COMMON_TRADES.join());
 const all = LOGO_TRADES.flatMap(({ id }) => LOGO_LOOKS.flatMap((look) => LOGO_TONES.flatMap((tone) => [1, 2, 3].flatMap((round) => make({ trade: id, look: look.id, tone: tone.id, round })))));
 ok('모든 조합에 글자 없음·흰 바탕·한두 가지 색', all.every((text) => /No text, no letters/.test(text) && /white background/.test(text) && /only (two|one) color/.test(text)));
+ok('사람·손을 그리게 하지 않음', all.every((text) => !/\b(person|people|human|hands?(?!-drawn)|body|pose|character)\b/i.test(text)), all.find((text) => /\b(person|people|human|hands?(?!-drawn)|body|pose|character)\b/i.test(text)));
+ok('한 번에 나오는 세 장은 소재와 구도가 모두 다름', LOGO_TRADES.every(({ id }) => new Set(LOGO_SUBJECTS[id]).size === 3) && [1, 2, 3].every((round) => new Set(make({ round, look: 'shape' }).map((text) => text.split('. ')[1])).size === 3));
 ok('빈 자리나 undefined 없음', all.every((text) => !/undefined|null|\. \.|\.\./.test(text)));
 ok('세 번 아홉 장이 모두 다른 문장', new Set([1, 2, 3].flatMap((round) => make({ round }))).size === 9);
 const looksOf = [1, 2, 3].flatMap((round) => make({ round })).map((text) => LOGO_LOOKS.findIndex((row) => row.prompt && text.includes(row.prompt)));

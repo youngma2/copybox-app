@@ -30,7 +30,7 @@ export const LOGO_LOOKS: { id: LogoLook; label: string; prompt: string; composit
   { id: 'auto', label: '알아서', prompt: '' },
   { id: 'shape', label: '단순한 도형', prompt: 'bold geometric shapes, solid flat fills, strong simple silhouette' },
   { id: 'line', label: '고급스러운 선', prompt: 'elegant refined line art, even medium-thick lines, lots of empty space, premium feel' },
-  { id: 'cute', label: '귀여운 그림', prompt: 'cute friendly character-like drawing, soft rounded shapes, solid flat fills' },
+  { id: 'cute', label: '귀여운 그림', prompt: 'cute friendly drawing, soft rounded chubby shapes, solid flat fills' },
   { id: 'hand', label: '손그림', prompt: 'charming hand-drawn doodle, slightly uneven thick marker lines, a few flat color fills' },
   { id: 'brush', label: '붓그림', prompt: 'expressive East Asian ink brush painting in a few confident strokes, solid ink, calm empty space' },
   { id: 'badge', label: '동그란 도장', prompt: 'vintage stamp emblem, thick engraved-style shapes', composition: 'the symbol centered inside a round double-ring emblem' },
@@ -55,7 +55,10 @@ export const LOGO_TONES: { id: LogoTone; label: string; colors: string[]; prompt
 /** 자주 오는 업종 — 단추로 보이는 것. 나머지는 위 '업종 그림'에서 고르거나 [직접 입력] */
 export const LOGO_COMMON_TRADES = ['cafe', 'bakery', 'food', 'hair', 'beauty', 'academy', 'fitness', 'clinic', 'estate', 'build'];
 
-/** 업종마다 세 가지 소재. 한 번에 하나씩 써서 세 장이 서로 다르게 나옵니다 */
+/**
+ * 업종마다 세 가지 소재. 한 번에 하나씩 써서 세 장이 서로 다르게 나옵니다(씨드만 바꾸면 구도가 거의 같음, 3060 시험 12-25).
+ * 사람·손은 쓰지 않습니다. 필라테스 자세를 시켰더니 10장 모두 팔다리가 어색했습니다. 도구나 단순한 도형으로 대신합니다.
+ */
 export const LOGO_SUBJECTS: Record<string, [string, string, string]> = {
   cafe: ['a coffee cup seen from the side with one curl of steam', 'a single coffee bean', 'a coffee cup seen from above'],
   bakery: ['a round loaf of bread with three scores', 'a croissant', 'a round cookie with a few chips'],
@@ -64,9 +67,9 @@ export const LOGO_SUBJECTS: Record<string, [string, string, string]> = {
   hair: ['a pair of open scissors', 'a flowing strand of hair forming a wave', 'a comb'],
   beauty: ['a lotus flower', 'a drop with a small sparkle', 'a single petal curl'],
   dental: ['a clean single tooth', 'a tooth with a small sparkle', 'a smiling tooth shape'],
-  clinic: ['a rounded medical cross', 'a heart with a heartbeat line', 'two hands holding a small cross'],
-  fitness: ['a person standing in a calm balanced yoga tree pose, simple full-body silhouette', 'a barbell', 'an abstract person with raised arms made of three curves'],
-  music: ['a single music note', 'piano keys in a curve', 'a guitar body'],
+  clinic: ['a rounded medical cross', 'a heart with a heartbeat line', 'a leaf with a small medical cross'],
+  fitness: ['a large round exercise ball resting on one curved mat line', 'a dumbbell', 'three smooth flowing arcs rising from one point like a stretching motion'],
+  music: ['a single music note', 'piano keys in a curve', 'an acoustic guitar'],
   art: ['a painter palette', 'a paint brush stroke', 'a pencil'],
   academy: ['an open book', 'a graduation cap', 'a pencil growing a small leaf'],
   photo: ['a camera seen from the front', 'a camera aperture', 'a simple photo frame with a sun'],
@@ -86,7 +89,7 @@ export const LOGO_SUBJECTS: Record<string, [string, string, string]> = {
   sea: ['a fish', 'a wave with a fish tail', 'a shell'],
   delivery: ['a small truck', 'a box with an arrow', 'a fast moving wheel'],
   clean: ['a water drop with a sparkle', 'soap bubbles', 'a folded clean towel'],
-  care: ['two hands holding a heart', 'a small sprout in a hand', 'a heart made of two people'],
+  care: ['a heart with a small house inside', 'a small sprout growing from a heart', 'two overlapping hearts of different sizes'],
   shop: ['a small storefront with an awning', 'a shopping bag', 'a gift box'],
 };
 
@@ -106,9 +109,9 @@ const NAME_MEANINGS: [RegExp, string][] = [
 const COMPOSITIONS = ['one centered standalone symbol', 'the symbol placed inside a solid circle badge', 'the symbol built from negative space cut out of a simple shape'];
 
 const FRAME = 'Minimal flat vector logo symbol';
-/** 그림에 글자가 들어가면 못 쓰므로 가장 중요한 규칙 */
+/** 그림에 글자가 들어가면 못 쓰므로 가장 중요한 규칙. 조각이 서로 붙거나 가려지면 못 쓰는 그림이 많아(과자점 10장 중 6장) 사이를 띄우게 합니다 */
 const RULES =
-  'Pure solid white background. Simple, clean, balanced, recognizable at very small size. No text, no letters, no numbers, no words. No shadow, no gradient, no texture, no mockup, no watermark.';
+  'Only objects, plants, animals or abstract shapes. Few large pieces, each complete, with clear white gaps between them. The symbol is centered and fills most of the image. Pure solid white background. Simple, clean, balanced, recognizable at very small size. No text, no letters, no numbers, no words. No shadow, no gradient, no texture, no mockup, no watermark.';
 
 /** 따라 그리게 하는 말과 널리 알려진 상표 — 지우고, 남는 것이 없으면 기본 문구로 */
 const COPY_WORDS = /처럼|같은|같이|비슷한?|따라|스타일|느낌|로고|상표|브랜드|like|style|logo|brand/gi;
@@ -159,7 +162,7 @@ export function logoPrompts(order: LogoPictureOrder): string[] {
   const tonePrompt = LOGO_TONES.find((row) => row.id === tone)?.prompt ?? '';
   const text = cleanTradeText(order.tradeText);
   const subjects = LOGO_SUBJECTS[order.trade] ?? [
-    text ? `one simple object that represents this kind of business: "${text}"` : 'a simple abstract leaf-like shape',
+    text ? `one simple tool or product used in this kind of business: "${text}"` : 'a simple abstract leaf-like shape',
     text ? `an abstract symbol for this kind of business: "${text}"` : 'an abstract mark made of two overlapping circles',
     'an abstract balanced geometric mark',
   ];
