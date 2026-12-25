@@ -100,6 +100,7 @@ export const LOGO_TRADES: LogoTrade[] = [
   { id: 'estate', label: '부동산', words: /부동산|공인중개|분양|임대|estate|realty/i, icons: ['house-line', 'buildings', 'key'] },
   { id: 'law', label: '세무·법무', words: /세무|회계|법무|법률|변호사|노무|특허|보험|금융|컨설팅|tax|law|consult/i, icons: ['scales', 'chart-line-up', 'calculator', 'briefcase'] },
   { id: 'design', label: '디자인·광고', words: /디자인|광고|마케팅|인쇄|출판|복사|design|print|market/i, icons: ['pencil-ruler', 'megaphone', 'printer'] },
+  { id: 'game', label: 'PC방·게임', words: /(pc|피시|피씨) ?방|게임|오락실|e스포츠|esports|\bgame/i, icons: ['desktop', 'game-controller', 'mouse-simple'] },
   { id: 'it', label: '컴퓨터·IT', words: /컴퓨터|소프트웨어|개발|전산|통신|휴대폰|앱|\bIT\b|soft|tech|digital/i, icons: ['desktop', 'code', 'cpu'] },
   { id: 'travel', label: '여행·숙박', words: /여행|투어|관광|항공|숙박|펜션|호텔|캠핑|민박|travel|tour|hotel|stay/i, icons: ['airplane-tilt', 'suitcase', 'mountains', 'tent'] },
   { id: 'fashion', label: '옷·잡화', words: /의류|옷|패션|수선|신발|가방|잡화|보석|쥬얼리|주얼리|안경|fashion|cloth|jewel/i, icons: ['t-shirt', 'coat-hanger', 'needle', 'handbag'] },
