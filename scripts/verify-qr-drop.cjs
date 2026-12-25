@@ -336,6 +336,7 @@ async function screens() {
       run(['vite', 'build', '--logLevel', 'error', '--outDir', demo], ROOT, { VITE_FILES_API_URL: '' }),
       run(['wrangler', 'd1', 'execute', 'copybox-drop', '--local', ...D1, '--file', path.join(ROOT, 'worker/drop-schema.sql')], path.join(ROOT, 'worker')),
     ]);
+    for (const url of [API, SITE, DEMO_SITE]) if (await fetch(url).catch(() => null)) throw new Error(`${url} 을(를) 다른 프로그램이 쓰고 있어요. 먼저 꺼 주세요.`);
     serve(['wrangler', 'dev', ...D1, '--port', '8799', '--ip', '127.0.0.1', '--test-scheduled'], path.join(ROOT, 'worker'));
     serve(['vite', 'preview', '--outDir', live, '--port', '4175']);
     serve(['vite', 'preview', '--outDir', demo, '--port', '4176']);
