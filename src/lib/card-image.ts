@@ -5,6 +5,7 @@
 import { AI_PROOF } from '../config/ai-proof';
 import { fileSize } from './format';
 import { inkBox } from './ink-box';
+import { whiteChoice, type WhiteChoice, type WhitePick } from './logo-white';
 
 export const CARD_IMAGE_MAX_BYTES = 5 * 1024 * 1024;
 /** 줄일 때 긴 쪽 픽셀 — 명함 긴 쪽 90mm를 600dpi로 인쇄하고도 남는 크기 */
@@ -34,6 +35,20 @@ export interface CardImage {
   original?: File;
   /** 명함 크기로 인쇄하기에 픽셀이 모자람 */
   blurry?: boolean;
+  /** 로고 안쪽에 갇힌 흰색이 있을 때의 두 가지 파일. 손님이 고릅니다 */
+  white?: WhiteChoice;
+  /** 고른 것. 아직이면 undefined */
+  whitePicked?: WhitePick;
+}
+
+/** 안쪽 흰색을 비울지 아직 고르지 않은 로고 */
+export const whiteMissing = (picture: CardImage | null): boolean => Boolean(picture?.white && !picture.whitePicked);
+
+/** 손님이 올린 로고 — 안쪽에 갇힌 흰색이 있는지도 봅니다 */
+export async function prepareLogo(file: File): Promise<CardImage> {
+  const picture = await prepareCardImage(file);
+  // 흰색을 못 살펴도 로고는 그대로 넣습니다
+  return { ...picture, white: await whiteChoice(picture.file, CARD_IMAGE_MAX_BYTES).catch(() => undefined) };
 }
 
 export const needPixels = (AI_PROOF.logoPrintMm / 25.4) * AI_PROOF.logoPrintDpi;

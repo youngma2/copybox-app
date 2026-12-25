@@ -67,6 +67,7 @@
 - 시안 단계엔 **명함에 찍을 진짜 글자(fields)는 안 감** → 3060이 가짜 정보로 그림. `customer`는 폴더·장부용.
 - `hint`는 손님 입력(업종 글·분위기 5종·직접 만들기 원문)에서 카피박스가 골라 채움. 못 고르면 `''`.
   분위기: 깔끔→clean, 차분·신뢰→trust, 따뜻·친근→warm, 고급·모던→luxury, 화려·개성→cute.
+- `logo_url` 그림의 바탕이 투명하면 흰색은 이미 정해진 것입니다. 안쪽에 갇힌 흰색은 손님이 화면에서 [흰색 비우기]·[그대로 두기]를 골라 그 모습으로 저장했으므로, PC가 흰색을 더 지우거나 비운 곳을 흰색으로 메우지 않습니다.
 - `card`·`files`·`mode`·`note`·`attempt`는 덧붙임 칸(3060이 안 읽으면 버려도 됨). `files`엔 손님이 올린 원본 ai·pdf·svg 로고(그림으로 바꾼 PNG가 먼저, 원본이 다음)와 기존 명함 사진도 있음.
 
 - `back_url`(12-25 새 칸, 3060이 아직 안 읽음): 손님이 화면에서 보고 고른 뒷면. **있으면 뒷면을 새로 만들지 말고 이 그림을 뒷면 전체에 그대로** 씀.
@@ -170,13 +171,13 @@
  "symbols": [{"no": 1, "image": "data:image/png;base64,…"}, {"no": 2, "image": "…"}, {"no": 3, "image": "…"}]}
 ```
 
-- PNG, 1024×1024, **순백(#FFFFFF) 바탕**이나 투명 바탕, 그림은 가운데에 크게(여백은 한쪽 10~15%), 그림자·종이 질감·액자 없이. 한 장 2MB 이하. 다 못 그렸으면 그린 것만.
+- PNG, 1024×1024, **순백(#FFFFFF) 바탕**이나 투명 바탕, 그림은 가운데에 크게(여백은 한쪽 10~15%), 그림자·종이 질감·액자 없이. 한 장 2MB 이하. 다 못 그렸으면 그린 것만 보내되 `no`는 문장 차례 그대로. **흰색을 직접 지우지 마세요.** 문장마다 흰색이 그림의 일부인지 달라서 앱이 비웁니다.
 - 인쇄 크기: 로고 전체 30mm·300dpi 기준으로 앱이 확인합니다. 그림이 600px 이상이면 넉넉합니다.
 - 실패는 지금처럼 `POST /pc/jobs/fail`.
 
 ### 카피박스가 연결할 때 만들 것
 
-- Worker: 손님용 `POST /logo/request`(`{"name","trade","tradeText","look","tone","mood","round"}` → `{"id"}`)와 `POST /logo/result`(`{"id"}` → `{"status": "waiting|done|failed|off", "images": […]}`), PC용 `/pc/jobs/logos`. 앱의 `requestLogoPictures`·`getLogoPictures`와 같은 모양입니다. 고른 값만 받고 문장은 서버에서 만듭니다(화면이 보낸 문장은 받지 않음).
+- Worker: 손님용 `POST /logo/request`(`{"name","trade","tradeText","look","tone","mood","round"}` → `{"id"}`)와 `POST /logo/result`(`{"id"}` → `{"status": "waiting|done|failed|off", "images": […]}`, 차례는 문장 그대로이고 못 그린 자리는 `""`), PC용 `/pc/jobs/logos`. 앱의 `requestLogoPictures`·`getLogoPictures`와 같은 모양입니다. 고른 값만 받고 문장은 서버에서 만듭니다(화면이 보낸 문장은 받지 않음).
 - DB: `ai_proof_jobs.order_id`는 비울 수 없으므로 로고 작업 표를 따로 둡니다. 그림은 R2에 두고 하루 뒤 지웁니다.
 - **서버에서 막기**: 화면의 세 번 제한은 새로고침하면 풀리므로, 로그인(익명 포함) 손님마다 하루 횟수와 전체 대기 수를 Worker나 DB에서 제한합니다.
 - `off`: 3060이 10분 넘게 묻지 않았거나 영업시간이 아닐 때.

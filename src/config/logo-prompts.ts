@@ -2,7 +2,8 @@
  * AI가 그린 로고 — 매장 PC(3060, FLUX.2 klein)에 시키는 말을 만드는 곳. 고칠 때는 이 파일만 고칩니다.
  *
  * 손님은 업종·그림 느낌·색을 한 번에 하나씩 단추로 고르고(영민님 2026-12-25, 화면은 LogoWizard.tsx), 시키는 말은 화면에 보이지 않습니다.
- * 한 장의 문장 = 공통 틀 + 업종(무엇을) + 구도 + 그림 느낌 + 색 + 공통 규칙.
+ * 한 장의 문장 = 공통 틀 + 업종 소재 + 곁들이는 소재 + 구도 + 그림 느낌 + 색 + 공통 규칙.
+ *  - 너무 단순하면 안 됩니다(영민님 2026-12-25). 소재 두 개를 한 덩어리로 묶고, 색 세 가지에 선과 면을 섞습니다. 명함에 1cm로 찍혀도 알아볼 만큼만.
  *  - 손님이 적은 글은 업종 [직접 입력] 하나만, 짧게 잘라 정해진 자리에만 넣습니다. 상호는 보내지 않고 뜻만 우리 말로 바꿔 씁니다.
  *  - 이 파일은 다른 것을 불러오지 않습니다. 연결할 때 Worker 가 그대로 가져다 문장을 만들어, 손님 화면에서 온 문장은 믿지 않습니다.
  */
@@ -28,28 +29,29 @@ export interface LogoPictureOrder {
 /** 화면 단추와 시키는 말 — 아홉 가지씩(영민님 2026-12-25). composition 이 있으면 회차별 구도 대신 씁니다 */
 export const LOGO_LOOKS: { id: LogoLook; label: string; prompt: string; composition?: string }[] = [
   { id: 'auto', label: '알아서', prompt: '' },
-  { id: 'shape', label: '단순한 도형', prompt: 'bold geometric shapes, solid flat fills, strong simple silhouette' },
-  { id: 'line', label: '고급스러운 선', prompt: 'elegant refined line art, even medium-thick lines, lots of empty space, premium feel' },
-  { id: 'cute', label: '귀여운 그림', prompt: 'cute friendly drawing, soft rounded chubby shapes, solid flat fills' },
-  { id: 'hand', label: '손그림', prompt: 'charming hand-drawn doodle, slightly uneven thick marker lines, a few flat color fills' },
-  { id: 'brush', label: '붓그림', prompt: 'expressive East Asian ink brush painting in a few confident strokes, solid ink, calm empty space' },
-  { id: 'badge', label: '동그란 도장', prompt: 'vintage stamp emblem, thick engraved-style shapes', composition: 'the symbol centered inside a round double-ring emblem' },
-  { id: 'korean', label: '전통 무늬', prompt: 'inspired by traditional Korean ornament and roof-tile patterns, symmetrical, solid flat shapes', composition: 'the symbol arranged as a round symmetrical ornament' },
-  { id: 'block', label: '각진 조각', prompt: 'faceted low-poly shapes made of a few flat straight-edged pieces, crisp angles' },
-  { id: 'reverse', label: '흰 그림', prompt: 'solid flat shapes, strong contrast', composition: 'the symbol drawn in white on one solid colored rounded square' },
+  { id: 'shape', label: '단순한 도형', prompt: 'bold geometric shapes layered with a few thick inner lines and one striped or dotted area, solid flat fills' },
+  { id: 'line', label: '고급스러운 선', prompt: 'elegant refined line art with even medium-thick lines, a few areas filled with solid color, graceful curves, premium feel' },
+  { id: 'cute', label: '귀여운 그림', prompt: 'cute friendly drawing, soft rounded chubby shapes, a few playful details, solid flat fills' },
+  { id: 'hand', label: '손그림', prompt: 'charming hand-drawn doodle, slightly uneven thick marker lines, flat color fills with a few hatching strokes' },
+  { id: 'brush', label: '붓그림', prompt: 'expressive East Asian ink brush painting in confident strokes of varied thickness, solid ink, one bright accent' },
+  { id: 'badge', label: '동그란 도장', prompt: 'vintage stamp emblem, thick engraved-style shapes with bold parallel line shading', composition: 'the main motif large in the middle of a round double-ring emblem, the second motif repeated as small ornaments around the ring' },
+  { id: 'korean', label: '전통 무늬', prompt: 'inspired by traditional Korean ornament and roof-tile patterns, symmetrical, solid flat shapes with thick curling lines', composition: 'both motifs arranged together as one round symmetrical ornament' },
+  { id: 'block', label: '각진 조각', prompt: 'faceted low-poly shapes made of flat straight-edged pieces in different shades, crisp angles' },
+  // 흰색이 그림의 일부인 느낌은 이것 하나뿐입니다 (logoKeepsWhite)
+  { id: 'reverse', label: '흰 그림', prompt: 'solid flat shapes with thick inner line details, strong contrast', composition: 'both motifs drawn in pure white and a light accent color on one solid colored rounded square' },
 ];
 
 export const LOGO_TONES: { id: LogoTone; label: string; colors: string[]; prompt: string }[] = [
   { id: 'auto', label: '알아서', colors: [], prompt: '' },
-  { id: 'warm', label: '따뜻한 색', colors: ['#7A4526', '#F0A35E'], prompt: 'only two colors: warm chocolate brown and soft apricot orange' },
-  { id: 'cool', label: '시원한 색', colors: ['#0B5563', '#9BD5F2'], prompt: 'only two colors: deep teal and light sky blue' },
-  { id: 'dark', label: '검정·남색', colors: ['#141414', '#1B2B5E'], prompt: 'only two colors: black and deep navy blue' },
-  { id: 'green', label: '초록·연두', colors: ['#1F6B45', '#A6CF6A'], prompt: 'only two colors: deep forest green and fresh light green' },
-  { id: 'red', label: '빨강·검정', colors: ['#C2272D', '#1C1C1C'], prompt: 'only two colors: strong red and black' },
-  { id: 'pink', label: '와인·분홍', colors: ['#8A2346', '#F2A9BE'], prompt: 'only two colors: deep wine red and soft pink' },
-  { id: 'purple', label: '보라·연보라', colors: ['#56358A', '#C6A9E8'], prompt: 'only two colors: deep purple and light lavender' },
-  { id: 'gold', label: '남색·금색', colors: ['#1B2B5E', '#D9A441'], prompt: 'only two colors: deep navy blue and muted gold' },
-  { id: 'mono', label: '검정 한 색', colors: ['#141414', '#141414'], prompt: 'only one color: solid black' },
+  { id: 'warm', label: '따뜻한 색', colors: ['#7A4526', '#F0A35E'], prompt: 'only three colors: warm chocolate brown, apricot orange and golden caramel' },
+  { id: 'cool', label: '시원한 색', colors: ['#0B5563', '#9BD5F2'], prompt: 'only three colors: deep teal, light sky blue and fresh turquoise' },
+  { id: 'dark', label: '검정·남색', colors: ['#141414', '#1B2B5E'], prompt: 'only three colors: black, deep navy blue and a cool medium gray' },
+  { id: 'green', label: '초록·연두', colors: ['#1F6B45', '#A6CF6A'], prompt: 'only three colors: deep forest green, fresh light green and a warm olive' },
+  { id: 'red', label: '빨강·검정', colors: ['#C2272D', '#1C1C1C'], prompt: 'only three colors: strong red, black and a warm coral' },
+  { id: 'pink', label: '와인·분홍', colors: ['#8A2346', '#F2A9BE'], prompt: 'only three colors: deep wine red, soft pink and a rose pink' },
+  { id: 'purple', label: '보라·연보라', colors: ['#56358A', '#C6A9E8'], prompt: 'only three colors: deep purple, light lavender and a medium violet' },
+  { id: 'gold', label: '남색·금색', colors: ['#1B2B5E', '#D9A441'], prompt: 'only three colors: deep navy blue, muted gold and a lighter denim blue' },
+  { id: 'mono', label: '검정 한 색', colors: ['#141414', '#141414'], prompt: 'only one color: solid black, with white line details cut into the black areas' },
 ];
 
 /** 자주 오는 업종 — 단추로 보이는 것. 나머지는 위 '업종 그림'에서 고르거나 [직접 입력] */
@@ -93,7 +95,43 @@ export const LOGO_SUBJECTS: Record<string, [string, string, string]> = {
   shop: ['a small storefront with an awning', 'a shopping bag', 'a gift box'],
 };
 
-/** 상호에 이런 뜻이 있으면 첫 소재에 더합니다 */
+/** 곁들이는 소재 — 업종 소재와 한 덩어리로 묶습니다. 회차마다 짝을 바꿔 아홉 장이 모두 다른 짝이 됩니다 */
+const LOGO_COMPANIONS: Record<string, [string, string, string]> = {
+  cafe: ['two coffee leaves', 'a rising sun', 'a small heart-shaped swirl'],
+  bakery: ['ears of wheat', 'a whisk', 'a small star-shaped cookie'],
+  food: ['a pair of chopsticks', 'curling steam', 'green onion slices and leaves'],
+  bar: ['hop leaves', 'a bunch of grapes', 'small stars'],
+  hair: ['two curved leaves', 'a curling lock of hair', 'a small flower'],
+  beauty: ['two curved leaves', 'a round mirror', 'small sparkles'],
+  dental: ['a mint leaf', 'a toothbrush', 'small sparkles'],
+  clinic: ['two curved leaves', 'a shield', 'a small heart'],
+  fitness: ['a lotus flower', 'a rising sun', 'two laurel branches'],
+  music: ['a flowing five-line staff', 'a sound wave', 'small stars'],
+  art: ['a splash of paint drops', 'a flower', 'a folded ribbon of color'],
+  academy: ['two laurel branches', 'a small star', 'a sprouting leaf'],
+  photo: ['a small flower', 'a ring of light rays', 'a mountain'],
+  flower: ['curving leaves', 'a ribbon', 'a butterfly'],
+  pet: ['a small bone', 'a heart', 'a round collar with a bell'],
+  car: ['a gear', 'a winding road', 'two wings'],
+  interior: ['a potted plant', 'a house roof', 'a round window'],
+  build: ['a gear', 'a row of bricks', 'a house roof'],
+  electric: ['a gear', 'a ring of light rays', 'a small house'],
+  estate: ['a tree', 'a rising sun', 'a winding path'],
+  law: ['two laurel branches', 'a classical column', 'a small star'],
+  design: ['a color swatch fan', 'a flower made of simple petals', 'a paper airplane'],
+  it: ['a ring of orbiting dots', 'a small cloud', 'a hexagon grid'],
+  travel: ['a rising sun', 'a compass', 'a wave'],
+  fashion: ['a ribbon bow', 'a button', 'a small flower'],
+  farm: ['a rising sun', 'rows of a plowed field', 'a small basket'],
+  sea: ['two waves', 'an anchor', 'small bubbles'],
+  delivery: ['a map pin', 'a pair of wings', 'speed lines'],
+  clean: ['two fresh leaves', 'a round brush', 'a small house'],
+  care: ['two curved leaves', 'a dove', 'a rising sun'],
+  shop: ['a small star', 'a ribbon', 'a potted plant'],
+};
+const ANY_COMPANION = ['two curved leaves', 'a small star', 'a rising sun'];
+
+/** 상호에 이런 뜻이 있으면 한 회차에 한 장은 이것과 묶습니다 */
 const NAME_MEANINGS: [RegExp, string][] = [
   [/달빛|달무늬|보름|초승|^달| 달|moon/i, 'a crescent moon'],
   [/별|star/i, 'a star'],
@@ -105,13 +143,23 @@ const NAME_MEANINGS: [RegExp, string][] = [
   [/산들|산마루|봉우리|mountain/i, 'a mountain'],
 ];
 
-/** 같은 소재라도 회차마다 다르게 */
-const COMPOSITIONS = ['one centered standalone symbol', 'the symbol placed inside a solid circle badge', 'the symbol built from negative space cut out of a simple shape'];
+/** 같은 소재라도 회차마다 다르게. [느낌]에 정해진 구도가 있으면 그것을 씁니다 */
+const COMPOSITIONS = [
+  'both motifs joined into one compact mark with a clever connection',
+  'a round emblem with the main motif large in the middle and the second motif repeated along the ring',
+  'a balanced crest with the main motif in the middle and the second motif curving on both sides',
+];
 
-const FRAME = 'Minimal flat vector logo symbol';
-/** 그림에 글자가 들어가면 못 쓰므로 가장 중요한 규칙. 조각이 서로 붙거나 가려지면 못 쓰는 그림이 많아(과자점 10장 중 6장) 사이를 띄우게 합니다 */
+const FRAME = 'Professional flat vector logo emblem with crafted, distinctive detail';
+/**
+ * 가장 중요한 규칙 — 글자가 들어가면 못 씁니다.
+ * 조각이 서로 붙거나 가려지면 못 쓰는 그림이 많아(3060 시험, 과자점 10장 중 6장) 사이를 띄우게 하고, 명함에 1cm로 찍히므로 가는 선은 뺍니다.
+ */
 const RULES =
-  'Only objects, plants, animals or abstract shapes. Few large pieces, each complete, with clear white gaps between them. The symbol is centered and fills most of the image. Pure solid white background. Simple, clean, balanced, recognizable at very small size. No text, no letters, no numbers, no words. No shadow, no gradient, no texture, no mockup, no watermark.';
+  'Only objects, plants, animals or abstract shapes. Every part is complete, with clear white gaps between neighboring parts. No hairlines, no tiny specks, still recognizable when printed one centimeter wide. The emblem is centered and fills most of the image. Pure solid white background. No text, no letters, no numbers, no words. No shadow, no gradient, no texture, no mockup, no watermark.';
+
+/** 흰색은 빈 곳으로만 — 앱이 흰색을 비워 색 있는 명함에서도 종이색이 보이게 합니다 */
+const NO_WHITE_PAINT = 'White is only empty background, never a painted color, and light parts use the lightest of the chosen colors.';
 
 /** 따라 그리게 하는 말과 널리 알려진 상표 — 지우고, 남는 것이 없으면 기본 문구로 */
 const COPY_WORDS = /처럼|같은|같이|비슷한?|따라|스타일|느낌|로고|상표|브랜드|like|style|logo|brand/gi;
@@ -135,14 +183,17 @@ function autoLook(mood: string): LogoLook {
   if (/고급|모던|세련|우아/.test(mood)) return 'line';
   if (/친근|귀여|발랄/.test(mood)) return 'cute';
   if (/화려|개성/.test(mood)) return 'reverse';
-  return 'shape';
+  return 'badge';
 }
+
+/** '알아서'일 때 보여 주는 차례 — 볼거리가 많은 것부터, 단순한 도형은 맨 뒤 */
+const AUTO_ORDER: LogoLook[] = ['badge', 'line', 'cute', 'block', 'hand', 'reverse', 'korean', 'brush', 'shape'];
 
 /** '알아서'는 분위기에 맞는 느낌부터, 아홉 장이 모두 다른 느낌으로 */
 function lookFor(order: LogoPictureOrder, no: number): LogoLook {
   if (order.look !== 'auto') return order.look;
   const first = autoLook(order.mood);
-  const rest = LOGO_LOOKS.map((row) => row.id).filter((id) => id !== 'auto' && id !== first);
+  const rest = AUTO_ORDER.filter((id) => id !== first);
   return [first, ...rest][no] ?? first;
 }
 
@@ -156,6 +207,13 @@ export function autoTone(mood: string, trade: string): LogoTone {
   return WARM_TRADES.test(trade) ? 'warm' : COOL_TRADES.test(trade) ? 'cool' : 'dark';
 }
 
+const roundOf = (order: LogoPictureOrder) => Math.min(3, Math.max(1, Math.floor(order.round) || 1));
+
+/** 세 장마다 흰색이 그림의 일부인지 — 아니면 앱이 안쪽 흰색까지 비웁니다 */
+export function logoKeepsWhite(order: LogoPictureOrder): boolean[] {
+  return [0, 1, 2].map((index) => lookFor(order, (roundOf(order) - 1) * 3 + index) === 'reverse');
+}
+
 /** 그림 세 장에 하나씩 시키는 말 */
 export function logoPrompts(order: LogoPictureOrder): string[] {
   const tone = order.tone === 'auto' ? autoTone(order.mood, order.trade) : order.tone;
@@ -166,13 +224,14 @@ export function logoPrompts(order: LogoPictureOrder): string[] {
     text ? `an abstract symbol for this kind of business: "${text}"` : 'an abstract mark made of two overlapping circles',
     'an abstract balanced geometric mark',
   ];
+  const companions = LOGO_COMPANIONS[order.trade] ?? ANY_COMPANION;
   const meaning = NAME_MEANINGS.find(([word]) => word.test(order.name))?.[1];
-  const round = Math.min(3, Math.max(1, Math.floor(order.round) || 1));
+  const round = roundOf(order);
   return subjects.map((subject, index) => {
     const look = lookFor(order, (round - 1) * 3 + index);
     const { prompt: lookPrompt = '', composition: fixed } = LOGO_LOOKS.find((row) => row.id === look) ?? {};
-    const what = index === 0 && meaning ? `${subject}, combined with ${meaning}` : subject;
+    const companion = index === round - 1 && meaning ? meaning : companions[(index + round - 1) % companions.length];
     const composition = fixed ?? COMPOSITIONS[(index + round - 1) % COMPOSITIONS.length];
-    return `${FRAME} of ${what}. ${composition}. ${lookPrompt}. ${tonePrompt}. ${RULES}`;
+    return `${FRAME}. Main motif: ${subject}. Second motif: ${companion}. ${composition}. ${lookPrompt}. ${tonePrompt}. ${look === 'reverse' ? '' : `${NO_WHITE_PAINT} `}${RULES}`;
   });
 }

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { LOGO_AI, LOGO_FACE_LABEL, LOGO_MAKER, type LogoColor } from '../../config/logo-maker';
-import type { LogoPictureOrder } from '../../config/logo-prompts';
+import { logoKeepsWhite, type LogoPictureOrder } from '../../config/logo-prompts';
 import { needPixels, type CardImage } from '../../lib/card-image';
 import { fontOf, loadFaces, type Face } from '../../lib/logo-draw';
 import { logoFile, renderLogo } from '../../lib/logo-maker';
@@ -35,7 +35,9 @@ export function useAiLogos() {
       setStatus('waiting');
       try {
         const deadline = Date.now() + LOGO_AI.timeoutMs;
-        let job = await store.requestLogoPictures({ ...order, round: round + 1 });
+        const request = { ...order, round: round + 1 };
+        const white = logoKeepsWhite(request);
+        let job = await store.requestLogoPictures(request);
         while (live() && job.status === 'waiting') {
           if (Date.now() > deadline) throw new Error('기다리는 시간이 지났어요.');
           await new Promise((resolve) => window.setTimeout(resolve, LOGO_AI.pollMs));
@@ -46,7 +48,7 @@ export function useAiLogos() {
           setStatus(job.status === 'off' ? 'off' : 'failed');
           return;
         }
-        const loaded = await Promise.allSettled(job.images.map((url, index) => loadSymbol(`ai-${round + 1}-${index + 1}`, url)));
+        const loaded = await Promise.allSettled(job.images.map((url, index) => loadSymbol(`ai-${round + 1}-${index + 1}`, url, white[index])));
         if (!live()) return;
         const next = loaded.flatMap((row) => (row.status === 'fulfilled' ? [row.value] : []));
         if (!next.length) throw new Error('그림을 열지 못했어요.');

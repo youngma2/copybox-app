@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { prepareCardImage, type CardImage } from '../../lib/card-image';
 import { isTouchDevice } from '../../lib/device';
 import { fileSize } from '../../lib/format';
+import type { WhiteChoice, WhitePick } from '../../lib/logo-white';
 
 /**
  * 안드로이드 크롬은 accept 에 따라 여는 화면이 다릅니다.
@@ -32,6 +33,8 @@ export default function PicturePicker({
   skipLabel,
   value,
   onChange,
+  prepare = prepareCardImage,
+  whiteError = null,
   extra,
 }: {
   testId: string;
@@ -42,6 +45,9 @@ export default function PicturePicker({
   skipLabel?: string;
   value: CardImage | null;
   onChange: (picture: CardImage | null) => void;
+  /** 고른 파일 다듬기. 로고는 prepareLogo */
+  prepare?: (file: File) => Promise<CardImage>;
+  whiteError?: string | null;
   /** 고르는 버튼 아래에 더 넣을 것 */
   extra?: ReactNode;
 }) {
@@ -64,7 +70,7 @@ export default function PicturePicker({
     setError(null);
     setBusy(true);
     try {
-      onChange(await prepareCardImage(file));
+      onChange(await prepare(file));
       setChoosing(false);
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : '파일을 열지 못했어요. 다시 골라 주세요.');
@@ -101,6 +107,8 @@ export default function PicturePicker({
       ))}
 
       {value && <Preview key={`${value.file.name}-${value.file.size}-${value.file.lastModified}`} picture={value} testId={testId} />}
+
+      {value?.white && <WhiteQuestion white={value.white} picked={value.whitePicked} testId={testId} error={whiteError} onPick={(whitePicked) => onChange({ ...value, whitePicked, file: value.white![whitePicked] })} />}
 
       {value && !choosing ? (
         <div className="mt-2 grid grid-cols-2 gap-2">
@@ -206,5 +214,40 @@ function Preview({ picture, testId }: { picture: CardImage; testId: string }) {
         </p>
       )}
     </>
+  );
+}
+
+/** 로고 안쪽에 갇힌 흰색 — 빈 곳인지 디자인인지는 손님만 압니다. 미리 골라 두지 않습니다. */
+function WhiteQuestion({ white, picked, testId, error, onPick }: { white: WhiteChoice; picked?: WhitePick; testId: string; error: string | null; onPick: (choice: WhitePick) => void }) {
+  return (
+    <div id="card-logo-white" data-testid={`${testId}-white`} className="mt-3">
+      <p id={`${testId}-white-title`} className="text-[13px] font-bold text-ink-900">
+        로고 안쪽 흰색을 어떻게 할까요?
+      </p>
+      <p className="mt-0.5 text-[12px] leading-relaxed text-ink-700">색 있는 명함에 올리면 이렇게 달라요.</p>
+      <div role="radiogroup" aria-labelledby={`${testId}-white-title`} className="mt-2 grid grid-cols-2 gap-2">
+        {(['clear', 'keep'] as const).map((choice) => (
+          <button
+            key={choice}
+            type="button"
+            role="radio"
+            aria-checked={picked === choice}
+            data-testid={`${testId}-white-${choice}`}
+            onClick={() => onPick(choice)}
+            className={`min-w-0 rounded-xl border bg-white p-1.5 text-center transition ${picked === choice ? 'border-brand-600 ring-2 ring-brand-600' : 'border-ink-200'}`}
+          >
+            <span className="grid h-24 place-items-center overflow-hidden rounded-lg bg-[#dcc49a] p-3">
+              <img src={white.previews[choice]} alt="" className="h-full min-h-0 w-full object-contain" />
+            </span>
+            <span className="mt-1.5 block pb-0.5 text-[13px] font-bold text-ink-900">{choice === 'clear' ? '흰색 비우기' : '그대로 두기'}</span>
+          </button>
+        ))}
+      </div>
+      {error && (
+        <p role="alert" data-testid={`${testId}-white-error`} className="mt-2 text-[13px] font-bold text-rose-600">
+          {error}
+        </p>
+      )}
+    </div>
   );
 }

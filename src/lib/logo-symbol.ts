@@ -5,6 +5,7 @@
 import type { LogoColor } from '../config/logo-maker';
 import { inkBox } from './ink-box';
 import type { Face } from './logo-draw';
+import { eraseWhite, splitWhite } from './logo-white';
 import { pictureLogo, type Logo } from './logo-maker';
 
 type Rgb = [number, number, number];
@@ -13,14 +14,14 @@ export interface LogoSymbol {
   id: string;
   /** 바탕과 여백을 뺀 그림 */
   image: HTMLCanvasElement;
+  /** 흰색도 그림의 일부 — 색 판 위에 흰색으로 그린 [흰 그림] */
+  white: boolean;
   /** 그림에서 가장 많이 쓴 진한 색 — 상호 글씨에 씁니다 */
   main: string;
 }
 
 /** 이보다 크면 줄여서 다룹니다 (휴대폰 메모리) */
 const MAX_EDGE = 1600;
-/** 바깥에서 이어진 이만큼 밝은 곳은 바탕 */
-const BACKGROUND = 236;
 
 function newCanvas(width: number, height: number) {
   const canvas = document.createElement('canvas');
@@ -29,34 +30,6 @@ function newCanvas(width: number, height: number) {
   const context = canvas.getContext('2d', { willReadFrequently: true });
   if (!context) throw new Error('이 브라우저에서는 로고를 만들 수 없어요.');
   return { canvas, context };
-}
-
-/** 가장자리에서 이어진 흰 바탕만 투명하게 — 그림 속 흰 부분은 남깁니다 */
-function clearBackground({ data, width, height }: ImageData) {
-  const paper = (index: number) => Math.min(data[index * 4], data[index * 4 + 1], data[index * 4 + 2]) >= BACKGROUND;
-  const outside = new Uint8Array(width * height);
-  const stack: number[] = [];
-  const visit = (index: number) => {
-    if (outside[index] || !paper(index)) return;
-    outside[index] = 1;
-    stack.push(index);
-  };
-  for (let x = 0; x < width; x += 1) [x, (height - 1) * width + x].forEach(visit);
-  for (let y = 0; y < height; y += 1) [y * width, y * width + width - 1].forEach(visit);
-  const around = (index: number) => {
-    const x = index % width;
-    return [x > 0 ? index - 1 : -1, x < width - 1 ? index + 1 : -1, index - width, index + width].filter((at) => at >= 0 && at < width * height);
-  };
-  while (stack.length) around(stack.pop()!).forEach(visit);
-  for (let index = 0; index < outside.length; index += 1) {
-    if (outside[index]) data[index * 4 + 3] = 0;
-    else if (around(index).some((at) => outside[at])) {
-      // 흰색이 섞인 테두리 한 칸은 흰색을 덜어 내 색 바탕에 얹어도 흰 줄이 안 생기게
-      const alpha = Math.max(0.35, 1 - Math.min(data[index * 4], data[index * 4 + 1], data[index * 4 + 2]) / 255);
-      for (let at = index * 4; at < index * 4 + 3; at += 1) data[at] = Math.max(0, (data[at] - 255 * (1 - alpha)) / alpha);
-      data[index * 4 + 3] = Math.round(alpha * 255);
-    }
-  }
 }
 
 function mainColor({ data }: ImageData): string {
@@ -77,7 +50,8 @@ function mainColor({ data }: ImageData): string {
   return top ? `#${top.sum.map((value) => Math.round(value / top.count).toString(16).padStart(2, '0')).join('')}` : '#141414';
 }
 
-export async function loadSymbol(id: string, url: string): Promise<LogoSymbol> {
+/** white: 흰색도 디자인이면 true. 아니면 안쪽에 갇힌 흰색(고리 속, 빈틈)까지 비워 색 있는 명함에서도 종이색이 보이게 합니다 */
+export async function loadSymbol(id: string, url: string, white: boolean): Promise<LogoSymbol> {
   const blob = await (await fetch(url)).blob();
   const local = URL.createObjectURL(blob);
   try {
@@ -88,13 +62,14 @@ export async function loadSymbol(id: string, url: string): Promise<LogoSymbol> {
     const { canvas, context } = newCanvas(image.naturalWidth * scale, image.naturalHeight * scale);
     context.drawImage(image, 0, 0, canvas.width, canvas.height);
     const pixels = context.getImageData(0, 0, canvas.width, canvas.height);
-    clearBackground(pixels);
+    const { outside, inside } = splitWhite(pixels);
+    eraseWhite(pixels, outside, ...(white ? [] : [inside]));
     context.putImageData(pixels, 0, 0);
     const ink = inkBox(context);
     if (!ink) throw new Error('빈 그림이에요.');
     const cut = newCanvas(ink.width, ink.height);
     cut.context.drawImage(canvas, -ink.x, -ink.y);
-    return { id, image: cut.canvas, main: mainColor(pixels) };
+    return { id, image: cut.canvas, white, main: mainColor(pixels) };
   } finally {
     URL.revokeObjectURL(local);
   }
@@ -102,13 +77,14 @@ export async function loadSymbol(id: string, url: string): Promise<LogoSymbol> {
 
 const rgb = (hex: string) => [1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), 16)) as Rgb;
 
-/** 어두운 곳은 main, 중간은 accent, 밝은 곳은 흰색으로 */
-function recolored(image: HTMLCanvasElement, color: LogoColor): HTMLCanvasElement {
+/** 어두운 곳은 main, 중간은 accent, 밝은 곳은 흰색으로. 흰색을 안 쓰는 그림이면 밝은 곳은 연한 accent */
+function recolored(image: HTMLCanvasElement, color: LogoColor, keepWhite: boolean): HTMLCanvasElement {
   const { canvas, context } = newCanvas(image.width, image.height);
   context.drawImage(image, 0, 0);
   const pixels = context.getImageData(0, 0, canvas.width, canvas.height);
   const { data } = pixels;
-  const [main, accent, white] = [rgb(color.main), rgb(color.accent), [255, 255, 255] as Rgb];
+  const [main, accent] = [rgb(color.main), rgb(color.accent)];
+  const white = (keepWhite ? [255, 255, 255] : accent.map((value) => value + (255 - value) * 0.5)) as Rgb;
   const one = color.main === color.accent;
   const light = (at: number) => 0.299 * data[at] + 0.587 * data[at + 1] + 0.114 * data[at + 2];
   // 가장 어두운·밝은 점 몇 개에 끌려가지 않게 앞뒤 5%는 뺍니다
@@ -150,7 +126,7 @@ export interface SymbolStyle {
 const HEIGHT = { above: 240, beside: 200 };
 
 export function symbolLogo(symbol: LogoSymbol, name: string, { face, layout, tint }: SymbolStyle): { logo: Logo; color: LogoColor; edge: number } {
-  const image = tint ? recolored(symbol.image, tint) : symbol.image;
+  const image = tint ? recolored(symbol.image, tint, symbol.white) : symbol.image;
   const scale = Math.min(HEIGHT[layout] / image.height, (HEIGHT[layout] * 1.5) / image.width);
   const mark = {
     w: image.width * scale,

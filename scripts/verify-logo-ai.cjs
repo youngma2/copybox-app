@@ -87,6 +87,41 @@ async function flow(browser, U, view, ok) {
   await context.close();
 }
 
+/** 우리가 만드는 로고는 [흰 그림]에서만 흰색이 남습니다. 나머지는 색 있는 명함에서 종이색이 보이게 비웁니다. */
+async function whites(browser, U, ok) {
+  const { context, page } = await open(browser, U, [360, 741], null, ok);
+  const count = (id) => page.locator(`${T(id)} img`).evaluate(async (image) => {
+    await image.decode();
+    const canvas = document.createElement('canvas');
+    canvas.width = image.naturalWidth; canvas.height = image.naturalHeight;
+    const ctx = canvas.getContext('2d');
+    ctx.drawImage(image, 0, 0);
+    const { data } = ctx.getImageData(0, 0, canvas.width, canvas.height);
+    let white = 0;
+    for (let at = 0; at < data.length; at += 4) if (data[at + 3] > 240 && Math.min(data[at], data[at + 1], data[at + 2]) > 235) white += 1;
+    return white;
+  });
+  const made = [];
+  for (const index of [1, 2, 3]) made.push(await count(`logo-option-${index}`));
+  ok('[흰색] 휴대폰 로고에는 흰색 칠이 없음(글자 안쪽도 빔)', made.every((row) => row === 0), made.join());
+  const got = {};
+  for (const [look, at] of [['shape', 1], ['reverse', 4]]) {
+    await page.click(T(at === 1 ? 'logo-ai-ask' : 'logo-ai-again'));
+    await page.click(T('logo-wizard-trade-cafe'));
+    await page.click(T(`logo-wizard-look-${look}`));
+    await page.click(T('logo-wizard-tone-dark'));
+    await page.waitForSelector(T(`logo-ai-option-${at + 2}`));
+    got[look] = await count(`logo-ai-option-${at}`);
+    await page.click(T('logo-ai-tint'));
+    await page.waitForTimeout(400);
+    got[`${look} 고른 색`] = await count(`logo-ai-option-${at}`);
+    await page.click(T('logo-ai-own-color'));
+  }
+  ok('[흰색] AI 로고도 안쪽 흰색을 비움, 색을 바꿔도 흰색이 안 생김', got.shape === 0 && got['shape 고른 색'] === 0, JSON.stringify(got));
+  ok('[흰색] [흰 그림]의 흰색은 디자인이라 남김', got.reverse > 200 && got['reverse 고른 색'] > 200, JSON.stringify(got));
+  await context.close();
+}
+
 async function trouble(browser, U, mode, ok) {
   const { context, page } = await open(browser, U, [360, 740], mode, ok);
   await page.click(T('logo-ai-ask'));
@@ -110,6 +145,7 @@ async function trouble(browser, U, mode, ok) {
   await Promise.all([
     guard('360', flow(browser, U, [360, 740], ok)),
     guard('1280', flow(browser, U, [1280, 900], ok)),
+    guard('흰색', whites(browser, U, ok)),
     guard('off', trouble(browser, U, 'off', ok)),
     guard('failed', trouble(browser, U, 'failed', ok)),
   ]);

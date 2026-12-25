@@ -47,7 +47,7 @@ export interface LogoPictureJob {
   id: string;
   /** off = 매장 PC가 꺼져 있거나 아직 연결 전 */
   status: 'waiting' | 'done' | 'failed' | 'off';
-  /** 흰 바탕이나 투명 바탕 PNG 주소 */
+  /** 흰 바탕이나 투명 바탕 PNG 주소. 부탁한 차례 그대로이고, 못 그린 자리는 '' */
   images: string[];
   /** 데모의 견본 그림 — AI가 그린 것이 아님 */
   sample?: boolean;
