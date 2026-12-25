@@ -136,6 +136,7 @@ export default function DesignFields({
           onPickLogo={async (file) => {
             const picture = await prepareLogo(file);
             onLogoChange(picture);
+            if (picture.small) return '로고가 작아 흐리게 나올 수 있어요. 다 꾸민 뒤 아래에서 보정해 볼 수 있어요.';
             return whiteMissing(picture) ? '로고 안쪽 흰색은 다 꾸민 뒤 아래에서 고를 수 있어요.' : null;
           }}
           onMakeLogo={logoMaker.show}

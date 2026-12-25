@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import LogoEnhance from './LogoEnhance';
 import { prepareCardImage, type CardImage } from '../../lib/card-image';
 import { isTouchDevice } from '../../lib/device';
 import { fileSize } from '../../lib/format';
@@ -107,6 +108,8 @@ export default function PicturePicker({
       ))}
 
       {value && <Preview key={`${value.file.name}-${value.file.size}-${value.file.lastModified}`} picture={value} testId={testId} />}
+
+      {value?.small && !choosing && <LogoEnhance key={`small-${value.small.file.name}-${value.small.file.size}-${value.small.file.lastModified}`} testId={testId} value={value} onChange={onChange} onBigger={() => setChoosing(true)} />}
 
       {value?.white && <WhiteQuestion white={value.white} picked={value.whitePicked} testId={testId} error={whiteError} onPick={(whitePicked) => onChange({ ...value, whitePicked, file: value.white![whitePicked] })} />}
 

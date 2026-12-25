@@ -1,0 +1,155 @@
+import { useEffect, useRef, useState } from 'react';
+import { LOGO_ENHANCE } from '../../config/logo-maker';
+import { prepareLogo, type CardImage, type EnhancePick } from '../../lib/card-image';
+import { cropLogo, readEnhanced } from '../../lib/logo-enhance';
+import { store } from '../../lib/storage';
+
+type Status = 'idle' | 'waiting' | 'failed' | 'off' | 'changed';
+
+const NOTICE: Record<Exclude<Status, 'idle' | 'waiting'>, string> = {
+  off: '지금은 AI가 쉬고 있어요. 원래 로고로 계속하실 수 있어요.',
+  failed: '보정한 로고를 받지 못했어요. 원래 로고로 계속하실 수 있어요.',
+  changed: '보정하면서 로고 모양이 달라져 쓰지 않았어요. 원래 로고로 계속하실 수 있어요.',
+};
+
+/** 작은 로고 — 더 큰 파일이 없으면 보정할지 묻고, 결과를 나란히 보여 줘 고르게 합니다. 고르기 전에는 원래 로고 그대로입니다. */
+export default function LogoEnhance({ testId, value, onChange, onBigger }: { testId: string; value: CardImage; onChange: (next: CardImage) => void; onBigger: () => void }) {
+  const [status, setStatus] = useState<Status>('idle');
+  /** 지금 기다리는 부탁. 그만두거나 로고를 바꾸면 앞의 답은 버립니다. */
+  const current = useRef(0);
+  useEffect(() => () => void (current.current = -1), []);
+  const latest = useRef({ value, onChange });
+  latest.current = { value, onChange };
+  const small = value.small;
+  if (!small) return null;
+
+  async function ask({ file: source, pixels }: NonNullable<CardImage['small']>) {
+    const mine = (current.current += 1);
+    const live = () => current.current === mine;
+    setStatus('waiting');
+    try {
+      const before = await cropLogo(source, pixels);
+      const blob = await new Promise<Blob | null>((resolve) => before.toBlob(resolve, 'image/png'));
+      if (!blob) throw new Error('그림을 읽지 못했어요.');
+      const deadline = Date.now() + LOGO_ENHANCE.timeoutMs;
+      let job = await store.requestLogoEnhance(blob);
+      while (live() && job.status === 'waiting') {
+        if (Date.now() > deadline) throw new Error('기다리는 시간이 지났어요.');
+        await new Promise((resolve) => window.setTimeout(resolve, LOGO_ENHANCE.pollMs));
+        if (live()) job = await store.getLogoEnhance(job.id);
+      }
+      if (!live()) return;
+      if (job.status !== 'done' || !job.image) {
+        setStatus(job.status === 'off' ? 'off' : 'failed');
+        return;
+      }
+      const made = await readEnhanced(before, job.image, source.name, Boolean(job.sample));
+      if (!live()) return;
+      if (!made) {
+        setStatus('changed');
+        return;
+      }
+      const { file, white, blurry } = await prepareLogo(made.file);
+      if (!live()) return;
+      setStatus('idle');
+      latest.current.onChange({ ...latest.current.value, enhanced: { ...made, file, white, blurry } });
+    } catch {
+      if (live()) setStatus('failed');
+    }
+  }
+
+  function pick(choice: EnhancePick) {
+    const version = choice === 'after' ? value.enhanced : small;
+    if (!version) return;
+    // 안쪽 흰색을 이미 골랐으면 그 선택을 이어 갑니다
+    const whitePicked = version.white ? value.whitePicked : undefined;
+    onChange({
+      ...value,
+      enhancedPicked: choice,
+      file: version.white && whitePicked ? version.white[whitePicked] : version.file,
+      white: version.white,
+      whitePicked,
+      blurry: choice === 'after' ? version.blurry : true,
+    });
+  }
+
+  if (value.enhanced) {
+    const { previews, sample } = value.enhanced;
+    return (
+      <div data-testid={`${testId}-compare`} className="mt-3">
+        <p id={`${testId}-compare-title`} className="text-[13px] font-bold text-ink-900">
+          어느 로고로 할까요?
+        </p>
+        <p className="mt-0.5 text-[12px] leading-relaxed text-ink-700">아래쪽은 한 곳을 크게 본 거예요. 안 고르면 원래 로고로 만들어요.</p>
+        {sample && (
+          <p data-testid={`${testId}-compare-sample`} className="mt-1.5 rounded-lg bg-amber-50 px-3 py-2 text-[12px] font-semibold text-amber-800">
+            지금 보이는 것은 견본이에요. AI가 보정한 그림이 아니에요.
+          </p>
+        )}
+        <div role="radiogroup" aria-labelledby={`${testId}-compare-title`} className="mt-2 grid grid-cols-2 gap-2">
+          {(['before', 'after'] as const).map((choice) => (
+            <button
+              key={choice}
+              type="button"
+              role="radio"
+              aria-checked={value.enhancedPicked === choice}
+              data-testid={`${testId}-compare-${choice}`}
+              onClick={() => pick(choice)}
+              className={`min-w-0 rounded-xl border bg-white p-1.5 text-center transition ${value.enhancedPicked === choice ? 'border-brand-600 ring-2 ring-brand-600' : 'border-ink-200'}`}
+            >
+              <span className="grid h-24 place-items-center overflow-hidden rounded-lg bg-ink-100 p-2">
+                <img src={previews[choice].whole} alt="" className="h-full min-h-0 w-full object-contain" />
+              </span>
+              <span className="mt-1.5 grid h-28 place-items-center overflow-hidden rounded-lg bg-ink-100">
+                <img src={previews[choice].detail} alt="" className="h-full min-h-0 w-full object-contain" />
+              </span>
+              <span className="mt-1.5 block pb-0.5 text-[13px] font-bold text-ink-900">{choice === 'before' ? '원래 로고' : '보정한 로고'}</span>
+            </button>
+          ))}
+        </div>
+      </div>
+    );
+  }
+
+  if (status === 'waiting') {
+    return (
+      <div role="status" data-testid={`${testId}-enhance-waiting`} className="mt-3 rounded-xl bg-brand-50 px-4 py-4 text-center">
+        <span aria-hidden="true" className="mx-auto block h-7 w-7 animate-spin rounded-full border-[3px] border-brand-200 border-t-brand-600" />
+        <p className="mt-2 text-[14px] font-bold text-ink-900">AI가 로고를 보정하고 있어요</p>
+        <p className="mt-1 text-[13px] leading-relaxed text-ink-700">{LOGO_ENHANCE.waitSeconds}초쯤 걸려요.</p>
+        <button
+          type="button"
+          data-testid={`${testId}-enhance-stop`}
+          onClick={() => {
+            current.current += 1;
+            setStatus('idle');
+          }}
+          className="mt-1 min-h-11 px-4 text-[13px] font-semibold text-ink-600"
+        >
+          그만두기
+        </button>
+      </div>
+    );
+  }
+
+  const button = 'min-h-11 rounded-xl border px-2 text-[13px] font-bold';
+  return (
+    <div data-testid={`${testId}-enhance`} className="mt-3">
+      {status !== 'idle' && (
+        <p role="alert" data-testid={`${testId}-enhance-notice`} className="mb-2 rounded-xl bg-ink-100 px-3 py-2.5 text-[13px] leading-relaxed text-ink-800">
+          {NOTICE[status]}
+        </p>
+      )}
+      <p className="text-[13px] font-bold text-ink-900">더 큰 파일이 없으면 보정을 할까요?</p>
+      <p className="mt-0.5 text-[12px] leading-relaxed text-ink-700">AI가 또렷하게 만들어요. 결과를 보고 고르실 수 있어요.</p>
+      <div className="mt-2 grid grid-cols-2 gap-2">
+        <button type="button" data-testid={`${testId}-enhance-bigger`} onClick={onBigger} className={`${button} border-ink-200 bg-white text-ink-800`}>
+          더 큰 파일 넣기
+        </button>
+        <button type="button" data-testid={`${testId}-enhance-ask`} onClick={() => void ask(small)} className={`${button} border-brand-600 bg-white text-brand-700`}>
+          {status === 'idle' ? '보정해 보기' : '다시 해 보기'}
+        </button>
+      </div>
+    </div>
+  );
+}

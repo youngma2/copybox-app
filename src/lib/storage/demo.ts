@@ -49,7 +49,7 @@ import {
   type AiProofMode,
 } from '../../config/ai-proof';
 import { cardBackLabel, isCardBack } from '../../config/card-back';
-import { getDemoLogo, requestDemoLogo } from './demo-logo';
+import { getDemoEnhance, getDemoLogo, requestDemoEnhance, requestDemoLogo } from './demo-logo';
 import { buildDemoPreviewSvg } from '../ai-proof';
 import {
   LOOKUP_ERROR,
@@ -1445,6 +1445,14 @@ const demoStore: CopyboxStore = {
 
   async getLogoPictures(id) {
     return getDemoLogo(id);
+  },
+
+  async requestLogoEnhance(logo) {
+    return requestDemoEnhance(logo);
+  },
+
+  async getLogoEnhance(id) {
+    return getDemoEnhance(id);
   },
 
   async getPcStatus() {

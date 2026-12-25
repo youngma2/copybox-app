@@ -25,11 +25,15 @@ export const LOGO_MAKER = {
 export const LOGO_AI = {
   perRound: 3,
   rounds: 3,
-  /** 손님에게 알리는 기다리는 시간 — 묻는 간격 10초 + 한 장 8초 × 3장 */
-  waitSeconds: 35,
+  /** 손님에게 알리는 기다리는 시간 — 그림 AI에 따라 세 장에 35초(klein)에서 90초(Z-Image). 고른 뒤 줄여 적습니다 */
+  waitText: '30초에서 1분 반쯤',
   pollMs: 2_000,
-  timeoutMs: 100_000,
+  /** 첫 장은 AI를 불러오느라 두 배쯤 걸립니다 */
+  timeoutMs: 180_000,
 } as const;
+
+/** 작은 로고 보정 — 확대 AI 한 번에 몇 초, 묻는 간격 10초까지 */
+export const LOGO_ENHANCE = { waitSeconds: 30, pollMs: 2_000, timeoutMs: 90_000 } as const;
 
 export const LOGO_FACE_LABEL: Record<Face, string> = {
   sans: '반듯한',

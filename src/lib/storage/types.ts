@@ -43,6 +43,16 @@ export interface Customer {
 export type OrderFileRole = 'body' | 'cover' | 'logo' | 'sample' | 'back' | 'print' | 'design';
 
 /** 주문서에서 올린 파일 한 개 (저장소에 넘기는 정보) */
+export interface LogoEnhanceJob {
+  id: string;
+  /** off = 매장 PC가 꺼져 있거나 아직 연결 전 */
+  status: 'waiting' | 'done' | 'failed' | 'off';
+  /** 보정한 PNG 주소 */
+  image?: string;
+  /** 데모의 견본 — AI가 보정한 것이 아님 */
+  sample?: boolean;
+}
+
 export interface LogoPictureJob {
   id: string;
   /** off = 매장 PC가 꺼져 있거나 아직 연결 전 */
@@ -586,6 +596,9 @@ export interface CopyboxStore {
   /** AI가 그린 로고 — 매장 PC에 그림 부탁 (글씨 없는 그림만, 주문 전에도 됨) */
   requestLogoPictures(input: LogoPictureOrder): Promise<LogoPictureJob>;
   getLogoPictures(jobId: string): Promise<LogoPictureJob>;
+  /** 작은 로고 보정 — 여백을 자른 PNG를 보냅니다 (주문 전에도 됨) */
+  requestLogoEnhance(logo: Blob): Promise<LogoEnhanceJob>;
+  getLogoEnhance(jobId: string): Promise<LogoEnhanceJob>;
   /** AI 시안 — 매장 PC 마지막 연결 시각 */
   getPcStatus(): Promise<PcStatus>;
   /** 고객 시안 알림 — 사장님 [고객에게 보내기] 뒤에만 (처음엔 메일 → 나중에 알림톡).

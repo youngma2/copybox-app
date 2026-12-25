@@ -5,6 +5,7 @@
 import { AI_PROOF } from '../config/ai-proof';
 import { fileSize } from './format';
 import { inkBox } from './ink-box';
+import type { Enhanced } from './logo-enhance';
 import { whiteChoice, type WhiteChoice, type WhitePick } from './logo-white';
 
 export const CARD_IMAGE_MAX_BYTES = 5 * 1024 * 1024;
@@ -29,17 +30,29 @@ function hasTransparency(context: CanvasRenderingContext2D, width: number, heigh
   return false;
 }
 
+export type EnhancePick = 'before' | 'after';
+
 /** 시안에 들어가는 그림과, 디자인 파일을 바꿨을 때의 원본 */
 export interface CardImage {
   file: File;
   original?: File;
   /** 명함 크기로 인쇄하기에 픽셀이 모자람 */
   blurry?: boolean;
+  /** 디자인 파일 속 사진의 실제 긴 쪽 픽셀 (바꾼 그림은 이보다 크게 늘린 것) */
+  pixels?: number;
   /** 로고 안쪽에 갇힌 흰색이 있을 때의 두 가지 파일. 손님이 고릅니다 */
   white?: WhiteChoice;
   /** 고른 것. 아직이면 undefined */
   whitePicked?: WhitePick;
+  /** 인쇄하기에 작은 로고의 처음 모습. 있으면 보정할지 묻습니다 */
+  small?: Pick<CardImage, 'file' | 'white' | 'blurry' | 'pixels'>;
+  /** 매장 PC가 보정한 것. 고르기 전에는 쓰지 않습니다 */
+  enhanced?: Enhanced & Pick<CardImage, 'white' | 'blurry'>;
+  enhancedPicked?: EnhancePick;
 }
+
+/** 주문에 같이 보낼 원본 — 디자인 파일이나, 보정하기 전 로고 */
+export const sourceOf = ({ original, small, enhancedPicked }: CardImage): File | undefined => original ?? (enhancedPicked === 'after' ? small?.file : undefined);
 
 /** 안쪽 흰색을 비울지 아직 고르지 않은 로고 */
 export const whiteMissing = (picture: CardImage | null): boolean => Boolean(picture?.white && !picture.whitePicked);
@@ -48,7 +61,9 @@ export const whiteMissing = (picture: CardImage | null): boolean => Boolean(pict
 export async function prepareLogo(file: File): Promise<CardImage> {
   const picture = await prepareCardImage(file);
   // 흰색을 못 살펴도 로고는 그대로 넣습니다
-  return { ...picture, white: await whiteChoice(picture.file, CARD_IMAGE_MAX_BYTES).catch(() => undefined) };
+  const white = await whiteChoice(picture.file, CARD_IMAGE_MAX_BYTES).catch(() => undefined);
+  const { file: ready, blurry, pixels } = picture;
+  return { ...picture, white, ...(blurry ? { small: { file: ready, white, blurry, pixels } } : {}) };
 }
 
 export const needPixels = (AI_PROOF.logoPrintMm / 25.4) * AI_PROOF.logoPrintDpi;
@@ -72,7 +87,7 @@ export async function prepareCardImage(file: File): Promise<CardImage> {
     if (file.size > AI_PROOF.attachMaxBytes) throw new Error(`이 파일은 ${fileSize(file.size)}예요. ${fileSize(AI_PROOF.attachMaxBytes)}까지 올릴 수 있어요.`);
     const { artworkToPng } = await import('./artwork');
     const { file: picture, pixels } = await artworkToPng(file, CARD_IMAGE_MAX_BYTES);
-    return { file: picture, original: file, blurry: pixels < needPixels };
+    return { file: picture, original: file, pixels, blurry: pixels < needPixels };
   }
   const url = URL.createObjectURL(file);
   try {

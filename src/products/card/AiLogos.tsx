@@ -225,7 +225,7 @@ export default function AiLogos({
         <div role="status" data-testid="logo-ai-waiting" className="mt-3 rounded-xl bg-brand-50 px-4 py-4 text-center">
           <span aria-hidden="true" className="mx-auto block h-7 w-7 animate-spin rounded-full border-[3px] border-brand-200 border-t-brand-600" />
           <p className="mt-2 text-[14px] font-bold text-ink-900">AI가 그림 {LOGO_AI.perRound}개를 그리고 있어요</p>
-          <p className="mt-1 text-[13px] leading-relaxed text-ink-700">{LOGO_AI.waitSeconds}초쯤 걸려요. 그동안 위 로고를 골라도 돼요.</p>
+          <p className="mt-1 text-[13px] leading-relaxed text-ink-700">{LOGO_AI.waitText} 걸려요. 창을 닫고 명함을 계속 적으셔도 그림이 와 있어요.</p>
           <button type="button" data-testid="logo-ai-stop" onClick={ai.stop} className="mt-1 min-h-11 px-4 text-[13px] font-semibold text-ink-600">
             그만 기다리기
           </button>
@@ -242,7 +242,7 @@ export default function AiLogos({
           ) : left > 0 ? (
             <>
               {round === 0 && status === 'idle' && (
-                <p className="mt-3 text-[13px] leading-relaxed text-ink-700">세 가지만 고르면 AI가 새로 그려요. {LOGO_AI.waitSeconds}초쯤 걸리고, 시안 횟수는 줄지 않아요.</p>
+                <p className="mt-3 text-[13px] leading-relaxed text-ink-700">세 가지만 고르면 AI가 새로 그려요. {LOGO_AI.waitText} 걸리고, 시안 횟수는 줄지 않아요.</p>
               )}
               <button type="button" data-testid="logo-ai-ask" onClick={() => (ai.answers ? ask(answers) : ai.setStep(1))} className="btn-ghost mt-3 w-full !py-3 !text-[14px]">
                 {status === 'failed' || status === 'off' ? '다시 해 보기' : round === 0 ? 'AI가 그린 로고 보기' : `다른 그림 보기 (${left}번 남음)`}

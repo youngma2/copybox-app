@@ -182,3 +182,32 @@
 - **서버에서 막기**: 화면의 세 번 제한은 새로고침하면 풀리므로, 로그인(익명 포함) 손님마다 하루 횟수와 전체 대기 수를 Worker나 DB에서 제한합니다.
 - `off`: 3060이 10분 넘게 묻지 않았거나 영업시간이 아닐 때.
 
+## 로고 보정 (`type: "logo_fix"`) — 형식만 정함, 아직 연결 전 (12-25)
+
+손님이 올린 로고가 인쇄하기에 작으면(여백을 뺀 긴 쪽 약 355px 미만) 카피박스가 "보정을 할까요?"라고 묻고, [보정해 보기]를 누르면 3060에 부탁합니다(영민님 결정 12-25). 결과는 원래 로고와 나란히 보여 주고 손님이 고릅니다. 화면은 `src/products/card/LogoEnhance.tsx`.
+
+### 작업 — `POST /pc/jobs/next`가 돌려주는 것
+
+```json
+{"job": {"job_id": "uuid", "type": "logo_fix", "image_url": "10분짜리 https 주소 (PNG·JPG, 5MB 이하)"}}
+```
+
+- 주문 전 작업이라 `order_number`와 `customer`가 없습니다. 여백은 앱이 미리 잘라 보냅니다(긴 쪽이 대개 400px 아래).
+- 손님이 화면에서 기다리므로 시안·확정 작업보다 **먼저** 줍니다. 되도록 30초 안에, 앱은 90초까지 기다립니다.
+
+### 올리는 것 — `POST /pc/jobs/logo-fixed`
+
+```json
+{"job_id": "uuid", "type": "logo_fix", "image": "data:image/png;base64,…"}
+```
+
+- 가로·세로를 똑같이 4배. 긴 쪽이 2400px을 넘으면 2400px로. PNG 한 장, 5MB 이하. 자르거나 여백을 더하지 않습니다.
+- **글자·그림의 모양과 색은 그대로.** 새로 그리는 AI(FLUX) 말고 확대 전용 AI(Real-ESRGAN 등)를 쓰고 얼굴 보정은 끕니다. 투명한 곳은 투명하게 두고 흰색을 지우지 않습니다.
+- 앱이 원래 크기로 줄여 비교해서(`sameShape`) 비율이나 모양이 다르면 손님에게 보이지 않습니다.
+- 실패는 지금처럼 `POST /pc/jobs/fail`.
+
+### 카피박스가 연결할 때 만들 것
+
+- Worker: 손님용 `POST /logo/fix`(PNG 올리기 → `{"id"}`)와 `POST /logo/fix-result`(`{"id"}` → `{"status": "waiting|done|failed|off", "image"}`), PC용 `/pc/jobs/logo-fixed`. 앱의 `requestLogoEnhance`·`getLogoEnhance`와 같은 모양입니다.
+- 작업 표·하루 뒤 지우기·손님마다 하루 횟수 제한·`off` 기준은 '로고 그림'과 같이 씁니다. 주문 전에 로고가 매장으로 오므로 개인정보 처리방침의 보관 기간에 "보정하려고 보낸 로고는 하루 뒤 삭제"를 더합니다.
+

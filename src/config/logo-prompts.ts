@@ -34,9 +34,9 @@ export const LOGO_LOOKS: { id: LogoLook; label: string; prompt: string; composit
   { id: 'cute', label: '귀여운 그림', prompt: 'cute friendly drawing, soft rounded chubby shapes, a few playful details, solid flat fills' },
   { id: 'hand', label: '손그림', prompt: 'charming hand-drawn doodle, slightly uneven thick marker lines, flat color fills with a few hatching strokes' },
   { id: 'brush', label: '붓그림', prompt: 'expressive East Asian ink brush painting in confident strokes of varied thickness, solid ink, one bright accent' },
-  { id: 'badge', label: '동그란 도장', prompt: 'vintage stamp emblem, thick engraved-style shapes with bold parallel line shading', composition: 'the main motif large in the middle of a round double-ring emblem, the second motif repeated as small ornaments around the ring' },
+  { id: 'badge', label: '동그란 도장', prompt: 'vintage stamp emblem, thick engraved-style shapes with a few bold parallel lines', composition: 'the main motif large in the middle of a round double-ring emblem, the second motif repeated as small ornaments around the ring' },
   { id: 'korean', label: '전통 무늬', prompt: 'inspired by traditional Korean ornament and roof-tile patterns, symmetrical, solid flat shapes with thick curling lines', composition: 'both motifs arranged together as one round symmetrical ornament' },
-  { id: 'block', label: '각진 조각', prompt: 'faceted low-poly shapes made of flat straight-edged pieces in different shades, crisp angles' },
+  { id: 'block', label: '각진 조각', prompt: 'faceted low-poly shapes made of flat straight-edged pieces, crisp angles' },
   // 흰색이 그림의 일부인 느낌은 이것 하나뿐입니다 (logoKeepsWhite)
   { id: 'reverse', label: '흰 그림', prompt: 'solid flat shapes with thick inner line details, strong contrast', composition: 'both motifs drawn in pure white and a light accent color on one solid colored rounded square' },
 ];
@@ -59,6 +59,7 @@ export const LOGO_COMMON_TRADES = ['cafe', 'bakery', 'food', 'hair', 'beauty', '
 
 /**
  * 업종마다 세 가지 소재. 한 번에 하나씩 써서 세 장이 서로 다르게 나옵니다(씨드만 바꾸면 구도가 거의 같음, 3060 시험 12-25).
+ * 막연한 도형(뻗어 오르는 곡선)은 손이나 잎으로 그려서 눈에 보이는 물건으로만 적습니다(3060 비교 12-25).
  * 사람·손은 쓰지 않습니다. 필라테스 자세를 시켰더니 10장 모두 팔다리가 어색했습니다. 도구나 단순한 도형으로 대신합니다.
  */
 export const LOGO_SUBJECTS: Record<string, [string, string, string]> = {
@@ -70,7 +71,7 @@ export const LOGO_SUBJECTS: Record<string, [string, string, string]> = {
   beauty: ['a lotus flower', 'a drop with a small sparkle', 'a single petal curl'],
   dental: ['a clean single tooth', 'a tooth with a small sparkle', 'a smiling tooth shape'],
   clinic: ['a rounded medical cross', 'a heart with a heartbeat line', 'a leaf with a small medical cross'],
-  fitness: ['a large round exercise ball resting on one curved mat line', 'a dumbbell', 'three smooth flowing arcs rising from one point like a stretching motion'],
+  fitness: ['a large round exercise ball resting on one curved mat line', 'a dumbbell', 'a kettlebell'],
   music: ['a single music note', 'piano keys in a curve', 'an acoustic guitar'],
   art: ['a painter palette', 'a paint brush stroke', 'a pencil'],
   academy: ['an open book', 'a graduation cap', 'a pencil growing a small leaf'],
@@ -158,6 +159,9 @@ const FRAME = 'Professional flat vector logo emblem with crafted, distinctive de
 const RULES =
   'Only objects, plants, animals or abstract shapes. Every part is complete, with clear white gaps between neighboring parts. No hairlines, no tiny specks, still recognizable when printed one centimeter wide. The emblem is centered and fills most of the image. Pure solid white background. No text, no letters, no numbers, no words. No shadow, no gradient, no texture, no mockup, no watermark.';
 
+/** 색을 셋만 시켜도 밝은 색·그림자 색을 더 넣는 그림이 있어(3060 비교 12-25) 한 번 더 못 박습니다 */
+const FLAT_COLORS = 'Every shape is one flat even fill in exactly one of these colors, with no other colors, tints, shades or highlights.';
+
 /** 흰색은 빈 곳으로만 — 앱이 흰색을 비워 색 있는 명함에서도 종이색이 보이게 합니다 */
 const NO_WHITE_PAINT = 'White is only empty background, never a painted color, and light parts use the lightest of the chosen colors.';
 
@@ -232,6 +236,6 @@ export function logoPrompts(order: LogoPictureOrder): string[] {
     const { prompt: lookPrompt = '', composition: fixed } = LOGO_LOOKS.find((row) => row.id === look) ?? {};
     const companion = index === round - 1 && meaning ? meaning : companions[(index + round - 1) % companions.length];
     const composition = fixed ?? COMPOSITIONS[(index + round - 1) % COMPOSITIONS.length];
-    return `${FRAME}. Main motif: ${subject}. Second motif: ${companion}. ${composition}. ${lookPrompt}. ${tonePrompt}. ${look === 'reverse' ? '' : `${NO_WHITE_PAINT} `}${RULES}`;
+    return `${FRAME}. Main motif: ${subject}. Second motif: ${companion}. ${composition}. ${lookPrompt}. ${tonePrompt}. ${FLAT_COLORS} ${look === 'reverse' ? '' : `${NO_WHITE_PAINT} `}${RULES}`;
   });
 }

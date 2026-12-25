@@ -1393,6 +1393,15 @@ const supabaseStore: CopyboxStore = {
     return { id, status: 'off', images: [] };
   },
 
+  // '로고 보정'도 같습니다.
+  async requestLogoEnhance() {
+    return { id: '', status: 'off' };
+  },
+
+  async getLogoEnhance(id) {
+    return { id, status: 'off' };
+  },
+
   async getPcStatus() {
     const rows = await rest<{ last_seen_at: string | null; agent: string | null }[]>('pc_status?select=last_seen_at,agent&id=eq.1');
     return { lastSeenAt: rows[0]?.last_seen_at ?? null, agent: rows[0]?.agent ?? null };
