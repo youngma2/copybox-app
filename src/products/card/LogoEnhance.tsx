@@ -80,7 +80,7 @@ export default function LogoEnhance({ testId, value, onChange, onBigger }: { tes
         <p id={`${testId}-compare-title`} className="text-[13px] font-bold text-ink-900">
           어느 로고로 할까요?
         </p>
-        <p className="mt-0.5 text-[12px] leading-relaxed text-ink-700">아래쪽은 한 곳을 크게 본 거예요. 안 고르면 원래 로고로 만들어요.</p>
+        <p className="mt-0.5 text-[12px] leading-relaxed text-ink-700">글자와 숫자가 원래와 같은지 확인해 주세요. 아래쪽은 한 곳을 크게 본 거예요. 안 고르면 원래 로고로 만들어요.</p>
         {sample && (
           <p data-testid={`${testId}-compare-sample`} className="mt-1.5 rounded-lg bg-amber-50 px-3 py-2 text-[12px] font-semibold text-amber-800">
             지금 보이는 것은 견본이에요. AI가 보정한 그림이 아니에요.
