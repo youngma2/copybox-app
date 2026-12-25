@@ -66,7 +66,7 @@ export default function PagesField({
   return (
     <div>
       <div className="mb-2 flex items-center justify-between gap-2">
-        <span className="text-[13px] font-bold text-ink-800">페이지 수</span>
+        <span className="opt-title">페이지 수</span>
         <PagesBadge manual={manual} auto={auto} autoLabel="자동 인식" />
       </div>
       <Stepper
@@ -81,7 +81,7 @@ export default function PagesField({
       <div className="mt-1.5">
         <ManualPagesCheck id={`${testIdPrefix}pages-manual`} checked={manual} onChange={onManual} />
       </div>
-      <p className="mt-0.5 text-[11px] leading-relaxed text-ink-500" data-testid={`${testIdPrefix}pages-hint`}>
+      <p className="opt-note mt-0.5" data-testid={`${testIdPrefix}pages-hint`}>
         {pagesHint({ manual, auto, hasFile })}
       </p>
     </div>

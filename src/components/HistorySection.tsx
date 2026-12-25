@@ -1,3 +1,4 @@
+import { goodsLeadLabel, isGoods, needsProof } from '../config/goods';
 import { orderFileLabel, sortOrderFiles } from '../lib/order-files';
 import FileLink from './FileLink';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
@@ -148,7 +149,7 @@ export default function HistorySection({
   }
 
   return (
-    <section className="container-page py-10 sm:py-14">
+    <section className="container-page py-10 max-lg:pt-3 sm:py-14">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div className="min-w-0">
           <p className="text-xs font-bold tracking-[0.18em] text-brand-600">MY ORDERS</p>
@@ -358,7 +359,7 @@ export default function HistorySection({
                           </button>
                         )}
                         <StatusBadge status={order.status} />
-                        {order.product === 'card' && (
+                        {needsProof(order.product) && (
                           <a
                             href={`#/history?order=${encodeURIComponent(order.orderNumber)}`}
                             data-testid={`history-proof-link-${order.orderNumber}`}
@@ -439,7 +440,7 @@ export default function HistorySection({
                         </div>
                       </dl>
 
-                      {order.product === 'card' && (
+                      {needsProof(order.product) && (
                         <div id={`proof-${order.orderNumber}`} className="scroll-mt-20">
                         <CardProofCustomer
                           order={order}
@@ -453,19 +454,19 @@ export default function HistorySection({
                       )}
 
                       <div className="grid gap-2 sm:grid-cols-2">
-                        {order.product !== 'card' ? (
+                        {!needsProof(order.product) ? (
                           <PickupPhotos order={order} editable={false} onConfirm={() => onConfirmPickup(order.id)} />
                         ) : (
                           <span className="hidden sm:block" />
                         )}
                         <div className="rounded-lg bg-ink-50/70 px-3 py-2 text-[10px] leading-relaxed text-ink-500">
                           <p className="text-[11px] font-semibold text-ink-400">진행 단계</p>
-                          {order.product === 'card' ? (
+                          {needsProof(order.product) ? (
                             <>
                               <p className="mt-1 text-ink-700">
-                                AI 시안 만들기 → 매장 확인 → 시안 고르기 → <strong className="font-bold">시안 확정</strong> → 인쇄중 → 완료 → <strong className="font-bold">출고</strong>
+                                {isGoods(order.product) ? '시안 만들기' : 'AI 시안 만들기'} → 매장 확인 → 시안 고르기 → <strong className="font-bold">시안 확정</strong> → 인쇄중 → 완료 → <strong className="font-bold">출고</strong>
                               </p>
-                              <p className="mt-1">시안 확정 후 인쇄가 시작되어 {CARD_PROOF.leadLabel}입니다.</p>
+                              <p className="mt-1">시안 확정 후 인쇄가 시작되어 {isGoods(order.product) ? goodsLeadLabel(order.product) : CARD_PROOF.leadLabel}입니다.</p>
                             </>
                           ) : (
                             <>

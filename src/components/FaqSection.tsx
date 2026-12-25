@@ -14,7 +14,7 @@ export default function FaqSection() {
   }
 
   return (
-    <section id="faq" className="container-page py-14 sm:py-20">
+    <section id="faq" className="container-page py-14 max-lg:pt-3 sm:py-20">
       <div className="min-w-0">
         <p className="text-xs font-bold tracking-[0.18em] text-brand-600">FAQ</p>
         <h2 className="mt-2 text-[26px] font-extrabold tracking-tight text-ink-900 sm:text-[32px]">자주 묻는 질문</h2>

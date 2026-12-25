@@ -9,6 +9,7 @@
  *   reviews 는 order_id + customer_id 에 함께 묶입니다.
  */
 
+import { asGoodsSpec, asGoodsText, GOODS_LEAD, goodsNote, isGoods, needsProof } from '../../config/goods';
 import { FIRST_ORDER, FIRST_ORDER_DEMO_ON, FIRST_ORDER_REJECTED, addressKey } from '../../config/first-order';
 import { isoDate } from '../format';
 import { DEMO_USER_NAME, DEMO_USER_PHONE, type AccountProvider } from '../auth';
@@ -197,10 +198,12 @@ function migrateOrder(raw: Partial<Order> & Record<string, unknown>): Order {
     cardQty: (raw.cardQty as number | null) ?? null,
     cardText: (raw.cardText as string | null) ?? null,
     cardInfo: (raw.cardInfo as CardInfo | null) ?? null,
+    goods: asGoodsSpec(raw.goods),
+    goodsText: asGoodsText(product, raw.goodsText),
     // 예전에 인쇄가 진행된 명함 주문은 시안 확인 단계가 없었으므로 확정으로 둡니다.
     proofStatus:
       (raw.proofStatus as CardProofStatus) ??
-      (product === 'card'
+      (needsProof(product)
         ? ['printing', 'done', 'shipped', 'delivered'].includes(status)
           ? 'confirmed'
           : 'not_requested'
@@ -414,9 +417,11 @@ function buildOrder(
     cardQty: quote.product === 'card' ? quote.cardQty : null,
     cardText: quote.product === 'card' ? quote.cardText.trim() || null : null,
     cardInfo: quote.product === 'card' ? normalizeCardInfo(quote.cardInfo) : null,
-    proofStatus: quote.product === 'card' ? 'not_requested' : 'confirmed',
+    goods: quote.goods,
+    goodsText: quote.goodsText,
+    proofStatus: needsProof(quote.product) ? 'not_requested' : 'confirmed',
     proofRevisionCount: 0,
-    proofConfirmedAt: quote.product === 'card' ? null : createdAt,
+    proofConfirmedAt: needsProof(quote.product) ? null : createdAt,
     proofConfirmedVersion: null,
     aiCreditsUsed: 0,
     pcReadyAt: null,
@@ -476,7 +481,7 @@ function buildOrder(
     note: '결제 완료 · 주문 접수',
     createdAt,
   });
-  if (quote.product === 'card') {
+  if (needsProof(quote.product)) {
     // ⑦ 주문 메모·명함 정보를 시안 타임라인의 첫 기록으로 남깁니다(덮어쓰지 않음).
     db.cardProofLogs.push({
       id: uid(),
@@ -486,6 +491,7 @@ function buildOrder(
       version: null,
       body: [
         quote.cardText.trim() ? `명함 문구: ${quote.cardText.trim()}` : null,
+        ...goodsNote(quote.product, quote.goodsText),
         order.cardInfo ? `명함 정보: ${formatCardInfo(order.cardInfo)}` : null,
         order.customerRequest ? `주문 메모: ${order.customerRequest}` : null,
       ]
@@ -633,10 +639,10 @@ function proofLog(db: DemoDb, orderId: string, input: CardProofLogInput, created
 
 /** 시안 확정 전에는 카드 주문을 인쇄중 이후로 넘기지 않습니다. */
 function assertCardProofConfirmed(order: Order, status: OrderStatus): void {
-  if (order.product !== 'card') return;
+  if (!needsProof(order.product)) return;
   if (status === 'received' || status === 'canceled') return;
   if (order.proofStatus !== 'confirmed') {
-    throw new StoreError('명함 주문은 고객이 [시안 확정(OK)]를 누른 뒤에 인쇄를 시작할 수 있습니다.');
+    throw new StoreError('이 주문은 고객이 [시안 확정(OK)]를 누른 뒤에 인쇄를 시작할 수 있습니다.');
   }
 }
 
@@ -1010,7 +1016,7 @@ const demoStore: CopyboxStore = {
     const order = db.orders.find((row) => row.id === orderId);
     if (!order) throw new StoreError('해당 주문을 찾을 수 없습니다.');
     order.pickupPhotos = order.pickupPhotos ?? [];
-    if (order.product === 'card') throw new StoreError('명함은 인쇄소에서 바로 보내 드려 완성 사진을 올리지 않아요.');
+    if (needsProof(order.product)) throw new StoreError('이 상품은 인쇄소에서 바로 보내 드려 완성 사진을 올리지 않아요.');
     if (order.pickupPhotos.length >= PICKUP_PHOTO_MAX) {
       throw new StoreError(`완성 사진은 주문당 ${PICKUP_PHOTO_MAX}장까지 올릴 수 있어요.`);
     }
@@ -1061,7 +1067,7 @@ const demoStore: CopyboxStore = {
     const db = loadDb();
     const order = db.orders.find((row) => row.id === orderId);
     if (!order) throw new StoreError('해당 주문을 찾을 수 없습니다.');
-    if (order.product === 'card' || order.pickup === 'store') throw new StoreError('택배로 보내는 A4·잉크 주문만 적을 수 있어요.');
+    if (needsProof(order.product) || order.pickup === 'store') throw new StoreError('택배로 보내는 A4·잉크 주문만 적을 수 있어요.');
     assertParcelInput(input);
     const record = { ...clone(input), recordedAt: nowIso() };
     order.parcelRecord = record;
@@ -1218,7 +1224,7 @@ const demoStore: CopyboxStore = {
     const db = loadDb();
     const order = db.orders.find((row) => row.id === orderId);
     if (!order) throw new StoreError('해당 주문을 찾을 수 없습니다.');
-    if (order.product !== 'card') throw new StoreError('명함 주문에만 시안을 올릴 수 있습니다.');
+    if (!needsProof(order.product)) throw new StoreError('시안을 확인하는 주문에만 시안을 올릴 수 있습니다.');
     if (order.proofStatus === 'confirmed') {
       throw new StoreError('고객이 시안을 확정한 주문에는 새 시안을 올릴 수 없습니다. 새 주문으로 진행해 주세요.');
     }
@@ -1250,7 +1256,7 @@ const demoStore: CopyboxStore = {
     const db = loadDb();
     const order = db.orders.find((row) => row.id === orderId);
     if (!order) throw new StoreError('해당 주문을 찾을 수 없습니다.');
-    if (order.product !== 'card') throw new StoreError('명함 주문에서만 시안 제작을 요청할 수 있습니다.');
+    if (!needsProof(order.product)) throw new StoreError('시안을 확인하는 주문에서만 시안 제작을 요청할 수 있습니다.');
     if (order.proofStatus === 'confirmed') {
       throw new StoreError('이미 시안을 확정한 주문입니다.');
     }
@@ -1277,7 +1283,7 @@ const demoStore: CopyboxStore = {
     const db = loadDb();
     const order = db.orders.find((row) => row.id === orderId);
     if (!order) throw new StoreError('해당 주문을 찾을 수 없습니다.');
-    if (order.product !== 'card') throw new StoreError('명함 주문에서만 시안을 확인할 수 있습니다.');
+    if (!needsProof(order.product)) throw new StoreError('시안을 확인하는 주문에서만 시안을 확인할 수 있습니다.');
     if (order.proofStatus === 'confirmed') throw new StoreError('이미 고객이 시안을 확정한 주문입니다.');
     const version = latestProofVersion(db, orderId);
     if (version === 0) throw new StoreError('올린 시안이 없습니다. 받은 시안을 먼저 등록해 주세요.');
@@ -1305,7 +1311,7 @@ const demoStore: CopyboxStore = {
     const db = loadDb();
     const order = db.orders.find((row) => row.id === orderId);
     if (!order) throw new StoreError('해당 주문을 찾을 수 없습니다.');
-    if (order.product !== 'card') throw new StoreError('명함 주문에서만 시안 수정을 요청할 수 있습니다.');
+    if (!needsProof(order.product)) throw new StoreError('시안을 확인하는 주문에서만 시안 수정을 요청할 수 있습니다.');
     if (order.proofStatus === 'confirmed') {
       throw new StoreError('이미 시안을 확정한 주문입니다. 확정 후에는 수정·취소·환불이 불가합니다.');
     }
@@ -1345,7 +1351,7 @@ const demoStore: CopyboxStore = {
     const db = loadDb();
     const order = db.orders.find((row) => row.id === orderId);
     if (!order) throw new StoreError('해당 주문을 찾을 수 없습니다.');
-    if (order.product !== 'card') throw new StoreError('명함 주문에서만 시안을 확정할 수 있습니다.');
+    if (!needsProof(order.product)) throw new StoreError('시안을 확인하는 주문에서만 시안을 확정할 수 있습니다.');
     if (order.proofStatus === 'confirmed') {
       throw new StoreError('이미 시안을 확정한 주문입니다.');
     }
@@ -1383,7 +1389,7 @@ const demoStore: CopyboxStore = {
     order.proofStatus = 'confirmed';
     order.proofConfirmedAt = createdAt;
     order.proofConfirmedVersion = version;
-    order.dueShipDate = isoDate(cardDueShipDate(createdAt, CARD_PROOF.leadBusinessDays));
+    order.dueShipDate = isoDate(cardDueShipDate(createdAt, isGoods(order.product) ? GOODS_LEAD[order.product].days : CARD_PROOF.leadBusinessDays));
     order.updatedAt = createdAt;
     // AI 시안 — 고른 시안으로 인쇄 PDF(CMYK)를 만들도록 매장 PC에 맡깁니다 (고객 횟수 차감 없음).
     if (isAi) {

@@ -22,13 +22,21 @@ import CardPriceSection from './card/PriceSection';
 import InkProductPage from './ink/Page';
 import { INK_META } from './ink/config';
 import InkPriceSection from './ink/PriceSection';
+import EnvelopeProductPage from './envelope/Page';
+import { ENVELOPE_META } from './envelope/config';
+import EnvelopePriceSection from './envelope/PriceSection';
+import FlyerProductPage from './flyer/Page';
+import { FLYER_META } from './flyer/config';
+import FlyerPriceSection from './flyer/PriceSection';
 
 export const printModule: ProductModule = { meta: PRINT_META, Page: PrintProductPage, PriceSection: PrintPriceSection };
 export const cardModule: ProductModule = { meta: CARD_META, Page: CardProductPage, PriceSection: CardPriceSection };
 export const inkModule: ProductModule = { meta: INK_META, Page: InkProductPage, PriceSection: InkPriceSection };
+export const envelopeModule: ProductModule = { meta: ENVELOPE_META, Page: EnvelopeProductPage, PriceSection: EnvelopePriceSection };
+export const flyerModule: ProductModule = { meta: FLYER_META, Page: FlyerProductPage, PriceSection: FlyerPriceSection };
 
 /** 탭 노출 순서 = 이 배열 순서 */
-export const PRODUCT_MODULES: ProductModule[] = [printModule, cardModule, inkModule];
+export const PRODUCT_MODULES: ProductModule[] = [printModule, cardModule, envelopeModule, flyerModule, inkModule];
 
 export function productModule(id: ProductKind): ProductModule {
   return PRODUCT_MODULES.find((module) => module.meta.id === id) ?? PRODUCT_MODULES[0];

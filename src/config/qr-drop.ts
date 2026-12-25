@@ -13,7 +13,7 @@ export const DROP_KINDS: Record<DropKind, { title: string; sources: DropSource[]
   logo: { title: '로고 보내기', sources: ['album', 'files'] },
   photo: { title: '명함 사진 보내기', sources: ['camera', 'album'] },
   image: { title: '그림 보내기', sources: ['album', 'files'] },
-  draft: { title: '명함 파일 보내기', sources: ['files', 'album'] },
+  draft: { title: '완성된 파일 보내기', sources: ['files', 'album'] },
 };
 
 export const isDropKind = (value: unknown): value is DropKind => typeof value === 'string' && value in DROP_KINDS;

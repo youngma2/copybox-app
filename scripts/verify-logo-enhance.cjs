@@ -176,7 +176,10 @@ const drawLines = async (paper) => {
     [left, right, top, bottom] = [Math.min(left, x), Math.max(right, x), Math.min(top, y), Math.max(bottom, y)];
   }
   [left, top, right, bottom] = [Math.max(0, left - 8), Math.max(0, top - 8), Math.min(width, right + 9), Math.min(height, bottom + 9)];
-  localStorage.setItem('copybox.demo.logo-ai', JSON.stringify(lines.map(({ left: l, top: t, right: r, bottom: b, ...line }) => ({ ...line, x: (l / k - left) / (right - left), y: (t / k - top) / (bottom - top), w: (r - l) / k / (right - left), h: (b - t) / k / (bottom - top) }))));
+  localStorage.setItem('copybox.demo.logo-ai', JSON.stringify(lines.map(({ left: l, top: t, right: r, bottom: b, ...line }, no) => ({ ...line,
+    // 오려 넣을 자리: 첫 줄은 틀린 값(앱이 스스로 잡음), 나머지는 글씨 둘레 1px
+    area: no === 0 ? [0, 0, 0, 0] : [(l / k - left - 1) / (right - left), (t / k - top - 1) / (bottom - top), ((r - l) / k + 2) / (right - left), ((b - t) / k + 2) / (bottom - top)],
+    x: (l / k - left) / (right - left), y: (t / k - top) / (bottom - top), w: (r - l) / k / (right - left), h: (b - t) / k / (bottom - top) }))));
   return small.toDataURL('image/png').split(',')[1];
 };
 

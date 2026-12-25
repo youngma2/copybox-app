@@ -22,7 +22,9 @@ import { fileRanges, splitCheck } from '../shared/BindingSplitField';
 import PickupPackagingField from '../shared/PickupPackagingField';
 import { useCopyrightCheck } from '../shared/copyright-check';
 import { IconShield } from '../../components/Icons';
-import HeroLayout from '../shared/HeroLayout';
+import HeroLayout, { PriceTags } from '../shared/HeroLayout';
+import { BookArt } from '../shared/ProductArt';
+import { bodyPaperText } from '../../config/paper';
 import SummaryPanel from '../shared/SummaryPanel';
 import OrderPanel from '../shared/OrderPanel';
 import { useFirstOrderOffer } from '../shared/use-first-order';
@@ -232,14 +234,30 @@ export default function PrintProductPage({
     scrollTo('quote', 40);
   }
 
+  const art = (
+    <BookArt
+      binding={options.binding}
+      pages={record.pages}
+      sides={options.sides}
+      sheets={record.sheetsPerCopy}
+      volumes={record.bindingVolumes}
+      hasCover={options.cover !== 'none'}
+      paper={{ name: bodyPaperText(options.paper), sub: options.paper === 'ivory80' ? '연한 크림색 종이' : '하얀 복사용지', fill: options.paper === 'ivory80' ? '#FBF4E0' : '#FFFFFF' }}
+    />
+  );
+
   return (
     <div data-testid="product-page-print">
       <div className={steps.only(1)}>
         <HeroLayout product="print" content={PRINT_HERO} visual={<PrintVisual />} onQuote={() => scrollTo('quote')} onViewPrice={onViewPrice} />
       </div>
-      {!receipt && <OrderStepHeader steps={STEPS} current={steps.current} onGo={copyright.goStep} />}
+      {!receipt && (
+        <OrderStepHeader steps={STEPS} current={steps.current} onGo={copyright.goStep}>
+          {steps.current === 1 ? <PriceTags tags={PRINT_HERO.priceTags} /> : steps.current === 2 ? art : null}
+        </OrderStepHeader>
+      )}
 
-      <section id="quote" className={`container-page pt-3 max-lg:pb-6 lg:pt-16 ${steps.only(1, 2, 3)}`}>
+      <section id="quote" className={`order-sheet container-page max-lg:pb-6 lg:pt-16 ${steps.only(1, 2, 3)}`}>
         <div className="flex flex-wrap items-end justify-between gap-3 max-lg:hidden">
           <div className="min-w-0">
             <p className="text-xs font-bold tracking-[0.18em] text-brand-600">QUOTE</p>
@@ -256,7 +274,7 @@ export default function PrintProductPage({
 
         {reorderSource && <ReorderHint orderNumber={reorderSource} onDismiss={() => setReorderSource(null)} />}
 
-        <div className="grid items-start gap-4 max-lg:mt-3 lg:mt-6 lg:grid-cols-[minmax(0,1fr)_356px]">
+        <div className="grid items-start gap-4 lg:mt-6 lg:grid-cols-[minmax(0,1fr)_356px]">
           <div className={`flex min-w-0 flex-col gap-4 ${steps.only(1, 2)}`}>
             <div className={`space-y-4 ${steps.only(1)}`}>
               <FileListUploader
@@ -285,6 +303,8 @@ export default function PrintProductPage({
               />
             </div>
             <div className={steps.only(2)}>
+              {/* PC — 고르는 옵션에 맞춰 바뀌는 그림 (폰·태블릿은 파란 머리에) */}
+              <div className="mb-4 rounded-3xl bg-brand-600 px-6 py-7 max-lg:hidden">{art}</div>
               <PrintOptionsPanel
                 value={options}
                 quote={record}

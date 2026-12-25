@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { AiProofMode } from './config/ai-proof';
 import { clearAiUses } from './lib/ai-uses';
+import { resetCounted } from './lib/logo-rank';
 import { reusableProof } from './lib/reorder';
 import BottomNav from './components/BottomNav';
 import GuideView from './components/GuideView';
@@ -256,6 +257,7 @@ export default function App() {
   /** 다음 사람에게 앞사람의 주문서·파일·접수증이 보이지 않게 비웁니다. */
   function resetOrderPages() {
     clearAiUses();
+    resetCounted();
     setReceipts({});
     setOrderSession((current) => current + 1);
     orderHash.current = '';
@@ -684,7 +686,7 @@ export default function App() {
   const priceProduct = priceItemFromHash(hash) ?? activeMeta.id;
 
   return (
-    <div className="flex min-h-screen w-full max-w-full flex-col overflow-x-hidden bg-paper">
+    <div className="flex min-h-screen w-full max-w-full flex-col overflow-x-hidden bg-paper max-lg:bg-white">
       <Header
         view={view}
         onNavigate={handleNavigate}
@@ -694,6 +696,12 @@ export default function App() {
       />
 
       <main className="min-w-0 flex-1">
+        {/* 탭·단계가 없는 화면도 파란 머리에서 흰 종이로 이어지게 */}
+        {(view === 'history' || view === 'order' || view === 'ask' || view === 'admin') && (
+          <div className="bg-brand-600 pt-2 lg:hidden">
+            <div className="sheet-top" />
+          </div>
+        )}
         {OpenPage && openProduct && (
           <div className={view === openProduct ? '' : 'hidden'}>
             <OpenPage
@@ -778,7 +786,7 @@ export default function App() {
         )}
 
         {view === 'order' && !guest && (
-          <section className="container-page py-10 sm:py-14" data-testid="page-order">
+          <section className="container-page py-10 max-lg:pt-3 sm:py-14" data-testid="page-order">
             <h1 className="text-center text-[26px] font-extrabold tracking-tight text-ink-900 sm:text-[32px]">비회원 주문 조회</h1>
             <p className="mb-6 mt-2 text-center text-sm leading-relaxed text-ink-600">주문번호와 연락처로 주문 하나를 열어 볼 수 있어요.</p>
             {guestLoading ? (

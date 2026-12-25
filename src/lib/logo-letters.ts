@@ -45,17 +45,27 @@ export interface Letters {
   lines: LetterLine[];
 }
 
-type Area = Pick<LogoTextLine, 'x' | 'y' | 'w' | 'h'>;
+type Area = Pick<LogoTextLine, 'x' | 'y' | 'w' | 'h' | 'area'>;
+
+/** 보낸 자리가 그림 안에 있고 글씨를 다 덮는지 */
+function covers({ x, y, w, h, area }: LogoTextLine): boolean {
+  if (!Array.isArray(area) || area.length !== 4 || !area.every(Number.isFinite)) return false;
+  const [left, top, wide, high] = area;
+  const near = 0.002;
+  return left >= 0 && top >= 0 && left + wide <= 1.001 && top + high <= 1.001 && left <= x + near && top <= y + near && left + wide >= x + w - near && top + high >= y + h - near;
+}
 
 /** 매장 PC가 보낸 글줄 가운데 쓸 수 있는 것만 */
 function usable(lines: LogoTextLine[]): LogoTextLine[] {
   return lines
     .filter(({ x, y, w, h, color }) => [x, y, w, h].every(Number.isFinite) && x >= 0 && y >= 0 && w > 0 && h > 0 && x + w <= 1.001 && y + h <= 1.001 && /^#[0-9a-f]{6}$/i.test(color))
-    .slice(0, MAX_LINES);
+    .slice(0, MAX_LINES)
+    .map((line) => ({ ...line, area: covers(line) ? line.area : undefined }));
 }
 
-/** 글씨 둘레의 번진 자리까지. 옆 글줄은 건드리지 않습니다 */
+/** 글씨 둘레의 번진 자리까지 — 매장 PC가 보냈으면 그 자리. 옆 글줄은 건드리지 않습니다 */
 function around(line: Area, all: Area[], width: number, height: number): Area {
+  if (line.area) return { x: line.area[0], y: line.area[1], w: line.area[2], h: line.area[3] };
   const reach = Math.max(1.5, line.h * height * 0.15);
   const pad = { left: reach / width, right: reach / width, top: reach / height, bottom: reach / height };
   for (const other of all) {

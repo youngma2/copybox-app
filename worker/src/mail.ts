@@ -6,6 +6,7 @@
  *  - 손님 메일 맨 아래에는 늘 사업자 정보(상호·대표·주소·전화·메일)를 넣습니다. 값은 사이트와 같은 src/config/store.ts 입니다.
  */
 
+import { asGoodsSpec, goodsLeadLabel, isGoods } from '../../src/config/goods';
 import { CARD_PROOF } from '../../src/config/business-card';
 import { PICKUP_LABEL } from '../../src/config/delivery';
 import { refundConsent } from '../../src/config/consents';
@@ -101,6 +102,7 @@ interface OrderRow {
   card_print: string | null;
   card_size: string | null;
   card_qty: number | null;
+  goods_spec?: unknown;
   cover_color: string | null;
   cover_pages: number | null;
   cover_cost: number | null;
@@ -145,13 +147,14 @@ function productText(row: OrderRow): string {
     cardPrint: row.card_print,
     cardSize: row.card_size,
     cardQty: row.card_qty,
+    goods: asGoodsSpec(row.goods_spec),
     coverColor: row.cover_color ?? 'none',
     coverPages: row.cover_pages ?? 0,
   } as Parameters<typeof describeOrderOptions>[0]);
 }
 
 function orderMailBody(name: string, row: OrderRow): string {
-  const refund = refundConsent(row.product as 'print' | 'card' | 'ink');
+  const refund = refundConsent(row.product as Parameters<typeof refundConsent>[0]);
   const binding = row.binding_unit_price * row.copies;
   const shipping = (row.shipping_fee ?? 0) + (row.packaging_fee ?? 0);
   const lines: [string, string][] = [
@@ -165,7 +168,7 @@ function orderMailBody(name: string, row: OrderRow): string {
     ['총 금액', `${won(row.total_price)} (${vatSplitText(row.total_price)})`],
     ['결제', `${PAYMENT_METHOD_LABEL[asPaymentMethod(row.payment_method)]} · ${PAYMENT_STATUS_LABEL[asPaymentStatus(row.payment_status)]}`],
     ['수령 방법', PICKUP_LABEL[row.pickup as keyof typeof PICKUP_LABEL] ?? row.pickup],
-    ['출고 예정', row.product === 'card' ? CARD_PROOF.leadLabel : `${formatDateLabel(row.due_ship_date)}까지`],
+    ['출고 예정', isGoods(row.product) ? goodsLeadLabel(row.product) : row.product === 'card' ? CARD_PROOF.leadLabel : `${formatDateLabel(row.due_ship_date)}까지`],
   ];
   return `<p>${escapeHtml(name)}님, 주문이 접수됐어요.</p>
 <table style="border-collapse:collapse;font-size:14px">

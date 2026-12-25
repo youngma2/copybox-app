@@ -5,7 +5,7 @@ import { cleanLogoName, findTrade, logoFile, makeLogos, renderLogo, type Logo } 
 import type { CardImage } from '../../lib/card-image';
 import { hashParam, withParam } from '../../lib/hash';
 import { navigate, useHash } from '../../lib/nav';
-import AiLogos, { aiLogoFile, useAiLogos } from './AiLogos';
+import AiLogos, { BestLogos, aiLogoFile, useAiLogos } from './AiLogos';
 import { IconClose } from '../../components/Icons';
 
 /** 창을 닫았다 열어도 본 로고와 고른 색이 남도록 밖에서 들고 있습니다. */
@@ -113,7 +113,7 @@ export default function LogoMaker({
   );
   const pastPreviews = useMemo(() => past.map((logo) => renderLogo(logo, color, LOGO_MAKER.previewPx).toDataURL('image/png')), [past, color]);
   const picked = [...shown, ...past].find((logo) => logo.id === pickedId) ?? null;
-  const pickedSymbol = (name && maker.ai.symbols.find((symbol) => symbol.id === pickedId)) || null;
+  const pickedSymbol = (name && [...(maker.ai.best[trade] ?? []), ...maker.ai.symbols].find((symbol) => symbol.id === pickedId)) || null;
   const left = LOGO_MAKER.rounds - round;
 
   async function finish() {
@@ -198,6 +198,8 @@ export default function LogoMaker({
               </select>
             </div>
           </div>
+
+          <BestLogos ai={maker.ai} name={name} trade={trade} mood={mood} color={color} pickedId={pickedId} onPick={maker.setPickedId} />
 
           <p id="logo-maker-colors" className="mt-4 text-[13px] font-bold text-ink-800">
             색
