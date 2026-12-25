@@ -212,7 +212,7 @@ export default function OrderPanel({
   }
 
   return (
-    <section id="order" className="container-page py-4 lg:py-20">
+    <section id="order" className="order-sheet container-page py-2 lg:py-20">
       {receipt ? (
         <ReceiptView
           record={receipt}

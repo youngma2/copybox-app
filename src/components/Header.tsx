@@ -45,9 +45,9 @@ export default function Header({ view, onNavigate, user, onLoginClick, onLogout 
         </div>
       </div>
 
-      <header className="sticky top-0 z-40 border-b border-ink-100 bg-white/95 backdrop-blur-md">
+      <header className="sticky top-0 z-40 bg-brand-600 text-white">
         <div className="container-page">
-          <div className="flex h-14 items-center justify-between gap-2 lg:h-16">
+          <div className="flex h-14 items-center justify-between gap-2 lg:h-[72px]">
             <button
               type="button"
               onClick={() => onNavigate(productTab)}
@@ -55,20 +55,20 @@ export default function Header({ view, onNavigate, user, onLoginClick, onLogout 
               aria-label="카피박스 홈"
             >
               <svg viewBox="0 0 64 64" className="h-9 w-9" aria-hidden="true">
-                <path d="M50 12H22a10 10 0 0 0-10 10v20a10 10 0 0 0 10 10h28" fill="none" stroke="#1E4FD8" strokeWidth="11" strokeLinecap="round" />
+                <path d="M50 12H22a10 10 0 0 0-10 10v20a10 10 0 0 0 10 10h28" fill="none" stroke="#fff" strokeWidth="11" strokeLinecap="round" />
                 <path d="M36 25h14l6 6v10H36z" fill="#FFD84D" />
                 <path d="M50 25v6h6z" fill="#E8B800" />
               </svg>
               <span className="leading-none">
-                <span className="flex items-center gap-1.5 text-[18px] font-black tracking-tight text-ink-900">
+                <span className="flex items-center gap-1.5 text-[18px] font-black tracking-tight text-white">
                   카피박스
-                  <span className="rounded-full bg-sun px-1.5 py-0.5 text-[10px] font-bold tracking-normal lg:hidden">시안</span>
+                  <span className="rounded-full bg-sun px-1.5 py-0.5 text-[10px] font-bold tracking-normal text-ink-900 lg:hidden">시안</span>
                 </span>
-                <span className="mt-1 block text-[10px] font-semibold tracking-[0.22em] text-ink-400">COPYBOX</span>
+                <span className="mt-1 block text-[10px] font-semibold tracking-[0.22em] text-brand-200">COPYBOX</span>
               </span>
             </button>
 
-            <nav className="hidden items-center gap-1 rounded-2xl bg-paper p-1 lg:flex" aria-label="주요 메뉴">
+            <nav className="hidden items-center gap-1 rounded-full bg-brand-deep p-1 lg:flex" aria-label="주요 메뉴">
               {TABS.map((tab) => {
                 const active = tab.id === (view === 'order' ? 'history' : view);
                 return (
@@ -78,8 +78,8 @@ export default function Header({ view, onNavigate, user, onLoginClick, onLogout 
                     data-testid={`tab-${tab.testId}`}
                     aria-current={active ? 'page' : undefined}
                     onClick={() => onNavigate(tab.id)}
-                    className={`whitespace-nowrap rounded-xl px-2.5 py-2 text-[13px] font-semibold transition xl:px-3.5 xl:text-sm ${
-                      active ? 'bg-brand-600 font-bold text-white' : 'text-ink-600 hover:bg-white hover:text-ink-900'
+                    className={`whitespace-nowrap rounded-full px-2.5 py-2 text-[13px] font-semibold transition xl:px-3.5 xl:text-sm ${
+                      active ? 'bg-white font-extrabold text-brand-600' : 'text-white hover:bg-brand-600'
                     }`}
                   >
                     {tab.label}
@@ -95,7 +95,7 @@ export default function Header({ view, onNavigate, user, onLoginClick, onLogout 
                 <div className="flex min-w-0 items-center gap-1">
                   <span
                     data-testid="user-chip"
-                    className="flex min-w-0 items-center gap-1.5 rounded-full border border-ink-200 bg-white py-1 pl-1 pr-2"
+                    className="flex min-w-0 items-center gap-1.5 rounded-full bg-white py-1 pl-1 pr-2"
                   >
                     <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-brand-50 text-xs font-bold text-brand-700">
                       {user.name.slice(0, 1)}
@@ -111,7 +111,7 @@ export default function Header({ view, onNavigate, user, onLoginClick, onLogout 
                     type="button"
                     data-testid="header-logout"
                     onClick={onLogout}
-                    className="shrink-0 rounded-lg px-1.5 py-1.5 text-[11px] font-medium text-ink-400 transition hover:bg-ink-50 hover:text-ink-800"
+                    className="shrink-0 rounded-full px-2 py-2 text-[12px] font-medium text-white transition hover:bg-brand-deep"
                   >
                     로그아웃
                   </button>
@@ -121,9 +121,9 @@ export default function Header({ view, onNavigate, user, onLoginClick, onLogout 
                   type="button"
                   data-testid="login-open"
                   onClick={onLoginClick}
-                  className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-brand-50 px-2.5 py-2 text-[12px] font-bold text-brand-700 transition hover:bg-brand-100 sm:px-3 sm:text-[13px]"
+                  className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-brand-deep px-3.5 py-2.5 text-[13px] font-bold text-white transition hover:bg-brand-700"
                 >
-                  <IconUser className="h-4 w-4 shrink-0 text-brand-600" />
+                  <IconUser className="h-4 w-4 shrink-0 text-sun" />
                   간편 로그인
                 </button>
               )}
@@ -131,7 +131,7 @@ export default function Header({ view, onNavigate, user, onLoginClick, onLogout 
               <button
                 type="button"
                 onClick={() => onNavigate(productTab)}
-                className="btn-sun hidden !rounded-xl !px-4 !py-2 !text-[13px] xl:inline-flex"
+                className="btn-sun hidden !px-4 !py-2 !text-[13px] xl:inline-flex"
               >
                 견적 내기
               </button>
@@ -140,7 +140,7 @@ export default function Header({ view, onNavigate, user, onLoginClick, onLogout 
 
           {/* 폰·태블릿 — 주문 화면에서만 상품을 고릅니다. 다른 화면은 아래 메뉴(BottomNav)로 갑니다. */}
           {isProductView(view) && (
-            <nav className="flex items-center gap-1.5 pb-2.5 lg:hidden" aria-label="상품">
+            <nav className="mb-2.5 flex items-stretch rounded-[26px] bg-brand-deep p-1 lg:hidden" aria-label="상품">
               {PRODUCT_MODULES.map(({ meta }) => (
                 <button
                   key={meta.id}
@@ -148,8 +148,8 @@ export default function Header({ view, onNavigate, user, onLoginClick, onLogout 
                   data-testid={`mtab-${meta.id}`}
                   aria-current={meta.id === view ? 'page' : undefined}
                   onClick={() => onNavigate(meta.id)}
-                  className={`min-w-0 flex-1 whitespace-nowrap rounded-2xl px-1 py-2 text-center leading-tight text-[13px] font-semibold transition ${
-                    meta.id === view ? 'bg-brand-600 font-bold text-white' : 'bg-paper text-ink-600 hover:bg-brand-50'
+                  className={`min-w-0 flex-1 whitespace-nowrap rounded-[22px] px-1 py-2 text-center text-[14px] leading-tight font-semibold transition ${
+                    meta.id === view ? 'bg-white font-extrabold text-brand-600' : 'text-white'
                   }`}
                 >
                   {meta.navShort}

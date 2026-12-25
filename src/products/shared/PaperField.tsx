@@ -15,8 +15,8 @@ export default function PaperField({
   return (
     <div data-testid="paper-field">
       <div className="mb-2 flex items-center justify-between">
-        <span className="text-[13px] font-bold text-ink-800">용지 종류</span>
-        <span className="text-[10px] font-medium text-ink-400">본문 · 평량 {BODY_PAPER_WEIGHT}</span>
+        <span className="opt-title">용지 종류</span>
+        <span className="text-[13px] text-ink-600">본문 · 평량 {BODY_PAPER_WEIGHT}</span>
       </div>
       <Segmented
         label="용지 종류"
@@ -30,7 +30,7 @@ export default function PaperField({
         }))}
         onChange={onChange}
       />
-      <p className="mt-1.5 text-[11px] text-ink-500">
+      <p className="opt-note mt-2">
         {value === 'ivory80' ? '연한 크림색 종이예요.' : '하얀 복사용지예요.'} 표지 용지는 [표지 따로 넣기]에서 골라요.
       </p>
     </div>

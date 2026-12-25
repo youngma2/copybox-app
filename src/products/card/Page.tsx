@@ -6,6 +6,7 @@ import type { CardProofLog } from '../../lib/storage/types';
 import type { UploadedFileMeta } from '../../components/Uploader';
 import { IconShield } from '../../components/Icons';
 import HeroLayout from '../shared/HeroLayout';
+import { CardArt } from '../shared/ProductArt';
 import SummaryPanel from '../shared/SummaryPanel';
 import OrderPanel from '../shared/OrderPanel';
 import ReorderHint from '../shared/ReorderHint';
@@ -317,22 +318,26 @@ export default function CardProductPage({
     scrollTo('quote', 40);
   }
 
+  const art = <CardArt size={options.size} paper={options.paper} print={options.print} />;
+
   return (
     <div data-testid="product-page-card">
       <div className={steps.only(1)}>
         <HeroLayout product="card" content={CARD_HERO} visual={<CardVisual />} onQuote={() => scrollTo('quote')} onViewPrice={onViewPrice} />
       </div>
-      {!receipt && <OrderStepHeader steps={STEPS} current={steps.current} onGo={goStep} />}
+      {!receipt && (
+        <OrderStepHeader steps={STEPS} current={steps.current} onGo={goStep}>
+          {steps.current === 1 ? art : null}
+        </OrderStepHeader>
+      )}
 
-      <section className={`container-page pt-3 ${designing ? 'max-lg:hidden' : ''} ${steps.only(3)}`}>
+      <section className={`container-page pt-1 lg:pt-3 ${designing ? 'max-lg:hidden' : ''} ${steps.only(3)}`}>
         <div
           data-testid="card-proof-banner"
           className="rounded-2xl border border-amber-200 bg-amber-50/70 px-4 py-4 shadow-card sm:px-5"
         >
           <div className="flex min-w-0 items-start gap-3">
-            <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-white text-lg">명함</span>
             <div className="min-w-0">
-              <p className="text-[10px] font-bold tracking-[0.16em] text-amber-700">PROOF FIRST</p>
               <p className="mt-0.5 break-words text-[14px] font-extrabold leading-snug text-ink-900">
                 명함은 시안 확정 후 영업일 2~3일 출고입니다 (시안 확인 필수)
               </p>
@@ -347,7 +352,7 @@ export default function CardProductPage({
         </div>
       </section>
 
-      <section id="quote" className={`container-page pt-3 max-lg:pb-6 lg:pt-16 ${steps.only(1, 2, 3, 4)}`}>
+      <section id="quote" className={`order-sheet container-page max-lg:pb-6 lg:pt-16 ${steps.only(1, 2, 3, 4)}`}>
         <div className="flex flex-wrap items-end justify-between gap-3 max-lg:hidden">
           <div className="min-w-0">
             <p className="text-xs font-bold tracking-[0.18em] text-brand-600">QUOTE</p>
@@ -370,7 +375,7 @@ export default function CardProductPage({
           />
         )}
 
-        <div className="grid items-start gap-4 max-lg:mt-3 lg:mt-6 lg:grid-cols-[minmax(0,1fr)_356px]">
+        <div className="grid items-start gap-4 lg:mt-6 lg:grid-cols-[minmax(0,1fr)_356px]">
           <div className={`flex min-w-0 flex-col gap-4 ${steps.only(1, 2, 3)}`}>
             <div className={steps.only(1)}>
               <MakeChoice make={make} onChange={changeMake} />
@@ -387,6 +392,8 @@ export default function CardProductPage({
                 />
               </div>
             )}
+            {/* PC — 고르는 옵션에 맞춰 바뀌는 그림 (폰·태블릿은 파란 머리에) */}
+            <div className="rounded-3xl bg-brand-600 px-6 py-7 max-lg:hidden">{art}</div>
             <div className={ownFile && fileUse !== 'edit' ? steps.only(1) : steps.only(1, 2)}>
               <CardOptionsPanel
                 value={options}

@@ -9,7 +9,7 @@ interface StoreInfoProps {
 
 export default function StoreInfo({ onAsk, onSampleAction }: StoreInfoProps) {
   return (
-    <section id="store" className="bg-white/60 py-14 sm:py-20">
+    <section id="store" className="bg-white/60 py-14 max-lg:pt-3 sm:py-20">
       <div className="container-page">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
