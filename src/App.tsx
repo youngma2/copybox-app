@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { AiProofMode } from './config/ai-proof';
+import { clearAiUses } from './lib/ai-uses';
 import { reusableProof } from './lib/reorder';
 import BottomNav from './components/BottomNav';
 import GuideView from './components/GuideView';
@@ -254,6 +255,7 @@ export default function App() {
 
   /** 다음 사람에게 앞사람의 주문서·파일·접수증이 보이지 않게 비웁니다. */
   function resetOrderPages() {
+    clearAiUses();
     setReceipts({});
     setOrderSession((current) => current + 1);
     orderHash.current = '';
