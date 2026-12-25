@@ -14,16 +14,16 @@ export type LogoTone = 'auto' | 'warm' | 'cool' | 'dark' | 'green' | 'red' | 'pi
 /** 화면 단추와 시키는 말 — 아홉 가지씩(영민님 2026-12-25). frames 가 있으면 테두리 없는 배치 대신 회차마다 하나씩 씁니다 */
 export const LOGO_LOOKS: { id: LogoLook; label: string; prompt: string; frames?: [string, string, string] }[] = [
   { id: 'auto', label: '알아서', prompt: '' },
-  { id: 'shape', label: '단순한 도형', prompt: 'bold geometric shapes layered with a few thick inner lines and one striped or dotted area, solid flat fills' },
+  { id: 'shape', label: '단순한 도형', prompt: 'bold geometric shapes layered with a few thick inner lines and one area with wide stripes, solid flat fills' },
   { id: 'line', label: '고급스러운 선', prompt: 'elegant refined line art with even medium-thick lines, a few areas filled with solid color, graceful curves, premium feel' },
   { id: 'cute', label: '귀여운 그림', prompt: 'cute friendly drawing, soft rounded chubby shapes, a few playful details, solid flat fills' },
-  { id: 'hand', label: '손그림', prompt: 'charming hand-drawn doodle, slightly uneven thick marker lines, flat color fills with a few hatching strokes' },
+  { id: 'hand', label: '손그림', prompt: 'charming hand-drawn doodle, slightly uneven thick marker lines, flat color fills with a few wide parallel strokes' },
   { id: 'brush', label: '붓그림', prompt: 'expressive East Asian ink brush painting in confident strokes of varied thickness, solid ink, one bright accent' },
-  { id: 'badge', label: '동그란 도장', prompt: 'vintage rubber stamp print, thick engraved-style shapes with a few bold parallel lines', frames: ['inside a plain round stamp with one thick ring', 'inside a round seal with a scalloped edge', 'inside a solid round coin shape crossed by one plain wide band at the bottom'] },
-  { id: 'korean', label: '전통 무늬', prompt: 'inspired by traditional Korean folk painting and wood carving, solid flat shapes with thick curling lines', frames: ['inside a round roof-tile end with a thick plain rim', 'inside a square wooden lattice window frame', 'standing on two thick traditional cloud scrolls'] },
-  { id: 'block', label: '각진 조각', prompt: 'faceted low-poly shapes made of flat straight-edged pieces, crisp angles' },
+  { id: 'badge', label: '동그란 도장', prompt: 'bold vintage stamp design, thick clean-edged shapes with a few bold parallel lines', frames: ['inside a plain round stamp with one thick ring', 'inside a round seal with a scalloped edge', 'breaking out of the top edge of a solid half circle'] },
+  { id: 'korean', label: '전통 무늬', prompt: 'inspired by traditional Korean folk painting and wood carving, solid flat shapes with thick curling lines', frames: ['inside a thick eight-sided window frame', 'inside a square wooden lattice window frame', 'no frame, the object itself drawn with thick curling folk-art lines'] },
+  { id: 'block', label: '각진 조각', prompt: 'faceted low-poly shapes made of large flat straight-edged pieces, each piece filled with one of the three colors, crisp angles' },
   // 흰색이 그림의 일부인 느낌은 이것 하나뿐입니다
-  { id: 'reverse', label: '흰 그림', prompt: 'solid flat shapes with thick inner line details, strong contrast, everything drawn in pure white and pale sky blue', frames: ['on one solid very dark navy blue rounded square', 'on one solid very dark navy blue circle', 'on one solid very dark navy blue arched window shape with a flat bottom'] },
+  { id: 'reverse', label: '흰 그림', prompt: 'solid flat shapes with thick inner line details, strong contrast, everything drawn in pure white and pale sky blue', frames: ['on one solid very dark navy blue rounded square', 'on one solid very dark navy blue square tilted onto its corner', 'on one solid very dark navy blue arched window shape with a flat bottom'] },
 ];
 
 /** 화면 색 단추 — 뽑아 둔 그림의 진한·중간·연한 곳에 차례로 칠합니다 */
@@ -65,7 +65,7 @@ export const LOGO_IDEAS: Record<string, string[]> = {
   bakery: [
     'a croissant sitting on a striped paper bag',
     'a tall loaf of sliced bread with two slices leaning forward',
-    'two ripe wheat ears with plump grain kernels and long straight whiskers, crossed under a round loaf',
+    'a mixing bowl of dough with a whisk standing in it',
     'a wooden rolling pin lying across a folded sheet of dough',
     'a twisted pretzel with a few big salt grains',
     'three long baguettes standing in a basket',
@@ -102,8 +102,8 @@ export const LOGO_IDEAS: Record<string, string[]> = {
     'a barber pole with diagonal stripes',
     'a long flowing lock of hair curling into a spiral',
     'a straight razor half open above a shaving brush',
-    'a round salon mirror reflecting a curl of hair',
-    'two hair rollers with a strand of hair wound on each',
+    'a rectangular salon mirror with a row of round bulbs along its top',
+    'a hair clipper with a wide comb attachment',
     'a spray bottle with a trigger and three mist drops',
   ],
   beauty: [
@@ -121,20 +121,20 @@ export const LOGO_IDEAS: Record<string, string[]> = {
     'a clean molar tooth with two roots and a small shine mark',
     'a toothbrush with a wave of toothpaste on the bristles',
     'a dental mirror leaning on a tooth',
-    'a tooth held inside an umbrella-shaped cover',
+    'a tooth inside a simple shield',
     'a dental implant screw below a tooth crown',
     'a row of three teeth with a brace wire and square brackets',
     'a tube of toothpaste squeezed into a curl',
-    'a tooth with a chat bubble tail like a friendly balloon',
+    'a smiling tooth wearing a small round cap',
     'a tooth resting on a smiling curved line',
   ],
   clinic: [
-    'a stethoscope looped into a heart outline',
+    'a doctor bag with a plus sign on its front',
     'a rounded medical cross made of four petals',
     'a capsule pill split in two colors with small beads inside',
     'a mortar and pestle with a sprig of herb',
     "a doctor's bag with a cross on the front",
-    'a heartbeat line passing through a house outline',
+    'a clipboard with a thick heartbeat line',
     'a thermometer crossing a medicine drop',
     'an adhesive bandage crossing another bandage',
     'a simple spine of stacked rounded blocks with a gentle curve',
@@ -145,9 +145,9 @@ export const LOGO_IDEAS: Record<string, string[]> = {
     'a barbell bending slightly under two big round plates on each side',
     'a rolled-up exercise mat with its spiral end showing',
     'a boxing glove punching to the right',
-    'a jump rope with two handles forming one big loop',
+    'a drink shaker with a flip lid and two wide stripes',
     'a running shoe with speed lines behind it',
-    'a stopwatch with a button on top and one thick needle',
+    'a whistle on a short thick cord',
     'gymnastic rings hanging from two straps',
   ],
   music: [
@@ -181,7 +181,7 @@ export const LOGO_IDEAS: Record<string, string[]> = {
     'a school backpack with a pencil sticking out',
     'stairs made of three books with a small flag on top',
     'a desk globe on a curved stand',
-    'a chat bubble overlapping an open book',
+    'an open book with a small rocket rising from it',
   ],
   photo: [
     'a camera seen from the front with a big round lens',
@@ -189,7 +189,7 @@ export const LOGO_IDEAS: Record<string, string[]> = {
     'two overlapping photo prints with a mountain on the front one',
     'a film roll with a strip pulled out',
     'a camera on a three-legged tripod',
-    'a photo studio umbrella light on a stand',
+    'a studio spotlight with four flaps on a stand',
     'an old folding camera with bellows',
     'a picture frame with a bird inside',
     'a viewfinder frame of four corner marks around an eye-shaped lens',
@@ -224,7 +224,7 @@ export const LOGO_IDEAS: Record<string, string[]> = {
     'a car on a lift with a gear below it',
     'an oil can with a long spout and one drop',
     'a car under a curved arc of water with foam bubbles',
-    'a speed gauge with a thick needle and plain marks',
+    'a car battery with two round terminals',
     'a car battery with two terminals and a lightning bolt',
   ],
   interior: [
@@ -264,12 +264,12 @@ export const LOGO_IDEAS: Record<string, string[]> = {
     'a house with a chimney and a big door',
     'a house key whose bow is shaped like a house',
     'three apartment towers of different heights',
-    'a front door half open with light coming out',
-    'a map pin with a small house inside',
+    'a front door half open with a potted tree beside it',
+    'a house on a folded paper floor plan',
     'two rooftops overlapping like mountains',
-    'a house standing on a stack of two coins',
+    'a house under a big magnifying glass',
     'a pair of doors with round handles under an arch',
-    'a tall building reflected in water with wide bands',
+    'a tall building with rows of wide windows and a street tree',
   ],
   law: [
     'a balance scale with two deep pans',
@@ -323,7 +323,7 @@ export const LOGO_IDEAS: Record<string, string[]> = {
     'a high heel shoe seen from the side',
     'a shirt collar with a necktie',
     'a wide brimmed hat with a band',
-    'a measuring tape curling around a button',
+    'a big four-hole button with a needle passing through it',
     "a tailor's dress form on a stand",
   ],
   farm: [
@@ -362,19 +362,19 @@ export const LOGO_IDEAS: Record<string, string[]> = {
   clean: [
     'a bucket full of foam with a sponge on the rim',
     'a broom sweeping a curved trail',
-    'a spray bottle and a folded cloth',
+    'a stack of folded cloths with one soap bar on top',
     'a washing machine with a round door and a wave inside',
     'a mop standing next to a wet floor puddle',
     'a squeegee clearing a stripe on a window',
     'a stack of three folded towels',
     'a vacuum cleaner with its hose making a loop',
-    'a house covered with three big soap bubbles',
+    'a window pane with a squeegee and three big soap bubbles',
   ],
   care: [
-    'a heart with a small house inside',
+    'a heart resting in a woven basket',
     'a rocking chair with a folded blanket',
     'a teapot and two warm cups close together',
-    'an umbrella sheltering a small house',
+    'a warm knitted blanket folded over a rocking chair',
     'two birds sitting close together in a nest',
     'a wheelchair with a heart on its back',
     'a walking cane leaning on a park bench',
@@ -387,7 +387,7 @@ export const LOGO_IDEAS: Record<string, string[]> = {
     'a gift box with its lid lifted',
     'a shopping basket filled with three round goods',
     'a price tag with a string loop',
-    'a vintage cash register with an open drawer',
+    'a market scale with a round tray on top',
     'a shopping cart rolling to the right',
     'a shelf with three jars of different shapes',
     'a door bell hanging above a small counter',
@@ -401,7 +401,7 @@ export const LOGO_MEANINGS: { id: string; label: string; words: RegExp; ideas: s
     label: '달',
     words: /달빛|달무늬|보름|초승|^달| 달|moon/i,
     ideas: [
-      'a crescent moon with a small house sitting on its lower tip',
+      'a crescent moon with a cat sitting on its lower tip',
       'a full moon rising behind a tiled roof',
       'a crescent moon hanging like a lamp from a cord',
       'a rabbit silhouette sitting inside a full moon',
@@ -420,7 +420,7 @@ export const LOGO_MEANINGS: { id: string; label: string; words: RegExp; ideas: s
       'a large five-pointed star with folded facets like origami',
       'a shooting star with a thick tail of three bands',
       'a star rising out of an open box',
-      'a star shining above a small house',
+      'a star shining above two pine trees',
       'a telescope pointing at one large star',
       'a star caught in a crescent moon',
       'a starfish with thick arms on a wave',
@@ -527,18 +527,21 @@ export const LOGO_MEANINGS: { id: string; label: string; words: RegExp; ideas: s
 ];
 
 /**
- * 테두리 없는 배치. 'emblem'·'crest'라고 적으면 동그라미와 월계수를 저절로 그려서 쓰지 않습니다(3060 첫 81장 12-25).
- * 테두리는 [동그란 도장]·[전통 무늬]·[흰 그림]에만 있고, 그것도 회차마다 모양이 다릅니다
+ * [동그란 도장]·[전통 무늬]·[흰 그림]이 아닌 느낌의 배치. 'emblem'·'crest'라고 적으면 동그라미와 월계수를 저절로 그려서 쓰지 않습니다(3060 첫 81장 12-25).
+ * 업종마다 시작하는 칸이 달라 나란히 놓아도 같은 자리로 보이지 않습니다. 물건이 하나인 그림에도 맞게, 조각을 쌓거나 늘어놓으라고 하지 않습니다(3060 의견 12-25).
  */
-const COMPOSITIONS = [
-  'one compact mark, the parts overlapping slightly',
-  'tall and narrow, the parts stacked one above the other',
-  'wide and low, the parts side by side',
-  'one large object cropped close, filling the whole mark',
-  'a dynamic diagonal arrangement leaning to the right',
-  'a calm front view with a flat straight base line',
-];
 const NO_FRAME = 'The outline of the objects themselves is the outline of the logo, and the space around them is empty';
+const COMPOSITIONS = [
+  `one compact mark, everything drawn close together. ${NO_FRAME}`,
+  `an overall outline that is tall and narrow. ${NO_FRAME}`,
+  `an overall outline that is wide and low. ${NO_FRAME}`,
+  `shown whole and seen close up, simple and large. ${NO_FRAME}`,
+  `leaning to the right at a dynamic diagonal angle. ${NO_FRAME}`,
+  `a calm front view standing on a flat straight base line. ${NO_FRAME}`,
+  'overlapping the lower left corner of one solid tilted square',
+  'cut out as empty white space from one simple solid pebble shape',
+  `seen from a three-quarter angle with one side face visible. ${NO_FRAME}`,
+];
 
 const FRAME = 'Professional flat vector logo symbol with crafted, distinctive detail';
 /**
@@ -546,11 +549,17 @@ const FRAME = 'Professional flat vector logo symbol with crafted, distinctive de
  * 조각이 서로 붙거나 가려지면 못 쓰는 그림이 많아(3060 시험, 과자점 10장 중 6장) 사이를 띄우게 하고, 명함에 1cm로 찍히므로 가는 선은 뺍니다.
  */
 const RULES =
-  'Draw only what is described above and nothing else. Every part is complete, with clear white gaps between neighboring parts. No hairlines, no tiny specks, still recognizable when printed one centimeter wide. The symbol is centered and fills most of the image. Pure solid white background. No text, no letters, no numbers, no words. No shadow, no gradient, no texture, no mockup, no watermark.';
+  'Draw only what is described above and nothing else. Every part is complete, with clear white gaps between neighboring parts. No hairlines, no tiny specks, still recognizable when printed one centimeter wide. The whole symbol fits inside the image with a small empty margin. Pure solid white background. No text, no letters, no numbers, no words. No shadow, no gradient, no mockup, no watermark.';
+/** 붓그림에 '질감 없이'를 같이 시키면 말이 부딪혀 얼룩이 생깁니다(3060 의견 12-25) */
+const NO_TEXTURE = 'No texture.';
 
 /** 색을 셋만 시켜도 밝은 색·그림자 색을 더 넣는 그림이 있어(3060 비교 12-25) 한 번 더 못 박습니다. 앱이 이 세 단계를 손님이 고른 색으로 바꿉니다 */
 const COLORS =
   'Use only three colors: very dark navy blue, medium blue and pale sky blue. Every shape is one flat even fill in exactly one of these colors, with no other colors, tints, shades or highlights.';
+
+/** [흰 그림]은 흰색도 칠하는 색입니다 */
+const REVERSE_COLORS =
+  'Use only three colors: very dark navy blue for the background panel, pure white and pale sky blue for the drawing. Every shape is one flat even fill, with no other colors, tints, shades or highlights.';
 
 /** 흰색은 빈 곳으로만 — 앱이 흰색을 비워 색 있는 명함에서도 종이색이 보이게 합니다 */
 const NO_WHITE_PAINT = 'White is only empty background, never a painted color, and light parts are pale sky blue.';
@@ -572,12 +581,15 @@ export function lookOrder(look: LogoLook, mood: string): PlateLook[] {
 }
 
 const WARM_TRADES = /^(cafe|bakery|food|bar|flower|pet|farm|art|care|shop)$/;
-const COOL_TRADES = /^(dental|clinic|fitness|sea|clean|travel|electric|it|beauty)$/;
+const COOL_TRADES = /^(dental|clinic|sea|clean|travel|electric|it)$/;
 
 /** '알아서'일 때의 색 — 업종과 분위기에 어울리는 네 가지. 상호마다 차례를 바꿔 씁니다 */
 export function autoTones(mood: string, trade: string): Exclude<LogoTone, 'auto'>[] {
   if (/따뜻|친근|포근/.test(mood)) return ['warm', 'red', 'green', 'pink'];
   if (/고급|차분|신뢰/.test(mood)) return ['dark', 'gold', 'purple', 'mono'];
+  // 어느 업종이나 파랗게 보이지 않게(영민님 12-25) 업종마다 첫 색을 다르게
+  if (/^(hair|beauty)$/.test(trade)) return ['pink', 'purple', 'gold', 'dark'];
+  if (trade === 'fitness') return ['red', 'green', 'gold', 'cool'];
   if (WARM_TRADES.test(trade)) return ['warm', 'gold', 'green', 'pink'];
   return COOL_TRADES.test(trade) ? ['cool', 'green', 'gold', 'purple'] : ['dark', 'gold', 'red', 'cool'];
 }
@@ -599,14 +611,16 @@ const LOOKS = LOGO_LOOKS.filter((row) => row.id !== 'auto');
 /** 1~3은 문장을 고치기 전에 뽑은 81장의 번호 — 그 그림도 버리지 않고 쓰므로 이름이 겹치지 않게 4부터 */
 const FIRST_NO = 4;
 
-function plate(set: string, no: number, at: number, ideas: string[]): LogoPlate {
+/** turn = 업종 차례. 같은 느낌이라도 업종마다 다른 배치·테두리에서 시작합니다 */
+function plate(set: string, no: number, at: number, ideas: string[], turn: number): LogoPlate {
   const { id, prompt, frames } = LOOKS[at];
-  const place = frames ? frames[no] : `${COMPOSITIONS[(at + no * 2) % COMPOSITIONS.length]}. ${NO_FRAME}`;
+  const place = frames ? frames[(no + turn) % frames.length] : COMPOSITIONS[(at + no * 2 + turn) % COMPOSITIONS.length];
+  const colors = id === 'reverse' ? REVERSE_COLORS : `${COLORS} ${NO_WHITE_PAINT}`;
   return {
     id: `${set}-${id}-${FIRST_NO + no}`,
     set,
     look: id as PlateLook,
-    prompt: `${FRAME}. Subject: ${ideas[(at + no * 3) % ideas.length]}. ${place}. Style: ${prompt}. ${COLORS} ${id === 'reverse' ? '' : `${NO_WHITE_PAINT} `}${RULES}`,
+    prompt: `${FRAME}. Subject: ${ideas[(at + no * 3) % ideas.length]}. Layout: ${place}. Style: ${prompt}. ${colors} ${RULES}${id === 'brush' ? '' : ` ${NO_TEXTURE}`}`,
   };
 }
 
@@ -614,7 +628,7 @@ function plate(set: string, no: number, at: number, ideas: string[]): LogoPlate 
 export function logoPlates(): LogoPlate[] {
   const trades = [...LOGO_COMMON_TRADES, ...Object.keys(LOGO_IDEAS).filter((id) => !LOGO_COMMON_TRADES.includes(id))];
   return [
-    ...trades.flatMap((trade) => [0, 1, 2].flatMap((no) => LOOKS.map((_, at) => plate(trade, no, at, LOGO_IDEAS[trade])))),
-    ...LOGO_MEANINGS.flatMap(({ id, ideas }) => LOOKS.map((_, at) => plate(id, 0, at, ideas))),
+    ...trades.flatMap((trade, turn) => [0, 1, 2].flatMap((no) => LOOKS.map((_, at) => plate(trade, no, at, LOGO_IDEAS[trade], turn)))),
+    ...LOGO_MEANINGS.flatMap(({ id, ideas }, turn) => LOOKS.map((_, at) => plate(id, 0, at, ideas, turn))),
   ];
 }
