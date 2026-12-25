@@ -14,6 +14,7 @@ import {
 } from 'pdf-lib';
 import { PROOF_PRINT_SPEC } from '../config/ai-proof';
 import { cmykOf, colorOf, logoBox, rgbToCmyk, type CardDesign, type CardLogo, type SideKey } from './card-design';
+import { artOf } from './card-art';
 import { loadGlyphs, shapeScale, shapeText } from './card-type';
 
 const PT = 72 / 25.4;
@@ -76,6 +77,12 @@ export async function designPdf(design: CardDesign, sides: SideKey[], logo: Card
     for (const item of side.items) {
       if (item.kind === 'rect') {
         page.drawRectangle({ x: x(item.x), y: y(item.y + item.h), width: item.w * PT, height: item.h * PT, color: inkOf(colorOf(item.color, design, side)) });
+      } else if (item.kind === 'shape') {
+        const art = artOf(item.shape);
+        if (!art) continue;
+        page.pushOperators(pushGraphicsState(), concatTransformationMatrix((item.w / art.vw) * PT, 0, 0, (item.h / art.vh) * PT, x(item.x), y(item.y)));
+        page.drawSvgPath(art.d, { x: 0, y: 0, color: inkOf(colorOf(item.color, design, side)) });
+        page.pushOperators(popGraphicsState());
       } else if (item.kind === 'logo') {
         if (logo && logoRef) drawLogo(page, logoRef, logoBox(item, logo), x, y);
       } else {

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { colorOf, logoBox, type Box, type CardDesign, type CardItem, type CardLogo, type MovableItem, type SideKey, type TextItem } from '../../../lib/card-design';
+import { artOf } from '../../../lib/card-art';
 import { loadGlyphs, placeBox, shapeScale, shapeText, type GlyphNeed } from '../../../lib/card-type';
 
 /** 글자 조각을 받아 두고, 다 받으면 다시 그립니다. */
@@ -44,6 +45,17 @@ export function CardFace({ design, side, logo, bleed = 0 }: { design: CardDesign
       <rect x={-bleed} y={-bleed} width={design.widthMm + bleed * 2} height={design.heightMm + bleed * 2} fill={colorOf(face.bg, design, face)} />
       {face.items.map((item) => {
         if (item.kind === 'rect') return <rect key={item.id} x={item.x} y={item.y} width={item.w} height={item.h} fill={colorOf(item.color, design, face)} />;
+        if (item.kind === 'shape') {
+          const art = artOf(item.shape);
+          if (!art) return null;
+          // 명함 밖으로 나간 그림은 잘라 보여 줍니다.
+          const size = { x: -bleed, y: -bleed, width: design.widthMm + bleed * 2, height: design.heightMm + bleed * 2 };
+          return (
+            <svg key={item.id} {...size} viewBox={`${size.x} ${size.y} ${size.width} ${size.height}`} overflow="hidden">
+              <path d={art.d} transform={`translate(${item.x} ${item.y}) scale(${item.w / art.vw} ${item.h / art.vh})`} fill={colorOf(item.color, design, face)} />
+            </svg>
+          );
+        }
         if (item.kind === 'logo') {
           if (!logo) return null;
           const box = logoBox(item, logo);

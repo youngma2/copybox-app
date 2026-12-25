@@ -1,19 +1,23 @@
 import type { CardSizeOption } from '../config/business-card';
 import { ACCENT_COLORS, LOGO_MM, type CardFont } from '../config/card-design';
+import { LOGO_TRADES, type LogoTrade } from '../config/logo-maker';
+import { GALLERY, type GalleryTemplate } from './card-gallery';
 import { LINE_HEIGHT, ptToMm, type Align, type CardDesign, type CardItem, type CardLogo, type CardSide, type ColorRef, type FieldText, type TextItem } from './card-design';
 
 /** 시작할 틀 — 주문서에 적은 글자를 채워 넣습니다. 자리는 mm. 틀을 더하려면 TEMPLATES 에 한 줄 */
 
 /** 글자가 놓이는 가장자리 여백 */
-const M = 6;
+export const M = 6;
 
-interface Room {
+export interface Room {
   w: number;
   h: number;
   text: (key: string) => string;
   /** 연락처·이메일·주소 — 적은 것만 */
   contacts: FieldText[];
   logo: CardLogo | null;
+  /** 업종 그림 이름 (card-art.ts). 업종을 모르면 null */
+  icon: string | null;
 }
 
 interface Style {
@@ -44,7 +48,7 @@ function wrap(text: string, max: number): string {
   return rows.join('\n');
 }
 
-function put(key: string, text: string, x: number, y: number, style: Style): TextItem[] {
+export function put(key: string, text: string, x: number, y: number, style: Style): TextItem[] {
   if (!text) return [];
   const { size, width, spacing = 0, align = 'left', color = 'text', bold = false, font = 'gothic', down = false } = style;
   const fits = (pt: number) => roughWidth(text, spacing) * ptToMm(pt) <= width;
@@ -55,10 +59,10 @@ function put(key: string, text: string, x: number, y: number, style: Style): Tex
 }
 
 /** 마지막 줄의 밑선 */
-const lastLine = (item: TextItem) => item.y + (item.text.split('\n').length - 1) * ptToMm(item.sizePt) * LINE_HEIGHT;
+export const lastLine = (item: TextItem) => item.y + (item.text.split('\n').length - 1) * ptToMm(item.sizePt) * LINE_HEIGHT;
 
 /** 연락처 묶음 — bottom 을 마지막 줄 밑선으로 위로 쌓고, 줄이 많으면 짧은 것끼리 한 줄에 둘씩 놓습니다. */
-function contactBlock(room: Room, x: number, bottom: number, height: number, style: Style, rows = room.contacts): TextItem[] {
+export function contactBlock(room: Room, x: number, bottom: number, height: number, style: Style, rows = room.contacts): TextItem[] {
   const { size, width, align = 'left' } = style;
   const lines: FieldText[][] = [];
   const short = (row: FieldText) => roughWidth(row.text) * ptToMm(size) < width / 2 - 1.5;
@@ -88,24 +92,24 @@ function contactBlock(room: Room, x: number, bottom: number, height: number, sty
 }
 
 /** 칸 안에 비율대로 넣은 로고 */
-function logoIn(logo: CardLogo, x: number, y: number, w: number, h: number, align: Align = 'left', id = 'logo'): CardItem {
+export function logoIn(logo: CardLogo, x: number, y: number, w: number, h: number, align: Align = 'left', id = 'logo'): CardItem {
   const width = Math.max(LOGO_MM.min, Math.min(w, (h * logo.width) / logo.height));
   const height = (width * logo.height) / logo.width;
   const left = align === 'left' ? x : align === 'right' ? x + w - width : x + (w - width) / 2;
   return { kind: 'logo', id, x: left, y: y + (h - height) / 2, w: width };
 }
 
-const rect = (id: string, x: number, y: number, w: number, h: number, color: ColorRef): CardItem => ({ kind: 'rect', id, x, y, w, h, color });
+export const rect = (id: string, x: number, y: number, w: number, h: number, color: ColorRef): CardItem => ({ kind: 'rect', id, x, y, w, h, color });
 
 /** 로고가 있으면 로고, 없으면 상호 */
-function brand(room: Room, x: number, y: number, w: number, h: number, align: Align, style: Omit<Style, 'width'>): CardItem[] {
+export function brand(room: Room, x: number, y: number, w: number, h: number, align: Align, style: Omit<Style, 'width'>): CardItem[] {
   if (room.logo) return [logoIn(room.logo, x, y, w, h, align)];
   const at = align === 'left' ? x : align === 'right' ? x + w : x + w / 2;
   return put('company', room.text('company'), at, y + h / 2 + ptToMm(style.size) * 0.36, { ...style, align, width: w });
 }
 
 /** 로고 자리에 상호가 못 들어간 틀에서 직함 앞에 상호를 붙일 자리 */
-function role(room: Room, x: number, y: number, style: Style): TextItem[] {
+export function role(room: Room, x: number, y: number, style: Style): TextItem[] {
   return room.logo ? put('company', room.text('company'), x, y, style) : [];
 }
 
@@ -113,10 +117,15 @@ export interface CardTemplate {
   id: string;
   label: string;
   tall?: boolean;
+  /** 처음 색. 없으면 남색 */
+  accent?: `#${string}`;
   front: (room: Room) => CardSide;
+  back?: (room: Room) => CardSide;
 }
 
+/** [직접 제작]에서 고르는 글자 자리. 완성된 디자인은 card-gallery.ts */
 export const TEMPLATES: CardTemplate[] = [
+  { id: 'blank', label: '빈 명함', front: () => ({ bg: 'paper', items: [] }) },
   {
     id: 'plain',
     label: '단정한 왼쪽',
@@ -277,7 +286,7 @@ export const TEMPLATES: CardTemplate[] = [
 ];
 
 /** 진한 바탕에서도 로고가 보이게 흰 판을 깝니다 */
-function plate(item: CardItem, logo: CardLogo): CardItem[] {
+export function plate(item: CardItem, logo: CardLogo): CardItem[] {
   if (item.kind !== 'logo') return [item];
   const h = (item.w * logo.height) / logo.width;
   return [rect(`plate-${item.id}`, item.x - 1.5, item.y - 1.5, item.w + 3, h + 3, 'paper'), item];
@@ -317,7 +326,15 @@ const SAMPLE: FieldText[] = [
 ];
 
 export function templateOf(id: string): CardTemplate {
-  return TEMPLATES.find((row) => row.id === id) ?? TEMPLATES[0];
+  return TEMPLATES.find((row) => row.id === id) ?? GALLERY.find((row) => row.id === id) ?? TEMPLATES[1];
+}
+
+const accentOf = (template: CardTemplate) => template.accent ?? (ACCENT_COLORS[0].hex as `#${string}`);
+
+/** 업종 칸, 없으면 상호에서 찾은 업종 */
+export function tradeOf(industry: string, company: string): LogoTrade | null {
+  const find = (text: string) => (text.trim() ? LOGO_TRADES.find((row) => row.words.test(text)) ?? null : null);
+  return find(industry) ?? find(company);
 }
 
 export function buildDesign({
@@ -325,13 +342,16 @@ export function buildDesign({
   size,
   fields,
   logo,
+  trade,
   keep,
 }: {
   template: CardTemplate;
   size: CardSizeOption;
   fields: FieldText[];
   logo: CardLogo | null;
-  /** 틀만 바꿀 때 — 고른 색은 그대로 */
+  /** 업종 (LOGO_TRADES 의 id) */
+  trade?: string;
+  /** 틀만 바꿀 때 — 손님이 고른 색은 그대로, 안 골랐으면 새 틀의 색 */
   keep?: CardDesign | null;
 }): CardDesign {
   // 이름도 회사도 안 적었으면 빈 명함이 되므로 예시를 넣고, 예시가 남아 있으면 끝낼 수 없게 합니다.
@@ -345,7 +365,9 @@ export function buildDesign({
     text: (key) => texts.get(key) ?? '',
     contacts: all.filter((row) => !['name', 'title', 'company', 'english'].includes(row.key)),
     logo,
+    icon: LOGO_TRADES.find((row) => row.id === trade)?.icons[0] ?? null,
   };
+  const picked = keep && keep.accent !== accentOf(templateOf(keep.template)) ? keep.accent : null;
   const mark = (side: CardSide): CardSide => ({
     ...side,
     items: side.items.map((item) => (item.kind === 'text' && item.field && !own.has(item.field) ? { ...item, sample: true } : item)),
@@ -353,11 +375,13 @@ export function buildDesign({
   return {
     v: 1,
     template: template.id,
+    ...(GALLERY.includes(template as GalleryTemplate) ? { made: 'template' as const } : {}),
+    ...(trade ? { trade } : {}),
     widthMm: room.w,
     heightMm: room.h,
     text: keep?.text ?? '#1E1E1E',
-    accent: keep?.accent ?? (ACCENT_COLORS[0].hex as `#${string}`),
+    accent: picked ?? accentOf(template),
     front: mark(template.front(room)),
-    back: mark(backSide(room, template)),
+    back: mark(room.text('english') || !template.back ? backSide(room, template) : template.back(room)),
   };
 }

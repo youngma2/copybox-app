@@ -93,7 +93,7 @@ function PaperSample({ paperId }: { paperId: CardPaper }) {
   );
 }
 
-type CardTextField = Exclude<keyof CardInfo, 'proofSource' | 'extraContacts' | 'aiMode' | 'manualRequest' | 'fileUse' | 'photoBase' | 'backDesign' | 'design'>;
+type CardTextField = Exclude<keyof CardInfo, 'proofSource' | 'extraContacts' | 'aiMode' | 'manualRequest' | 'make' | 'fileUse' | 'photoBase' | 'backDesign' | 'design'>;
 
 const CARD_INFO_FIELDS: { key: CardTextField; label: string; placeholder: string; testId: string }[] = [
   { key: 'name', label: '성함', placeholder: CARD_DUMMY.name, testId: 'card-info-name' },
@@ -114,8 +114,8 @@ export default function CardOptionsPanel({
   value: CardOptions;
   /** 폰·태블릿에서 보여 줄 부분 — 종이·수량 / 명함에 넣을 내용 (PC는 모두) */
   mobilePart: 'spec' | 'info';
-  /** 명함 글자 칸 — design 시안에 넣을 내용 / make 직접 꾸밀 명함에 채울 내용 / edit 올린 파일에서 바꿀 정보만 / none 필요 없음(올린 파일 그대로) */
-  infoFor?: 'design' | 'make' | 'edit' | 'none';
+  /** 명함 글자 칸 — design 시안에 넣을 내용 / make 직접 꾸밀 명함에 채울 내용 / template 템플릿에 채울 내용(업종도) / edit 올린 파일에서 바꿀 정보만 / none 필요 없음(올린 파일 그대로) */
+  infoFor?: 'design' | 'make' | 'template' | 'edit' | 'none';
   onChange: (patch: Partial<CardOptions>) => void;
 }) {
   const printOptions: SegmentedOption<CardPrintMode>[] = CARD_PRINT_OPTIONS.map((option) => ({
@@ -280,7 +280,7 @@ export default function CardOptionsPanel({
             {infoFor === 'edit' && <span className="text-[12px] text-ink-600">바꿀 것만 적어 주세요.</span>}
           </div>
           <div className="mt-2.5 grid gap-2.5 sm:grid-cols-2">
-            {CARD_INFO_FIELDS.filter((field) => infoFor === 'design' || field.key !== 'industry').map((field) => (
+            {CARD_INFO_FIELDS.filter((field) => infoFor === 'design' || infoFor === 'template' || field.key !== 'industry').map((field) => (
               <div key={field.key}>
                 <label htmlFor={`card-info-${field.key}`} className="mb-1 block text-[11px] font-semibold text-ink-700">
                   {field.label}
@@ -402,7 +402,7 @@ export default function CardOptionsPanel({
           </p>
         </div>
 
-        {infoFor !== 'make' && (
+        {infoFor !== 'make' && infoFor !== 'template' && (
         <div>
           <label htmlFor="card-text" className="mb-1.5 block text-[13px] font-bold text-ink-800">
             추가 문구 · 요청 <span className="text-[10px] font-medium text-ink-400">(선택)</span>

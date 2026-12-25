@@ -7,14 +7,17 @@ import { prepareLogo, whiteMissing, type CardImage } from '../../../lib/card-ima
 import { hashParam, withParam } from '../../../lib/hash';
 import { navigate, useHash } from '../../../lib/nav';
 import LogoMaker, { useLogoMaker } from '../LogoMaker';
-import PicturePicker from '../PicturePicker';
 import { CardThumb } from './CardFace';
 import DesignEditor from './DesignEditor';
+import LogoField from './LogoField';
+import TemplatePicker from './TemplatePicker';
 import type { useCardDesign } from './useCardDesign';
 
-/** [직접 만들기] 3단계 — 틀을 고르면 적은 글자가 채워진 편집 화면이 열립니다. */
+/** 손님이 만드는 명함의 3단계 — [직접 제작]은 글자 자리를 고르면 편집 화면이 열리고, [템플릿 고르기]는 고르면 바로 완성됩니다. */
 export default function DesignFields({
   card,
+  gallery,
+  onFillIn,
   size,
   double,
   onDouble,
@@ -27,6 +30,10 @@ export default function DesignFields({
   copyright,
 }: {
   card: ReturnType<typeof useCardDesign>;
+  /** [템플릿 고르기]인지 */
+  gallery: boolean;
+  /** 명함에 넣을 내용 칸으로 */
+  onFillIn: () => void;
   size: CardSize;
   double: boolean;
   onDouble: () => void;
@@ -42,6 +49,7 @@ export default function DesignFields({
 }) {
   const { design, logo, fields, done } = card;
   const logoMaker = useLogoMaker();
+  const pickLabel = gallery ? '마음에 드는 템플릿을 골라 주세요' : '글자 자리를 골라 주세요';
   const hash = useHash();
   // 폰 뒤로가기로 편집 화면만 닫히게 주소에 남깁니다.
   const open = design !== null && hashParam('design', hash) === '1';
@@ -52,10 +60,12 @@ export default function DesignFields({
     <section className="card overflow-hidden" data-testid="card-design" aria-labelledby="card-design-title" id="card-design">
       <div className="px-4 py-5 sm:px-5 md:px-6">
         <h3 id="card-design-title" className="text-[15px] font-bold tracking-tight text-ink-900">
-          {design ? '내가 꾸민 명함' : '시작할 틀을 골라 주세요'}
+          {design ? (gallery ? '내 명함' : '내가 꾸민 명함') : pickLabel}
         </h3>
 
-        {design ? (
+        {gallery ? (
+          <TemplatePicker card={card} size={size} double={double} onEdit={show} onFillIn={onFillIn} />
+        ) : design ? (
           <div data-testid="card-design-made">
             <div className={`mt-3 grid justify-items-center gap-3 rounded-xl bg-ink-50 p-4 ${double ? 'sm:grid-cols-2' : ''}`}>
               <CardThumb design={design} logo={logo} className={design.heightMm > design.widthMm ? 'h-[240px]' : 'w-full max-w-[340px]'} />
@@ -68,9 +78,6 @@ export default function DesignFields({
               <p data-testid="card-design-done" className="mt-2 text-center text-[13px] font-bold text-mint">
                 다 됐어요. 이 모습 그대로 인쇄해요.
               </p>
-            )}
-            {!logo && !logoPicture && hasLogo(design) && (
-              <p className="mt-2 text-[13px] font-bold text-rose-600">지난번 로고는 남아 있지 않아요. 아래에서 다시 넣어 주세요.</p>
             )}
           </div>
         ) : (
@@ -92,35 +99,17 @@ export default function DesignFields({
             ))}
           </div>
         )}
+        {design && !logo && !logoPicture && hasLogo(design) && (
+          <p className="mt-2 text-[13px] font-bold text-rose-600">지난번 로고는 남아 있지 않아요. 아래에서 다시 넣어 주세요.</p>
+        )}
         {warned && !done && (
           <p role="alert" data-testid="card-design-error" className="mt-2 text-[13px] font-bold text-rose-600">
-            {design ? DESIGN_ERROR : '시작할 틀을 골라 주세요.'}
+            {gallery && design ? '아직 고칠 것이 있어요. 위의 안내를 봐 주세요.' : design ? DESIGN_ERROR : `${pickLabel}.`}
           </p>
         )}
 
         <div className="mt-3">
-          <PicturePicker
-            testId="card-ai-logo"
-            title="로고"
-            hint="사진·PNG·PDF·AI·SVG 파일을 넣을 수 있어요."
-            sources={['album', 'files']}
-            qrKind="logo"
-            skipLabel="로고 없이 하기"
-            prepare={prepareLogo}
-            whiteError={whiteError}
-            value={logoPicture}
-            onChange={onLogoChange}
-            extra={
-              <button
-                type="button"
-                data-testid="logo-maker-open"
-                onClick={logoMaker.show}
-                className="mt-2 min-h-11 w-full rounded-xl border border-brand-600 bg-white px-3 text-[13px] font-bold text-brand-700"
-              >
-                로고가 없으면 여기서 로고 만들기
-              </button>
-            }
-          />
+          <LogoField value={logoPicture} whiteError={whiteError} onChange={onLogoChange} onMake={logoMaker.show} />
         </div>
       </div>
       {copyright}

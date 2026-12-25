@@ -270,7 +270,7 @@ async function screens() {
   /** 완성된 파일 칸 */
   async function finishedFile() {
     const pc = await cardPage(SITE);
-    await pc.click(T('card-ai-mode-manual'));
+    await pc.click(T('card-make-draw'));
     await pc.click(T('card-file-qr'));
     await pc.waitForSelector(T('qr-receive-code'));
     const fourth = await openPhone(pc);
@@ -285,7 +285,7 @@ async function screens() {
   async function designEditor() {
     const editor = await cardPage(SITE);
     await editor.fill(T('card-info-name'), '홍길동');
-    await editor.click(T('card-ai-mode-manual'));
+    await editor.click(T('card-make-draw'));
     await editor.locator('[data-testid^=card-template-]').first().click();
     await editor.click(T('design-tab-add'));
     await editor.click(T('design-qr-logo'));

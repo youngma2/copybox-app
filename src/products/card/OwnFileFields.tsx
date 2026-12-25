@@ -4,7 +4,7 @@ import { CARD_FILE_USE, type CardFileUse } from '../../config/business-card';
 
 export const FILE_USE_ERROR = '올린 파일로 무엇을 할지 골라 주세요.';
 
-/** [직접 만들기] 안의 완성된 명함 파일 — 올리면 그대로 인쇄할지, 내 정보만 바꿀지 고릅니다 (12-25 영민님). */
+/** [직접 제작] 안의 완성된 명함 파일 — 올리면 그대로 인쇄할지, 내 정보만 바꿀지 고릅니다 (12-25 영민님). */
 export default function OwnFileFields({
   file,
   onFileChange,

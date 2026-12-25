@@ -10,7 +10,7 @@ export interface AiAttachment extends CardImage {
   role: 'logo' | 'sample';
 }
 
-/** [자동 시안] 시안에 쓸 것 — 로고·지금 쓰는 명함 사진. [직접 만들기]는 design/DesignFields */
+/** [AI로 만들기] 시안에 쓸 것 — 로고·지금 쓰는 명함 사진. 나머지 방법은 design/DesignFields */
 export default function AiProofFields({
   photoBase,
   businessName,
