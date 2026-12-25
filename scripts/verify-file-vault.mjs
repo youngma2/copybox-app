@@ -1,0 +1,192 @@
+/**
+ * 주문 파일 3060·NAS 보관 시험 — 진짜 Worker 코드 + 로컬 R2(miniflare) + 로컬 PostgreSQL. 3060은 이 스크립트가 흉내 냅니다.
+ *   COPYBOX_TEST_PG=postgresql://postgres:비밀번호@127.0.0.1:5432/postgres node scripts/verify-file-vault.mjs
+ * 시험용 DB 하나를 만들고 지웁니다. 실제 DB 주소를 넣지 마세요. (먼저 worker 에서 npm install)
+ */
+import { spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
+
+const root = resolve(import.meta.dirname, '..');
+const workerRequire = createRequire(join(root, 'worker/package.json'));
+const { build } = workerRequire('esbuild');
+const { Miniflare } = workerRequire('miniflare');
+const admin = new URL(process.env.COPYBOX_TEST_PG ?? 'http://none');
+if (!['127.0.0.1', 'localhost'].includes(admin.hostname)) throw new Error('COPYBOX_TEST_PG 에 로컬 PostgreSQL 주소를 넣어 주세요.');
+const DB = 'copybox_vault_test';
+function psql(name, text) {
+  const url = Object.assign(new URL(admin), { pathname: `/${name}` }).href;
+  const run = spawnSync('psql', [url, '-XqAt', '-v', 'ON_ERROR_STOP=1'], { input: text, encoding: 'utf8', maxBuffer: 1 << 28 });
+  if (run.status !== 0) throw new Error(run.stderr.trim());
+  return run.stdout.trim();
+}
+const sql = (text) => psql(DB, text);
+const quote = (value) => `'${String(value).replaceAll("'", "''")}'`;
+let failed = 0;
+function check(label, ok, detail = '') {
+  console.log(`${ok ? 'PASS' : 'FAIL'} ${label}${ok ? '' : ` ${JSON.stringify(detail)}`}`);
+  if (!ok) failed += 1;
+}
+
+const STAFF = '00000000-0000-0000-0000-000000000001';
+const GUEST = '00000000-0000-0000-0000-00000000000a';
+const OTHER = '00000000-0000-0000-0000-00000000000b';
+const CUSTOMER = '00000000-0000-0000-0000-0000000000ca';
+const PC_KEY = 'test-key-test-key-test-key-1234';
+const id = (kind, n) => `00000000-0000-0000-0000-0000000000${kind}${n}`;
+const folder = mkdtempSync(join(tmpdir(), 'copybox-vault-'));
+let mf;
+
+/* ---- Supabase REST 흉내: 권한(role)을 실제로 바꿔 부릅니다 ---- */
+globalThis.fetch = async (input, init = {}) => {
+  const url = new URL(String(input));
+  if (url.hostname !== 'db.test') throw new Error(`시험 중 밖으로 나가는 요청: ${url.hostname}`);
+  const token = init.headers.Authorization.replace('Bearer ', '');
+  const role = token === 'service' ? 'set role service_role;' : `set role authenticated; set request.jwt.claim.sub = '${token}';`;
+  const path = url.pathname.replace('/rest/v1/', '');
+  try {
+    if (path.startsWith('rpc/')) {
+      const args = Object.entries(JSON.parse(init.body)).map(([key, value]) =>
+        `${key} => ${Array.isArray(value) && typeof value[0] === 'string' ? `array[${value.map(quote)}]::uuid[]` : quote(typeof value === 'object' ? JSON.stringify(value) : value)}`);
+      const name = path.slice(4);
+      const [setOf, isVoid] = sql(`select proretset, prorettype = 'void'::regtype from pg_proc where proname = ${quote(name)}`).split('|');
+      const out = sql(setOf === 't' ? `${role} select coalesce(json_agg(r), '[]') from public.${name}(${args}) r;` : `${role} select ${isVoid === 't' ? '' : 'to_json('}public.${name}(${args})${isVoid === 't' ? '' : ')'};`);
+      return isVoid === 't' ? new Response(null, { status: 204 }) : new Response(out);
+    }
+    const where = [...url.searchParams].filter(([key]) => !['select', 'order', 'limit'].includes(key)).map(([key, value]) =>
+      value === 'not.is.null' ? `${key} is not null` : value === 'is.false' ? `not ${key}` : value.startsWith('in.(') ? `${key} in (${value.slice(4, -1).split(',').map(quote)})` : `${key} = ${quote(value.replace('eq.', ''))}`);
+    return new Response(sql(`${role} select coalesce(json_agg(r), '[]') from (select ${url.searchParams.get('select')} from public.${path} where ${where.join(' and ') || 'true'}) r;`));
+  } catch (error) {
+    return new Response(JSON.stringify({ message: error.message }), { status: 400 });
+  }
+};
+
+try {
+  psql('postgres', `drop database if exists ${DB} with (force);`);
+  psql('postgres', `create database ${DB};`);
+  sql(readFileSync(join(root, 'tools/db-backup/test_backup.py'), 'utf8').match(/SUPABASE = """([\s\S]*?)"""/)[1]);
+  const order = (name) => Number(name.replace(/\D/g, '') || 0);
+  const files = readdirSync(join(root, 'supabase')).filter((name) => /^schema.*\.sql$/.test(name)).sort((a, b) => order(a) - order(b));
+  sql([...files, 'schema_batch36.sql'].map((file) => readFileSync(join(root, 'supabase', file), 'utf8')).join('\n')); // 36차는 두 번
+
+  await build({ entryPoints: [join(root, 'worker/src/index.ts')], bundle: true, format: 'esm', outfile: join(folder, 'worker.mjs'), logLevel: 'error' });
+  const worker = (await import(pathToFileURL(join(folder, 'worker.mjs')))).default;
+  mf = new Miniflare({ modules: true, script: 'export default {}', r2Buckets: ['BUCKET'] });
+  const bucket = await mf.getR2Bucket('BUCKET');
+  const env = {
+    SUPABASE_URL: 'http://db.test', SUPABASE_ANON_KEY: 'anon', SUPABASE_SERVICE_ROLE_KEY: 'service', ALLOWED_ORIGINS: 'http://app.test',
+    BUCKET: bucket, R2_BUCKET: 'b', R2_ACCOUNT_ID: 'a', R2_ACCESS_KEY_ID: 'k', R2_SECRET_ACCESS_KEY: 's', PC_API_KEY: PC_KEY,
+  };
+  async function call(path, body, headers) {
+    const response = await worker.fetch(new Request(`http://worker.test${path}`, { method: 'POST', headers, body: JSON.stringify(body) }), env);
+    return { status: response.status, body: await response.json() };
+  }
+  const pc = (path, body = {}) => call(`/pc/files/${path}`, body, { 'X-PC-Key': PC_KEY });
+  const open = (n, who = GUEST) => call('/download-url', { fileId: id('f', n) }, { Authorization: `Bearer ${who}` });
+  const night = async () => {
+    const jobs = [];
+    await worker.scheduled({ cron: '0 19 * * *', scheduledTime: Date.now() }, env, { waitUntil: (job) => jobs.push(job) });
+    await Promise.all(jobs);
+  };
+  const key = (n) => `orders/${CUSTOMER}/CB-VAULT-${n}/01-file.pdf`;
+  const inR2 = async (n) => Boolean(await bucket.head(key(n)));
+  const content = (n) => `file ${n}`;
+  const md5 = (data) => createHash('md5').update(data).digest('hex');
+  const report = (n, more = {}) => ({ file_id: id('f', n), size: content(n).length, md5: md5(content(n)), pc: true, nas: true, ...more });
+  const aged = () => sql(`update public.file_vault set pc_at = pc_at - interval '25 hours', nas_at = nas_at - interval '25 hours', restored_at = restored_at - interval '25 hours', failed_at = failed_at - interval '25 hours';`);
+
+  sql(`insert into auth.users (id, email) values ('${STAFF}', 's@example.com'), ('${GUEST}', null), ('${OTHER}', null);
+    insert into public.staff_members (user_id) values ('${STAFF}');
+    insert into public.customers (id, auth_user_id, name, phone) values ('${CUSTOMER}', '${GUEST}', '시험손님', '01011112222');`);
+  async function add(n, status, pay = 'confirmed', consent = true) {
+    sql(`alter table public.orders disable trigger user;
+      insert into public.orders (id, order_number, customer_id, status, color_mode, sides, pages, copies, page_unit_price, print_cost, total_price, payment_status, info_retention_consent, file_retention_consent, copyright_confirmed_at, copyright_version)
+        values ('${id('d', n)}', 'CB-VAULT-${n}', '${CUSTOMER}', '${status}', 'mono', 'single', 10, 1, 50, 500, 500, '${pay}', ${consent}, ${consent}, now(), '2026-12-24');
+      alter table public.orders enable trigger user;
+      insert into public.order_files (id, order_id, customer_id, file_name, file_size, storage_path, in_vault) values ('${id('f', n)}', '${id('d', n)}', '${CUSTOMER}', '파일${n}.pdf', ${content(n).length}, '${key(n)}', true);`);
+    await bucket.put(key(n), content(n));
+  }
+  await add(1, 'delivered');
+  await add(2, 'printing');
+  await add(3, 'received', 'awaiting_deposit');
+  await add(4, 'delivered');
+  await add(5, 'delivered');
+
+  /* 1) 하루 한 번 받기 */
+  check('손님이 in_vault 를 켜서 넣어도 꺼짐', sql('select bool_or(in_vault) from public.order_files') === 'f');
+  check('열쇠가 틀리면 막음', (await call('/pc/files/next', {}, { 'X-PC-Key': 'wrong' })).status === 401);
+  check('평소 물음에는 새 파일 목록이 없음', (await pc('next', { pc: '3060' })).body.store.length === 0);
+  let list = (await pc('next', { pc: '3060', store: true })).body.store;
+  check('결제한 주문 파일만, 저장 경로는 숨기고 받기 주소만', list.map((f) => f.order_number).join() === 'CB-VAULT-1,CB-VAULT-2,CB-VAULT-4,CB-VAULT-5' && !('storage_path' in list[0]) && list[0].url.includes('X-Amz-Signature'), list);
+  let result = (await pc('stored', { files: [report(1), report(2), report(4, { nas: false }), report(5, { md5: md5('깨진 파일') })] })).body;
+  check('원본과 다른 사본은 거절', result.accepted.length === 3 && result.rejected[0]?.reason === 'mismatch', result);
+  await night();
+  check('사본을 만든 첫날은 R2에 그대로', (await inR2(1)) && (await inR2(4)));
+  aged();
+  await night();
+  check('두 곳에 있고 끝난 주문만 R2에서 지움', !(await inR2(1)) && (await inR2(2)) && (await inR2(4)) && (await inR2(5)), [await inR2(1), await inR2(2)]);
+  list = (await pc('next', { store: true })).body.store;
+  check('NAS 사본이 없거나 거절된 파일은 다시 줌', list.map((f) => `${f.order_number}:${f.pc}:${f.nas}`).join() === 'CB-VAULT-4:true:false,CB-VAULT-5:false:false', list);
+  sql(`alter table public.orders disable trigger user; update public.orders set status = 'done' where id = '${id('d', 2)}'; alter table public.orders enable trigger user;`);
+  await night();
+  check('작업이 끝나면 그 파일도 지움', !(await inR2(2)));
+
+  /* 2) 지난 파일 열기 */
+  check('남의 파일은 못 엶', (await open(1, OTHER)).status === 404);
+  let answer = (await open(1)).body;
+  check('3060에 있는 파일을 열면 준비 중', answer.preparing === true && answer.pcOnline === true, answer);
+  let restore = (await pc('next')).body.restore;
+  check('3060에 다시 올릴 주소를 줌', restore.length === 1 && restore[0].file_id === id('f', 1) && restore[0].md5 === md5(content(1)) && restore[0].upload_url.includes('X-Amz-Signature'), restore);
+  check('올리기 전에 끝났다고 하면 거절', (await pc('restored', { file_id: id('f', 1) })).status === 409);
+  await bucket.put(key(1), '다른 내용');
+  check('내용이 다르면 거절하고 지움', (await pc('restored', { file_id: id('f', 1) })).status === 409 && !(await inR2(1)));
+  await bucket.put(key(1), content(1));
+  check('제대로 올리면 받기 주소가 나옴', (await pc('restored', { file_id: id('f', 1) })).status === 200 && Boolean((await open(1)).body.url) && (await pc('next')).body.restore.length === 0);
+  await night();
+  check('꺼낸 파일은 하루 동안 그대로', await inR2(1));
+  aged();
+  await night();
+  check('하루 뒤 다시 지움', !(await inR2(1)));
+  sql(`update public.pc_status set last_seen_at = now() - interval '1 hour';`);
+  answer = (await open(1, STAFF)).body;
+  check('3060이 꺼져 있으면 꺼져 있다고 알림', answer.preparing === true && answer.pcOnline === false, answer);
+  await pc('failed', { file_id: id('f', 1), reason: '파일 없음' });
+  check('3060이 못 찾으면 10분 동안 실패로 안내', (await open(1)).status === 503);
+  aged();
+  await open(1);
+  check('그 뒤에는 다시 부탁', (await pc('next')).body.restore.length === 1);
+  sql(`update public.orders set status = 'printing' where id = '${id('d', 2)}';`);
+  check('끝난 주문을 다시 작업 중으로 돌리면 미리 꺼냄', (await pc('next')).body.restore.some((f) => f.file_id === id('f', 2)));
+  await pc('stored', { files: [report(4)] });
+  await bucket.delete(key(4));
+  check('DB와 R2가 어긋나도(되살린 뒤) 3060 사본으로 꺼냄', (await open(4)).body.preparing === true);
+
+  /* 3) 지우기 */
+  check('파기 전 파일은 지웠다고 해도 받지 않음', (await pc('deleted', { file_ids: [id('f', 1)] })).body.count === 0);
+  sql(`set role authenticated; set request.jwt.claim.sub = '${GUEST}'; select public.copybox_delete_my_data('${CUSTOMER}');`);
+  await night();
+  const gone = (await pc('next', { store: true })).body;
+  check('탈퇴하면 3060·NAS에서 지울 목록에 오름(거절된 사본 포함), 결제 안 한 파일은 준 적이 없어 빠짐', gone.delete.map((f) => f.order_number).sort().join() === 'CB-VAULT-1,CB-VAULT-2,CB-VAULT-4,CB-VAULT-5' && gone.store.length === 0 && gone.restore.length === 0, gone);
+  check('R2에도 남지 않음', !(await inR2(2)) && !(await inR2(3)) && !(await inR2(5)));
+  check('지웠다는 답을 받으면 목록에서 빠짐', (await pc('deleted', { file_ids: gone.delete.map((f) => f.file_id) })).body.count === 4 && (await pc('next')).body.delete.length === 0);
+  check('파기된 파일은 410', (await open(1, STAFF)).status === 410);
+
+  /* 4) 권한 */
+  const status = JSON.parse(sql(`set role authenticated; set request.jwt.claim.sub = '${STAFF}'; select public.copybox_vault_status();`));
+  check('사장님은 상태를 봄', status.kept === 0 && status.waiting === 0 && status.deleting === 0, status);
+  for (const text of ['select public.copybox_vault_status();', `select public.copybox_vault_request('${id('f', 1)}');`, 'select * from public.file_vault;', 'select public.copybox_vault_release();']) {
+    let denied = false;
+    try { sql(`set role authenticated; set request.jwt.claim.sub = '${GUEST}'; ${text}`); } catch { denied = true; }
+    check(`손님은 못 부름: ${text.slice(0, 45)}`, denied);
+  }
+} finally {
+  await mf?.dispose();
+  psql('postgres', `drop database if exists ${DB} with (force);`);
+  rmSync(folder, { recursive: true, force: true });
+}
+console.log(failed ? `실패 ${failed}건` : '모두 통과');
+process.exit(failed ? 1 : 0);

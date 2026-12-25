@@ -31,6 +31,7 @@ import type { BindingId, ColorMode, ProductKind, Sides } from '../../config/pric
 import { isProductKind } from '../../config/pricing';
 import {
   LOOKUP_ERROR,
+  FilePreparingError,
   StoreError,
   type AiProofJob,
   type CardProofLog,
@@ -220,6 +221,7 @@ interface OrderFileRow {
   role?: string | null;
   sort_order?: number | null;
   retain?: boolean | null;
+  in_vault?: boolean | null;
   created_at: string;
 }
 
@@ -421,6 +423,7 @@ function mapFile(row: OrderFileRow): OrderFile {
     role: FILE_ROLES.find((role) => role === row.role) ?? 'body',
     sortOrder: Number(row.sort_order ?? 1),
     retain: Boolean(row.retain),
+    inVault: Boolean(row.in_vault),
     createdAt: row.created_at,
   };
 }
@@ -659,6 +662,13 @@ async function filesApi<T>(path: string, body: unknown): Promise<T> {
     throw new StoreError(`파일 서버 요청에 실패했습니다 (${response.status}). ${message}`.trim());
   }
   return data as T;
+}
+
+/** 내려받기 주소 — 3060·NAS에 보관한 파일이면 꺼내 달라고 부탁하고 FilePreparingError 를 냅니다. */
+async function downloadUrl(fileId: string): Promise<string> {
+  const result = await filesApi<{ url: string } | { preparing: true; pcOnline: boolean }>('/download-url', { fileId });
+  if ('preparing' in result) throw new FilePreparingError(result.pcOnline);
+  return result.url;
 }
 
 /**
@@ -1435,14 +1445,12 @@ const supabaseStore: CopyboxStore = {
 
   async getFileDownloadUrl(fileId) {
     if (!filesEnabled) return null;
-    const { url } = await filesApi<{ url: string }>('/download-url', { fileId });
-    return url;
+    return downloadUrl(fileId);
   },
 
   async readOrderFile(file) {
     if (!filesEnabled || !file.storagePath) return null;
-    const { url } = await filesApi<{ url: string }>('/download-url', { fileId: file.id });
-    const response = await fetch(url);
+    const response = await fetch(await downloadUrl(file.id));
     if (!response.ok) throw new StoreError('파일을 내려받지 못했어요. 잠시 뒤 다시 눌러 주세요.');
     return new Uint8Array(await response.arrayBuffer());
   },
@@ -1462,6 +1470,20 @@ const supabaseStore: CopyboxStore = {
     };
     const [last, lastOk] = await Promise.all([latest(''), latest('&ok=is.true')]);
     return { last, lastOk };
+  },
+
+  async getFileVaultStatus() {
+    if (!filesEnabled) return null;
+    const row = await rest<Record<string, string | number | null>>('rpc/copybox_vault_status', { method: 'POST', body: '{}' });
+    return {
+      kept: Number(row.kept),
+      lastAt: row.last_at as string | null,
+      waiting: Number(row.waiting),
+      waitingSince: row.waiting_since as string | null,
+      deleting: Number(row.deleting),
+      deletingSince: row.deleting_since as string | null,
+      failed: Number(row.failed),
+    };
   },
 
   async getOrderMirrorStatus() {

@@ -871,6 +871,10 @@ const demoStore: CopyboxStore = {
     return null;
   },
 
+  async getFileVaultStatus() {
+    return null;
+  },
+
   async getOrderMirrorStatus() {
     return null;
   },

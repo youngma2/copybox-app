@@ -131,3 +131,14 @@ Cloudflare가 멈춰도 주문은 막히지 않고, DB의 보낼 목록에 남�
 - 관리자 화면 **[백업] 탭**: 주문 내역 CSV(엑셀)·전체 JSON(보관용), 기간별 손님 파일 받기(‘주문번호_파일명’)
 - 버킷 통째로 받으려면 `rclone`(S3 호환)으로 `rclone copy r2:copybox-files ./copybox-backup` 처럼 받을 수 있습니다.
 - 손님에게 ‘출고·배송 완료 4개월 뒤 원본 파기’로 안내하고 있으니, 받은 사본도 파기 예정일에 함께 지워 주세요.
+
+## 주문 파일 보관 — 3060·NAS (36차, 12-25)
+
+끝난 주문의 파일은 3060과 NAS에 보관하고 R2에서는 지웁니다. 형식과 규칙은 `docs/order-file-vault-api.md`.
+
+1. Supabase SQL Editor 에서 `supabase/schema_batch36.sql` 실행 (Worker 배포보다 **먼저**)
+2. `npx wrangler deploy`
+3. 3060 쪽이 준비되면 시험 주문 하나로: 받아 두기 → 이틀 뒤 R2에서 사라짐 → [받기]로 다시 열림 → 탈퇴 뒤 3060·NAS에서 사라짐
+
+- 3060이 보고하기 전에는 R2에서 아무것도 지우지 않습니다(보관 기간이 끝난 파일은 지금처럼 지움).
+- 시험: `node scripts/verify-file-vault.mjs` (로컬 PostgreSQL 필요)
