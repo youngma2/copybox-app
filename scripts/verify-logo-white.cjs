@@ -59,6 +59,8 @@ const draw = async ({ kind, type }) => {
       const at = (x, y) => [...ctx.getImageData((x / 1200) * canvas.width, (y / 500) * canvas.height, 1, 1).data];
       return { outside: at(20, 20), ink: at(260, 250), hole: at(400, 250), width: canvas.width };
     });
+    /** 바뀐 그림이 화면에 나올 때까지 3초까지 기다립니다 */
+    const until = async (done) => { let got = await read(); for (let tries = 0; tries < 30 && !done(got); tries += 1) { await page.waitForTimeout(100); got = await read(); } return got; };
     const picked = async () => [await page.getAttribute(T('card-ai-logo-white-clear'), 'aria-checked'), await page.getAttribute(T('card-ai-logo-white-keep'), 'aria-checked')].join();
 
     await start(false);
@@ -70,12 +72,10 @@ const draw = async ({ kind, type }) => {
       await put(kind, type);
       ok(`${tag} ${label}: 묻고, 미리 골라 두지 않음`, (await seen('card-ai-logo-white')) && (await picked()) === 'false,false');
       await page.click(T('card-ai-logo-white-clear'));
-      await page.waitForTimeout(150);
-      let got = await read();
+      let got = await until(({ hole }) => hole[3] === 0);
       ok(`${tag} ${label}: [흰색 비우기]는 바깥·안쪽 모두 투명, 글자는 그대로`, got.outside[3] === 0 && got.hole[3] === 0 && got.ink[3] === 255 && Math.abs(got.ink[0] - 122) < 6 && got.width === 1200, JSON.stringify(got));
       await page.click(T('card-ai-logo-white-keep'));
-      await page.waitForTimeout(150);
-      got = await read();
+      got = await until(({ hole }) => hole[3] === 255);
       ok(`${tag} ${label}: [그대로 두기]는 바깥만 투명, 안쪽은 흰색`, got.outside[3] === 0 && got.hole[3] === 255 && got.hole[0] > 235 && (await picked()) === 'false,true', JSON.stringify(got));
     }
 
@@ -106,8 +106,7 @@ const draw = async ({ kind, type }) => {
     await put('ring');
     ok(`${tag} [직접 만들기]에서도 물음`, (await seen('card-ai-logo-white')) && (await picked()) === 'false,false');
     await page.click(T('card-ai-logo-white-clear'));
-    await page.waitForTimeout(200);
-    ok(`${tag} [직접 만들기]도 비운 파일로 바뀜`, (await read()).hole[3] === 0);
+    ok(`${tag} [직접 만들기]도 비운 파일로 바뀜`, (await until(({ hole }) => hole[3] === 0)).hole[3] === 0);
   }));
   await browser.close();
   console.log(process.exitCode ? '실패 있음' : '모두 통과');

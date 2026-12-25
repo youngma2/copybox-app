@@ -47,6 +47,8 @@ export interface LogoTextLine {
   y: number;
   w: number;
   h: number;
+  /** 글씨만 지운 그림에서 오려 넣을 자리 [x, y, w, h]. 없으면 앱이 글줄 둘레를 잡습니다 */
+  area?: [number, number, number, number];
   /** #rrggbb */
   color: string;
   /** 읽은 글자. 못 읽었으면 빈 글자 */

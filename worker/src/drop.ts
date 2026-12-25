@@ -22,7 +22,7 @@ export interface DropEnv {
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
-const DAY = 24 * HOUR;
+export const DAY = 24 * HOUR;
 /** 3060이 못 가져간 파일을 지우는 때 */
 const PC_KEEP_MS = 3 * DAY;
 /** 홈페이지 QR은 창을 닫으면 가져갈 곳이 없어 금방 지웁니다. */
@@ -89,7 +89,7 @@ async function jsonBody(request: Request): Promise<Record<string, unknown>> {
 /* ── 장난 막기 ── */
 
 /** 접속 주소는 되돌릴 수 없는 값으로만 셉니다. IPv6는 한 집이 쓰는 앞부분(/64)만 봅니다. */
-async function visitor(request: Request, env: DropEnv): Promise<string> {
+export async function visitor(request: Request, env: DropEnv): Promise<string> {
   const ip = request.headers.get('CF-Connecting-IP') ?? 'unknown';
   const place = ip.includes(':') ? ip.split(':').slice(0, 4).join(':') : ip;
   const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(env.SUPABASE_SERVICE_ROLE_KEY), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
@@ -97,7 +97,7 @@ async function visitor(request: Request, env: DropEnv): Promise<string> {
 }
 
 /** 정한 양을 넘지 않을 때만 더합니다. */
-async function spend(db: D1Database, bucket: string, who: string, amount: number, limit: number): Promise<boolean> {
+export async function spend(db: D1Database, bucket: string, who: string, amount: number, limit: number): Promise<boolean> {
   const row = await db
     .prepare(
       `insert into drop_usage (bucket, who, used, created_at) values (?1, ?2, ?3, ?5)
