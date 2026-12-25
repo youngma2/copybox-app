@@ -19,11 +19,11 @@ function isArtwork(file: File): boolean {
   return ['pdf', 'ai', 'eps', 'svg'].includes(extensionOf(file)) || /pdf|postscript|svg|illustrator/.test(file.type);
 }
 
-function toBlob(canvas: HTMLCanvasElement, type: string): Promise<Blob | null> {
+export function toBlob(canvas: HTMLCanvasElement, type: string): Promise<Blob | null> {
   return new Promise((resolve) => canvas.toBlob(resolve, type, 0.92));
 }
 
-function hasTransparency(context: CanvasRenderingContext2D, width: number, height: number): boolean {
+export function hasTransparency(context: CanvasRenderingContext2D, width: number, height: number): boolean {
   const { data } = context.getImageData(0, 0, width, height);
   for (let index = 3; index < data.length; index += 4) if (data[index] < 250) return true;
   return false;

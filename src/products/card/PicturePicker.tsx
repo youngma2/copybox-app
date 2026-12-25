@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { QrReceiveButton } from '../../components/QrReceive';
+import type { DropKind } from '../../config/qr-drop';
 import { prepareCardImage, type CardImage } from '../../lib/card-image';
 import { isTouchDevice } from '../../lib/device';
 import { fileSize } from '../../lib/format';
@@ -30,6 +32,7 @@ export default function PicturePicker({
   title,
   hint,
   sources,
+  qrKind,
   skipLabel,
   value,
   onChange,
@@ -41,6 +44,8 @@ export default function PicturePicker({
   title: string;
   hint: string;
   sources: Source[];
+  /** [QR로 받기]로 받을 때 휴대폰에 보일 칸 */
+  qrKind: DropKind;
   /** 있으면 "없이 하기" 버튼을 보입니다 */
   skipLabel?: string;
   value: CardImage | null;
@@ -65,13 +70,17 @@ export default function PicturePicker({
     setError(null);
   }, [value]);
 
+  async function take(file: File) {
+    onChange(await prepare(file));
+    setChoosing(false);
+  }
+
   async function pick(file: File | undefined) {
     if (!file) return;
     setError(null);
     setBusy(true);
     try {
-      onChange(await prepare(file));
-      setChoosing(false);
+      await take(file);
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : '파일을 열지 못했어요. 다시 골라 주세요.');
     } finally {
@@ -141,6 +150,7 @@ export default function PicturePicker({
                 {busy && index === 0 ? '여는 중이에요…' : label}
               </button>
             ))}
+            <QrReceiveButton kind={qrKind} testId={`${testId}-qr`} hint="파일이 휴대폰에 있어요" onFile={take} className={`${button} border-ink-200 bg-white text-ink-800`} />
             {value ? (
               <button type="button" onClick={() => setChoosing(false)} className="min-h-11 text-[13px] font-semibold text-ink-600">
                 그대로 두기

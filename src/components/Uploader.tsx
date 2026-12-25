@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { fileExtension, fileSize } from '../lib/format';
 import { IconClose, IconFile, IconUpload } from './Icons';
+import { QrReceiveButton } from './QrReceive';
 import { countPdfPages } from '../lib/pdf';
 import { FILES_API_URL, MAX_FILE_BYTES, MAX_FILE_MB } from '../config/files';
 
@@ -268,6 +269,10 @@ export default function Uploader({ file, pages, onFileChange, onPagesChange, onR
             </>
           )}
         </div>
+
+        {isCard && !file && (
+          <QrReceiveButton kind="draft" testId="card-file-qr" hint="파일이 휴대폰에 있어요" onFile={handleFile} className="btn-ghost mt-3 w-full !py-3 !text-[14px]" />
+        )}
 
         {error && (
           <p role="alert" className="mt-3 flex items-start gap-1.5 rounded-lg bg-amber-50 px-3 py-2 text-[11px] font-medium leading-relaxed text-amber-700">

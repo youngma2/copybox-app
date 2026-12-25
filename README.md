@@ -38,6 +38,13 @@ PDF를 끌어다 놓으면 브라우저 안에서 페이지 수를 세고, 옵�
 - 로고 안쪽에 갇힌 흰색(O·ㅇ 속, 색 판 위의 흰 글자)이 있으면 색 있는 바탕에 [흰색 비우기]와 [그대로 두기]를 나란히 보여 주고 손님이 고릅니다(`src/lib/logo-white.ts`). 미리 골라 두지 않고, 고르지 않으면 주문으로 넘어가지 않습니다. 갇힌 흰색이 없거나 바깥까지 꽉 찬 색 판·사진이면 묻지 않습니다. 고른 모습이 그대로 투명 PNG로 주문에 들어갑니다.
 - 시험: `scripts/verify-logo-file.cjs`, `scripts/verify-logo-white.cjs`
 
+## 명함 [QR로 받기] (2026-12-25)
+
+- PC에서 로고·명함 사진·완성된 파일 칸과 꾸미기 화면의 [QR로 받기]를 누르면 QR과 번호가 뜹니다. 휴대폰으로 찍으면 `#/u?k=열쇠` 화면이 설치·로그인 없이 열리고, 보낸 파일이 고른 파일과 똑같이 그 칸에 들어갑니다. 휴대폰으로 홈페이지를 볼 때는 버튼이 없습니다.
+- 한 파일 10MB, QR 하나는 15분(`src/config/qr-drop.ts`). 큰 사진은 휴대폰에서 줄이고, PC가 못 여는 HEIC는 JPG로 바꿔 보냅니다. 못 바꾸는 파일은 이유를 알립니다.
+- QR 안의 열쇠로는 넣기만 됩니다. 파일은 그 QR을 띄운 화면만 받습니다.
+- 켜는 방법은 `worker/README.md` 'QR로 파일 받기'. 시험: `scripts/verify-qr-drop.cjs`
+
 ## 명함 직접 만들기 편집 화면
 
 - 화면 `src/products/card/design/`, 틀 `src/lib/card-templates.ts`, 글꼴·색·크기 기준 `src/config/card-design.ts`, 인쇄 PDF `src/lib/card-pdf.ts`
