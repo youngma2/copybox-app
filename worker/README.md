@@ -141,19 +141,31 @@ Cloudflare가 멈춰도 주문은 막히지 않고, DB의 보낼 목록에 남�
 - 한 접속 주소에서 QR은 한 시간에 30번, 파일은 하루 300MB, 모두 합쳐 하루 2GB까지입니다(`drop.ts` 의 `LIMIT`). 접속 주소는 알아볼 수 없게 바꿔 세고 이틀 뒤 지웁니다.
 - 3060이 부르는 형식: `docs/qr-drop-api.md` · 시험: `node scripts/verify-qr-drop.cjs` (Cloudflare 계정 없이 로컬에서)
 
+## AI 로고 그림 (12-25)
+
+미리 뽑아 고른 로고 그림은 깃허브에 넣지 않고 R2 `logo-library/` 아래에만 둡니다. Worker 가 `GET /logo-library/{id}.png` 와 `GET /logo-library/list.json` 으로 내줍니다. 이 폴더 말고는 주소만으로 볼 수 없습니다.
+한 장 약 10KB, 900장이면 약 9MB라 R2 무료 범위 안입니다.
+
+1. 고른 그림만 한 폴더에 모읍니다(`python3 scripts/import-logos.py 받은그림폴더 고른폴더`, 뺄 그림은 지우기).
+2. 그 폴더에서 목록 만들기: `ls *.png | sed 's/\.png$//' | jq -R . | jq -s . > list.json`
+3. 올리기(그림 먼저, 목록은 마지막): `for f in *.png list.json; do npx wrangler r2 object put "copybox-files/logo-library/$f" --file "$f" --remote; done`
+
+- 그림 하나를 빼려면 `list.json` 에서 id만 지우고 다시 올립니다. 5분 안에 바뀝니다.
+- 시험: `node scripts/verify-logo-library.mjs`
+
 ## 백업
 
 - 관리자 화면 **[백업] 탭**: 주문 내역 CSV(엑셀)·전체 JSON(보관용), 기간별 손님 파일 받기(‘주문번호_파일명’)
 - 버킷 통째로 받으려면 `rclone`(S3 호환)으로 `rclone copy r2:copybox-files ./copybox-backup` 처럼 받을 수 있습니다.
 - 손님에게 ‘출고·배송 완료 4개월 뒤 원본 파기’로 안내하고 있으니, 받은 사본도 파기 예정일에 함께 지워 주세요.
 
-## 주문 파일 보관 — 3060·NAS (36차, 12-25)
+## 주문 파일 보관 — 3060·NAS (36·37차, 12-25)
 
 끝난 주문의 파일은 3060과 NAS에 보관하고 R2에서는 지웁니다. 형식과 규칙은 `docs/order-file-vault-api.md`.
 
-1. Supabase SQL Editor 에서 `supabase/schema_batch36.sql` 실행 (Worker 배포보다 **먼저**)
+1. Supabase SQL Editor 에서 `supabase/schema_batch36.sql`, `schema_batch37.sql` 순서로 실행 (Worker 배포보다 **먼저**)
 2. `npx wrangler deploy`
-3. 3060 쪽이 준비되면 시험 주문 하나로: 받아 두기 → 이틀 뒤 R2에서 사라짐 → [받기]로 다시 열림 → 탈퇴 뒤 3060·NAS에서 사라짐
+3. 3060 쪽이 준비되면 시험 주문 하나로: 받아 두기 → 이틀 뒤 R2에서 사라짐 → [받기]로 다시 열림 → 탈퇴 뒤 3060·NAS에서 주문 파일·시안·손님 폴더가 사라짐
 
 - 3060이 보고하기 전에는 R2에서 아무것도 지우지 않습니다(보관 기간이 끝난 파일은 지금처럼 지움).
 - 시험: `node scripts/verify-file-vault.mjs` (로컬 PostgreSQL 필요)

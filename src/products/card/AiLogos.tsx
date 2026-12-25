@@ -3,7 +3,7 @@ import { LOGO_AI, LOGO_FACE_LABEL, LOGO_MAKER, type LogoColor } from '../../conf
 import { aiUses, saveAiUses } from '../../lib/ai-uses';
 import { needPixels, type CardImage } from '../../lib/card-image';
 import { fontOf, loadFaces, type Face } from '../../lib/logo-draw';
-import { loadLibrary, nextPlates, plateUrl, shuffled, toneColors, toneFor, type LogoWish, type Plate } from '../../lib/logo-library';
+import { loadLibrary, nextPlates, plateUrl, shuffled, toneColors, tonesFor, type LogoWish, type Plate } from '../../lib/logo-library';
 import { findTrade, logoFile, renderLogo } from '../../lib/logo-maker';
 import { loadSymbol, symbolLogo, type LogoSymbol } from '../../lib/logo-symbol';
 import LogoWizard, { type LogoAnswers } from './LogoWizard';
@@ -33,7 +33,7 @@ export function useAiLogos() {
 
   const open = useCallback(() => {
     loadLibrary().then(async (all) => {
-      // 새로고침했거나 다른 화면([자동 시안]·[직접 만들기])에서 본 것도 그대로 보여 줍니다
+      // 새로고침했거나 다른 화면(다른 만드는 방법)에서 본 것도 그대로 보여 줍니다
       const { rounds, logos } = aiUses();
       if (kept.current >= logos.length) return setPlates(all);
       const before = await Promise.allSettled(
@@ -53,7 +53,7 @@ export function useAiLogos() {
     async (wish: LogoWish) => {
       setStatus('loading');
       const next = nextPlates(plates, wish, symbols.map((row) => row.id), LOGO_AI.perRound);
-      const tones = next.map((_, index) => toneFor(wish, symbols.length + index));
+      const tones = tonesFor(next, wish, aiUses().logos.map((row) => row.tone));
       const loaded = await Promise.allSettled(next.map((plate, index) => loadSymbol(plate.id, plateUrl(plate), toneColors(tones[index]))));
       const got = loaded.flatMap((row) => (row.status === 'fulfilled' ? [row.value] : []));
       if (!got.length) return setStatus('failed');

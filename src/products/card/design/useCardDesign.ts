@@ -1,7 +1,7 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { cardSizeOption, type CardInfo, type CardSize } from '../../../config/business-card';
 import { fieldTexts, hasLogo, isMovable, readDesign, resizeDesign, syncDesign, type CardDesign, type CardLogo, type CardSide, type FieldText, type SideKey } from '../../../lib/card-design';
-import { buildDesign, templateOf } from '../../../lib/card-templates';
+import { buildDesign, templateOf, tradeOf } from '../../../lib/card-templates';
 import { readDraft, writeDraft } from '../../draft-store';
 
 /** 로고 파일을 화면에 올릴 그림으로. 읽는 중이거나 그림이 아니면 null */
@@ -46,7 +46,7 @@ export function changeTemplate(design: CardDesign, id: string, fields: FieldText
     ...fields.map((row) => ({ ...row, text: typed.get(row.key)?.text.replace(/\s*\n\s*/g, ' ') ?? row.text })),
     ...[...typed].filter(([key]) => !known.has(key)).map(([key, item]) => ({ key, label: key, text: item.text })),
   ];
-  const next = buildDesign({ template: templateOf(id), size: cardSizeOption(size), fields: rows, logo, keep: design });
+  const next = buildDesign({ template: templateOf(id), size: cardSizeOption(size), fields: rows, logo, trade: design.trade, keep: design });
   const side = (key: SideKey): CardSide => ({
     ...next[key],
     items: [
@@ -59,16 +59,18 @@ export function changeTemplate(design: CardDesign, id: string, fields: FieldText
   return { ...next, front: side('front'), back: side('back'), edited: design.edited };
 }
 
-/** 직접 만들기 명함 — 주문서에 적은 글자·규격·로고를 따라가며 꾸민 내용을 들고 있습니다. */
-export function useCardDesign({ info, english, size, logoFile }: { info: CardInfo; english: boolean; size: CardSize; logoFile: File | null }) {
-  const [design, setDesign] = useState<CardDesign | null>(() => readDraft('card-design', null));
+/** 손님이 만드는 명함([직접 제작]·[템플릿 고르기]) — 주문서에 적은 글자·규격·로고를 따라가며 꾸민 내용을 들고 있습니다. */
+export function useCardDesign({ draft, info, english, size, logoFile }: { draft: 'card-design' | 'card-template'; info: CardInfo; english: boolean; size: CardSize; logoFile: File | null }) {
+  const [design, setDesign] = useState<CardDesign | null>(() => readDraft(draft, null));
   /** [다 했어요]를 누른 뒤 바뀐 게 없음 */
   const [done, setDone] = useState(false);
   const logo = useCardLogo(logoFile);
   const fields = useMemo(() => fieldTexts(info, english), [info, english]);
+  /** 템플릿에 넣을 업종 그림 */
+  const trade = draft === 'card-template' ? (tradeOf(info.industry, info.company)?.id ?? null) : null;
   const lastLogo = useRef(logoFile);
 
-  useEffect(() => writeDraft('card-design', design), [design]);
+  useEffect(() => writeDraft(draft, design), [draft, design]);
 
   useEffect(() => {
     if (logoFile && !logo) return;
@@ -78,7 +80,7 @@ export function useCardDesign({ info, english, size, logoFile }: { info: CardInf
     if (!design) return;
     let next: CardDesign;
     if (!design.edited) {
-      next = buildDesign({ template: templateOf(design.template), size: cardSizeOption(size), fields, logo, keep: design });
+      next = buildDesign({ template: templateOf(design.template), size: cardSizeOption(size), fields, logo, trade: trade ?? undefined, keep: design });
     } else {
       next = syncDesign(resizeDesign(design, cardSizeOption(size)), fields);
       if (removed) next = withoutLogo(next);
@@ -89,20 +91,23 @@ export function useCardDesign({ info, english, size, logoFile }: { info: CardInf
     setDone(false);
     // 꾸민 내용(design)이 바뀔 때가 아니라 주문서가 바뀔 때만 맞춥니다.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [fields, size, logoFile, logo]);
+  }, [fields, size, logoFile, logo, trade]);
+
+  const finish = useCallback(() => setDone(true), []);
 
   return {
     design,
     done,
     logo,
     fields,
+    trade,
     change(next: CardDesign) {
       setDesign(next);
       setDone(false);
     },
-    finish: () => setDone(true),
+    finish,
     start: (id: string) => {
-      setDesign(design ? changeTemplate(design, id, fields, size, logo) : buildDesign({ template: templateOf(id), size: cardSizeOption(size), fields, logo }));
+      setDesign(design ? changeTemplate({ ...design, trade: trade ?? undefined }, id, fields, size, logo) : buildDesign({ template: templateOf(id), size: cardSizeOption(size), fields, logo, trade: trade ?? undefined }));
       setDone(false);
     },
     /** 다시 주문·새 주문 */

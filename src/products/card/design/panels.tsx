@@ -3,6 +3,7 @@ import { ACCENT_COLORS, CARD_FONTS, CARD_FONT_GROUPS, LOGO_MM, PAPER_COLORS, TEX
 import { colorOf, ptToMm, type Align, type Box, type CardDesign, type CardLogo, type FieldText, type LogoItem, type MovableItem, type SideKey, type TextItem } from '../../../lib/card-design';
 import { shapeText } from '../../../lib/card-type';
 import type { CardSize } from '../../../config/business-card';
+import { GALLERY } from '../../../lib/card-gallery';
 import { TEMPLATES } from '../../../lib/card-templates';
 import { CardThumb, useGlyphs } from './CardFace';
 import { HoldButton, NumberBox, Swatches, ToolButton } from './parts';
@@ -218,7 +219,7 @@ export function PlacePanel({ frame, design, edit }: { frame: Box | null; design:
 export function TemplatePanel({ design, side, fields, size, logo, onPick }: { design: CardDesign; side: SideKey; fields: FieldText[]; size: CardSize; logo: CardLogo | null; onPick: (next: CardDesign) => void }) {
   return (
     <div role="radiogroup" aria-label="틀" className="flex gap-2 overflow-x-auto pb-2">
-      {TEMPLATES.map((row) => {
+      {(design.made ? GALLERY : TEMPLATES).map((row) => {
         const next = changeTemplate(design, row.id, fields, size, logo);
         return (
           <button

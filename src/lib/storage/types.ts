@@ -319,7 +319,7 @@ export interface AiProofJob {
   orderId: string;
   kind: AiProofJobKind;
   status: AiProofJobStatus;
-  /** 직접 만들기 / 자동 시안 (인쇄 PDF 작업은 null) */
+  /** 시안 받은 방법 (인쇄 PDF 작업은 null) */
   mode: AiProofMode | null;
   /** 고객 시안 횟수에서 뺐는지 (고객이 받은 회차 = true, 사장님 [다시 만들기] = false) */
   charged: boolean;
@@ -433,7 +433,7 @@ export interface FileVaultStatus {
   waiting: number;
   /** 아직 못 옮긴 파일 중 가장 오래된 것의 시각 */
   waitingSince: string | null;
-  /** 보관 기간이 끝나 3060·NAS에서 지울 파일 수 */
+  /** 보관 기간이 끝나 3060·NAS에서 지울 것 (파일, 주문, 안 고른 시안, 손님) */
   deleting: number;
   deletingSince: string | null;
   /** 옮기거나 꺼내다 실패한 파일 수 */

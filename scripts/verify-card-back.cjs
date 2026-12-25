@@ -70,10 +70,10 @@ async function run(browser, U, [width, height], ok) {
   ok(`${tag} 인쇄 면을 단면으로 바꾸면 뒷면도 빠짐`, !(await seen('card-back-added')) && (await seen('card-back-add')));
   await page.click(T('card-back-pattern'));
   await page.click(T('card-back-add'));
-  await step('card-ai-mode-manual', 'step-prev');
-  await page.click(T('card-ai-mode-manual'));
-  ok(`${tag} [직접 만들기]로 바꾸면 뒷면과 더한 금액도 빠짐`, (await print()) === 'single4' && !(await seen('card-back-add')));
-  await page.click(T('card-ai-mode-auto'));
+  await step('card-make-draw', 'step-prev');
+  await page.click(T('card-make-draw'));
+  ok(`${tag} [직접 제작]로 바꾸면 뒷면과 더한 금액도 빠짐`, (await print()) === 'single4' && !(await seen('card-back-add')));
+  await page.click(T('card-make-ai'));
   await step('card-ai-logo');
   await page.locator(T('card-ai-logo')).scrollIntoViewIfNeeded();
   await page.click(T('card-back-pattern'));
