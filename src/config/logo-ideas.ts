@@ -56,10 +56,16 @@ export const LOGO_KINDS: Record<string, LogoKind[]> = {
     { label: '동네 미용실', feel: 'cheerful, friendly and neat', tones: ['coral', 'sky'], ideas: ['a pair of open scissors crossing a comb', 'a hair dryer blowing three thick wavy lines', 'three hair rollers with one curl wrapped around the middle one'] },
     { label: '두피·염색 전문', feel: 'fresh, clean and expert', tones: ['forest', 'purple'], ideas: ['a pump bottle beside a round scalp massage brush', 'a small bowl of hair dye with a flat brush resting across it', 'a round hair brush with one long curl of hair wrapped around it'] },
   ],
+  nail: [
+    { label: '젤네일', feel: 'glossy, playful and dainty', tones: ['pink', 'sky'], ideas: ['a nail polish bottle with its brush lifted out', 'a row of five almond-shaped nail tips in rising heights', 'three nail polish bottles of different heights'] },
+    { label: '네일아트', feel: 'artistic, detailed and trendy', tones: ['purple', 'coral'], ideas: ['a fan of five long nail tips with stripes and dots', 'one large almond-shaped nail tip with a thin art brush beside it', 'a nail polish brush drawing one thick curved stroke'] },
+    { label: '고급 네일샵', feel: 'refined, slender and luxurious', tones: ['mocha', 'mono'], ideas: ['a tall slim nail polish bottle with a faceted cap', 'two crossed nail polish brushes', 'three nail tips under a slim arch'] },
+    { label: '손발 관리', feel: 'clean, gentle and tidy', tones: ['mint', 'red'], ideas: ['a nail clipper beside one nail tip', 'a nail file crossing a small nail polish bottle', 'a cuticle nipper opened above a nail tip'] },
+  ],
   beauty: [
-    { label: '네일', feel: 'glossy, playful and dainty', tones: ['pink', 'sky'], ideas: ['a nail polish bottle with its brush lifted out', 'a nail file crossing a small round bottle', 'three nail polish bottles of different heights'] },
     { label: '피부 관리', feel: 'pure, calm and clinical', tones: ['mint', 'slate'], ideas: ['a dropper bottle with one large drop falling', 'a small cream jar with a swirl of cream on top', 'a facial roller with a thick handle'] },
     { label: '메이크업·화장품', feel: 'glamorous, confident and chic', tones: ['red', 'mono'], ideas: ['a tall lipstick with its cap standing next to it', 'a round compact mirror opened like a shell', 'a makeup brush sweeping one thick curved stroke'] },
+    { label: '속눈썹·왁싱', feel: 'delicate, neat and precise', tones: ['purple', 'coral'], ideas: ['a closed eye with long curled lashes', 'a slim pair of tweezers holding one curved lash', 'an eyelash curler opened wide'] },
     { label: '스파·향', feel: 'serene, soft and unhurried', tones: ['forest', 'mocha'], ideas: ['a folded towel with a smooth round stone on top', 'a perfume bottle with a round stopper', 'an aroma oil burner with a small candle below'] },
   ],
   dental: [

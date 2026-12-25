@@ -70,7 +70,7 @@ export const TONE_FAMILY: Record<PlateTone, string> = {
 };
 
 /** 자주 오는 업종 — 단추로 보이는 것. 나머지는 위 '업종 그림'에서 고르거나 [직접 입력] */
-export const LOGO_COMMON_TRADES = ['cafe', 'bakery', 'food', 'hair', 'beauty', 'academy', 'fitness', 'clinic', 'estate', 'build'];
+export const LOGO_COMMON_TRADES = ['cafe', 'bakery', 'food', 'hair', 'nail', 'beauty', 'academy', 'fitness', 'clinic', 'estate', 'build'];
 
 /** 상호에 이런 뜻이 있으면(달무늬 → 달) 이 그림도 함께 보여 줍니다. 업종을 모를 때도 여기서 고릅니다 */
 export const LOGO_MEANINGS: { id: string; label: string; words: RegExp; ideas: string[] }[] = [
