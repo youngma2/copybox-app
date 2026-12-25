@@ -175,7 +175,7 @@ export default function ReceiptView({
                         ...(record.cardInfo.extraContacts ?? []).map((row) => `${EXTRA_CONTACT_LABEL[row.kind]} ${row.value}`),
                         record.cardInfo.email,
                         record.cardInfo.address,
-                        record.cardInfo.proofSource === 'ai'
+                        record.cardInfo.proofSource === 'ai' && !record.cardInfo.fileUse
                           ? `시안 방식 ${AI_PROOF_MODE_LABEL[record.cardInfo.aiMode ?? 'auto']} (주문당 ${AI_PROOF.credits}회)`
                           : '',
                         record.cardInfo.backDesign ? `추천 뒷면 ${cardBackLabel(record.cardInfo.backDesign)}` : '',

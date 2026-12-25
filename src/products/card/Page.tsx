@@ -20,6 +20,7 @@ import AiProofFields, { type AiAttachment } from './AiProofFields';
 import MakeChoice from './MakeChoice';
 import { useCardDesign } from './design/useCardDesign';
 import { DESIGN_ERROR } from '../../config/card-design';
+import type { CardDesign } from '../../lib/card-design';
 import OwnFileFields, { FILE_USE_ERROR } from './OwnFileFields';
 import { proofShortLabel } from '../../lib/reorder';
 import { cardBackFile, loadBackLogo } from '../../lib/card-back';
@@ -28,9 +29,9 @@ import { countOrdered } from '../../lib/logo-rank';
 import { sourceOf, whiteMissing } from '../../lib/card-image';
 import { cardBackPrice } from '../../config/card-back';
 import { useCopyrightCheck } from '../shared/copyright-check';
-import { AI_PROOF, AI_CREDIT_NOTICE, type AiProofMode } from '../../config/ai-proof';
+import { AI_PROOF, AI_CREDIT_NOTICE, type CardMake } from '../../config/ai-proof';
 
-/** 글꼴 도구가 커서 [직접 만들기]를 고를 때만 받습니다 */
+/** 글꼴 도구가 커서 AI로 만들 때는 받지 않습니다 */
 const DesignFields = lazy(() => import('./design/DesignFields'));
 
 function CardVisual() {
@@ -98,6 +99,8 @@ function scrollTo(sectionId: string, delay = 40) {
   }, delay);
 }
 
+const madeOf = (design: CardDesign): CardMake => (design.made === 'template' ? 'template' : 'draw');
+
 const WHITE_ERROR = '로고 안쪽 흰색을 비울지 골라 주세요.';
 
 /** 명함 페이지 — 이 메뉴의 설명·계산기·옵션·단가표만 이 안에 있습니다. */
@@ -126,17 +129,21 @@ export default function CardProductPage({
   const [aiFiles, setAiFiles] = useState<AiAttachment[]>([]);
   // 새 주문을 시작하면 만들던 로고도 처음부터
   const [formNo, setFormNo] = useState(0);
-  const aiMode = options.info.aiMode ?? 'auto';
-  // 완성된 파일은 [직접 만들기]에서만 씁니다. 방식을 바꿔도 올린 파일·사진은 지우지 않고, 쓰는 것만 주문에 넣습니다.
-  const ownFile = AI_PROOF.enabled && aiMode !== 'manual' ? null : file;
+  const make: CardMake = AI_PROOF.enabled ? options.info.make ?? 'ai' : 'ai';
+  // 완성된 파일은 [직접 제작]에서만 씁니다. 방식을 바꿔도 올린 파일·사진은 지우지 않고, 쓰는 것만 주문에 넣습니다.
+  const ownFile = AI_PROOF.enabled && make !== 'draw' ? null : file;
   const [fileUse, setFileUse] = useState<CardFileUse | null>(null);
   const [useWarned, setUseWarned] = useState(false);
-  /** 편집 화면에서 직접 꾸미는 주문 */
-  const designing = AI_PROOF.enabled && aiMode === 'manual' && !ownFile;
+  /** 손님이 직접 만드는 주문 — 직접 제작·템플릿 */
+  const designing = make !== 'ai' && !ownFile;
   const logoPicture = aiFiles.find((row) => row.role === 'logo') ?? null;
-  const card = useCardDesign({ info: options.info, english: options.english, size: options.size, logoFile: logoPicture?.file ?? null });
+  // 방법을 바꿔 봐도 각각 만들던 것이 남게 따로 둡니다.
+  const written = { info: options.info, english: options.english, size: options.size, logoFile: logoPicture?.file ?? null };
+  const drawn = useCardDesign({ draft: 'card-design', ...written });
+  const templated = useCardDesign({ draft: 'card-template', ...written });
+  const card = make === 'template' ? templated : drawn;
   const [designWarned, setDesignWarned] = useState(false);
-  const usedAiFiles = AI_PROOF.enabled && !ownFile ? aiFiles.filter((row) => row.role === 'logo' || (AI_PROOF.cardPhoto && aiMode === 'auto')) : [];
+  const usedAiFiles = AI_PROOF.enabled && !ownFile ? aiFiles.filter((row) => row.role === 'logo' || (AI_PROOF.cardPhoto && make === 'ai')) : [];
   /** 로고 안쪽 흰색을 비울지 아직 안 고름 */
   const whiteOpen = usedAiFiles.some(whiteMissing);
   const [whiteWarned, setWhiteWarned] = useState(false);
@@ -169,6 +176,12 @@ export default function CardProductPage({
     setUseWarned(true);
     if (steps.current !== 2) steps.go(2);
     window.setTimeout(() => document.getElementById('card-file-use')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 140);
+  }
+
+  /** 명함에 넣을 내용 칸으로 */
+  function fillIn() {
+    if (steps.current !== 2) steps.go(2);
+    window.setTimeout(() => document.getElementById('card-info-name')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 140);
   }
 
   /** 꾸미던 명함으로 */
@@ -211,11 +224,13 @@ export default function CardProductPage({
       text: order.cardText ?? '',
       // 파일은 다시 올려야 하므로 지난 주문의 파일 쓰임·사진 답은 가져오지 않습니다.
       // 추천 뒷면은 그때 로고로 그린 것이라 이어 쓰지 않습니다(지난번 시안에 이미 들어 있음).
-      info: { ...DEFAULT_CARD_OPTIONS.info, ...(order.cardInfo ?? {}), proofSource: undefined, fileUse: undefined, photoBase: undefined, design: undefined, backDesign: undefined, ...(order.cardInfo?.design ? { aiMode: 'manual' as const } : {}) },
+      info: { ...DEFAULT_CARD_OPTIONS.info, ...(order.cardInfo ?? {}), proofSource: undefined, fileUse: undefined, photoBase: undefined, design: undefined, backDesign: undefined, aiMode: undefined, make: order.cardInfo?.design ? madeOf(order.cardInfo.design) : undefined },
       english: Boolean(order.cardInfo?.englishName?.trim()),
     });
     pickFile(null);
-    card.reset(order.cardInfo?.design);
+    const design = order.cardInfo?.design;
+    drawn.reset(design && madeOf(design) === 'draw' ? design : undefined);
+    templated.reset(design && madeOf(design) === 'template' ? design : undefined);
     setReorderSource(order.orderNumber);
     setReuse(reorder.proof ? { orderId: order.id, orderNumber: order.orderNumber, proof: reorder.proof } : null);
     setUseLastProof(true);
@@ -232,7 +247,7 @@ export default function CardProductPage({
   const noopPickup = useCallback(() => undefined, []);
 
   // 추천 뒷면 — 넣으면 양면, 빼면 단면. 인쇄 면을 손으로 바꾸면 추천 뒷면은 빠집니다.
-  const back = aiMode === 'auto' && !ownFile && options.print === 'double4' ? options.info.backDesign ?? null : null;
+  const back = make === 'ai' && !ownFile && options.print === 'double4' ? options.info.backDesign ?? null : null;
   const logoFile = aiFiles.find((row) => row.role === 'logo')?.file ?? null;
   const backShape = { size: cardSizeOption(options.size), portrait: false };
   const patchOptions = useCallback((next: Partial<CardOptions>) => {
@@ -243,10 +258,10 @@ export default function CardProductPage({
     }));
   }, []);
 
-  // 추천 뒷면은 [자동 시안]에만 있습니다. 다른 방식으로 바꾸면 더해진 금액도 같이 되돌립니다.
-  function changeMode(next: AiProofMode) {
-    const drop = next !== 'auto' && back !== null;
-    patch({ ...(drop ? { print: 'single4' as const } : {}), info: { ...options.info, aiMode: next, ...(drop ? { backDesign: undefined } : {}) } });
+  // 추천 뒷면은 [AI로 만들기]에만 있습니다. 다른 방식으로 바꾸면 더해진 금액도 같이 되돌립니다.
+  function changeMake(next: CardMake) {
+    const drop = next !== 'ai' && back !== null;
+    patch({ ...(drop ? { print: 'single4' as const } : {}), info: { ...options.info, make: next, ...(drop ? { backDesign: undefined } : {}) } });
   }
 
   async function backFiles() {
@@ -290,7 +305,8 @@ export default function CardProductPage({
     onClearReceipt();
     pickFile(null);
     setAiFiles([]);
-    card.reset();
+    drawn.reset();
+    templated.reset();
     setDesignWarned(false);
     setWhiteWarned(false);
     setFormNo((current) => current + 1);
@@ -357,9 +373,9 @@ export default function CardProductPage({
         <div className="grid items-start gap-4 max-lg:mt-3 lg:mt-6 lg:grid-cols-[minmax(0,1fr)_356px]">
           <div className={`flex min-w-0 flex-col gap-4 ${steps.only(1, 2, 3)}`}>
             <div className={steps.only(1)}>
-              <MakeChoice mode={aiMode} onChange={changeMode} />
+              <MakeChoice make={make} onChange={changeMake} />
             </div>
-            {(aiMode === 'manual' || !AI_PROOF.enabled) && (
+            {(make === 'draw' || !AI_PROOF.enabled) && (
               <div className={steps.only(2)}>
                 <OwnFileFields
                   file={file}
@@ -376,15 +392,17 @@ export default function CardProductPage({
                 value={options}
                 onChange={patchOptions}
                 mobilePart={steps.current === 2 ? 'info' : 'spec'}
-                infoFor={designing ? 'make' : !ownFile ? 'design' : fileUse === 'edit' ? 'edit' : 'none'}
+                infoFor={designing ? (make === 'template' ? 'template' : 'make') : !ownFile ? 'design' : fileUse === 'edit' ? 'edit' : 'none'}
               />
             </div>
             {designing && (
               <div className={steps.only(3)}>
                 <Suspense fallback={<p className="card px-5 py-10 text-center text-[13px] text-ink-600">불러오는 중이에요…</p>}>
                   <DesignFields
-                    key={formNo}
+                    key={`${make}-${formNo}`}
                     card={card}
+                    gallery={make === 'template'}
+                    onFillIn={fillIn}
                     size={options.size}
                     double={options.print === 'double4'}
                     onDouble={() => patch({ print: 'double4' })}
@@ -413,7 +431,7 @@ export default function CardProductPage({
                   onChange={(next) => setOptions((current) => ({ ...current, info: { ...current.info, ...next } }))}
                   onAttachmentsChange={setAiFiles}
                 />
-                {aiMode === 'auto' && (options.print === 'single4' || back) && !(reuse && useLastProof) && (
+                {(options.print === 'single4' || back) && !(reuse && useLastProof) && (
                   <CardBackPicker
                     key={`back-${formNo}`}
                     {...backShape}
@@ -452,7 +470,7 @@ export default function CardProductPage({
             useMissing
               ? { message: FILE_USE_ERROR, onFix: fixUse }
               : designing && !card.done
-                ? { message: DESIGN_ERROR, onFix: fixDesign }
+                ? { message: make === 'template' ? '템플릿을 골라 명함을 완성해 주세요.' : DESIGN_ERROR, onFix: fixDesign }
                 : whiteOpen
                   ? { message: WHITE_ERROR, onFix: fixWhite }
                   : copyright.issue

@@ -36,7 +36,7 @@ const draw = async ({ kind, type }) => {
       await page.goto(`${U}#/card`);
       await page.reload();
       await page.waitForSelector(T('card-info-name'), { state: 'attached' });
-      if (manual) await page.click(T('card-ai-mode-manual'));
+      if (manual) await page.click(T('card-make-draw'));
       const next = async (id) => { if (width >= 1024) return page.waitForSelector(T(id)); while (!(await seen(id))) { await page.click(T('step-next')); await page.waitForTimeout(150); } };
       await next('card-info-name');
       await page.fill(T('card-info-name'), '홍길동');
@@ -104,9 +104,9 @@ const draw = async ({ kind, type }) => {
 
     await start(true);
     await put('ring');
-    ok(`${tag} [직접 만들기]에서도 물음`, (await seen('card-ai-logo-white')) && (await picked()) === 'false,false');
+    ok(`${tag} [직접 제작]에서도 물음`, (await seen('card-ai-logo-white')) && (await picked()) === 'false,false');
     await page.click(T('card-ai-logo-white-clear'));
-    ok(`${tag} [직접 만들기]도 비운 파일로 바뀜`, (await until(({ hole }) => hole[3] === 0)).hole[3] === 0);
+    ok(`${tag} [직접 제작]도 비운 파일로 바뀜`, (await until(({ hole }) => hole[3] === 0)).hole[3] === 0);
   }));
   await browser.close();
   console.log(process.exitCode ? '실패 있음' : '모두 통과');

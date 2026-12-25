@@ -1,11 +1,11 @@
 import type { CardInfo, CardSizeOption } from '../config/business-card';
-import { cleanExtraContacts } from '../config/ai-proof';
+import { PROOF_PRINT_SPEC, cleanExtraContacts } from '../config/ai-proof';
 import { CARD_FONTS, ITEM_MAX, LOGO_MM, LOGO_SOFT_DPI, MM_PER_PT, SAFE_MM, TEXT_MAX, TEXT_PT, type CardFont } from '../config/card-design';
 
 /** 손님이 직접 꾸민 명함 — 자리·크기는 mm, 원점은 재단선 왼쪽 위 (docs/card-design-format.md) */
 
-/** 'text'·'accent'·'onAccent' 는 전체 색을 따라 바뀌고, '#RRGGBB' 는 그 색 그대로입니다. */
-export type ColorRef = 'text' | 'accent' | 'onAccent' | 'paper' | `#${string}`;
+/** 'text'·'accent'·'onAccent'·'soft'(바탕에 은은하게 깔리는 포인트 색) 는 전체 색을 따라 바뀌고, '#RRGGBB' 는 그 색 그대로입니다. */
+export type ColorRef = 'text' | 'accent' | 'onAccent' | 'soft' | 'paper' | `#${string}`;
 export type Align = 'left' | 'center' | 'right';
 
 export interface TextItem {
@@ -50,7 +50,19 @@ export interface RectItem {
   color: ColorRef;
 }
 
-export type CardItem = TextItem | LogoItem | RectItem;
+/** 템플릿에 딸린 그림 — 모양은 src/lib/card-art.ts 의 이름으로 적습니다. RectItem 처럼 손님이 고르지는 못합니다. */
+export interface ShapeItem {
+  kind: 'shape';
+  id: string;
+  shape: string;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  color: ColorRef;
+}
+
+export type CardItem = TextItem | LogoItem | RectItem | ShapeItem;
 export type MovableItem = TextItem | LogoItem;
 
 export interface CardSide {
@@ -61,6 +73,10 @@ export interface CardSide {
 export interface CardDesign {
   v: 1;
   template: string;
+  /** [템플릿 고르기]로 시작한 명함. 없으면 [직접 제작] */
+  made?: 'template';
+  /** 템플릿 그림을 고른 업종 (LOGO_TRADES 의 id) */
+  trade?: string;
   widthMm: number;
   heightMm: number;
   text: `#${string}`;
@@ -89,7 +105,7 @@ export interface Box {
 export const LINE_HEIGHT = 1.4;
 
 export function isMovable(item: CardItem): item is MovableItem {
-  return item.kind !== 'rect';
+  return item.kind === 'text' || item.kind === 'logo';
 }
 
 // ── 색 ────────────────────────────────────────────────────────────────────────
@@ -108,6 +124,12 @@ function contrast(a: string, b: string): number {
   return (high + 0.05) / (low + 0.05);
 }
 
+/** a 에 b 를 rate 만큼 섞은 색 */
+function mix(a: string, b: string, rate: number): string {
+  const [from, to] = [rgb(a), rgb(b)];
+  return `#${from.map((value, at) => Math.round((value + (to[at] - value) * rate) * 255).toString(16).padStart(2, '0')).join('')}`;
+}
+
 function readableOn(bg: string, dark: string): string {
   return contrast(dark, bg) >= contrast('#FFFFFF', bg) ? dark : '#FFFFFF';
 }
@@ -117,22 +139,28 @@ export function colorOf(ref: ColorRef, design: CardDesign, side: CardSide): stri
   const bg = side.bg === 'accent' ? design.accent : side.bg.startsWith('#') ? side.bg : '#FFFFFF';
   if (ref === 'paper') return '#FFFFFF';
   if (ref === 'onAccent') return readableOn(design.accent, design.text);
+  if (ref === 'soft') return side.bg === 'accent' ? mix(bg, readableOn(bg, design.text), 0.14) : mix(bg, design.accent, 0.13);
   if (ref === 'text') return readableOn(bg, design.text);
   if (ref === 'accent') return side.bg === 'accent' || contrast(design.accent, bg) >= 1.8 ? design.accent : readableOn(bg, design.text);
   return ref;
 }
 
-/** 화면 색 → 인쇄 4색(0~1). 회색 성분을 모두 먹(K)으로 보내 검은 글자는 K100, 총 잉크는 200%를 넘지 않습니다. */
+/** 화면 색 → 인쇄 4색(0~1). 회색 성분을 모두 먹(K)으로 보내 검은 글자는 K100 */
 export function cmykOf(hex: string): [number, number, number, number] {
   return rgbToCmyk(...rgb(hex));
 }
 
+const MAX_INK = PROOF_PRINT_SPEC.maxInkPercent / 100;
+
 export function rgbToCmyk(r: number, g: number, b: number): [number, number, number, number] {
   const max = Math.max(r, g, b);
-  if (max === 0) return [0, 0, 0, 1];
-  // 거의 검은 회색 글자는 K100
-  if (max <= 0.13 && max - Math.min(r, g, b) < 0.02) return [0, 0, 0, 1];
-  return [1 - r / max, 1 - g / max, 1 - b / max, 1 - max];
+  // 검정과 거의 검은 회색은 먹 하나로 — 사진 압축으로 살짝 물든 검은 글자도 여러 색이 겹쳐 번지지 않게
+  if (max === 0 || (max <= 0.13 && max - Math.min(r, g, b) < 0.06)) return [0, 0, 0, 1];
+  const k = 1 - max;
+  const color = [1 - r / max, 1 - g / max, 1 - b / max];
+  // 잉크 총량이 한도를 넘으면 뒷장에 묻어납니다. 먹은 그대로 두고 나머지를 같은 비율로 줄이면 색감이 남습니다.
+  const rate = Math.min(1, (MAX_INK - k) / (color[0] + color[1] + color[2]));
+  return [color[0] * rate, color[1] * rate, color[2] * rate, k];
 }
 
 // ── 주문서 글자 ───────────────────────────────────────────────────────────────
@@ -200,7 +228,7 @@ export function resizeDesign(design: CardDesign, size: CardSizeOption): CardDesi
   const side = (value: CardSide): CardSide => ({
     ...value,
     items: value.items.map((item) =>
-      item.kind === 'rect' ? { ...item, x: item.x * kx, y: item.y * ky, w: item.w * kx, h: item.h * ky } : { ...item, x: item.x * kx, y: item.y * ky },
+      !isMovable(item) ? { ...item, x: item.x * kx, y: item.y * ky, w: item.w * kx, h: item.h * ky } : { ...item, x: item.x * kx, y: item.y * ky },
     ),
   });
   return { ...design, widthMm, heightMm, front: side(design.front), back: side(design.back) };
@@ -302,7 +330,7 @@ export function findProblems(design: CardDesign, sides: SideKey[], measure: Meas
 // ── 저장된 값 읽기 ────────────────────────────────────────────────────────────
 
 const HEX = /^#[0-9a-f]{6}$/i;
-const isColor = (value: unknown): value is ColorRef => typeof value === 'string' && (['text', 'accent', 'onAccent', 'paper'].includes(value) || HEX.test(value));
+const isColor = (value: unknown): value is ColorRef => typeof value === 'string' && (['text', 'accent', 'onAccent', 'soft', 'paper'].includes(value) || HEX.test(value));
 const num = (value: unknown, low: number, high: number) => (typeof value === 'number' && Number.isFinite(value) ? Math.min(high, Math.max(low, value)) : null);
 
 /** 저장된 주문에서 꺼낸 값이 이상하면 null — 다시 주문할 때 화면이 깨지지 않게 */
@@ -322,10 +350,12 @@ export function readDesign(value: unknown): CardDesign | null {
         const w = num(item.w, LOGO_MM.min, LOGO_MM.max);
         return w === null ? [] : [{ kind: 'logo', id: item.id, x, y, w }];
       }
-      if (item.kind === 'rect') {
+      if (item.kind === 'rect' || item.kind === 'shape') {
         const w = num(item.w, 0, 200);
         const h = num(item.h, 0, 200);
-        return w === null || h === null || !isColor(item.color) ? [] : [{ kind: 'rect', id: item.id, x, y, w, h, color: item.color }];
+        if (w === null || h === null || !isColor(item.color)) return [];
+        if (item.kind === 'rect') return [{ kind: 'rect', id: item.id, x, y, w, h, color: item.color }];
+        return typeof item.shape === 'string' && /^[a-z0-9-]{1,40}$/.test(item.shape) ? [{ kind: 'shape', id: item.id, shape: item.shape, x, y, w, h, color: item.color }] : [];
       }
       const sizePt = num((item as TextItem).sizePt, TEXT_PT.min, TEXT_PT.max);
       if (item.kind !== 'text' || typeof item.text !== 'string' || sizePt === null || !(item.font in CARD_FONTS) || !isColor(item.color)) return [];
@@ -351,7 +381,10 @@ export function readDesign(value: unknown): CardDesign | null {
   };
   const front = side(raw.front);
   const back = side(raw.back);
-  return front && back ? { v: 1, template: String(raw.template), widthMm, heightMm, text: raw.text, accent: raw.accent, front, back, edited: true } : null;
+  if (!front || !back) return null;
+  const made = raw.made === 'template' ? { made: raw.made } : {};
+  const trade = typeof raw.trade === 'string' ? { trade: raw.trade.slice(0, 20) } : {};
+  return { v: 1, template: String(raw.template), ...made, ...trade, widthMm, heightMm, text: raw.text, accent: raw.accent, front, back, edited: true };
 }
 
 export const ptToMm = (pt: number) => pt * MM_PER_PT;

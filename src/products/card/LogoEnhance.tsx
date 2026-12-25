@@ -169,7 +169,7 @@ export default function LogoEnhance({ testId, value, onChange, onBigger }: { tes
       {!changed && (
         <>
           <p className="text-[13px] font-bold text-ink-900">더 큰 파일이 없으면 보정을 할까요?</p>
-          <p className="mt-0.5 text-[12px] leading-relaxed text-ink-700">AI가 또렷하게 만들어요. 결과를 보고 고르실 수 있어요.</p>
+          <p className="mt-0.5 text-[12px] leading-relaxed text-ink-700">AI가 또렷하게 만들어요. 결과를 보고 고르실 수 있어요. 보내신 로고는 하루 뒤 지워요.</p>
         </>
       )}
       <div className={`mt-2 grid gap-2 ${changed ? '' : 'grid-cols-2'}`}>

@@ -1,4 +1,4 @@
-// 명함 [직접 만들기] 편집 화면: 틀 채우기, 끌기·자석·크기·확대·되돌리기, 확인 안내, 인쇄 PDF, 주문·다시 주문
+// 명함 [직접 제작] 편집 화면: 틀 채우기, 끌기·자석·크기·확대·되돌리기, 확인 안내, 인쇄 PDF, 주문·다시 주문
 // 사용: npm run build && npx vite preview --port 4175 후 node scripts/verify-card-design.cjs [BASE] [PDF를 남길 폴더]
 const fs = require('node:fs');
 const path = require('node:path');
@@ -44,7 +44,7 @@ const { PDFDocument, PDFName, PDFRawStream } = require('pdf-lib');
     const mm = async (id) => Number(await page.inputValue(T(id)));
 
     await page.goto(`${U}#/card`);
-    await page.click(T('card-ai-mode-manual'));
+    await page.click(T('card-make-draw'));
     await next();
     ok(`${tag} AI에게 줄 칸(분위기·추가 문구)은 없음`, !(await page.locator(T('card-info-mood')).count()) && !(await page.locator(T('card-text')).count()));
 

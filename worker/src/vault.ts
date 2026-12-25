@@ -1,7 +1,7 @@
 /**
  * 주문 파일 보관 — 원본은 3060(매장 PC)과 NAS에, R2는 작업하는 동안만 (영민님 2026-12-25)
  *
- * 3060은 포트를 열지 않고 밖으로만 묻습니다(X-PC-Key). 형식: docs/order-file-vault-api.md, DB: schema_batch36.sql
+ * 3060은 포트를 열지 않고 밖으로만 묻습니다(X-PC-Key). 형식: docs/order-file-vault-api.md, DB: schema_batch36.sql·37
  * R2에서 지우는 조건은 DB가 판단하고, 사본이 원본과 같은지는 3060의 말이 아니라 R2가 가진 md5·크기로 여기서 맞춰 봅니다.
  */
 
@@ -35,11 +35,21 @@ interface NextRows {
   delete: { file_id: string; order_number: string }[];
 }
 
+/** 3060이 만들어 둔 것 중 지울 것 — 주문번호, 손님은 customers.id */
+interface PurgeRows {
+  purge_drafts: string[];
+  purge_orders: string[];
+  purge_customers: string[];
+}
+
 async function next(body: Record<string, unknown>, deps: VaultDeps): Promise<PcResult> {
-  const rows = await deps.rpc<NextRows>('copybox_vault_next', {
-    p_agent: String(body.pc ?? '').slice(0, 80),
-    p_store: body.store === true,
-  });
+  const [rows, purges] = await Promise.all([
+    deps.rpc<NextRows>('copybox_vault_next', {
+      p_agent: String(body.pc ?? '').slice(0, 80),
+      p_store: body.store === true,
+    }),
+    deps.rpc<PurgeRows>('copybox_vault_purge_next', {}),
+  ]);
   return {
     body: {
       store: await Promise.all(
@@ -52,6 +62,7 @@ async function next(body: Record<string, unknown>, deps: VaultDeps): Promise<PcR
         })),
       ),
       delete: rows.delete,
+      ...purges,
     },
   };
 }
@@ -103,9 +114,21 @@ async function restored(fileId: string, deps: VaultDeps): Promise<PcResult> {
   return { body: { ok: true } };
 }
 
+/** 3060·NAS에서 다 지웠다는 답. 지금 지울 것이 아닌 번호는 세지 않습니다. */
+async function purged(body: Record<string, unknown>, deps: VaultDeps): Promise<PcResult> {
+  const lists = { drafts: body.drafts ?? [], orders: body.orders ?? [], customers: body.customers ?? [] };
+  const isList = (value: unknown): value is string[] =>
+    Array.isArray(value) && value.length <= MAX_FILES && value.every((name) => typeof name === 'string' && name.length <= 40);
+  if (!Object.values(lists).every(isList) || Object.values(lists).every((list) => (list as string[]).length === 0)) {
+    return { status: 400, error: `drafts·orders(주문번호)·customers(손님 번호) 중 하나 이상, 하나마다 ${MAX_FILES}개까지 보내 주세요.` };
+  }
+  return { body: { ok: true, count: Number(await deps.rpc<number>('copybox_vault_purged', { p_done: lists })) } };
+}
+
 export async function handlePcFiles(path: string, body: Record<string, unknown>, deps: VaultDeps): Promise<PcResult> {
   if (path === '/pc/files/next') return next(body, deps);
   if (path === '/pc/files/stored') return stored(body, deps);
+  if (path === '/pc/files/purged') return purged(body, deps);
   if (path === '/pc/files/deleted') {
     const ids = Array.isArray(body.file_ids) ? body.file_ids : [];
     if (ids.length === 0 || ids.length > MAX_FILES || !ids.every(isId)) return { status: 400, error: `file_ids 는 1~${MAX_FILES}개가 필요해요.` };
@@ -142,7 +165,7 @@ export async function vaultProblem(deps: VaultDeps): Promise<string | null> {
     .catch(() => null);
   if (!status) return '주문 파일 보관 상태를 읽지 못했어요.';
   const late = (since: string | null) => since !== null && Date.now() - Date.parse(since) > LATE_MS;
-  if (late(status.deleting_since)) return '보관 기간이 끝난 주문 파일이 3060이나 NAS에 이틀 넘게 남아 있어요. 두 기기가 켜져 있는지 봐 주세요.';
+  if (late(status.deleting_since)) return '보관 기간이 끝난 파일이나 시안이 3060이나 NAS에 이틀 넘게 남아 있어요. 두 기기가 켜져 있는지 봐 주세요.';
   if (status.last_at && late(status.waiting_since)) return '주문 파일을 이틀 넘게 3060·NAS로 못 옮겼어요. 두 기기가 켜져 있는지 봐 주세요.';
   return null;
 }

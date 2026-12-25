@@ -28,7 +28,7 @@ function vaultProblem(loaded: Loaded): string | null {
   if (!loaded.status) return null;
   const { waitingSince, deletingSince } = loaded.status;
   const late = (since: string | null) => since !== null && Date.now() - Date.parse(since) > LATE_MS;
-  if (late(deletingSince)) return '보관 기간이 끝난 주문 파일이 3060이나 NAS에 이틀 넘게 남아 있어요. 두 기기가 켜져 있는지 봐 주세요.';
+  if (late(deletingSince)) return '보관 기간이 끝난 파일이나 시안이 3060이나 NAS에 이틀 넘게 남아 있어요. 두 기기가 켜져 있는지 봐 주세요.';
   if (late(waitingSince)) return '주문 파일을 이틀 넘게 3060·NAS로 못 옮겼어요. 원본은 파일 보관함(R2)에 그대로 있어요. 두 기기가 켜져 있는지 봐 주세요.';
   return null;
 }
@@ -53,7 +53,7 @@ function summary(loaded: Loaded): string {
     status.lastAt ? `마지막으로 옮긴 때 ${formatOrderDate(status.lastAt)}` : '아직 옮긴 파일이 없어요',
     `보관 ${status.kept}개`,
     status.waiting > 0 && `옮길 것 ${status.waiting}개`,
-    status.deleting > 0 && `지울 것 ${status.deleting}개`,
+    status.deleting > 0 && `지울 것 ${status.deleting}건`,
     status.failed > 0 && `실패 ${status.failed}개(하루 뒤 다시 해요)`,
   ]
     .filter(Boolean)
@@ -68,7 +68,7 @@ export function FileVaultCard({ loaded }: { loaded: Loaded }) {
       <p className="mt-1 text-[11px] leading-relaxed text-ink-500">
         3060이 하루 한 번 새 주문 파일을 받아 3060과 NAS에 하나씩 둡니다. 두 곳에 똑같이 들어간 것을 확인하고, 인쇄가 끝난 주문의
         파일만 다음 날부터 파일 보관함(R2)에서 지웁니다. 지난 파일은 주문의 [받기]를 누르면 3060이 다시 꺼내 줍니다.
-        보관 기간이 끝나거나 손님이 탈퇴하면 3060과 NAS에서도 지웁니다.
+        보관 기간이 끝나거나 손님이 탈퇴하면 3060이 만든 시안·인쇄 파일까지 3060과 NAS에서도 지웁니다.
       </p>
       <p className="mt-2 text-[12px] font-bold text-ink-800" data-testid="file-vault-summary">{summary(loaded)}</p>
     </section>

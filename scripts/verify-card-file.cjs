@@ -1,4 +1,4 @@
-// 명함 [자동 시안]/[직접 만들기], 완성된 파일(이대로 인쇄·내 정보만 바꾸기), 명함 사진 바탕 — 사용: npm run build && npx vite preview --port 4175 후 node scripts/verify-card-file.cjs [BASE]
+// 명함 [AI로 만들기]/[직접 제작], 완성된 파일(이대로 인쇄·내 정보만 바꾸기), 명함 사진 바탕 — 사용: npm run build && npx vite preview --port 4175 후 node scripts/verify-card-file.cjs [BASE]
 const { chromium } = require('playwright');
 (async () => {
   const U = process.argv[2] || 'http://127.0.0.1:4175/';
@@ -20,7 +20,7 @@ const { chromium } = require('playwright');
       const see = (id) => page.locator(T(id)).first().isVisible();
       const next = async () => { if (phone) { await page.click(T('step-next')); await page.waitForTimeout(250); } };
       await page.goto(`${U}#/card`);
-      await page.waitForSelector(T('card-ai-mode-manual'));
+      await page.waitForSelector(T('card-make-draw'));
       ok(`${tag} 방식 고르기가 맨 위, 파일 칸은 처음에 없음`, (await see('card-make-choice')) && !(await page.getByText('완성된 명함 파일 (선택)').count()));
       if (kind === 'photo') {
         await next();
@@ -38,7 +38,7 @@ const { chromium } = require('playwright');
         await next();
         await page.fill(T('card-info-name'), '홍길동');
         if (phone) await page.click(T('step-prev'));
-        await page.click(T('card-ai-mode-manual'));
+        await page.click(T('card-make-draw'));
         await next();
         ok(`${tag} 방식을 바꿔도 적은 글자 그대로`, (await page.inputValue(T('card-info-name'))) === '홍길동');
         await page.setInputFiles(`input[type=file][accept*=".ai"]`, PDF);

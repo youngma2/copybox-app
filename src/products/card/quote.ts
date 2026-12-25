@@ -72,9 +72,9 @@ export function cardOrderOptions(options: CardOptions, fileUse: CardFileUse | nu
   if (design !== undefined) {
     const { name, title, company, englishName, phone, email, address, extraContacts } = options.info;
     const kept: CardInfo = { ...EMPTY_CARD_INFO, name, title, company, englishName, phone, email, address, extraContacts };
-    return { ...options, text: '', info: { ...kept, proofSource: 'designer', fileUse: 'print', design: design ?? undefined } };
+    return { ...options, text: '', info: { ...kept, industry: design?.made === 'template' ? options.info.industry : '', proofSource: 'designer', fileUse: 'print', design: design ?? undefined } };
   }
-  const info: CardInfo = { ...options.info, fileUse: fileUse ?? undefined, photoBase: hasPhoto ? options.info.photoBase ?? 'unknown' : undefined };
+  const info: CardInfo = { ...options.info, make: undefined, fileUse: fileUse ?? undefined, photoBase: hasPhoto ? options.info.photoBase ?? 'unknown' : undefined };
   if (fileUse === 'print') {
     return { ...options, text: '', english: false, info: { ...EMPTY_CARD_INFO, proofSource: 'designer', fileUse } };
   }
@@ -99,7 +99,7 @@ export function calculateCardQuote(options: CardOptions, now: Date = new Date())
   const due = cardDueShipDate(now, CARD_PROOF.leadBusinessDays);
   const total = printCost + fees.total;
   const baseInfo: CardInfo = options.english ? options.info : { ...options.info, englishName: '' };
-  // 시안 방식 — 손님이 직접 만들기 / 자동 시안. 직접 만들기 요청은 직접 만들기일 때만 보냅니다.
+  // 시안 방식 — 글로 적은 요청은 그 방법을 골랐을 때만 보냅니다.
   const proofSource = AI_PROOF.enabled ? baseInfo.proofSource ?? AI_PROOF.defaultSource : 'designer';
   const aiMode = baseInfo.aiMode ?? 'auto';
   const info: CardInfo = {
@@ -182,7 +182,7 @@ export function calculateCardQuote(options: CardOptions, now: Date = new Date())
             : '매장 등록 시안 (수정 2회)',
       },
       ...(info.backDesign ? [{ label: '뒷면', value: `추천 뒷면 · ${cardBackLabel(info.backDesign)}` }] : []),
-      ...(info.manualRequest ? [{ label: '직접 만들기 요청', value: info.manualRequest }] : []),
+      ...(info.manualRequest ? [{ label: '시안 요청', value: info.manualRequest }] : []),
       ...(info.photoBase ? [{ label: '명함 사진 바탕', value: CARD_PHOTO_BASE_LABEL[info.photoBase] }] : []),
     ],
     shipping: {
@@ -203,12 +203,12 @@ export function calculateCardQuote(options: CardOptions, now: Date = new Date())
     },
     // 시안을 만드는 주문은 로고 칸에서 색 차이를 이미 알려 줍니다.
     hasColor: info.fileUse !== undefined,
-    fileHint: info.design ? `직접 꾸민 명함으로 인쇄해요. ${qty}매 기준입니다.` : `명함은 문구만 적으면 AI가 시안을 만들어요. 지금은 ${qty}매 기준입니다.`,
+    fileHint: info.design ? `${cardFileUseLabel(info)}으로 인쇄해요. ${qty}매 기준입니다.` : `명함은 문구만 적으면 AI가 시안을 만들어요. 지금은 ${qty}매 기준입니다.`,
     notesPlaceholder: '예: 로고는 왼쪽 위에 작게 넣어 주세요 / 뒷면은 비워 주세요',
     emailHint: '주문 접수·시안 확인·문의 답글을 이 메일로 알려 드립니다.',
     steps: [
       '결제 완료 → 사장님 주문 목록에 표시',
-      proofSource === 'ai' ? `시안 확인 요청 → 마음에 드는 시안 고르기 (총 ${AI_PROOF.credits}번까지 받기)` : info.design ? '꾸민 그대로인지 시안 확인하기' : '올린 파일로 만든 시안 확인하기',
+      proofSource === 'ai' ? `시안 확인 요청 → 마음에 드는 시안 고르기 (총 ${AI_PROOF.credits}번까지 받기)` : info.design ? '만든 그대로인지 시안 확인하기' : '올린 파일로 만든 시안 확인하기',
       '[시안 확정(OK)] → 인쇄·재단 → 영업일 2~3일 내 출고',
     ],
     mobileBarTitle: `총 예상 금액 · 명함 ${qty}매`,
