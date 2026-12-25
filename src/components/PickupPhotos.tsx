@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react';
+import { isTouchDevice } from '../lib/device';
 import { fileToDataUrl } from '../lib/image';
 import { PHOTO_POLICY, PICKUP_PHOTO_GUIDE, PICKUP_PHOTO_MAX } from '../config/store';
 import { formatOrderDate } from '../lib/order';
@@ -115,11 +116,12 @@ export default function PickupPhotos({ order, editable, onAdd, onRemove, onConfi
             onChange={(event) => void handleFiles(event.currentTarget)}
           />
           <div className="mt-2 flex gap-2">
-            {(
-              [
-                ['pickup-photo-shoot', '사진 찍기', cameraRef],
-                ['pickup-photo-add', '사진 고르기', albumRef],
-              ] as const
+            {(isTouchDevice()
+              ? ([
+                  ['pickup-photo-shoot', '사진 찍기', cameraRef],
+                  ['pickup-photo-add', '사진 고르기', albumRef],
+                ] as const)
+              : ([['pickup-photo-add', '내 컴퓨터에서 사진 고르기', albumRef]] as const)
             ).map(([id, label, ref]) => (
               <button
                 key={id}
