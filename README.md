@@ -60,12 +60,12 @@ PDF를 끌어다 놓으면 브라우저 안에서 페이지 수를 세고, 옵�
 
 ## 명함 AI가 그린 로고 (2026-12-25, 미리 뽑아 둔 그림)
 
-- 3060이 미리 뽑아 둔 그림 가운데 잘 나온 것만 `public/logo-library/`에 두고, [로고 만들기] 창에서 [AI가 그린 로고 보기]를 누르면 3장씩 바로 보여 줍니다. 처음 + 두 번 더(`LOGO_AI`)이고 남은 횟수를 보여 줍니다. 업종·느낌·색을 바꿔 봐도 한 번이고, 새로고침해도 이어집니다(`src/lib/ai-uses.ts`, 주문을 넣으면 처음부터). 시안 횟수와는 따로입니다. `list.json`이 비어 있으면 이 칸이 보이지 않습니다.
+- 3060이 미리 뽑아 둔 그림 가운데 잘 나온 것만 파일 보관함(R2)에 두고(깃허브에는 넣지 않음, 올리는 방법은 [worker/README.md](worker/README.md) 'AI 로고 그림'), [로고 만들기] 창에서 [AI가 그린 로고 보기]를 누르면 3장씩 바로 보여 줍니다. 처음 + 두 번 더(`LOGO_AI`)이고 남은 횟수를 보여 줍니다. 업종·느낌·색을 바꿔 봐도 한 번이고, 새로고침해도 이어집니다(`src/lib/ai-uses.ts`, 주문을 넣으면 처음부터). 시안 횟수와는 따로입니다. 목록이 비어 있거나 `VITE_FILES_API_URL`이 없으면 이 칸이 보이지 않습니다.
 - 누르면 업종 → 그림 느낌 → 색을 한 번에 하나씩 묻습니다(`LogoWizard.tsx`, 느낌·배색 아홉 가지씩). 고른 느낌이 먼저 나오고, '알아서'면 아홉 장이 모두 다른 느낌으로 나옵니다. [이전]과 [알아서 해 주세요]는 늘 보입니다.
 - 같은 업종 손님끼리 겹쳐 보이지 않게 그림 차례·색·글꼴을 상호마다 다르게 섞습니다(`src/lib/logo-library.ts`). 상호에 뜻이 있으면(달무늬 → 달) 그 그림도 한 장씩 나옵니다.
 - 그림은 색이 세 단계(진한·중간·연한)로 나뉜 작은 PNG라 어떤 배색으로든 바뀝니다(`src/lib/logo-symbol.ts`). 안쪽 흰색은 비우고 [흰 그림]에서만 남깁니다.
 - 상호는 앱이 진짜 글꼴로 넣어 한글이 틀리지 않습니다.
-- 뽑을 문장: `src/config/logo-prompts.ts`, 목록 만들기: `scripts/make-logo-list.mjs`, 받은 그림 넣기: `scripts/import-logos.py`. 시험: `scripts/verify-logo-ai.cjs`, `scripts/verify-logo-prompts.mjs`
+- 뽑을 문장: `src/config/logo-prompts.ts`, 목록 만들기: `scripts/make-logo-list.mjs`, 받은 그림 넣기: `scripts/import-logos.py`. 시험: `scripts/verify-logo-ai.cjs`, `scripts/verify-logo-library.mjs`, `scripts/verify-logo-prompts.mjs`
 
 ## 명함 추천 뒷면 (2026-12-25)
 

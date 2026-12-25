@@ -16,22 +16,30 @@ from scipy import ndimage as nd
 
 SIZE = 1024
 WHITE = 232
+# 밝기가 이만큼도 차이 나지 않으면 같은 색
+SAME = 18
 # 앱이 색을 읽어 단계를 알아봅니다 — logo-symbol.ts 와 같아야 합니다
 PALETTE = [0, 0, 0, 0, 0, 0, 96, 96, 96, 192, 192, 192, 255, 255, 255]
 
 
 def levels(light: np.ndarray) -> np.ndarray:
-    """밝기를 세 무리로 나눈 가운데 값 (진한·중간·연한)"""
-    centers = np.percentile(light, [5, 50, 95]).astype(float)
-    if centers[1] - centers[0] < 20 or centers[2] - centers[1] < 20:
-        centers = np.linspace(light.min(), light.max(), 3)
-    for _ in range(40):
-        near = np.abs(light[:, None] - centers).argmin(1)
-        moved = np.array([light[near == i].mean() if (near == i).any() else centers[i] for i in range(3)])
-        if np.abs(moved - centers).max() < 0.2:
-            break
-        centers = moved
-    return centers
+    """밝기를 가장 잘 나누는 세 무리의 가운데 값. 색이 한두 가지뿐인 그림은 한두 개만"""
+    count = np.bincount(light.astype(int), minlength=256).astype(float)
+    size, total = np.concatenate([[0], count.cumsum()]), np.concatenate([[0], (count * np.arange(256)).cumsum()])
+
+    def score(start, end):
+        amount = size[end] - size[start]
+        return np.divide((total[end] - total[start]) ** 2, amount, out=np.zeros_like(amount), where=amount > 0)
+
+    first, second = np.triu_indices(256, 1)
+    best = (score(np.zeros_like(first), first) + score(first, second) + score(second, np.full_like(first, 256))).argmax()
+    centers: list[float] = []
+    for start, end in ((0, first[best]), (first[best], second[best]), (second[best], 256)):
+        amount = size[end] - size[start]
+        # 한 색 안의 옅은 얼룩을 다른 색으로 나누지 않게, 가까운 무리는 앞 무리에 합칩니다
+        if amount and (not centers or (total[end] - total[start]) / amount - centers[-1] >= SAME):
+            centers.append((total[end] - total[start]) / amount)
+    return np.array(centers)
 
 
 def convert(source: Path, target: Path) -> str:
@@ -50,7 +58,7 @@ def convert(source: Path, target: Path) -> str:
     label[ink] = np.abs(light[ink][:, None] - centers).argmin(1) + 1
     label[flat & white] = 5
     thin = ~flat & (nd.maximum_filter(light, 7) - nd.minimum_filter(light, 7) > 60)
-    label[thin & (light <= nd.minimum_filter(light, 5) + 2) & (light < centers[:2].mean())] = 1
+    label[thin & (light <= nd.minimum_filter(light, 5) + 2) & (light < (centers[:2].mean() if len(centers) > 1 else WHITE))] = 1
     label[thin & white & (light >= nd.maximum_filter(light, 5) - 2)] = 5
     label = label[tuple(nd.distance_transform_edt(label == 0, return_distances=False, return_indices=True))]
 

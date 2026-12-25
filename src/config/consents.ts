@@ -68,7 +68,7 @@ export const INFO_CONSENT: Consent = {
 
 /** 파일은 주인을 알 수 있을 때만 보관합니다 — 위 정보 보관에 동의해야 고를 수 있습니다 (DB schema_batch25.sql·33 과 같은 규칙) */
 export function fileConsent(product: ProductKind): Consent {
-  const what = product === 'card' ? '이번 주문 파일과 확정한 시안' : '이번 주문 파일';
+  const what = product === 'card' ? '이번 주문 파일, 확정한 시안과 그 시안으로 만든 인쇄 파일' : '이번 주문 파일';
   return {
     required: false,
     title: '다시 주문할 때 쓰도록 파일도 함께 보관합니다',

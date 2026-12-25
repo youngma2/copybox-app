@@ -41,6 +41,7 @@
  * 보이지 않는 주문·파일이면 거절합니다. 서비스 키는 매일 파기(cron)에만 씁니다.
  */
 
+import { handleLogoLibrary } from './logo-library';
 import { AwsClient } from 'aws4fetch';
 import { cleanDrop, handleDrop, type DropEnv } from './drop';
 import { HttpError } from './http-error';
@@ -829,8 +830,10 @@ async function handleReadySms(path: string, request: Request, env: Env): Promise
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: corsHeaders(request, env) });
-    if (request.method !== 'POST') return json(request, env, { error: '지원하지 않는 요청이에요.' }, 405);
     const path = new URL(request.url).pathname.replace(/\/+$/, '');
+    const plate = await handleLogoLibrary(path, request, env.BUCKET);
+    if (plate) return plate;
+    if (request.method !== 'POST') return json(request, env, { error: '지원하지 않는 요청이에요.' }, 405);
     try {
       if (path === '/upload-url') return await handleUploadUrl(request, env);
       if (path === '/complete') return await handleComplete(request, env);
