@@ -81,7 +81,7 @@ const RECIPIENTS: (OverseasRecipient & { on: boolean })[] = [
     name: 'Cloudflare, Inc.',
     country: '미국',
     contact: 'dpo@cloudflare.com · 101 Townsend St., San Francisco, CA 94107',
-    purpose: '주문 파일과 시안 보관',
+    purpose: '주문 파일과 시안 보관, QR로 보내신 파일 전달',
     items: '올리신 인쇄 파일, 명함 자료, 시안 그림',
     when: '파일을 올리거나 시안을 만들 때 암호화 통신으로 전송',
     period: '3번의 보관 기간과 같음',

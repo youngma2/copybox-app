@@ -23,6 +23,10 @@
  *   POST /pc/jobs/fail            PC: 실패 알림 (3번까지 다시 시도)
  *   PC는 헤더 `X-PC-Key` 로 인증합니다 (wrangler secret PC_API_KEY). 포트를 열 필요가 없습니다.
  *
+ *   ── QR로 휴대폰 파일 받기 (drop.ts) ──
+ *   POST /drop/*                  홈페이지 칸과 휴대폰 · POST /pc/drop/* 3060 (헤더 `X-Drop-Key`)
+ *   cron (1분)                    안 가져간 파일과 끝난 QR 지우기
+ *
  *   ── 고객 알림 ──
  *   POST /notify/proof-ready      사장님: [고객에게 보내기]를 누를 때만 시안 알림 (처음엔 메일 → 나중에 알림톡)
  *   cron (1분)                    주문 접수·문의·답글 메일 (mail.ts, AUTO_MAIL = "on" 일 때만)
@@ -34,6 +38,8 @@
  */
 
 import { AwsClient } from 'aws4fetch';
+import { cleanDrop, handleDrop, type DropEnv } from './drop';
+import { HttpError } from './http-error';
 import { smsTextProblem } from '../../src/config/sms';
 import { buildPcJob, FormatError, parseUpload, pickBackFile, pickLogoFile, type ClaimedRow, type ParsedImage, type ParsedUpload } from './pc-format';
 import { customerHtml, escapeHtml, orderLink, sendMail, sendQueuedMail } from './mail';
@@ -41,7 +47,7 @@ import { sendInfoNotices, type NoticeEnv } from './info-notice';
 import { checkSentSms, sendReadySms, smsEnabled } from './sms';
 import { cleanMirror, findGaps, lastMirroredAt, mirrorOrders, restoreGaps, type Rpc } from './mirror';
 
-export interface Env {
+export interface Env extends DropEnv {
   BUCKET: R2Bucket;
   R2_BUCKET: string;
   R2_ACCOUNT_ID: string;
@@ -74,18 +80,12 @@ export interface Env {
 }
 
 /** 한 파일 최대 크기 — 앱(src/config/files.ts)과 같은 값 */
-export const MAX_FILE_BYTES = 200 * 1024 * 1024;
+const MAX_FILE_BYTES = 200 * 1024 * 1024;
 const UPLOAD_URL_SECONDS = 15 * 60;
 const DOWNLOAD_URL_SECONDS = 10 * 60;
 const BACKUP_URL_SECONDS = 60 * 60;
 /** wrangler.toml 의 1분 예약과 같은 값 */
 const MINUTE_CRON = '* * * * *';
-
-class HttpError extends Error {
-  constructor(public status: number, message: string) {
-    super(message);
-  }
-}
 
 function corsHeaders(request: Request, env: Env): Record<string, string> {
   const origin = request.headers.get('Origin') ?? '';
@@ -93,7 +93,7 @@ function corsHeaders(request: Request, env: Env): Record<string, string> {
   return {
     'Access-Control-Allow-Origin': allowed.includes(origin) ? origin : allowed[0] ?? '',
     'Access-Control-Allow-Methods': 'POST, OPTIONS',
-    'Access-Control-Allow-Headers': 'Authorization, Content-Type',
+    'Access-Control-Allow-Headers': 'Authorization, Content-Type, X-File-Name, X-File-Sha256',
     'Access-Control-Max-Age': '86400',
     Vary: 'Origin',
   };
@@ -804,6 +804,12 @@ export default {
       if (path === '/backup/files') return await handleBackupFiles(request, env);
       if (path.startsWith('/mirror/')) return await handleMirror(path, request, env);
       if (path === '/proof-images') return await handleProofImages(request, env);
+      if (path.startsWith('/drop/') || path.startsWith('/pc/drop/')) {
+        const result = await handleDrop(path, request, env);
+        if (!(result instanceof Response)) return json(request, env, result);
+        for (const [name, value] of Object.entries(corsHeaders(request, env))) result.headers.set(name, value);
+        return result;
+      }
       if (path.startsWith('/pc/')) return await handlePc(path, request, env);
       if (path === '/notify/proof-ready') return await handleNotifyProofReady(request, env);
       if (path === '/notify/ready-sms' || path === '/notify/ready-sms-status') return await handleReadySms(path, request, env);
@@ -819,6 +825,7 @@ export default {
     if (event.cron === MINUTE_CRON) {
       ctx.waitUntil(sendQueuedMail(env, mirrorRpc(env)));
       ctx.waitUntil(checkSentSms(env, mirrorRpc(env)));
+      ctx.waitUntil(cleanDrop(env));
       if (env.MIRROR_DB) ctx.waitUntil(mirrorOrders(env.MIRROR_DB, mirrorRpc(env)));
       return;
     }
