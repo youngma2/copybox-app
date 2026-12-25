@@ -10,13 +10,13 @@ import { isDrawable } from './photo-card-rule';
 import { loadGlyphs, shapeScale, shapeText } from './card-type';
 import { FilePreparingError, store, type Order, type OrderFile } from './storage';
 
-/** 사진에서 명함 긴 쪽 픽셀 */
-const LONG_PX = 1440;
+/** 사진에서 명함 긴 쪽 픽셀 — 휴대폰으로 보기에는 충분하고 인쇄용으로는 모자란 크기 (12-25 영민님 800) */
+const LONG_PX = 800;
 /** 명함 둘레 여백 */
-const PAD_PX = 80;
+const PAD_PX = 44;
 /** 명함 아래 바탕 — '카피박스'를 작게 적습니다. 명함 그림에는 넣지 않습니다 (12-25 영민님) */
-const FOOT_PX = 136;
-const BRAND_PX = 34;
+const FOOT_PX = 76;
+const BRAND_PX = 20;
 const BRAND_FONT = `700 ${BRAND_PX}px "Pretendard Variable", sans-serif`;
 /** 모서리 반지름 */
 const RADIUS_MM = 4;
@@ -188,11 +188,11 @@ function mount(card: HTMLCanvasElement, longMm: number): HTMLCanvasElement {
   outline.roundRect(PAD_PX, PAD_PX, card.width, card.height, (RADIUS_MM / longMm) * LONG_PX);
   context.fillStyle = BACKDROP;
   context.fillRect(0, 0, canvas.width, canvas.height);
-  drawBrand(context, canvas.width / 2, canvas.height - FOOT_PX / 2 + 10);
+  drawBrand(context, canvas.width / 2, canvas.height - FOOT_PX / 2 + 6);
   context.save();
   context.shadowColor = 'rgba(14, 26, 54, 0.24)';
-  context.shadowBlur = 40;
-  context.shadowOffsetY = 12;
+  context.shadowBlur = 22;
+  context.shadowOffsetY = 7;
   context.fillStyle = '#ffffff';
   context.fill(outline);
   context.restore();

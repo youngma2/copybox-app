@@ -154,16 +154,16 @@ async function run(browser, row) {
     const marks = (top, bottom) => { let n = 0; for (let y = top; y < bottom; y += 1) for (let x = 0; x < canvas.width; x += 1) if (data[(y * canvas.width + x) * 4] < 120) n += 1; return n; };
     let green = 0; let red = 0; let clear = 0;
     for (let i = 0; i < data.length; i += 4) { if (data[i + 3] < 255) clear += 1; if (data[i] < 20 && data[i + 1] > 180 && data[i + 2] < 20) green += 1; if (data[i] > 200 && data[i + 1] < 60 && data[i + 2] < 60) red += 1; }
-    return { w: canvas.width, h: canvas.height, corner: at(84, 84), edge: at(canvas.width / 2, 84), middle: at(canvas.width / 2, 480), brand: marks(880, 1016), side: marks(0, 80), back: at(4, 4), green, red, clear };
+    return { w: canvas.width, h: canvas.height, corner: at(46, 46), edge: at(canvas.width / 2, 47), middle: at(canvas.width / 2, 266), brand: marks(490, 564), side: marks(0, 44), back: at(4, 4), green, red, clear };
   })));
   const close = (a, b) => a.slice(0, 3).every((value, i) => Math.abs(value - b[i]) < 45);
   const paper = [221, 227, 238];
   ok2(`${row.double ? '앞뒤 두 장' : '한 장'}`, pictures.length === (row.double ? 2 : 1), pictures.length);
-  ok2('크기 1600×1016', pictures.every(({ w, h }) => w === 1600 && Math.abs(h - 1016) <= 1), JSON.stringify(pictures.map(({ w, h }) => [w, h])));
+  ok2('크기 888×564', pictures.every(({ w, h }) => w === 888 && Math.abs(h - 564) <= 1), JSON.stringify(pictures.map(({ w, h }) => [w, h])));
   ok2('모서리는 옅은 바탕, 투명한 곳 없음', pictures.every((p) => close(p.corner, paper) && close(p.back, paper) && p.clear === 0), JSON.stringify(pictures));
-  ok2('아래 바탕에 카피박스', pictures.every((p) => p.brand > 1000 && p.brand < 12000 && p.side === 0), JSON.stringify(pictures.map(({ brand, side }) => [brand, side])));
+  ok2('아래 바탕에 카피박스', pictures.every((p) => p.brand > 250 && p.brand < 4000 && p.side === 0), JSON.stringify(pictures.map(({ brand, side }) => [brand, side])));
   if (row.file) ok2('재단 여유를 잘라 냄', pictures.every((p) => p.red === 0) && close(pictures[0].edge, [0, 0, 255]) && close(pictures[1].middle, [0, 153, 0]), JSON.stringify(pictures));
-  else if (row.double) ok2('로고가 들어감', pictures.some((p) => p.green > 500), JSON.stringify(pictures));
+  else if (row.double) ok2('로고가 들어감', pictures.some((p) => p.green > 150), JSON.stringify(pictures));
 
   const saves = page.locator(T('photo-card-save'));
   if (row.share) {
@@ -175,7 +175,7 @@ async function run(browser, row) {
     const [download] = await Promise.all([page.waitForEvent('download'), saves.first().click()]);
     const saved = require('node:fs').readFileSync(await download.path());
     // 한글 파일 이름은 이 브라우저가 못 읽을 수 있어 단추에 적힌 이름을 봅니다.
-    ok2('저장', saved.readUInt32BE(0) === 0x89504e47 && saved.readUInt32BE(16) === 1600 && /^사진명함(_앞)?\.png$/.test(await saves.first().getAttribute('download')));
+    ok2('저장', saved.readUInt32BE(0) === 0x89504e47 && saved.readUInt32BE(16) === 888 && /^사진명함(_앞)?\.png$/.test(await saves.first().getAttribute('download')));
   }
   ok2(phone ? '휴대폰에는 QR이 없음' : 'PC에는 QR', phone ? !(await see('qr-receive-code')) : /#\/p\?k=/.test(await page.getAttribute(T('qr-receive-code'), 'data-url')));
   ok2('밖으로 보낸 것이 없음', sent.length === 0, sent.join());
