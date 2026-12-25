@@ -31,6 +31,7 @@
 |---|---|---|
 | `POST /pc/jobs/next` | `{"pc":"3060"}` · 연결 시험은 `{"pc":"3060","peek":true}` | `{"job": {...} 또는 null}` |
 | `POST /pc/jobs/previews` | 아래 '올리는 것' | `{"ok":true,"count":N}` |
+| `POST /pc/jobs/card-image?job_id=…&side=front` | PNG 본문 | `{"ok":true}` |
 | `POST /pc/jobs/fail` | `{"job_id","order_number","reason"}` | `{"ok":true}` |
 | `POST /pc/jobs/status` | `{"order_number","status":"received"}` | `{"ok":true}` |
 
@@ -110,6 +111,15 @@
 - `ready`: 확정 작업 끝. **고른 시안 한 장만**(진짜 정보 넣은 워터마크 그림). `left`가 비어 있어야 함(가짜 칸 남으면 400).
   → 관리자 화면에 "확정 파일은 3060 '손님 주문'에서 받기", 손님 화면에 확정 그림.
 - `redrawn`은 아직 받지 않음(400). PDF·배경 원본은 어떤 주소로도 받지 않습니다.
+
+## 2-1. 사진 명함용 앞면 그림 — `POST /pc/jobs/card-image?job_id=…&side=front`
+
+- 확정 작업(`confirm`)에서 `ready`보다 먼저, 한 번만. 본문은 PNG 그대로(JSON 아님), 긴 쪽 800픽셀, 4MB 이하, 재단선대로 자른 네모, 워터마크 없음. 양면 명함도 앞면만.
+- R2 `proofs/{손님 id}/{주문번호}/card-….png`에 두고 위치는 DB `card_pictures`(39차)에만 적습니다. 같은 작업이나 다시 확정한 작업이 또 올리면 전 그림을 지웁니다.
+- **결제하고 배송 완료 뒤 후기를 남긴 본인**만 `POST /card-picture`로 받습니다. 그 전에는 위치를 어디에도 내보내지 않습니다.
+- 가장 나중 확정 작업이 `ready`로 끝났고 그 작업의 그림일 때만 씁니다. 그래서 `ready`의 `card_images`는 받아도 따로 저장하지 않습니다.
+- 못 올렸으면 그냥 `ready`를 보내면 됩니다. 그 손님에게는 사진 명함을 준다고 하지 않습니다.
+- 409 = 가져간 확정 작업이 아님, 400 = 그림 모양이 다름(이유는 `error`). 그림은 확정한 시안과 같은 날 지웁니다.
 
 ## 3. 실패 — `POST /pc/jobs/fail`
 

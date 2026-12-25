@@ -186,6 +186,8 @@ export interface Order {
   aiCreditsUsed: number;
   /** 3060이 확정 파일(시안용·인쇄소 접수용 PDF)을 3060 안에 다 만든 시각 — 파일은 카피박스에 없음 */
   pcReadyAt?: string | null;
+  /** (명함) 매장 PC가 보낸 사진 명함용 앞면 그림이 있는지 — AI 시안과 [내 정보만 바꾸기] */
+  cardPicture?: boolean;
   /** 영민님이 3060에서 [접수함](인쇄소 접수)을 누른 시각 */
   pcReceivedAt?: string | null;
   pageUnitPrice: number;
@@ -571,6 +573,8 @@ export interface CopyboxStore {
   getFileDownloadUrl(fileId: string): Promise<string | null>;
   /** 주문 파일 원본을 화면 안에서 읽습니다 (인쇄용 파일 만들기). 원본이 없으면 null */
   readOrderFile(file: OrderFile): Promise<Uint8Array | null>;
+  /** 매장 PC가 보낸 사진 명함용 앞면 그림 (Order.cardPicture). 후기를 남긴 본인만 */
+  readCardPicture(orderId: string): Promise<Blob>;
   /** 사장님 — 파일 [보관](파기 예외) 켜기/끄기 */
   setFileRetain(fileId: string, retain: boolean): Promise<void>;
   /** 사장님 — 명함 시안 [보관] 켜기/끄기 */

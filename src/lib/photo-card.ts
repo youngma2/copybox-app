@@ -169,6 +169,15 @@ function mount(card: HTMLCanvasElement, longMm: number): HTMLCanvasElement {
 }
 
 async function drawCard(order: Order, signal: AbortSignal, onPreparing: () => void): Promise<HTMLCanvasElement> {
+  if (order.cardPicture) {
+    const url = URL.createObjectURL(await store.readCardPicture(order.id));
+    try {
+      const image = await loadImage(url);
+      return trimCard(image, image.naturalWidth, image.naturalHeight, cardSizeOption(order.cardSize));
+    } finally {
+      URL.revokeObjectURL(url);
+    }
+  }
   const design = readDesign(order.cardInfo?.design);
   if (!design) {
     const body = order.files.find(isDrawable);

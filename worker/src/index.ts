@@ -10,6 +10,7 @@
  *   POST /backup/files 사장님: 기간 안 파일 목록 + 내려받기 URL (백업용, 1시간)
  *   cron (매일)        파기 예정일이 지난 PDF를 R2에서 지우고 DB 기록을 '파기됨'으로 바꿉니다.
  *
+ *   POST /card-picture 손님(결제하고 후기를 쓴 본인): 사진 명함용 그림 받기 주소 (10분)
  *   POST /proof-images 손님(보이는 시안만)·사장님: 시안 그림 보기 주소 (1시간)
  *   cron (매일)        보관 기간이 끝난 주문의 이름·연락처·주소 등을 지웁니다.
  *   cron (매일)        3년 보관이 끝나기 30일 전 손님께 메일로 알립니다 (info-notice.ts, AUTO_MAIL = "on" 일 때만).
@@ -19,6 +20,7 @@
  *   POST /pc/jobs/next            PC: 새 작업 하나 가져가기 (영업시간 10초마다) · {"peek":true}면 연결 시험(안 가져감)
  *   POST /pc/jobs/previews        PC: 워터마크 시안 그림 올리기 → R2 저장, DB엔 주소만 → '사장님 확인 중'
  *                                 type "ready" = 확정 끝(확정 그림 한 장만, PDF는 3060 안에만)
+ *   POST /pc/jobs/card-image      PC: 확정할 때 사진 명함용 앞면 PNG(워터마크 없음) → R2 저장. 결제하고 후기를 쓴 손님에게만 줌
  *   POST /pc/jobs/status          PC: 영민님이 3060에서 [접수함] → 상태만 (received)
  *   POST /pc/jobs/fail            PC: 실패 알림 (3번까지 다시 시도)
  *   PC는 헤더 `X-PC-Key` 로 인증합니다 (wrangler secret PC_API_KEY). 포트를 열 필요가 없습니다.
@@ -46,7 +48,7 @@ import { AwsClient } from 'aws4fetch';
 import { cleanDrop, handleDrop, type DropEnv } from './drop';
 import { HttpError } from './http-error';
 import { smsTextProblem } from '../../src/config/sms';
-import { buildPcJob, FormatError, parseUpload, pickBackFile, pickLogoFile, type ClaimedRow, type ParsedImage, type ParsedUpload } from './pc-format';
+import { buildPcJob, cardPictureProblem, CARD_PICTURE_MAX_BYTES, FormatError, parseUpload, pickBackFile, pickLogoFile, type ClaimedRow, type ParsedImage, type ParsedUpload } from './pc-format';
 import { customerHtml, escapeHtml, orderLink, sendMail, sendQueuedMail } from './mail';
 import { sendInfoNotices, type NoticeEnv } from './info-notice';
 import { checkSentSms, sendReadySms, smsEnabled } from './sms';
@@ -568,6 +570,49 @@ async function handlePc(path: string, request: Request, env: Env): Promise<Respo
   throw new HttpError(404, '없는 주소예요.');
 }
 
+/** 3060 — 확정할 때 사진 명함용 앞면 PNG. 본문이 그림 그대로라 handlePc(JSON)와 따로 받습니다. */
+async function handleCardImage(request: Request, env: Env): Promise<Response> {
+  assertPc(request, env);
+  const query = new URL(request.url).searchParams;
+  const jobId = query.get('job_id') ?? '';
+  if (!/^[0-9a-f-]{36}$/i.test(jobId)) throw new HttpError(400, '작업 번호(job_id)가 필요해요.');
+  if (query.get('side') !== 'front') throw new HttpError(400, "side는 'front'(앞면)만 받아요.");
+  if (Number(request.headers.get('Content-Length') ?? 0) > CARD_PICTURE_MAX_BYTES) throw new HttpError(413, '그림이 너무 커요.');
+  const bytes = new Uint8Array(await request.arrayBuffer());
+  const problem = cardPictureProblem(bytes);
+  if (problem) throw new HttpError(400, problem);
+  const order = (await claimedJob(env, jobId, 'make_print_pdf')).orders!;
+  const key = `${proofPrefix(order)}card-${crypto.randomUUID()}.png`;
+  await env.BUCKET.put(key, bytes, { httpMetadata: { contentType: 'image/png' } });
+  try {
+    const old = await rpcService<string | null>(env, 'copybox_pc_set_card_picture', { p_job_id: jobId, p_image_key: key });
+    if (old) await env.BUCKET.delete(old);
+  } catch (error) {
+    await env.BUCKET.delete(key).catch(() => undefined);
+    throw error;
+  }
+  return json(request, env, { ok: true });
+}
+
+/** 손님 — 사진 명함용 그림 받기 주소. 결제·후기·본인인지는 DB가 판단합니다. */
+async function handleCardPicture(request: Request, env: Env): Promise<Response> {
+  const token = bearer(request);
+  const body = (await request.json()) as { orderId?: string };
+  if (!body.orderId || !/^[0-9a-f-]{36}$/i.test(body.orderId)) throw new HttpError(400, '주문을 골라 주세요.');
+  const key = await db<string | null>(env, token, 'rpc/copybox_my_card_picture', { method: 'POST', body: JSON.stringify({ p_order_id: body.orderId }) });
+  if (!key) throw new HttpError(404, '사진 명함 그림이 없어요.');
+  return json(request, env, { url: await presign(env, key, 'GET', DOWNLOAD_URL_SECONDS), expiresIn: DOWNLOAD_URL_SECONDS });
+}
+
+/** 매일 — 보관 기간이 끝난 사진 명함용 그림을 R2에서 지웁니다. */
+async function purgeDueCardPictures(env: Env): Promise<void> {
+  const due = await rpcService<{ order_id: string; image_key: string }[]>(env, 'copybox_due_card_pictures', {});
+  for (const row of due) {
+    await env.BUCKET.delete(row.image_key);
+    await rpcService<void>(env, 'copybox_card_picture_purged', { p_order_id: row.order_id, p_image_key: row.image_key });
+  }
+}
+
 /** 손님·사장님 — 시안 그림 보기 주소 (보이는 시안만: 권한은 DB RLS가 판단) */
 async function handleProofImages(request: Request, env: Env): Promise<Response> {
   const token = bearer(request);
@@ -847,6 +892,8 @@ export default {
         for (const [name, value] of Object.entries(corsHeaders(request, env))) result.headers.set(name, value);
         return result;
       }
+      if (path === '/card-picture') return await handleCardPicture(request, env);
+      if (path === '/pc/jobs/card-image') return await handleCardImage(request, env);
       if (path.startsWith('/pc/')) return await handlePc(path, request, env);
       if (path === '/notify/proof-ready') return await handleNotifyProofReady(request, env);
       if (path === '/notify/ready-sms' || path === '/notify/ready-sms-status') return await handleReadySms(path, request, env);
@@ -872,6 +919,7 @@ export default {
         sendInfoNotices(env as NoticeEnv, mirrorRpc(env), event.scheduledTime),
         purgeDueFiles(env),
         purgeDueProofImages(env),
+        purgeDueCardPictures(env),
         releaseStoredFiles(vaultDeps(env)),
         purgeDuePickupPhotos(env),
         alertLateBackup(env),

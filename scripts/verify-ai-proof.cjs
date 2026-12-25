@@ -129,6 +129,22 @@ await page.click('[data-testid=tab-history]'); await page.waitForTimeout(500);
 { const hist = await page.locator(`[data-order-number="${no}"]`).innerText();
 ok('고객 이력에 확정 파일 안 보임', !hist.includes('_인쇄용') && !hist.includes('_시안용'));
 ok('고객: 내 정보 넣은 확정 시안 그림', (await page.locator(`[data-order-number="${no}"] [data-testid=card-proof-final]`).count()) === 1); }
+// 사진 명함 — 3060이 보낸 앞면 그림으로 (받기·권한은 verify-card-picture.mjs)
+ok('배송 완료 전에는 사진 명함 단추 없음', await page.locator(`[data-testid=photo-card-${no}]`).count() === 0);
+await page.click('[data-testid=tab-admin]'); await page.waitForSelector(scope);
+await page.click(`[data-testid=admin-payment-${no}]`); await page.waitForTimeout(300);
+await page.click(`[data-testid=admin-status-${no}-delivered]`); await page.waitForTimeout(400);
+await page.click('[data-testid=tab-history]');
+await page.waitForSelector('[data-testid=review-gift-offer]');
+ok('AI 명함도 후기 전에는 안내만', await page.locator(`[data-testid=photo-card-${no}]`).count() === 0);
+await page.click('[data-testid=review-star-4]');
+await page.click('[data-testid=review-submit]');
+await page.click(`[data-testid=photo-card-open-${no}]`);
+await page.waitForSelector('[data-testid=photo-card] img');
+const size = await page.locator('[data-testid=photo-card] img').evaluateAll((images) => Promise.all(images.map(async (image) => { await image.decode(); return `${image.naturalWidth}x${image.naturalHeight}`; })));
+ok('AI 명함 사진 한 장', /^888x53[23]$/.test(size.join()));
+await page.waitForTimeout(400);
+await page.screenshot({ path: MOBILE ? '/tmp/ai-photo-mobile.png' : '/tmp/ai-photo.png' });
 console.log('errors:', errors.slice(0, 5));
 await browser.close();
 })();
