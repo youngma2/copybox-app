@@ -363,6 +363,8 @@ export interface Review {
   rating: number;
   body: string;
   photoUrl: string | null;
+  /** 사진 명함을 받고 쓴 후기 — 공개 화면에 표시합니다 */
+  photoCard: boolean;
   visible: boolean;
   adminReply: string | null;
   adminReplyAt: string | null;

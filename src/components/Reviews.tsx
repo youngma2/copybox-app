@@ -40,6 +40,16 @@ export function StarInput({ value, onChange }: { value: number; onChange: (next:
   );
 }
 
+/** 대가를 받고 쓴 후기 표시 — 공정위 추천·보증 심사지침 Ⅴ.6: 후기 바로 옆에, 무엇을 받았는지 분명하게 */
+export function GiftNote({ review }: { review: Review }) {
+  if (!review.photoCard) return null;
+  return (
+    <p data-testid="review-gift" className="mt-1.5 text-[12px] font-bold text-ink-800">
+      [대가성 후기] 사진 명함을 무료로 받고 쓴 후기예요
+    </p>
+  );
+}
+
 /** 메인 화면 — 평균 별점 + 최근 후기 */
 export function ReviewSummary({ reviews }: { reviews: Review[] }) {
   const visible = reviews.filter((review) => review.visible);
@@ -85,6 +95,7 @@ export function ReviewSummary({ reviews }: { reviews: Review[] }) {
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
                     <Stars value={review.rating} />
+                    <GiftNote review={review} />
                     <p className="mt-1.5 break-words text-[12.5px] leading-relaxed text-ink-800">{review.body || '별점만 남겼어요.'}</p>
                   </div>
                   {review.photoUrl && (
@@ -114,9 +125,12 @@ export function ReviewSummary({ reviews }: { reviews: Review[] }) {
 /** 내 주문 이력 — 배송 완료 주문에 남기는 리뷰 폼 */
 export function ReviewForm({
   orderNumber,
+  gift,
   onSubmit,
 }: {
   orderNumber: string;
+  /** 후기를 남기면 사진 명함을 주는 주문 */
+  gift: boolean;
   onSubmit: (input: { rating: number; body: string; photoUrl: string | null }) => Promise<void>;
 }) {
   const [rating, setRating] = useState(5);
@@ -154,6 +168,11 @@ export function ReviewForm({
     <div className="rounded-xl border border-amber-200 bg-amber-50/60 px-3.5 py-3" data-testid={`review-form-${orderNumber}`}>
       <p className="text-[12px] font-bold text-ink-900">이 주문은 어떠셨나요?</p>
       <p className="mt-0.5 text-[10px] text-ink-500">배송 완료된 주문에만 별점·한줄 후기를 남길 수 있어요.</p>
+      {gift && (
+        <p data-testid="review-gift-offer" className="mt-2 rounded-lg bg-white px-3 py-2 text-[13px] leading-relaxed text-ink-800">
+          <strong className="font-bold">후기를 남기시면 휴대폰에 저장하는 사진 명함을 드려요.</strong> 별점이 낮아도 똑같이 드려요. 후기에는 사진 명함을 받고 썼다고 표시돼요.
+        </p>
+      )}
       <div className="mt-2">
         <StarInput value={rating} onChange={setRating} />
       </div>

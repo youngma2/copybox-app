@@ -179,7 +179,7 @@ function QrDialog({ kind, onFile, onClose }: { kind: DropKind; onFile: (file: Fi
   );
 }
 
-function QrPicture({ text }: { text: string }) {
+export function QrPicture({ text }: { text: string }) {
   const { size, path } = useMemo(() => {
     const code = qrcode(0, 'M');
     code.addData(text);

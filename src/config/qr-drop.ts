@@ -31,5 +31,11 @@ export const WEB_DROP = {
   } satisfies Record<DropKind, string[]>,
 };
 
+/**
+ * 거꾸로 PC에서 휴대폰으로 — 사진 명함을 QR로 받습니다(#/p?k=열쇠).
+ * PC에서 창을 닫거나 시간이 지나면 바로 지웁니다.
+ */
+export const PHONE_GIVE = { kind: 'card', exts: ['png'], maxBytes: 10 * 1024 * 1024, maxFiles: 2, minutes: 15 };
+
 /** 휴대폰이 보내는 중이라는 소식이 이만큼 끊기면 그만둔 것으로 봅니다. */
 export const SENDING_STALE_MS = 60_000;

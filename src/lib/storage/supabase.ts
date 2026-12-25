@@ -334,6 +334,7 @@ interface ReviewRow {
   rating: number;
   body: string;
   photo_url: string | null;
+  photo_card?: boolean;
   visible: boolean;
   admin_reply: string | null;
   admin_reply_at: string | null;
@@ -542,6 +543,7 @@ function mapReview(row: ReviewRow): Review {
     rating: row.rating,
     body: row.body,
     photoUrl: row.photo_url,
+    photoCard: row.photo_card ?? false,
     visible: row.visible,
     adminReply: row.admin_reply,
     adminReplyAt: row.admin_reply_at,
