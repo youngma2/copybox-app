@@ -10,6 +10,7 @@ import { BINDING_OPTIONS, type BindingId, type BindingOption, type ColorMode, ty
 import type { CardInfo, CardPaper, CardPrintMode, CardSize } from '../config/business-card';
 import { EMPTY_CARD_INFO } from '../config/business-card';
 import type { BodyPaper } from '../config/paper';
+import type { GoodsSpec, GoodsText } from '../config/goods';
 import type { DeliverySpeed, PickupMethod, PickupPackaging } from '../config/delivery';
 
 export interface Quote {
@@ -47,6 +48,9 @@ export interface Quote {
   cardUnits: number;
   cardQty: number;
   cardText: string;
+  /** 봉투·전단지에서 고른 것과 넣을 내용 — 다른 상품은 null */
+  goods: GoodsSpec | null;
+  goodsText: GoodsText | null;
   /** 적용 단가 (원/페이지, 명함은 원/200매) */
   unitPrice: number;
   /** 인쇄비 합계 (할인 전) */
@@ -112,6 +116,8 @@ export const QUOTE_FALLBACK: Quote = {
   cardUnits: 1,
   cardQty: 0,
   cardText: '',
+  goods: null,
+  goodsText: null,
   unitPrice: 0,
   printCost: 0,
   bindingUnitPrice: 0,

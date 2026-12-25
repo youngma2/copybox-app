@@ -1,3 +1,4 @@
+import { needsProof, proofProductName } from '../../config/goods';
 import FileLink from '../FileLink';
 import { reusableProof } from '../../lib/reorder';
 import { orderFileLabel, sortOrderFiles } from '../../lib/order-files';
@@ -337,7 +338,7 @@ function AdminOrderCard({
   onRefresh: () => void;
 }) {
   const isEco = order.deliverySpeed === 'eco';
-  const isCard = order.product === 'card';
+  const isCard = needsProof(order.product);
   const proofLocked = isCard && order.proofStatus !== 'confirmed';
   return (
     <li data-testid="admin-order" data-order-number={order.orderNumber} className="card min-w-0 overflow-hidden">
@@ -534,7 +535,7 @@ function AdminOrderCard({
 
         <p className="text-[10px] text-ink-400">
           {proofLocked
-            ? '명함 주문은 고객 [시안 확정(OK)] 후에 인쇄중으로 바꿀 수 있습니다.'
+            ? `${proofProductName(order.product)} 주문은 고객 [시안 확정(OK)] 후에 인쇄중으로 바꿀 수 있습니다.`
             : '출고·배송 완료로 바꾸면 PDF 원본 파기 예정일(4개월 뒤)이 자동으로 잡힙니다.'}
         </p>
 

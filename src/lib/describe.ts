@@ -1,5 +1,6 @@
 import { pageListText } from './page-list';
 import { cardPrintOption, cardSheetLabel, cardSizeOption } from '../config/business-card';
+import { GOODS_NAME, goodsSpecText, isGoods } from '../config/goods';
 import { BINDING_OPTIONS, COLOR_LABEL, LEGACY_BINDING_OPTIONS, SIDES_LABEL, bindingPlan, sheetsPerCopy } from '../config/pricing';
 import { coverText } from '../config/cover';
 import { bodyPaperText } from '../config/paper';
@@ -25,7 +26,7 @@ type OrderOptionFields = Pick<
   | 'cardSize'
   | 'cardQty'
 > &
-  Partial<Pick<Order, 'bodyPaper' | 'coverColor' | 'coverPaper' | 'coverSides' | 'coverPages' | 'singleVolume' | 'volumeEnds' | 'colorPageList' | 'grayPageList'>>;
+  Partial<Pick<Order, 'goods' | 'bodyPaper' | 'coverColor' | 'coverPaper' | 'coverSides' | 'coverPages' | 'singleVolume' | 'volumeEnds' | 'colorPageList' | 'grayPageList'>>;
 
 /** "미색 80g/㎡" — 용지를 고르기 전의 옛 주문은 빈 배열 */
 function paperPart(order: OrderOptionFields): string[] {
@@ -60,6 +61,7 @@ export function mixedPagesText(order: OrderOptionFields, max = 6): string {
 
 /** "A4 흑백 · 단면 · 3페이지 × 1부 · 크리스탈링" / "안료 잉크 A4 컬러 단면 · …" / "명함 …" */
 export function describeOrderOptions(order: OrderOptionFields): string {
+  if (isGoods(order.product)) return order.goods ? goodsSpecText(order.goods) : GOODS_NAME[order.product];
   if (order.product === 'card') {
     return `명함 ${cardSheetLabel(order.cardPaper)} · ${cardPrintOption(order.cardPrint).label} · ${
       cardSizeOption(order.cardSize).short

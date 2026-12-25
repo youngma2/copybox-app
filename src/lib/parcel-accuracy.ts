@@ -5,6 +5,7 @@
  * 기록이 쌓이면 기준값(PARCEL_BASIS)을 얼마로 고치면 좋을지 '제안'만 합니다.
  * 기준값은 손님 요금이 바뀌는 일이라 자동으로 바꾸지 않고, 영민님 확인 뒤 PR로 바꿉니다.
  */
+import { needsProof } from '../config/goods';
 import { GS_HALF_TIERS, PARCEL_BASIS, POST_PARCEL_TIERS, estimateParcel, isGsFarOrder, parcelFee, type ParcelEstimate } from '../config/delivery';
 import { artCoverSheets, bindingPlan, sheetsPerCopy, type Book } from '../config/pricing';
 import type { Order, ParcelRecord } from './storage/types';
@@ -25,7 +26,7 @@ export function orderBook(order: Pick<Order, 'pages' | 'sides'> & Partial<Pick<O
 
 /** 택배로 보내는 A4·잉크 주문의 어림 (방문 수령·명함은 null) */
 export function orderParcelEstimate(order: ParcelOrder): (ParcelEstimate & { fee: number; method: 'delivery' | 'gs_half' }) | null {
-  if (order.product === 'card' || order.pickup === 'store') return null;
+  if (needsProof(order.product) || order.pickup === 'store') return null;
   const book = orderBook(order);
   const sheets = sheetsPerCopy(book);
   const volumes = order.binding === 'none' ? 0 : bindingPlan(order.binding, sheets, order.singleVolume).volumes;

@@ -7,6 +7,7 @@
  * · 사장님 화면 목록은 payment_status <> 'unpaid' 만 조회해 미결제 건을 제외합니다.
  */
 
+import { asGoodsSpec, asGoodsText, goodsNote, isGoods, needsProof } from '../../config/goods';
 import { createOrderNumber, needsReply, phoneDigits } from '../order';
 import { asBodyPaper } from '../../config/paper';
 import { asCoverPaper, asCoverSides } from '../../config/cover';
@@ -253,7 +254,8 @@ interface OrderRow {
   card_size: string | null;
   card_qty: number | null;
   card_text: string | null;
-  card_info: CardInfo | null;
+  card_info: CardInfo | Record<string, unknown> | null;
+  goods_spec?: unknown;
   proof_status: string | null;
   proof_revision_count: number | null;
   proof_confirmed_at: string | null;
@@ -467,8 +469,10 @@ function mapOrder(row: OrderRow): Order {
         : null,
     cardQty: row.card_qty ?? null,
     cardText: row.card_text ?? null,
-    cardInfo: (row.card_info as CardInfo | null) ?? null,
-    proofStatus: (row.proof_status as CardProofStatus) ?? (row.product === 'card' ? 'not_requested' : 'confirmed'),
+    cardInfo: isGoods(row.product) ? null : (row.card_info as CardInfo | null) ?? null,
+    goods: asGoodsSpec(row.goods_spec),
+    goodsText: asGoodsText(row.product, row.card_info),
+    proofStatus: (row.proof_status as CardProofStatus) ?? (needsProof(row.product) ? 'not_requested' : 'confirmed'),
     proofRevisionCount: row.proof_revision_count ?? 0,
     proofConfirmedAt: row.proof_confirmed_at,
     proofConfirmedVersion: row.proof_confirmed_version,
@@ -958,8 +962,9 @@ const supabaseStore: CopyboxStore = {
         card_size: quote.product === 'card' ? quote.cardSize : null,
         card_qty: quote.product === 'card' ? quote.cardQty : null,
         card_text: quote.product === 'card' ? quote.cardText.trim() || null : null,
-        card_info: quote.product === 'card' ? quote.cardInfo : null,
-        proof_status: quote.product === 'card' ? 'not_requested' : 'confirmed',
+        card_info: quote.product === 'card' ? quote.cardInfo : quote.goodsText,
+        goods_spec: quote.goods,
+        proof_status: needsProof(quote.product) ? 'not_requested' : 'confirmed',
         page_unit_price: quote.unitPrice,
         binding_unit_price: quote.bindingUnitPrice,
         single_volume: quote.singleVolume,
@@ -1043,11 +1048,12 @@ const supabaseStore: CopyboxStore = {
       ? `주문(${orderNumber})은 접수됐지만 파일 ${failed.length}개를 올리지 못했어요. 이 파일만 매장으로 다시 보내 주세요: ${failed.join(', ')}`
       : undefined;
 
-    if (quote.product === 'card') {
+    if (needsProof(quote.product)) {
       // ⑦ 주문 메모·명함 정보를 시안 타임라인의 첫 기록으로 남깁니다.
       const noteBody = [
         quote.cardText.trim() ? `명함 문구: ${quote.cardText.trim()}` : '',
-        quote.cardInfo ? `명함 정보: ${JSON.stringify({ ...quote.cardInfo, design: undefined })}` : '',
+        ...goodsNote(quote.product, quote.goodsText),
+        quote.product === 'card' && quote.cardInfo ? `명함 정보: ${JSON.stringify({ ...quote.cardInfo, design: undefined })}` : '',
         input.customerRequest.trim() ? `주문 메모: ${input.customerRequest.trim()}` : '',
       ]
         .filter(Boolean)
@@ -1277,7 +1283,7 @@ const supabaseStore: CopyboxStore = {
     );
     const order = orderRows[0];
     if (!order) throw new StoreError('해당 주문을 찾을 수 없습니다.');
-    if (order.product !== 'card') throw new StoreError('명함 주문에만 시안을 올릴 수 있습니다.');
+    if (!needsProof(order.product)) throw new StoreError('시안을 확인하는 주문에만 올릴 수 있습니다.');
     if (order.proof_status === 'confirmed') {
       throw new StoreError('고객이 시안을 확정한 주문에는 새 시안을 올릴 수 없습니다. 새 주문으로 진행해 주세요.');
     }
@@ -1314,7 +1320,7 @@ const supabaseStore: CopyboxStore = {
     );
     const order = orderRows[0];
     if (!order) throw new StoreError('해당 주문을 찾을 수 없습니다.');
-    if (order.product !== 'card') throw new StoreError('명함 주문에서만 시안 제작을 요청할 수 있습니다.');
+    if (!needsProof(order.product)) throw new StoreError('시안을 확인하는 주문에서만 요청할 수 있습니다.');
     if (order.proof_status === 'confirmed') throw new StoreError('이미 시안을 확정한 주문입니다.');
     const rows = await rest<CardProofLogRow[]>('card_proof_logs', {
       method: 'POST',

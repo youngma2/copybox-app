@@ -335,7 +335,6 @@ export const CARD_PROOF = {
   confirmWarning:
     '시안 받는 횟수가 정해져 있으니 오타·연락처·배치를 확인하신 뒤 확정 버튼을 눌러 주세요. 시안 확정 후에는 즉시 인쇄가 진행되어 수정·취소·환불이 불가합니다.',
   confirmNote: '시안 확정 전에는 인쇄가 시작되지 않습니다. 확정 시각과 확정 시안은 그대로 보관됩니다.',
-  mailSubjectPrefix: '[카피박스] 명함 시안 확인 요청',
 } as const;
 
 export const CARD_PROOF_STATUS_LABEL: Record<CardProofStatus, string> = {
