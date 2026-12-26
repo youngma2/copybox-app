@@ -114,6 +114,43 @@ async function inkOf(bytes) {
       ok(`검정 ${name}`, wide === /바탕|띠|모양|차양/.test(name) && mixed.length === 0, [...fills].join(' / '));
     }
 
+    // 내보내기 전 검사가 어긋난 파일을 잡는지 — 규칙을 하나씩 어긴 PDF
+    const caught = await page.evaluate(async () => {
+      const { PDFDocument, StandardFonts, cmyk, rgb } = await import('/node_modules/.vite/deps/pdf-lib.js');
+      const { checkCardPrint } = await import('/src/lib/card-print-check.ts');
+      const MM = 72 / 25.4;
+      const check = async (draw) => { const pdf = await PDFDocument.create(); await draw(pdf.addPage([92 * MM, 52 * MM]), pdf); return (await checkCardPrint(await pdf.save())).join(); };
+      const box = (w, h, color) => (page) => page.drawRectangle({ x: 0, y: 0, width: w * MM, height: h * MM, color });
+      return {
+        '총량 236%': await check(box(20, 20, cmyk(0.8, 0.8, 0.26, 0.5))),
+        '글자에 네 색 검정': await check(box(5, 1, cmyk(0.3, 0.3, 0.3, 1))),
+        '가는 선에 진한 먹': await check(box(50, 1, cmyk(0.15, 0, 0, 1))),
+        '넓은 검정에 먹만': await check(box(50, 20, cmyk(0, 0, 0, 1))),
+        '진한 먹 C 30%': await check(box(50, 20, cmyk(0.3, 0, 0, 1))),
+        'RGB 색': await check(box(20, 20, rgb(1, 0, 0))),
+        '글꼴 그대로': await check(async (page, pdf) => page.drawText('A', { font: await pdf.embedFont(StandardFonts.Helvetica), color: cmyk(0, 0, 0, 1) })),
+        '맞는 파일': await check((page) => { box(92, 52, cmyk(0.15, 0, 0, 1))(page); box(50, 1, cmyk(0, 0, 0, 1))(page); box(20, 20, cmyk(0.8, 0.8, 0.25, 0.5))(page); }),
+      };
+    });
+    for (const [name, found] of Object.entries(caught)) ok(`내보내기 전 검사: ${name}`, (found === '') === (name === '맞는 파일'), found);
+
+    // 규격마다 검정으로 — 어긋나면 designPdf 가 멈춥니다. '■' 글자는 바탕이 아니라 글자로
+    const sizes = await page.evaluate(async () => {
+      const stopped = []; let made = 0; const seen = new Set();
+      for (const size of kit.CARD_SIZE_OPTIONS) {
+        const key = `${size.widthMm}x${size.heightMm}`;
+        if (seen.has(key)) continue;
+        seen.add(key);
+        for (const template of [...kit.TEMPLATES, ...kit.GALLERY]) {
+          const built = { ...kit.buildDesign({ template, size, fields: fields.map((row) => (row.key === 'title' ? { ...row, text: '■' } : row)), logo: null, trade: 'hair' }), accent: '#141414' };
+          for (const side of [built.front, built.back]) side.items = side.items.map((item) => (item.kind === 'text' && item.text === '■' ? { ...item, sizePt: 40 } : item));
+          try { await kit.designPdf(built, ['front', 'back'], null); made += 1; } catch (error) { stopped.push(`${template.id} ${key} ${error.message}`); }
+        }
+      }
+      return { stopped, made, sizes: [...seen].join() };
+    });
+    ok('규격마다 검정 템플릿이 검사를 통과', sizes.stopped.length === 0 && sizes.made > 0, `${sizes.made}개 (${sizes.sizes}) ${sizes.stopped.join(' / ')}`);
+
     const PICTURES = {
       '남색 로고': 'x.fillStyle="#050A2E";x.fillRect(40,40,560,320)',
       '어두운 색 띠 사진': 'for(let i=0;i<640;i+=1){x.fillStyle=`hsl(${i*360/640} 100% 50%)`;x.fillRect(i,0,1,400)}const g=x.createLinearGradient(0,0,0,400);g.addColorStop(0,"rgba(0,0,0,0)");g.addColorStop(1,"#000");x.fillStyle=g;x.fillRect(0,0,640,400)',

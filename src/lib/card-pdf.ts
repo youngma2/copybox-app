@@ -12,17 +12,15 @@ import {
   type PDFPage,
   type PDFRef,
 } from 'pdf-lib';
-import { PROOF_PRINT_SPEC } from '../config/ai-proof';
+import { PROOF_PRINT_SPEC, WIDE_BLACK_MM } from '../config/ai-proof';
 import { cmykOf, colorOf, logoBox, rgbToCmyk, type CardDesign, type CardLogo, type SideKey } from './card-design';
 import { artOf } from './card-art';
+import { checkCardPrint } from './card-print-check';
 import { loadGlyphs, shapeScale, shapeText } from './card-type';
 
 const PT = 72 / 25.4;
 /** 로고는 인쇄 크기에서 이 해상도까지만 — 파일이 커지지 않게 */
 const LOGO_DPI = 600;
-
-/** 이보다 좁은 검정 띠·선은 먹 하나로 (mm) */
-const WIDE_MM = 8;
 
 /** wide: 넓게 칠하는 면. 검정이면 먹만으로는 흐려 보여 C를 조금 더한 진한 먹으로 */
 function inkOf(hex: string, wide = false) {
@@ -83,12 +81,12 @@ export async function designPdf(design: CardDesign, sides: SideKey[], logo: Card
     if (paper.toUpperCase() !== '#FFFFFF') page.drawRectangle({ x: 0, y: 0, width: page.getWidth(), height: page.getHeight(), color: inkOf(paper, true) });
     for (const item of side.items) {
       if (item.kind === 'rect') {
-        page.drawRectangle({ x: x(item.x), y: y(item.y + item.h), width: item.w * PT, height: item.h * PT, color: inkOf(colorOf(item.color, design, side), Math.min(item.w, item.h) >= WIDE_MM) });
+        page.drawRectangle({ x: x(item.x), y: y(item.y + item.h), width: item.w * PT, height: item.h * PT, color: inkOf(colorOf(item.color, design, side), Math.min(item.w, item.h) >= WIDE_BLACK_MM) });
       } else if (item.kind === 'shape') {
         const art = artOf(item.shape);
         if (!art) continue;
         page.pushOperators(pushGraphicsState(), concatTransformationMatrix((item.w / art.vw) * PT, 0, 0, (item.h / art.vh) * PT, x(item.x), y(item.y)));
-        page.drawSvgPath(art.d, { x: 0, y: 0, color: inkOf(colorOf(item.color, design, side), art.wide && Math.min(item.w, item.h) >= WIDE_MM) });
+        page.drawSvgPath(art.d, { x: 0, y: 0, color: inkOf(colorOf(item.color, design, side), art.wide && Math.min(item.w, item.h) >= WIDE_BLACK_MM) });
         page.pushOperators(popGraphicsState());
       } else if (item.kind === 'logo') {
         if (logo && logoRef) drawLogo(page, logoRef, logoBox(item, logo), x, y);
@@ -99,7 +97,13 @@ export async function designPdf(design: CardDesign, sides: SideKey[], logo: Card
       }
     }
   }
-  return new Blob([(await pdf.save()) as Uint8Array<ArrayBuffer>], { type: 'application/pdf' });
+  const bytes = (await pdf.save()) as Uint8Array<ArrayBuffer>;
+  const problems = await checkCardPrint(bytes);
+  if (problems.length > 0) {
+    console.error('명함 인쇄 파일 검사', problems);
+    throw new Error('인쇄 파일을 검사하다 문제를 찾아 주문을 멈췄어요. 색이나 로고를 바꿔 다시 눌러 주세요. 계속 안 되면 카카오톡으로 알려 주세요.');
+  }
+  return new Blob([bytes], { type: 'application/pdf' });
 }
 
 function drawLogo(page: PDFPage, ref: PDFRef, box: { l: number; t: number; r: number; b: number }, x: (mm: number) => number, y: (mm: number) => number) {

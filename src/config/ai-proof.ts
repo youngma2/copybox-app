@@ -126,6 +126,9 @@ export const PROOF_PRINT_SPEC = {
   overprint: false,
 } as const;
 
+/** 검정이 이보다 넓은 면이면 진한 먹, 좁은 띠·선이면 먹 하나로 (짧은 쪽, mm) */
+export const WIDE_BLACK_MM = 8;
+
 /** 확정하면 3060이 늘 함께 만드는 파일 2개 — 12-18부터 3060 안에만 둠(카피박스엔 안 올림). 예전 주문 기록 표시용 */
 export const PROOF_OUTPUT_FILES = [
   { role: 'print', label: '인쇄용', suffix: '_인쇄용.pdf', note: '인쇄소 접수용 · 글자 전부 아웃라인' },
