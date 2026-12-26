@@ -1,6 +1,6 @@
 import { Suspense, lazy, useEffect, useState } from 'react';
 import type { Review } from '../lib/storage/types';
-import type { CardProofLog, CardProofUploadInput, Customer, OrderWithCustomer, StatusHistory } from '../lib/storage/types';
+import type { CancelReason, CardProofLog, CardProofUploadInput, Customer, OrderWithCustomer, StatusHistory } from '../lib/storage/types';
 import type { OrderStatus } from '../config/status';
 import { hashParam } from '../lib/hash';
 import { navigate, useHash } from '../lib/nav';
@@ -29,6 +29,8 @@ interface AdminSectionProps {
   busyOrderId: string | null;
   onStatusChange: (orderId: string, status: OrderStatus) => void;
   onConfirmPayment: (orderId: string) => void;
+  onCancelOrder: (orderId: string, reason: CancelReason) => void;
+  onRefuseCancel: (orderId: string, body: string) => void;
   onAddPhoto: (orderId: string, dataUrls: string[]) => Promise<void>;
   onReadyNotice: (orderId: string) => Promise<void>;
   onRemovePhoto: (orderId: string, photoId: string) => Promise<void>;
@@ -68,6 +70,8 @@ export default function AdminSection({
   busyOrderId,
   onStatusChange,
   onConfirmPayment,
+  onCancelOrder,
+  onRefuseCancel,
   onAddPhoto,
   onReadyNotice,
   onRemovePhoto,
@@ -82,7 +86,7 @@ export default function AdminSection({
   onAnswered,
   onNotice,
 }: AdminSectionProps) {
-  // 새 문의 알림 메일 링크(#/admin?order=접수번호&ask=1) — 문의 게시판에서 그 글을 펼칩니다.
+  // 새 문의 알림 메일 링크(#/admin?order=주문번호&ask=1) — 문의 게시판에서 그 글을 펼칩니다.
   const hash = useHash();
   const linkedQuestion = hashParam('ask', hash) === null ? null : hashParam('order', hash);
   const [tab, setTab] = useState<AdminTab>(linkedQuestion ? 'questions' : 'orders');
@@ -165,6 +169,8 @@ export default function AdminSection({
             busyOrderId={busyOrderId}
             onStatusChange={onStatusChange}
             onConfirmPayment={onConfirmPayment}
+            onCancelOrder={onCancelOrder}
+            onRefuseCancel={onRefuseCancel}
             onAddPhoto={onAddPhoto}
             onReadyNotice={onReadyNotice}
             onRemovePhoto={onRemovePhoto}

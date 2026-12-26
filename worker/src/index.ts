@@ -42,6 +42,7 @@
  * 보이지 않는 주문·파일이면 거절합니다. 서비스 키는 매일 파기(cron)에만 씁니다.
  */
 
+import { cancelOrder, confirmPayment, settlePayments, type PaymentEnv } from './payment';
 import { handleLogoLibrary } from './logo-library';
 import { cleanLogoMarks, countLogoPicks, readLogoPicks } from './logo-picks';
 import { AwsClient } from 'aws4fetch';
@@ -49,6 +50,7 @@ import { cleanDrop, handleDrop, type DropEnv } from './drop';
 import { HttpError } from './http-error';
 import { smsTextProblem } from '../../src/config/sms';
 import { proofProductName } from '../../src/config/goods';
+import { FILES_LOCKED_TEXT, filesLocked } from '../../src/config/accept';
 import { buildPcJob, FormatError, parseUpload, pickBackFile, pickLogoFile, type ClaimedRow, type ParsedImage, type ParsedUpload } from './pc-format';
 import { customerHtml, escapeHtml, orderLink, sendMail, sendQueuedMail } from './mail';
 import { sendInfoNotices, type NoticeEnv } from './info-notice';
@@ -57,7 +59,7 @@ import { handlePcFiles, releaseStoredFiles, requestFromVault, vaultProblem, type
 import { parseProgress } from './pc-progress';
 import { cleanMirror, findGaps, lastMirroredAt, mirrorOrders, restoreGaps, type Rpc } from './mirror';
 
-export interface Env extends DropEnv {
+export interface Env extends DropEnv, PaymentEnv {
   BUCKET: R2Bucket;
   R2_BUCKET: string;
   R2_ACCOUNT_ID: string;
@@ -307,18 +309,32 @@ async function handleComplete(request: Request, env: Env): Promise<Response> {
   return json(request, env, rows[0] ?? null);
 }
 
+interface LockRow {
+  product: string;
+  proof_status: string;
+  accepted_at: string | null;
+}
+
+function locked(order: LockRow): boolean {
+  return filesLocked({ product: order.product, proofStatus: order.proof_status, acceptedAt: order.accepted_at });
+}
+
 async function handleDownloadUrl(request: Request, env: Env): Promise<Response> {
   const token = bearer(request);
-  const body = (await request.json()) as { fileId?: string };
+  const body = (await request.json()) as { fileId?: string; check?: boolean };
   if (!body.fileId) throw new HttpError(400, '파일을 골라 주세요.');
   // RLS 덕분에 본인 파일 또는 사장님만 행이 보입니다.
-  const rows = await db<{ storage_path: string | null; file_name: string; in_vault: boolean }[]>(
+  const rows = await db<{ storage_path: string | null; file_name: string; in_vault: boolean; orders: LockRow }[]>(
     env,
     token,
-    `order_files?select=storage_path,file_name,in_vault&id=eq.${encodeURIComponent(body.fileId)}&limit=1`,
+    `order_files?select=storage_path,file_name,in_vault,orders(product,proof_status,accepted_at)&id=eq.${encodeURIComponent(body.fileId)}&limit=1`,
   );
   const file = rows[0];
   if (!file) throw new HttpError(404, '파일을 찾을 수 없어요.');
+  // 접수 전에는 사장님도 받지 못합니다. check 는 화면 안에서 컬러 쪽만 세어 볼 때 (손님은 늘 받음)
+  if (!body.check && locked(file.orders) && (await db<boolean>(env, token, 'rpc/is_copybox_staff', { method: 'POST', body: '{}' }))) {
+    throw new HttpError(409, FILES_LOCKED_TEXT);
+  }
   if (!file.storage_path) throw new HttpError(410, '보관 기간이 지나 파기된 파일이에요.');
   // R2에 없으면 3060·NAS에 있는 사본을 꺼내 달라고 합니다. 화면은 잠시 뒤 다시 물어봅니다.
   const missing = !file.in_vault && !(await env.BUCKET.head(file.storage_path));
@@ -341,7 +357,7 @@ interface BackupRow {
   retain: boolean;
   role: string | null;
   sort_order: number | null;
-  orders: { order_number: string; pdf_purge_at: string | null; customers: { name: string } | null } | null;
+  orders: (LockRow & { order_number: string; pdf_purge_at: string | null; customers: { name: string } | null }) | null;
 }
 
 async function handleBackupFiles(request: Request, env: Env): Promise<Response> {
@@ -350,7 +366,7 @@ async function handleBackupFiles(request: Request, env: Env): Promise<Response> 
   if (!staff) throw new HttpError(403, '사장님 계정만 백업할 수 있어요.');
   const body = (await request.json()) as { from?: string; to?: string };
   const params = [
-    'select=id,file_name,file_size,storage_path,created_at,retain,role,sort_order,orders(order_number,pdf_purge_at,customers(name))',
+    'select=id,file_name,file_size,storage_path,created_at,retain,role,sort_order,orders(order_number,pdf_purge_at,product,proof_status,accepted_at,customers(name))',
     'storage_path=not.is.null',
     'in_vault=is.false', // 3060·NAS로 옮긴 파일은 그쪽에 이미 있습니다
     'order=created_at.asc',
@@ -360,7 +376,7 @@ async function handleBackupFiles(request: Request, env: Env): Promise<Response> 
   if (body.to) params.push(`created_at=lt.${encodeURIComponent(body.to)}`);
   const rows = await db<BackupRow[]>(env, token, `order_files?${params.join('&')}`);
   const files = await Promise.all(
-    rows.map(async (row) => {
+    rows.filter((row) => !row.orders || !locked(row.orders)).map(async (row) => {
       const orderNumber = row.orders?.order_number ?? 'unknown';
       // 내려받을 때 이름: 주문번호_순서_파일명 (본문 01, 02… / 표지) — 받은 폴더에서 묶는 순서대로 정렬됩니다.
       const seq = String(row.sort_order ?? 1).padStart(2, '0');
@@ -850,6 +866,22 @@ async function handleReadySms(path: string, request: Request, env: Env): Promise
   return json(request, env, { status, detail });
 }
 
+const readJson = async (request: Request) => ((await request.json().catch(() => null)) ?? {}) as Record<string, unknown>;
+
+async function handleCancelOrder(request: Request, env: Env) {
+  const token = bearer(request);
+  const asUser = async <T>(name: string, args: Record<string, unknown>): Promise<T> => {
+    try {
+      return await db<T>(env, token, `rpc/${name}`, { method: 'POST', body: JSON.stringify(args) });
+    } catch (error) {
+      // DB가 정한 이유(취소할 수 없는 때 등)는 손님이 읽을 글만 골라 보여 줍니다.
+      const reason = /"message":"((?:[^"\\]|\\.)*)"/.exec(error instanceof Error ? error.message : '')?.[1];
+      throw reason && /[가-힣]/.test(reason) ? new HttpError(400, reason) : error;
+    }
+  };
+  return cancelOrder(env, mirrorRpc(env), asUser, await readJson(request));
+}
+
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: corsHeaders(request, env) });
@@ -860,6 +892,8 @@ export default {
     if (plate) return plate;
     if (request.method !== 'POST') return json(request, env, { error: '지원하지 않는 요청이에요.' }, 405);
     try {
+      if (path === '/pay/confirm') return json(request, env, await confirmPayment(env, mirrorRpc(env), await readJson(request)));
+      if (path === '/orders/cancel') return json(request, env, await handleCancelOrder(request, env));
       if (path === '/upload-url') return await handleUploadUrl(request, env);
       if (path === '/complete') return await handleComplete(request, env);
       if (path === '/download-url') return await handleDownloadUrl(request, env);
@@ -889,6 +923,11 @@ export default {
       ctx.waitUntil(sendQueuedMail(env, mirrorRpc(env)));
       ctx.waitUntil(checkSentSms(env, mirrorRpc(env)));
       ctx.waitUntil(cleanDrop(env));
+      ctx.waitUntil(
+        settlePayments(env, mirrorRpc(env), async (subject, text) => {
+          if (env.OWNER_EMAIL && env.RESEND_API_KEY && env.MAIL_FROM) await mailOwner(env, subject, text);
+        }).catch((error) => console.error('결제 맞추기 실패', error instanceof Error ? error.message : error)),
+      );
       if (env.MIRROR_DB) ctx.waitUntil(mirrorOrders(env.MIRROR_DB, mirrorRpc(env)));
       return;
     }

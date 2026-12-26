@@ -13,7 +13,7 @@ interface QuestionBoardProps {
   customer: Customer | null;
   orders: Order[];
   loading: boolean;
-  /** 주소에 적힌 접수번호 (#/ask?order=…) — 그 주문의 글을 펼칩니다. */
+  /** 주소에 적힌 주문번호 (#/ask?order=…) — 그 주문의 글을 펼칩니다. */
   openOrder: string | null;
   onOpen: (orderNumber: string | null) => void;
   onLoginClick: () => void;

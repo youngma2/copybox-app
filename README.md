@@ -275,10 +275,12 @@ VITE_SUPABASE_ANON_KEY=<공개 키 sb_publishable_…>
 
 - 주문을 저장한 뒤 토스 통합결제창(`src/lib/payment.ts`)을 엽니다. 창을 닫거나 실패하면 접수증·내 주문의 [결제하기]로 다시 엽니다.
 - 키: `VITE_TOSS_CLIENT_KEY`(비우면 토스 공식 샘플에 공개됐던 시험용 키. 토스가 막으면 개발자센터에서 받은 `test_ck_` 키로 바꿉니다). **시크릿 키는 앱에 넣지 않습니다.**
-- 아직 없는 것: 서버에서 주문 금액을 맞춰 보고 결제를 승인하는 단계. 그래서 결제를 마쳐도 '결제 확인 대기'로 남고, 실제(`live_`) 키를 넣으면 결제창이 열리지 않게 막아 두었습니다. 실제 키를 받으면 Worker 에 승인 단계를 먼저 만듭니다.
+- 승인: 결제창에서 돌아오면 홈페이지가 Worker `/pay/confirm` 을 부르고, Worker 가 주문 금액을 맞춰 본 뒤 토스에 승인을 부탁합니다. 승인돼야 '결제 완료'가 되고, 그 전 주문('미결제')은 사장님 목록·메일·첫 주문 자리·3060 작업에 들어가지 않습니다. 자세한 것은 worker/README.md.
+- DB·Worker 가 연결되지 않은 빌드에서는 승인하지 않습니다. 이때 실제(`live_`) 키를 넣으면 결제창이 열리지 않습니다.
+- `VITE_` 값에 비밀 키(`test_sk_`·`live_sk_`·`sb_secret_` 등)를 넣으면 빌드가 멈춥니다.
 - 카드 입력칸을 직접 만들지 않습니다(Cloudflare 무료 약관, 카드 정보 미수집 원칙).
 - 이용약관·배송·취소·환불: `#/terms`, `#/terms?tab=refund` · 문구는 `src/config/terms.ts` (가격·택배비를 바꾸면 여기도 같이)
-- 확인: `node scripts/verify-payment.cjs`(가짜 결제창으로 우리 화면), `node scripts/verify-toss-window.cjs`(진짜 토스 결제창이 뜨는지, 인터넷 필요)
+- 확인: `node scripts/verify-payment.cjs`(가짜 결제창으로 우리 화면), `node scripts/verify-toss-return.cjs`(돌아온 뒤 승인 화면), `node scripts/verify-toss-window.cjs`(진짜 토스 결제창이 뜨는지, 인터넷 필요)
 
 ## 우편번호 찾기·내 주소
 
@@ -310,6 +312,16 @@ VITE_SUPABASE_ANON_KEY=<공개 키 sb_publishable_…>
 - `supabase/schema_batch36.sql` 은 35차 뒤에 실행합니다. 끝난 주문 파일을 3060·NAS에 보관하고 R2에서 지우는 장부입니다(`docs/order-file-vault-api.md`).
 - `supabase/schema_batch37.sql` 은 36차 뒤에 실행합니다. 3060이 만든 시안·인쇄 파일과 손님 정보도 기간이 끝나면 지우라고 알립니다. 9차·21차·33차·36차를 다시 실행하면 37차도 다시 실행합니다.
 - `supabase/schema_batch43.sql` 은 41차(와 42차) 뒤에 실행합니다. 손님이 시안을 기다릴 때 보는 진행 상태(게이지·앞에 기다리는 손님 수)와, 확정한 시안이 용지와 안 맞을 때 다시 고르기입니다. Worker·홈페이지보다 먼저 실행합니다. 시험: `scripts/verify-proof-progress.mjs`(문구·Worker), `scripts/verify-proof-progress-db.mjs`(로컬 PostgreSQL), `scripts/verify-proof-progress.cjs`(화면).
+- `supabase/schema_batch44.sql` 은 43차 뒤, 45차(결제·환불)보다 먼저 실행합니다. Worker·홈페이지보다도 먼저입니다. 8차·9차·37차·43차를 다시 실행하면 44차도 다시 실행합니다.
+- `supabase/schema_batch45.sql` 은 44차(취소할 수 있는 때) 뒤에 실행합니다. 새 온라인 주문이 '미결제'로 시작하고, 토스 승인·환불 기록(`order_payments`)이 생깁니다. Worker·홈페이지보다 먼저 실행합니다. 시험: `scripts/verify-toss-approve.mjs`(로컬 PostgreSQL), `scripts/verify-toss-return.cjs`(화면).
+
+## 접수와 취소 (44차)
+
+- 사장님이 관리자 화면에서 [접수]를 눌러야 인쇄 파일이 나옵니다. 모든 상품이 같습니다. 접수 전에는 파일 받기·백업 목록이 막히고(`src/config/accept.ts`, 화면과 Worker가 같이 씀), AI 명함의 인쇄 파일 작업도 접수할 때 3060에 맡깁니다.
+- 시안을 만드는 상품은 시안을 만드는 데 손님 파일이 필요해서, 시안을 확정한 뒤부터 접수할 때까지만 막습니다.
+- 손님은 접수 전이면 [주문 취소]로 바로 취소하고, 접수 뒤에는 [취소 요청]을 한 번 보냅니다. 사장님이 받아 주거나 거절합니다. 만들 수 없는 주문과 카피박스 잘못은 접수 뒤에도 사장님이 취소할 수 있습니다.
+- 바로 취소할 수 있는지는 DB `copybox_cancel_block` 과 앱 `src/lib/cancel.ts` 두 곳이 같은 규칙입니다. 실제 취소와 환불은 Worker `/orders/cancel`(45차)이 합니다.
+- 시험: `scripts/verify-accept-cancel-db.mjs`(로컬 PostgreSQL), `scripts/verify-accept-cancel.cjs`(화면), `scripts/verify-file-vault.mjs`(파일 잠금).
 
 ### 안료 잉크 인쇄용 파일
 - 손님이 [흑백으로 뽑기]를 고르거나 본문 PDF가 여러 개면, 관리 화면을 열어 둔 브라우저가 인쇄용 PDF를 미리 만듭니다(`src/lib/print-file/`). 새로 고치면 다시 만들고, 서버에는 올리지 않습니다.

@@ -3,7 +3,7 @@
  *
  * 프린터가 잉크젯이라 일반 A4 용지만 씁니다 (미색·두꺼운 종이 없음, 2026-12-25 영민님).
  * A4 흑백 출력(config/pricing.ts)과 분리해 둡니다. 값만 고치면
- * 안료 잉크 탭의 계산기·단가표·접수증이 함께 바뀝니다.
+ * 안료 잉크 탭의 계산기·단가표·주문 확인서이 함께 바뀝니다.
  *
  * ⚠ 금액을 바꾸면 supabase/schema_batch24.sql 의 copybox_validate_new_order()·schema_batch11.sql 의 copybox_binding_price() 숫자도 같이 고쳐야 합니다
  *   (DB가 새 주문 금액을 다시 계산해 검증하므로, 둘이 다르면 주문이 거절됩니다).

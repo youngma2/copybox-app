@@ -8,7 +8,8 @@
  */
 
 import { demoStore } from './demo';
-import { isSupabaseConfigured, supabaseStore } from './supabase';
+import { isSupabaseConfigured } from '../../config/server';
+import { supabaseStore } from './supabase';
 import { STORE_MODE_LABEL, type CopyboxStore, type StoreMode } from './types';
 
 export * from './types';

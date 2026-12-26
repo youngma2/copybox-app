@@ -41,6 +41,16 @@ const id = (kind, n) => `00000000-0000-0000-0000-0000000000${kind}${n}`;
 const folder = mkdtempSync(join(tmpdir(), 'copybox-vault-'));
 let mf;
 
+/** orders(product,customers(name)) 처럼 딸린 표를 같이 읽는 select 를 SQL 로 */
+const PARENT = { orders: 'order_id', customers: 'customer_id' };
+function columns(select, from) {
+  const parts = select.match(/\w+\((?:[^()]|\([^()]*\))*\)|[^,]+/g);
+  return parts.map((part) => {
+    const [, table, inner] = /^(\w+)\((.*)\)$/.exec(part) ?? [];
+    return table ? `(select to_json(x) from (select ${columns(inner, table)} from public.${table} where ${table}.id = ${from}.${PARENT[table]}) x) as ${table}` : part;
+  }).join(',');
+}
+
 /* ---- Supabase REST 흉내: 권한(role)을 실제로 바꿔 부릅니다 ---- */
 globalThis.fetch = async (input, init = {}) => {
   const url = new URL(String(input));
@@ -59,7 +69,7 @@ globalThis.fetch = async (input, init = {}) => {
     }
     const where = [...url.searchParams].filter(([key]) => !['select', 'order', 'limit'].includes(key)).map(([key, value]) =>
       value === 'not.is.null' ? `${key} is not null` : value === 'is.false' ? `not ${key}` : value.startsWith('in.(') ? `${key} in (${value.slice(4, -1).split(',').map(quote)})` : `${key} = ${quote(value.replace('eq.', ''))}`);
-    return new Response(sql(`${role} select coalesce(json_agg(r), '[]') from (select ${url.searchParams.get('select')} from public.${path} where ${where.join(' and ') || 'true'}) r;`));
+    return new Response(sql(`${role} select coalesce(json_agg(r), '[]') from (select ${columns(url.searchParams.get('select'), path)} from public.${path} where ${where.join(' and ') || 'true'}) r;`));
   } catch (error) {
     return new Response(JSON.stringify({ message: error.message }), { status: 400 });
   }
@@ -71,7 +81,7 @@ try {
   sql(readFileSync(join(root, 'tools/db-backup/test_backup.py'), 'utf8').match(/SUPABASE = """([\s\S]*?)"""/)[1]);
   const order = (name) => Number(name.replace(/\D/g, '') || 0);
   const files = readdirSync(join(root, 'supabase')).filter((name) => /^schema.*\.sql$/.test(name)).sort((a, b) => order(a) - order(b));
-  sql([...files, 'schema_batch37.sql'].map((file) => readFileSync(join(root, 'supabase', file), 'utf8')).join('\n')); // 37차는 두 번
+  sql([...files, 'schema_batch37.sql', 'schema_batch44.sql'].map((file) => readFileSync(join(root, 'supabase', file), 'utf8')).join('\n')); // 37차는 두 번 (다시 실행하면 44차도 다시)
 
   await build({ entryPoints: [join(root, 'worker/src/index.ts')], bundle: true, format: 'esm', outfile: join(folder, 'worker.mjs'), logLevel: 'error' });
   const worker = (await import(pathToFileURL(join(folder, 'worker.mjs')))).default;
@@ -104,8 +114,8 @@ try {
     insert into public.customers (id, auth_user_id, name, phone) values ('${CUSTOMER}', '${GUEST}', '시험손님', '01011112222');`);
   async function add(n, status, pay = 'confirmed', consent = true) {
     sql(`alter table public.orders disable trigger user;
-      insert into public.orders (id, order_number, customer_id, status, color_mode, sides, pages, copies, page_unit_price, print_cost, total_price, payment_status, info_retention_consent, file_retention_consent, copyright_confirmed_at, copyright_version)
-        values ('${id('d', n)}', 'CB-VAULT-${n}', '${CUSTOMER}', '${status}', 'mono', 'single', 10, 1, 50, 500, 500, '${pay}', ${consent}, ${consent}, now(), '2026-12-24');
+      insert into public.orders (id, order_number, customer_id, status, color_mode, sides, pages, copies, page_unit_price, print_cost, total_price, payment_status, info_retention_consent, file_retention_consent, copyright_confirmed_at, copyright_version, accepted_at)
+        values ('${id('d', n)}', 'CB-VAULT-${n}', '${CUSTOMER}', '${status}', 'mono', 'single', 10, 1, 50, 500, 500, '${pay}', ${consent}, ${consent}, now(), '2026-12-24', ${status === 'received' ? 'null' : 'now()'});
       alter table public.orders enable trigger user;
       insert into public.order_files (id, order_id, customer_id, file_name, file_size, storage_path, in_vault) values ('${id('f', n)}', '${id('d', n)}', '${CUSTOMER}', '파일${n}.pdf', ${content(n).length}, '${key(n)}', true);`);
     await bucket.put(key(n), content(n));
@@ -134,6 +144,17 @@ try {
   sql(`alter table public.orders disable trigger user; update public.orders set status = 'done' where id = '${id('d', 2)}'; alter table public.orders enable trigger user;`);
   await night();
   check('작업이 끝나면 그 파일도 지움', !(await inR2(2)));
+
+  /* 접수 전 파일 — 사장님도 못 받고, 컬러 쪽 확인과 손님 본인은 됨 */
+  const backup = async () => (await call('/backup/files', {}, { Authorization: `Bearer ${STAFF}` })).body.files.map((f) => f.orderNumber);
+  const locked = await open(3, STAFF);
+  check('접수 전에는 사장님도 파일을 못 받음', locked.status === 409 && locked.body.error.includes('[접수]'), locked);
+  check('접수 전에도 화면 안 쪽 확인은 됨', Boolean((await call('/download-url', { fileId: id('f', 3), check: true }, { Authorization: `Bearer ${STAFF}` })).body.url));
+  check('손님은 접수 전에도 자기 파일을 받음', Boolean((await open(3)).body.url));
+  check('접수 전 파일은 백업 목록에서도 빠짐', !(await backup()).includes('CB-VAULT-3'));
+  sql(`update public.orders set status = 'printing' where id = '${id('d', 3)}';`);
+  check('접수하면 받을 수 있음', Boolean((await open(3, STAFF)).body.url) && (await backup()).includes('CB-VAULT-3'));
+  sql(`alter table public.orders disable trigger user; update public.orders set status = 'received', accepted_at = null where id = '${id('d', 3)}'; alter table public.orders enable trigger user;`);
 
   /* 2) 지난 파일 열기 */
   check('남의 파일은 못 엶', (await open(1, OTHER)).status === 404);

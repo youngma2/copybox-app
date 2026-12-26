@@ -25,7 +25,7 @@ import type { ProductKind } from './config/pricing';
 import { hashParam, hashPath, withParam } from './lib/hash';
 import { navigate, useHash } from './lib/nav';
 import { saveGuestOrder, savedGuestOrder } from './lib/order-link';
-import { openPaymentWindow, paymentReturn, type PaymentReturn } from './lib/payment';
+import { openPaymentWindow, paymentReturn, settleReturn, type PaymentReturn } from './lib/payment';
 import { guideTabFromHash, hashForLegalTab, hashForView, isProductView, priceItemFromHash, termsTabFromHash, viewFromHash, type View } from './lib/routing';
 import { PRODUCT_MODULES, productMeta, productModule } from './products/registry';
 import type { ProductOrderDraft, ReorderSignal } from './products/types';
@@ -41,7 +41,9 @@ import {
   type Review,
   type StatusHistory,
 } from './lib/storage';
-import type { CardProofLog, CardProofUploadInput } from './lib/storage/types';
+import { ORDER_STATUS_LABEL } from './config/status';
+import { CANCEL_DONE_TEXT } from './lib/cancel';
+import type { CancelReason, CardProofLog, CardProofUploadInput } from './lib/storage/types';
 
 const askHash = (orderNumber: string) => withParam('#/ask', 'order', orderNumber);
 
@@ -116,6 +118,24 @@ export default function App() {
     },
     [showToast],
   );
+
+  // 결제창에서 돌아온 결제를 서버에서 승인받습니다. (개발 모드에서 두 번 돌아도 한 번만)
+  const settling = useRef(false);
+  useEffect(() => {
+    const paid = paymentReturn();
+    if (!paid || settling.current) return;
+    settling.current = true;
+    void settleReturn(paid, setPayResult);
+  }, []);
+  const approval = payResult?.result === 'success' ? payResult.approval : undefined;
+  const customerId = customer?.id;
+  useEffect(() => {
+    if (!approval || approval === 'checking') return;
+    if (customerId) void refreshHistory(customerId);
+    // 주문 조회로 연 주문에서 결제했을 때
+    const saved = savedGuestOrder();
+    if (saved) void store.getGuestOrder(saved).then((order) => order && setGuest(order), () => undefined);
+  }, [approval, customerId, refreshHistory]);
 
   const refreshPublicReviews = useCallback(async () => {
     try {
@@ -254,7 +274,7 @@ export default function App() {
     else openHash(orderHash.current || hashForView(PRODUCT_MODULES[0].meta.id));
   }
 
-  /** 다음 사람에게 앞사람의 주문서·파일·접수증이 보이지 않게 비웁니다. */
+  /** 다음 사람에게 앞사람의 주문서·파일·주문 확인서가 보이지 않게 비웁니다. */
   function resetOrderPages() {
     clearAiUses();
     resetCounted();
@@ -345,7 +365,7 @@ export default function App() {
   }
 
   async function handleOrder(values: OrderFormValues, draft: ProductOrderDraft) {
-    // 조회·로그인된 손님과 주문서의 성함·연락처가 다르면 다른 손님으로 보고 새로 접수합니다
+    // 조회·로그인된 손님과 주문서의 성함·연락처가 다르면 다른 손님의 새 주문으로 봅니다
     // (매장 공용 PC 등에서 앞사람 이름으로 주문이 들어가는 것을 막습니다).
     // 간편 로그인한 손님은 계정이 본인을 가리키므로, 고쳐 적은 값을 그 계정에 저장합니다.
     const member = customer !== null && customer.provider !== 'guest' ? customer : null;
@@ -390,12 +410,12 @@ export default function App() {
       copyrightConfirmedAt: draft.copyrightConfirmed ? new Date().toISOString() : '',
       fileRetentionConsent: values.retainConsent,
       infoRetentionConsent: values.infoConsent,
-      // 주문서의 성함·연락처가 바뀌어 다른 손님으로 접수되면 지난 시안 연결은 하지 않습니다.
+      // 주문서의 성함·연락처가 바뀌어 다른 손님의 주문이 되면 지난 시안 연결은 하지 않습니다.
       reorderOf: sameCustomer ? draft.reorderOf ?? null : null,
       onUploadProgress: (ratio) => setUploadProgress(ratio),
     }).finally(() => setUploadProgress(null));
     setReceipts((current) => ({ ...current, [order.product]: order }));
-    // 접수증에서 뒤로가기를 누르면 끝난 주문 단계를 다시 거치지 않고 나갑니다.
+    // 주문 확인서에서 뒤로가기를 누르면 끝난 주문 단계를 다시 거치지 않고 나갑니다.
     navigate(hashForView(order.product));
     await refreshHistory(owner.id);
     await refreshPublicReviews();
@@ -405,7 +425,7 @@ export default function App() {
     void handlePay(order);
   }
 
-  /** 토스 결제창 열기 — 접수 직후 자동으로, 또는 접수증·내 주문의 [결제하기]로 */
+  /** 토스 결제창 열기 — 주문 직후 자동으로, 또는 주문 확인서·내 주문의 [결제하기]로 */
   async function handlePay(order: Order) {
     setPayingOrderId(order.id);
     setPayResult(null);
@@ -443,11 +463,54 @@ export default function App() {
       await store.updateOrderStatus(orderId, status);
       await refreshAdmin();
       if (customer) await refreshHistory(customer.id);
-      showToast(`주문 상태를 '${status}'로 바꿨어요.`);
+      showToast(status === 'printing' ? '접수했어요. 이제 인쇄 파일을 받을 수 있어요.' : `주문 상태를 '${ORDER_STATUS_LABEL[status]}'로 바꿨어요.`);
     } catch (error) {
       showToast(errorMessage(error));
     } finally {
       setBusyOrderId(null);
+    }
+  }
+
+  /** 취소 — 실제 취소와 환불은 store.cancelOrder 가 합니다. 손님 화면은 실패하면 확인 칸을 열어 둡니다. */
+  async function handleCancelOrder(orderId: string, reason: CancelReason) {
+    setBusyOrderId(orderId);
+    try {
+      const refund = await store.cancelOrder(orderId, reason);
+      setReceipts((current) => Object.fromEntries(Object.entries(current).filter(([, order]) => order?.id !== orderId)));
+      showToast(CANCEL_DONE_TEXT[refund]);
+    } catch (error) {
+      showToast(errorMessage(error));
+      throw error;
+    } finally {
+      setBusyOrderId(null);
+      if (customer) await refreshHistory(customer.id);
+      await refreshAdmin();
+    }
+  }
+
+  async function handleRequestCancel(orderId: string, body: string) {
+    try {
+      await store.requestCancel(orderId, body);
+      showToast('취소 요청을 보냈어요. 매장에서 보고 답해 드려요.');
+    } catch (error) {
+      showToast(errorMessage(error));
+      throw error;
+    } finally {
+      if (customer) await refreshHistory(customer.id);
+      await refreshAdmin();
+    }
+  }
+
+  async function handleRefuseCancel(orderId: string, body: string) {
+    setBusyOrderId(orderId);
+    try {
+      await store.refuseCancel(orderId, body);
+      showToast('취소 요청을 거절했어요. 손님의 주문 화면에 보여요.');
+    } catch (error) {
+      showToast(errorMessage(error));
+    } finally {
+      setBusyOrderId(null);
+      await refreshAdmin();
     }
   }
 
@@ -637,7 +700,7 @@ export default function App() {
       await store.confirmCardProof(orderId, variant, version);
       if (customer) await refreshHistory(customer.id);
       await refreshAdmin();
-      showToast('시안을 확정했어요. 확정 시각과 시안이 기록되고 인쇄가 시작됩니다.');
+      showToast('시안을 확정했어요. 이제 매장에서 접수해 만들어요.');
     } catch (error) {
       showToast(errorMessage(error));
       throw error;
@@ -764,6 +827,8 @@ export default function App() {
             onConfirmProof={handleConfirmProof}
             onRequestAiRound={handleRequestAiRound}
             onConfirmPickup={handleConfirmPickup}
+            onCancelOrder={(orderId) => handleCancelOrder(orderId, 'change_mind')}
+            onRequestCancel={handleRequestCancel}
           />
         )}
 
@@ -782,6 +847,8 @@ export default function App() {
             onConfirmProof={(...args) => handleConfirmProof(...args).then(refreshGuest)}
             onRequestAiRound={(...args) => handleRequestAiRound(...args).then(refreshGuest)}
             onConfirmPickup={(orderId) => handleConfirmPickup(orderId).then(refreshGuest)}
+            onCancelOrder={(orderId) => handleCancelOrder(orderId, 'change_mind').finally(refreshGuest)}
+            onRequestCancel={(...args) => handleRequestCancel(...args).finally(refreshGuest)}
           />
         )}
 
@@ -826,6 +893,8 @@ export default function App() {
             busyOrderId={busyOrderId}
             onStatusChange={(orderId, status) => void handleStatusChange(orderId, status)}
             onConfirmPayment={(orderId) => void handleConfirmPayment(orderId)}
+            onCancelOrder={(orderId, reason) => void handleCancelOrder(orderId, reason).catch(() => undefined)}
+            onRefuseCancel={(orderId, body) => void handleRefuseCancel(orderId, body)}
             onAddPhoto={handleAddPhoto}
             onReadyNotice={handleReadyNotice}
             onRemovePhoto={handleRemovePhoto}

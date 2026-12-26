@@ -156,7 +156,7 @@ try {
   await refused('신고 확인 없는 전단지는 거절', '신고 확인', send(flyer, (row) => ({ ...row, goods_spec: { ...row.goods_spec, reportAck: false } })));
   await refused('방문 수령은 거절', '택배로만', send(small, (row) => ({ ...row, pickup: 'store' })));
   const extra = await send(small, (row) => ({ ...row, goods_spec: { ...row.goods_spec, memo: '몰래' }, status: 'printing', payment_status: 'paid', proof_status: 'confirmed' }))();
-  check('다른 칸·상태는 손님이 못 정함', sql(`select goods_spec ? 'memo', status, payment_status, proof_status from public.orders where id = '${extra.id}'`) === 'f|received|awaiting_deposit|not_requested');
+  check('다른 칸·상태는 손님이 못 정함', sql(`select goods_spec ? 'memo', status, payment_status, proof_status from public.orders where id = '${extra.id}'`) === 'f|received|unpaid|not_requested');
   check('금액표는 손님이 못 봄', Boolean((await as(owner, 'select * from public.goods_prices;')).error));
 
   /* 시안 → 수정 요청 → 확정 → 인쇄 */
@@ -164,6 +164,7 @@ try {
   const customer = owner;
   const staff = randomUUID();
   sql(`insert into auth.users (id) values ('${staff}'); insert into public.staff_members (user_id) values ('${staff}');`);
+  sql(`update public.orders set payment_status = 'confirmed' where id = '${order.id}';`); // 결제한 주문만 인쇄로 넘어갑니다
   const print = () => attempt(async () => sql(`update public.orders set status = 'printing' where id = '${order.id}';`));
   check('시안 확정 전에는 인쇄로 못 넘김', Boolean((await print()).error?.includes('시안 확정')));
   const proof = (version) => sql(`insert into public.card_proof_logs (order_id, customer_id, kind, version, body, proof_url, actor) values ('${order.id}', '${order.customerId}', 'proof', ${version}, '시안', 'x', 'admin');`);

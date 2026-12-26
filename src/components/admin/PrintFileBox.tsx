@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { SIDES_LABEL } from '../../config/pricing';
+import { FILES_LOCKED_TEXT } from '../../config/accept';
 import { mixedPagesText } from '../../lib/describe';
 import { pageListText } from '../../lib/page-list';
 import { PageViewer, type PageView } from '../../lib/page-view';
@@ -37,10 +38,12 @@ export default function PrintFileBox({ order }: { order: Order }) {
   const files = bodyFiles(order);
   const open = order.status === 'received' || order.status === 'printing';
 
+  // 접수 전에는 컬러 쪽만 맞춰 보고 파일은 내주지 않습니다 (config/accept.ts).
+  const accepted = Boolean(order.acceptedAt);
   const checkable = files.length > 0;
   const stopped = job?.status === 'different' || job?.status === 'gap' || job?.status === 'error';
 
-  // 접수·인쇄 중인 주문은 누르기 전에 원본과 주문서를 맞춰 보고, 인쇄용 파일도 미리 만들어 둡니다.
+  // 접수 전·인쇄 중인 주문은 누르기 전에 원본과 주문서를 맞춰 보고, 인쇄용 파일도 미리 만들어 둡니다.
   useEffect(() => {
     if (checkable && open) requestPrintFile(order);
   }, [checkable, open, order]);
@@ -80,7 +83,7 @@ export default function PrintFileBox({ order }: { order: Order }) {
               : `${MADE_TEXT[files.length > 1 ? (gray.length > 0 ? 'both' : 'merged') : 'gray']} [컬러]로 놓고 한 번에 인쇄하세요.`}
           </p>
           <div className="mt-2 flex flex-wrap gap-2">
-            {(needed ? job?.status !== 'gap' : open && job?.status !== 'ready' && job?.status !== 'gap') && (
+            {accepted && (needed ? job?.status !== 'gap' : open && job?.status !== 'ready' && job?.status !== 'gap') && (
               <button
                 type="button"
                 data-testid="print-file-save"
@@ -91,20 +94,21 @@ export default function PrintFileBox({ order }: { order: Order }) {
                 {buttonText(job, needed)}
               </button>
             )}
-            <button
+            {accepted && <button
               type="button"
               data-testid="print-file-original"
               onClick={() => void saveOriginals()}
               className={`${button} ${!needed || stopped ? 'bg-brand-600 text-white' : 'border border-ink-200 bg-white text-ink-800'}`}
             >
               원본 받기
-            </button>
+            </button>}
             {job?.originals && (job.bytes || Boolean(job.gap?.colorPages.length)) && (
               <button type="button" data-testid="print-file-compare" onClick={() => setComparing(!comparing)} className={`${button} border border-ink-200 bg-white text-ink-800`}>
                 {job.gap ? (comparing ? '그림 닫기' : '주문서에 없는 컬러 쪽 보기') : comparing ? '비교 닫기' : '원본과 나란히 보기'}
               </button>
             )}
           </div>
+          {!accepted && <p data-testid="print-file-locked" className="text-[12px] font-bold text-brand-700">{FILES_LOCKED_TEXT}</p>}
           <JobNote job={job} order={order} needed={needed} />
           {error && <p role="alert" className="mt-2 text-[12px] font-semibold text-rose-600">{error}</p>}
           {comparing && job?.originals && (job.bytes || job.gap) && <Compare job={job} pages={order.pages} gray={gray} />}

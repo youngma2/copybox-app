@@ -231,7 +231,7 @@ export default function AdminDashboard({ orders }: { orders: OrderWithCustomer[]
               </span>
             ))}
           </div>
-          <p className="mt-0.5 text-[10px] text-ink-400">0~23시 · 주문 접수 시각 기준</p>
+          <p className="mt-0.5 text-[10px] text-ink-400">0~23시 · 주문 시각 기준</p>
         </div>
       </div>
 

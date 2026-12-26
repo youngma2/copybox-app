@@ -1,4 +1,6 @@
-import { needsProof, proofProductName } from '../../config/goods';
+import { needsProof } from '../../config/goods';
+import { FILES_LOCKED_TEXT, filesLocked } from '../../config/accept';
+import { cancelRequestState } from '../../lib/cancel';
 import FileLink from '../FileLink';
 import { reusableProof } from '../../lib/reorder';
 import { orderFileLabel, sortOrderFiles } from '../../lib/order-files';
@@ -11,12 +13,14 @@ import { pickupText } from '../../config/delivery';
 import { copyText } from '../../lib/clipboard';
 import { PAYMENT_METHOD_LABEL, PAYMENT_STATUS_LABEL, ORDER_STATUS_FLOW, ORDER_STATUS_LABEL } from '../../config/status';
 import type { OrderStatus } from '../../config/status';
-import type { CardProofLog, CardProofUploadInput, OrderWithCustomer, StatusHistory } from '../../lib/storage/types';
+import type { CancelReason, CardProofLog, CardProofUploadInput, OrderWithCustomer, StatusHistory } from '../../lib/storage/types';
 import { describeOrderOptions, formatDateLabel, orderParcelText } from '../../lib/describe';
 import StatusBadge, { PaymentBadge } from '../StatusBadge';
 import PickupPhotos from '../PickupPhotos';
 import ReadyNotice from './ReadyNotice';
 import PrintFileBox from './PrintFileBox';
+import OrderAccept from './OrderAccept';
+import { CancelRequestBox, OwnerCancel } from './OrderCancelAdmin';
 import ParcelRecordForm from './ParcelRecordForm';
 import { CardProofAdmin, type LastProofReuse } from '../CardProof';
 import OrderMessages from '../OrderMessages';
@@ -30,6 +34,8 @@ interface AdminOrdersProps {
   busyOrderId: string | null;
   onStatusChange: (orderId: string, status: OrderStatus) => void;
   onConfirmPayment: (orderId: string) => void;
+  onCancelOrder: (orderId: string, reason: CancelReason) => void;
+  onRefuseCancel: (orderId: string, body: string) => void;
   onAddPhoto: (orderId: string, dataUrls: string[]) => Promise<void>;
   onReadyNotice: (orderId: string) => Promise<void>;
   onRemovePhoto: (orderId: string, photoId: string) => Promise<void>;
@@ -62,6 +68,8 @@ export default function AdminOrders({
   busyOrderId,
   onStatusChange,
   onConfirmPayment,
+  onCancelOrder,
+  onRefuseCancel,
   onAddPhoto,
   onReadyNotice,
   onRemovePhoto,
@@ -77,7 +85,8 @@ export default function AdminOrders({
   const [selectedCustomerId, setSelectedCustomerId] = useState<string>(ALL);
   const [statusFilter, setStatusFilter] = useState<'all' | OrderStatus>('all');
   const [needsReplyOnly, setNeedsReplyOnly] = useState(false);
-  // 새 주문 알림 메일·문의 게시판 링크(#/admin?order=접수번호) — 그 주문만 보여 줍니다.
+  const [cancelOnly, setCancelOnly] = useState(false);
+  // 새 주문 알림 메일·문의 게시판 링크(#/admin?order=주문번호) — 그 주문만 보여 줍니다.
   const hash = useHash();
   const linkedOrder = hashParam('order', hash);
   const [query, setQuery] = useState(linkedOrder ?? '');
@@ -89,7 +98,9 @@ export default function AdminOrders({
     () => ({
       total: orders.length,
       awaiting: orders.filter((order) => order.paymentStatus === 'awaiting_deposit').length,
+      received: orders.filter((order) => order.status === 'received').length,
       printing: orders.filter((order) => order.status === 'printing').length,
+      cancelAsked: orders.filter((order) => cancelRequestState(order) === 'waiting').length,
       shipping: orders.filter((order) => order.status === 'done' || order.status === 'shipped').length,
       delivered: orders.filter((order) => order.status === 'delivered').length,
       needsReply: orders.filter((order) => order.needsReply).length,
@@ -115,6 +126,7 @@ export default function AdminOrders({
       if (selectedCustomerId !== ALL && order.customerId !== selectedCustomerId) return false;
       if (statusFilter !== 'all' && order.status !== statusFilter) return false;
       if (needsReplyOnly && !order.needsReply) return false;
+      if (cancelOnly && cancelRequestState(order) !== 'waiting') return false;
       if (!needle) return true;
       const name = order.customer?.name?.toLowerCase() ?? '';
       const phone = order.customer?.phone ?? '';
@@ -124,7 +136,7 @@ export default function AdminOrders({
         phone.includes(needle.replace(/[^0-9]/g, ''))
       );
     });
-  }, [orders, selectedCustomerId, statusFilter, needsReplyOnly, query]);
+  }, [orders, selectedCustomerId, statusFilter, needsReplyOnly, cancelOnly, query]);
 
   const historyByOrder = useMemo(() => {
     const map = new Map<string, StatusHistory[]>();
@@ -138,11 +150,12 @@ export default function AdminOrders({
 
   return (
     <div>
-      <dl className="grid grid-cols-2 gap-2 sm:grid-cols-5">
+      <dl className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
         {[
           { key: 'total', label: '전체 주문', value: counts.total, tone: 'text-ink-900' },
           { key: 'awaiting', label: '결제 확인 대기', value: counts.awaiting, tone: 'text-amber-600' },
-          { key: 'printing', label: '인쇄중', value: counts.printing, tone: 'text-brand-700' },
+          { key: 'received', label: '접수 대기', value: counts.received, tone: 'text-brand-700' },
+          { key: 'printing', label: '접수·제작 중', value: counts.printing, tone: 'text-brand-700' },
           { key: 'shipping', label: '출고 준비·출고', value: counts.shipping, tone: 'text-violet-600' },
           { key: 'delivered', label: '배송 완료', value: counts.delivered, tone: 'text-mint' },
         ].map((item) => (
@@ -161,7 +174,7 @@ export default function AdminOrders({
           value={query}
           onChange={(event) => setQuery(event.target.value)}
           data-testid="admin-search"
-          placeholder="접수번호 · 손님 이름 · 연락처 검색"
+          placeholder="주문번호 · 손님 이름 · 연락처 검색"
           className="field min-w-0 flex-1 !py-2 !text-[12px] sm:max-w-xs"
           aria-label="주문 검색"
         />
@@ -183,6 +196,21 @@ export default function AdminOrders({
           </button>
           <button
             type="button"
+            data-testid="admin-cancel-filter"
+            aria-pressed={cancelOnly}
+            onClick={() => setCancelOnly((current) => !current)}
+            className={`rounded-full border px-2.5 py-1 text-[11px] font-bold ${
+              cancelOnly
+                ? 'border-rose-600 bg-rose-600 text-white'
+                : counts.cancelAsked > 0
+                  ? 'border-rose-300 bg-rose-50 text-rose-700'
+                  : 'border-ink-200 bg-white text-ink-600'
+            }`}
+          >
+            취소 요청 {counts.cancelAsked}
+          </button>
+          <button
+            type="button"
             data-testid="admin-status-filter-all"
             aria-pressed={statusFilter === 'all'}
             onClick={() => setStatusFilter('all')}
@@ -192,7 +220,7 @@ export default function AdminOrders({
           >
             전체 상태
           </button>
-          {ORDER_STATUS_FLOW.map((status) => (
+          {([...ORDER_STATUS_FLOW, 'canceled'] as OrderStatus[]).map((status) => (
             <button
               key={status}
               type="button"
@@ -282,6 +310,8 @@ export default function AdminOrders({
               busy={busyOrderId === order.id}
               onStatusChange={onStatusChange}
               onConfirmPayment={onConfirmPayment}
+              onCancelOrder={onCancelOrder}
+              onRefuseCancel={onRefuseCancel}
               onAddPhoto={onAddPhoto}
               onReadyNotice={onReadyNotice}
               onRemovePhoto={onRemovePhoto}
@@ -307,6 +337,8 @@ function AdminOrderCard({
   busy,
   onStatusChange,
   onConfirmPayment,
+  onCancelOrder,
+  onRefuseCancel,
   onAddPhoto,
   onReadyNotice,
   onRemovePhoto,
@@ -327,6 +359,8 @@ function AdminOrderCard({
   busy: boolean;
   onStatusChange: (orderId: string, status: OrderStatus) => void;
   onConfirmPayment: (orderId: string) => void;
+  onCancelOrder: (orderId: string, reason: CancelReason) => void;
+  onRefuseCancel: (orderId: string, body: string) => void;
   onAddPhoto: (orderId: string, dataUrls: string[]) => Promise<void>;
   onReadyNotice: (orderId: string) => Promise<void>;
   onRemovePhoto: (orderId: string, photoId: string) => Promise<void>;
@@ -339,7 +373,8 @@ function AdminOrderCard({
 }) {
   const isEco = order.deliverySpeed === 'eco';
   const isCard = needsProof(order.product);
-  const proofLocked = isCard && order.proofStatus !== 'confirmed';
+  const canceled = order.status === 'canceled';
+  const locked = filesLocked(order);
   return (
     <li data-testid="admin-order" data-order-number={order.orderNumber} className="card min-w-0 overflow-hidden">
       <div className="flex flex-wrap items-start justify-between gap-2 border-b border-ink-100 px-4 py-3.5 sm:px-5">
@@ -351,6 +386,11 @@ function AdminOrderCard({
           {order.needsReply && (
             <span data-testid="admin-needs-reply" className="rounded-full bg-rose-600 px-2 py-1 text-[10px] font-bold text-white">
               답변 대기
+            </span>
+          )}
+          {cancelRequestState(order) === 'waiting' && (
+            <span data-testid="admin-cancel-badge" className="rounded-full bg-rose-600 px-2 py-1 text-[10px] font-bold text-white">
+              취소 요청
             </span>
           )}
           {isEco && (
@@ -368,6 +408,8 @@ function AdminOrderCard({
       </div>
 
       <div className="space-y-3 px-4 py-3.5 sm:px-5">
+        <CancelRequestBox order={order} busy={busy} onCancel={onCancelOrder} onRefuse={onRefuseCancel} />
+        {!order.acceptedAt && !canceled && <OrderAccept order={order} busy={busy} onAccept={() => onStatusChange(order.id, 'printing')} />}
         <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-[12px]">
           <span className="flex min-w-0 items-center gap-1.5 font-bold text-ink-900">
             <IconUser className="h-3.5 w-3.5 shrink-0 text-ink-400" />
@@ -422,7 +464,7 @@ function AdminOrderCard({
           )}
         </div>
 
-        {order.product === 'ink' && order.colorMode === 'mixed' && <PrintFileBox order={order} />}
+        {order.product === 'ink' && order.colorMode === 'mixed' && !canceled && <PrintFileBox order={order} />}
 
         <dl className="grid gap-2 text-[11px] sm:grid-cols-2">
           <div className="min-w-0 rounded-lg bg-ink-50/70 px-3 py-2">
@@ -438,11 +480,17 @@ function AdminOrderCard({
                     key={file.id}
                     file={file}
                     label={orderFileLabel(file, order.files.filter((row) => row.role === 'cover').length, order.product)}
+                    locked={locked}
                     admin={{ consent: order.fileRetentionConsent, onChanged: onRefresh, onNotice }}
                   />
                 ))
               ) : (
                 '첨부 없음'
+              )}
+              {locked && !canceled && order.files.length > 0 && (
+                <span className="mt-1 block text-[11px] font-bold text-brand-700" data-testid="admin-files-locked">
+                  {FILES_LOCKED_TEXT}
+                </span>
               )}
               <span className="mt-1 block text-[10px] font-semibold text-ink-500" data-testid="admin-retain-consent">
                 {order.fileRetentionConsent ? '✓ 손님이 재주문용 파일·시안 보관에 동의함' : '손님 보관 동의 없음 (보관 체크 불가)'}
@@ -507,39 +555,39 @@ function AdminOrderCard({
           </button>
         </div>
 
-        <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-5" role="group" aria-label={`${order.orderNumber} 상태 변경`}>
-          {ORDER_STATUS_FLOW.map((status) => {
-            const active = order.status === status;
-            const locked = proofLocked && status !== 'received';
-            return (
-              <button
-                key={status}
-                type="button"
-                data-testid={`admin-status-${order.orderNumber}-${status}`}
-                aria-pressed={active}
-                disabled={busy || active || locked}
-                title={locked ? '고객 시안 확정(OK) 후에 인쇄를 시작할 수 있습니다.' : undefined}
-                onClick={() => onStatusChange(order.id, status)}
-                className={`rounded-xl border px-1 py-2 text-[11px] font-bold transition ${
-                  active
-                    ? 'border-brand-600 bg-brand-600 text-white'
-                    : 'border-ink-200 bg-white text-ink-700 hover:border-brand-300 hover:bg-brand-50 disabled:opacity-40'
-                }`}
-              >
-                {ORDER_STATUS_LABEL[status]}
-              </button>
-            );
-          })}
-        </div>
-        {!isCard && order.pickup !== 'store' && <ParcelRecordForm order={order} onSaved={onRefresh} onNotice={onNotice} />}
+        {order.acceptedAt && !canceled && (
+          <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4" role="group" aria-label={`${order.orderNumber} 상태 변경`}>
+            {ORDER_STATUS_FLOW.filter((status) => status !== 'received').map((status) => {
+              const active = order.status === status;
+              return (
+                <button
+                  key={status}
+                  type="button"
+                  data-testid={`admin-status-${order.orderNumber}-${status}`}
+                  aria-pressed={active}
+                  disabled={busy || active}
+                  onClick={() => onStatusChange(order.id, status)}
+                  className={`rounded-xl border px-1 py-2 text-[11px] font-bold transition ${
+                    active
+                      ? 'border-brand-600 bg-brand-600 text-white'
+                      : 'border-ink-200 bg-white text-ink-700 hover:border-brand-300 hover:bg-brand-50 disabled:opacity-40'
+                  }`}
+                >
+                  {ORDER_STATUS_LABEL[status]}
+                </button>
+              );
+            })}
+          </div>
+        )}
+        {!isCard && !canceled && order.pickup !== 'store' && <ParcelRecordForm order={order} onSaved={onRefresh} onNotice={onNotice} />}
 
-        <p className="text-[10px] text-ink-400">
-          {proofLocked
-            ? `${proofProductName(order.product)} 주문은 고객 [시안 확정(OK)] 후에 인쇄중으로 바꿀 수 있습니다.`
-            : '출고·배송 완료로 바꾸면 PDF 원본 파기 예정일(4개월 뒤)이 자동으로 잡힙니다.'}
-        </p>
+        {order.acceptedAt && !canceled && (
+          <p className="text-[10px] text-ink-400">
+            접수 {formatOrderDate(order.acceptedAt)} · 출고·배송 완료로 바꾸면 PDF 원본 파기 예정일(4개월 뒤)이 자동으로 잡힙니다.
+          </p>
+        )}
 
-        {isCard && (
+        {isCard && !canceled && (
           <CardProofAdmin
             order={order}
             logs={proofLogs}
@@ -571,6 +619,8 @@ function AdminOrderCard({
           onAnswered={onAnswered}
           onNotice={onNotice}
         />
+
+        <OwnerCancel order={order} busy={busy} onCancel={onCancelOrder} />
 
         <details className="rounded-lg border border-ink-100 bg-white px-3 py-2">
           <summary className="cursor-pointer text-[11px] font-semibold text-ink-600">

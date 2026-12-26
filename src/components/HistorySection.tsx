@@ -14,13 +14,14 @@ import type { CardProofLog, Customer, Order, Review, StoreMode } from '../lib/st
 import { describeOrderOptions, formatDateLabel } from '../lib/describe';
 import StatusBadge, { PaymentBadge } from './StatusBadge';
 import { canPay, type PaymentReturn } from '../lib/payment';
-import { PAYMENT_WINDOW_NOTE } from '../config/payment';
+import { PAYMENT_TEST_MODE, PAYMENT_WINDOW_NOTE } from '../config/payment';
 import OrderMessages from './OrderMessages';
 import PickupPhotos from './PickupPhotos';
 import { GiftNote, ReviewForm, Stars } from './Reviews';
 import { hasCardPicture, photoCardOffered } from '../lib/photo-card-rule';
 import { CardProofCustomer } from './CardProof';
 import PhotoCard from './PhotoCard';
+import CancelOrder from './CancelOrder';
 import { IconArrowRight, IconChat, IconRefresh, IconShield, IconUser } from './Icons';
 
 interface HistorySectionProps {
@@ -42,6 +43,10 @@ interface HistorySectionProps {
   onRequestAiRound: (orderId: string, mode: AiProofMode, note: string) => Promise<void>;
   /** 완성 사진 보고 [받았어요] */
   onConfirmPickup: (orderId: string) => Promise<void>;
+  /** 접수 전 [주문 취소] */
+  onCancelOrder: (orderId: string) => Promise<void>;
+  /** 접수 뒤 [취소 요청] */
+  onRequestCancel: (orderId: string, body: string) => Promise<void>;
   /** 토스 결제창에서 돌아온 결과 */
   payResult: PaymentReturn | null;
   payingOrderId: string | null;
@@ -56,32 +61,47 @@ interface HistorySectionProps {
 }
 
 /** 결제창에서 돌아온 뒤 안내. 결제 승인(서버) 전이라 성공해도 '결제 완료'로 바꾸지 않습니다. */
+/** 결제 결과 안내의 제목·설명과 색 */
+function payResultText(result: PaymentReturn, order: Order | undefined): { state: 'success' | 'wait' | 'fail'; title: string; body: string } {
+  const again = '주문은 저장돼 있어요. 아래 [결제하기]로 다시 결제할 수 있습니다.';
+  if (result.result === 'fail') {
+    return result.canceled
+      ? { state: 'fail', title: '결제를 취소했어요', body: again }
+      : { state: 'fail', title: '결제를 마치지 못했어요', body: [result.message, again].filter(Boolean).join(' ') };
+  }
+  switch (result.approval) {
+    case 'checking':
+      return { state: 'wait', title: '결제를 확인하고 있어요', body: '잠시만 기다려 주세요. 화면을 닫지 마세요.' };
+    case 'pending':
+      return { state: 'wait', title: '결제 확인이 조금 늦어지고 있어요', body: '다시 결제하지 마세요. 확인되면 아래 주문이 [결제 완료]로 바뀝니다.' };
+    case 'refunding':
+      return { state: 'fail', title: '결제를 취소하고 돌려드리고 있어요', body: '취소된 주문이거나 금액이 달라 결제를 받지 않았어요. 결제한 금액은 모두 돌려드립니다.' };
+    case 'failed':
+      return { state: 'fail', title: '결제가 되지 않았어요', body: [result.message, order && canPay(order) ? again : ''].filter(Boolean).join(' ') };
+    case 'done':
+      return PAYMENT_TEST_MODE
+        ? { state: 'success', title: `시험 결제를 마쳤어요 · ${won(result.amount)}`, body: PAYMENT_WINDOW_NOTE }
+        : { state: 'success', title: `결제를 마쳤어요 · ${won(result.amount)}`, body: '주문이 접수됐어요. 진행 상황은 아래에서 볼 수 있습니다.' };
+    default: // 서버가 없는 데모
+      return order && order.totalPrice !== result.amount
+        ? { state: 'fail', title: '결제 금액이 주문 금액과 달라 결제를 받지 않았어요', body: again }
+        : { state: 'success', title: `시험 결제를 마쳤어요 · ${won(result.amount)}`, body: PAYMENT_WINDOW_NOTE };
+  }
+}
+
 function PayResult({ result, order }: { result: PaymentReturn; order: Order | undefined }) {
-  const mismatch = result.result === 'success' && order !== undefined && order.totalPrice !== result.amount;
-  const good = result.result === 'success' && !mismatch;
+  const { state, title, body } = payResultText(result, order);
   return (
     <div
       role="status"
       data-testid="pay-result"
-      data-result={good ? 'success' : 'fail'}
+      data-result={state}
       className={`mt-6 break-words rounded-xl border px-4 py-3 text-[13px] leading-relaxed ${
-        good ? 'border-brand-200 bg-brand-50 text-brand-700' : 'border-amber-200 bg-amber-50 text-amber-900'
+        state === 'fail' ? 'border-amber-200 bg-amber-50 text-amber-900' : 'border-brand-200 bg-brand-50 text-brand-700'
       }`}
     >
-      <p className="font-bold">
-        {good
-          ? `시험 결제를 마쳤어요 · ${won(result.amount)}`
-          : mismatch
-            ? '결제 금액이 주문 금액과 달라 결제를 받지 않았어요'
-            : result.result === 'fail' && result.canceled
-              ? '결제를 취소했어요'
-              : '결제를 마치지 못했어요'}
-      </p>
-      <p className="mt-0.5 text-[12px]">
-        {good
-          ? PAYMENT_WINDOW_NOTE
-          : `${result.result === 'fail' && !result.canceled && result.message ? `${result.message} ` : ''}주문은 저장돼 있어요. 아래 [결제하기]로 다시 결제할 수 있습니다.`}
-      </p>
+      <p className="font-bold">{title}</p>
+      <p className="mt-0.5 text-[12px]">{body}</p>
     </div>
   );
 }
@@ -104,6 +124,8 @@ export default function HistorySection({
   onConfirmProof,
   onRequestAiRound,
   onConfirmPickup,
+  onCancelOrder,
+  onRequestCancel,
   payResult,
   payingOrderId,
   onPay,
@@ -112,27 +134,28 @@ export default function HistorySection({
   onOpenLookup,
   onAsk,
 }: HistorySectionProps) {
-  // 알림 메일·알림톡 링크(#/history?order=접수번호) — 그 주문의 시안 화면으로 바로 이동합니다.
+  // 알림 메일·알림톡 링크(#/history?order=주문번호) — 그 주문의 시안 화면으로 바로 이동합니다.
   const focusOrder = useMemo(() => {
     const match = /[?&]order=([^&]+)/.exec(typeof window === 'undefined' ? '' : window.location.hash);
     return match ? decodeURIComponent(match[1]) : null;
   }, []);
   useEffect(() => {
-    if (!focusOrder || orders.length === 0) return;
+    if (!focusOrder || orders.length === 0 || payResult) return; // 결제하고 돌아왔으면 맨 위 결제 결과부터 보이게
     const target = document.querySelector(`[data-order-number="${CSS.escape(focusOrder)}"]`);
     if (!target) return;
     const proof = document.getElementById(`proof-${focusOrder}`) ?? target;
     window.setTimeout(() => proof.scrollIntoView({ behavior: 'smooth', block: 'start' }), 120);
-  }, [focusOrder, orders.length]);
+  }, [focusOrder, orders.length, payResult]);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
 
   const keepUntil = infoKeepUntil(orders);
   const endingSoon = keepUntil !== null && keepUntil.getTime() - Date.now() <= INFO_NOTICE_DAYS * 24 * 60 * 60 * 1000;
-  const totalAmount = orders.reduce((sum, order) => sum + order.totalPrice, 0);
+  /** 앞선 결제를 확인하는 동안에는 [결제하기]를 숨깁니다 (두 번 결제 방지). */
+  const checking = payResult?.result === 'success' && (payResult.approval === 'checking' || payResult.approval === 'pending');
   const paidAmount = orders
-    .filter((order) => order.paymentStatus !== 'unpaid')
+    .filter((order) => order.paymentStatus !== 'unpaid' && order.status !== 'canceled')
     .reduce((sum, order) => sum + order.totalPrice, 0);
 
   async function deleteAccount() {
@@ -243,7 +266,7 @@ export default function HistorySection({
               <div className="rounded-xl bg-ink-50/70 px-3 py-2.5">
                 <dt className="text-[10px] font-semibold text-ink-400">누적 결제 금액</dt>
                 <dd data-testid="history-total" className="num mt-0.5 text-[18px] font-extrabold text-ink-900">
-                  {won(paidAmount || totalAmount)}
+                  {won(paidAmount)}
                 </dd>
               </div>
             </dl>
@@ -314,7 +337,7 @@ export default function HistorySection({
           ) : orders.length === 0 ? (
             <div className="card mt-4 px-5 py-10 text-center">
               <p className="text-[14px] font-bold text-ink-800">아직 주문 이력이 없어요</p>
-              <p className="mt-1.5 text-[12px] text-ink-600">첫 주문을 접수하면 이 화면에 접수번호와 옵션이 그대로 쌓입니다.</p>
+              <p className="mt-1.5 text-[12px] text-ink-600">첫 주문을 하시면 이 화면에 주문번호와 옵션이 그대로 쌓입니다.</p>
               <button type="button" onClick={onNewOrder} className="btn-primary mt-4 !py-3">
                 견적 내고 주문하기
                 <IconArrowRight className="h-4 w-4" />
@@ -346,8 +369,8 @@ export default function HistorySection({
                             🌿 알뜰 출고 · 출고마감 {formatDateLabel(order.dueShipDate)}
                           </span>
                         )}
-                        <PaymentBadge status={order.paymentStatus} />
-                        {canPay(order) && (
+                        {order.status !== 'canceled' && <PaymentBadge status={order.paymentStatus} />}
+                        {canPay(order) && !(checking && payResult?.orderNumber === order.orderNumber) && (
                           <button
                             type="button"
                             data-testid={`history-pay-${order.orderNumber}`}
@@ -358,8 +381,8 @@ export default function HistorySection({
                             결제하기
                           </button>
                         )}
-                        <StatusBadge status={order.status} />
-                        {needsProof(order.product) && (
+                        {(order.paymentStatus !== 'unpaid' || order.status === 'canceled') && <StatusBadge status={order.status} />}
+                        {needsProof(order.product) && order.status !== 'canceled' && order.paymentStatus !== 'unpaid' && (
                           <a
                             href={`#/history?order=${encodeURIComponent(order.orderNumber)}`}
                             data-testid={`history-proof-link-${order.orderNumber}`}
@@ -440,7 +463,9 @@ export default function HistorySection({
                         </div>
                       </dl>
 
-                      {needsProof(order.product) && (
+                      {order.status === 'canceled' && <CancelOrder order={order} onCancel={onCancelOrder} onRequest={onRequestCancel} />}
+
+                      {needsProof(order.product) && order.status !== 'canceled' && order.paymentStatus !== 'unpaid' && (
                         <div id={`proof-${order.orderNumber}`} className="scroll-mt-20">
                         <CardProofCustomer
                           order={order}
@@ -453,7 +478,7 @@ export default function HistorySection({
                         </div>
                       )}
 
-                      <div className="grid gap-2 sm:grid-cols-2">
+                      {order.status !== 'canceled' && <div className="grid gap-2 sm:grid-cols-2">
                         {!needsProof(order.product) ? (
                           <PickupPhotos order={order} editable={false} onConfirm={() => onConfirmPickup(order.id)} />
                         ) : (
@@ -464,14 +489,14 @@ export default function HistorySection({
                           {needsProof(order.product) ? (
                             <>
                               <p className="mt-1 text-ink-700">
-                                {isGoods(order.product) ? '시안 만들기' : 'AI 시안 만들기'} → 매장 확인 → 시안 고르기 → <strong className="font-bold">시안 확정</strong> → 인쇄중 → 완료 → <strong className="font-bold">출고</strong>
+                                {isGoods(order.product) ? '시안 만들기' : 'AI 시안 만들기'} → 매장 확인 → 시안 고르기 → <strong className="font-bold">시안 확정</strong> → 매장 접수 → 제작 → 완료 → <strong className="font-bold">출고</strong>
                               </p>
-                              <p className="mt-1">시안 확정 후 인쇄가 시작되어 {isGoods(order.product) ? goodsLeadLabel(order.product) : CARD_PROOF.leadLabel}입니다.</p>
+                              <p className="mt-1">시안을 확정하시면 매장에서 접수해 만들어요. {isGoods(order.product) ? goodsLeadLabel(order.product) : CARD_PROOF.leadLabel}.</p>
                             </>
                           ) : (
                             <>
                               <p className="mt-1 text-ink-700">
-                                접수됨 → 인쇄중 → 완료 → <strong className="font-bold">출고</strong> → 배송 완료
+                                접수 대기 → 매장 접수 → 제작 → 완료 → <strong className="font-bold">출고</strong> → 배송 완료
                               </p>
                               <p className="mt-1">
                                 출고는 택배 접수 완료 또는 방문 수령 준비 완료를 뜻합니다.
@@ -480,7 +505,9 @@ export default function HistorySection({
                             </>
                           )}
                         </div>
-                      </div>
+                      </div>}
+
+                      {order.status !== 'canceled' && <CancelOrder order={order} onCancel={onCancelOrder} onRequest={onRequestCancel} />}
 
                       {guest ? (
                         <OrderMessages orderId={order.id} role="customer" focused={guest.focusMessages} onNotice={guest.onNotice} />
@@ -521,7 +548,7 @@ export default function HistorySection({
                           gift={photoCardOffered(order, proofLogs)}
                           onSubmit={(input) => onSaveReview(order, input)}
                         />
-                      ) : (
+                      ) : order.status === 'canceled' ? null : (
                         <p className="rounded-lg bg-ink-50/60 px-3 py-2 text-[10px] text-ink-400">
                           배송 완료되면 이 주문에 별점·한줄 후기를 남길 수 있어요.
                           {photoCardOffered(order, proofLogs) && ' 후기를 남기시면 별점과 상관없이 사진 명함을 드려요.'}
@@ -532,7 +559,7 @@ export default function HistorySection({
 
                     {!guest && (
                     <div className="flex flex-wrap items-center justify-between gap-2 border-t border-ink-100 px-4 py-3 sm:px-5">
-                      <p className="text-[10px] text-ink-400">같은 옵션으로 다시 접수할 수 있어요</p>
+                      <p className="text-[10px] text-ink-400">같은 옵션을 그대로 불러와요</p>
                       <button
                         type="button"
                         data-testid={`reorder-${order.orderNumber}`}

@@ -55,6 +55,8 @@ try {
   check('다른 손님은 못 올림', insertAs(other, 'back').status !== 0);
   check('인쇄용 파일은 여전히 못 올림', insertAs(auth, 'print').status !== 0);
   check('없는 종류는 거절', insertAs(auth, 'front').status !== 0);
+  check('결제 전에는 3060이 가져가지 않음', sql(`select public.copybox_pc_claim_job('시험PC', false);`) === '');
+  sql(`update public.orders set payment_status = 'confirmed' where id = '${id}';`);
   const job = JSON.parse(sql(`select public.copybox_pc_claim_job('시험PC', false);`).split('\n').pop());
   check('시안 PC 작업에 뒷면 그림과 양면이 실림', job.files?.some((file) => file.role === 'back') && job.order.card_print === 'double4', job);
 } finally {
