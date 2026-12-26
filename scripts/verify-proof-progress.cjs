@@ -88,7 +88,7 @@ const { chromium } = require('playwright');
   await again.waitFor();
   await page.clock.runFor(1500);
   if (await close.count()) await close.first().click();
-  ok('용지와 안 맞으면 다시 고르기 안내', /랑데뷰 내추럴.*다른 시안/s.test(await again.innerText()));
+  ok('용지와 안 맞으면 다시 고르기 안내', /랑데뷰 내추럴.*질감과 색감을 살리기 어려워요.*다른 시안/s.test(await again.innerText()));
   ok('안 맞은 시안은 못 고름', await card.locator('[data-testid=ai-variant-2]').isDisabled() && await card.locator('[data-testid=ai-variant-1]').isEnabled());
   if (SHOTS) { await page.clock.runFor(1500); await card.screenshot({ path: `${SHOTS}/${MOBILE ? 'm' : 'pc'}-repick.png` }); }
   await card.locator('[data-testid=ai-variant-1]').click();
