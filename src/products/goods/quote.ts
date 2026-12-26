@@ -7,6 +7,7 @@ import { CARD_FAR_NOTE, cardDueShipDate } from '../../config/delivery';
 import {
   GOODS_LEAD,
   GOODS_NAME,
+  envelopeInk,
   envelopePaper,
   envelopeSize,
   flyerPaper,
@@ -75,7 +76,7 @@ export function calculateGoodsQuote(spec: GoodsSpec, text: GoodsText, now: Date 
       { label: '크기', value: `${size.name} ${size.widthMm}×${size.heightMm}mm` },
       { label: '종이', value: spec.type === 'envelope' ? envelopePaper(spec.paper).stock : flyerPaper(spec.paper).stock },
       spec.type === 'envelope'
-        ? { label: '바탕', value: spec.base === 'fill' ? '색으로 채우기' : '종이 그대로' }
+        ? { label: '인쇄 색', value: envelopeInk(spec.ink).name }
         : { label: '인쇄 면', value: spec.sides === 'double' ? '양면' : '한 면' },
       { label: '수량', value: qty },
       { label: '출고', value: lead },
