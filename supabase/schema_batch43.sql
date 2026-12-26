@@ -183,3 +183,24 @@ as $$
 $$;
 revoke all on function public.copybox_pc_stop_job(uuid, text) from public, anon, authenticated;
 grant execute on function public.copybox_pc_stop_job(uuid, text) to service_role;
+
+-- 용지와 안 맞아 풀린 시안은 다시 확정하지 못합니다 (화면을 거치지 않아도). 되풀이해 시안 횟수를 돌려받는 것도 막습니다.
+create or replace function public.copybox_block_mismatch_confirm()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  if exists (select 1 from public.card_proof_logs
+              where order_id = new.order_id and kind = 'repick'
+                and version is not distinct from new.version and variant is not distinct from new.variant) then
+    raise exception '고르신 용지에 맞지 않는 시안이에요. 다른 시안을 골라 주세요.';
+  end if;
+  return new;
+end;
+$$;
+revoke all on function public.copybox_block_mismatch_confirm() from public, anon, authenticated;
+drop trigger if exists card_proof_logs_block_mismatch on public.card_proof_logs;
+create trigger card_proof_logs_block_mismatch before insert on public.card_proof_logs
+  for each row when (new.kind = 'confirm') execute function public.copybox_block_mismatch_confirm();

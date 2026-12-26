@@ -1354,6 +1354,9 @@ const demoStore: CopyboxStore = {
     if (version === 0) {
       throw new StoreError('아직 확인하실 시안이 없습니다. 시안 확인 요청이 오면 확정해 주세요.');
     }
+    if (db.cardProofLogs.some((row) => row.orderId === orderId && row.kind === 'repick' && row.version === version && row.variant === (variant ?? null))) {
+      throw new StoreError('고르신 용지에 맞지 않는 시안이에요. 다른 시안을 골라 주세요.');
+    }
     const createdAt = nowIso();
     const candidates = db.cardProofLogs.filter(
       (row) => row.orderId === orderId && row.kind === 'proof' && row.version === version,

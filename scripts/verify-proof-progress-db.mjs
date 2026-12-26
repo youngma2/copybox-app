@@ -135,6 +135,8 @@ try {
   check('다른 시안으로 다시 확정하면 새 확정 작업', (() => {
     sql(`insert into public.card_proof_logs (order_id, customer_id, kind, version, variant, body, actor) values
       ('${d.order}', '${d.customer}', 'proof', 1, 1, '시안', 'system'), ('${d.order}', '${d.customer}', 'proof', 1, 2, '시안', 'system'), ('${d.order}', '${d.customer}', 'approve', 1, null, '확인', 'admin');`);
+    const same = as(d.auth, `select public.copybox_confirm_card_proof('${d.order}', 2, 1);`);
+    check('용지와 안 맞던 시안은 손님이 다시 확정 못 함', same.status !== 0 && same.stderr.includes('맞지 않는 시안') && now(d) === 'requested|t|t|t|2', same.stderr);
     const done = as(d.auth, `select public.copybox_confirm_card_proof('${d.order}', 1, 1);`);
     return done.status === 0 && sql(`select chosen_variant from public.ai_proof_jobs where order_id = '${d.order}' and kind = 'make_print_pdf' and status = 'queued';`) === '1';
   })());
