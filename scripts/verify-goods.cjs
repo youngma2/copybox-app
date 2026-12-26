@@ -39,9 +39,11 @@ async function run(browser, U, [width, height], ok) {
   await page.click(T('envelope-size-large'));
   await page.click(T('envelope-paper-kraft100'));
   await page.click(T('goods-qty-1000'));
-  ok(`${tag} 대봉투 크라프트 1,000장 120,000원`, (await text('goods-qty-1000')).includes('120,000원'));
-  await page.click(T('envelope-base-fill'));
-  await page.click(T('envelope-base-plain'));
+  ok(`${tag} 대봉투 크라프트 한 색 1,000장 90,000원`, (await text('goods-qty-1000')).includes('90,000원'));
+  ok(`${tag} 갈색 봉투는 한 색이 추천`, (await page.getAttribute(T('envelope-ink-one'), 'aria-pressed')) === 'true');
+  await page.click(T('envelope-ink-full'));
+  ok(`${tag} 컬러로 바꾸면 120,000원`, (await text('goods-qty-1000')).includes('120,000원'));
+  ok(`${tag} 갈색 봉투는 바탕 채우기가 없음`, !(await seen('envelope-ink-fill')));
   ok(`${tag} 봉투 1단계 넘치지 않음`, await fits());
   await next();
   if (phone) {
@@ -58,7 +60,9 @@ async function run(browser, U, [width, height], ok) {
   await shot('envelope-2');
   await next();
   ok(`${tag} 적은 글자가 미리보기에`, (await page.textContent(T('goods-preview'))).includes('한결디자인'));
-  await page.click(T('goods-layout-side'));
+  ok(`${tag} 갈색 봉투는 글자만·먹색이 추천`, (await page.locator('[data-testid^=goods-layout-]').first().getAttribute('data-testid')) === 'goods-layout-plain' && (await page.getAttribute(T('goods-layout-plain'), 'aria-pressed')) === 'true' && (await page.getAttribute(T('goods-color-black'), 'aria-pressed')) === 'true');
+  ok(`${tag} 갈색 봉투에 색 띠는 없음`, !(await seen('goods-layout-side')));
+  await page.click(T('goods-layout-flap'));
   await page.click(T('goods-color-green'));
   await page.setInputFiles(T('goods-picture-files'), { name: '로고.svg', mimeType: 'image/svg+xml', buffer: LOGO });
   await page.waitForSelector(`${T('goods-preview')} image`);
@@ -71,7 +75,7 @@ async function run(browser, U, [width, height], ok) {
   ok(`${tag} 합계는 봉투 120,000 + 배송 9,000`, (await page.innerText('#quote')).includes('129,000원'));
   await next();
   let order = await pay();
-  ok(`${tag} 봉투 주문 기록`, order?.product === 'envelope' && order.goods?.size === 'large' && order.goods.qty === 1000 && order.goodsText?.company === '한결디자인' && order.goodsText.layout === 'side' && order.totalPrice === 129000, JSON.stringify(order));
+  ok(`${tag} 봉투 주문 기록`, order?.product === 'envelope' && order.goods?.size === 'large' && order.goods.qty === 1000 && order.goodsText?.company === '한결디자인' && order.goodsText.layout === 'flap' && order.goods.ink === 'full' && order.totalPrice === 129000, JSON.stringify(order));
   ok(`${tag} 로고 파일이 같이 올라감`, order?.files.some((file) => file.role === 'logo'), JSON.stringify(order?.files));
   ok(`${tag} 접수증에 봉투 내용`, /대봉투/.test(await text('receipt')) && /한결디자인/.test(await text('receipt')));
 

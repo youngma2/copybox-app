@@ -23,7 +23,7 @@ export function allSpecs(goods) {
   const specs = [
     ...goods.ENVELOPE_SIZES.flatMap((size) =>
       goods.ENVELOPE_PAPERS.flatMap((paper) =>
-        ['plain', 'fill'].flatMap((base) => goods.ENVELOPE_QTY.map((qty) => ({ type: 'envelope', size: size.id, paper: paper.id, base, qty }))),
+        goods.ENVELOPE_STYLES[paper.id].inks.flatMap((ink) => goods.ENVELOPE_QTY.map((qty) => ({ type: 'envelope', size: size.id, paper: paper.id, ink, qty }))),
       ),
     ),
     ...goods.FLYER_SIZES.flatMap((size) =>
@@ -37,7 +37,7 @@ export function allSpecs(goods) {
 
 export function priceSql(goods) {
   const rows = allSpecs(goods).map(
-    ({ spec, price, shipping }) => `  ('${spec.type}', '${spec.size}', '${spec.paper}', '${spec.base ?? spec.sides}', ${spec.qty}, ${price}, ${shipping})`,
+    ({ spec, price, shipping }) => `  ('${spec.type}', '${spec.size}', '${spec.paper}', '${spec.ink ?? spec.sides}', ${spec.qty}, ${price}, ${shipping})`,
   );
   return `${START}\n${rows.join(',\n')};\n${END}`;
 }
