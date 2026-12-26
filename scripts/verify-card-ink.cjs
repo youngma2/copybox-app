@@ -84,7 +84,8 @@ async function inkOf(bytes) {
         const ink = await inkOf(Buffer.from(row, 'base64'));
         if (ink.fill > solid.fill) solid = { fill: ink.fill, id: made.id };
         others.push(...ink.other);
-        if (made.id !== 'blank' && ![...ink.fills].includes('0 0 0 1') && !/dark|blueprint|sign/.test(made.id)) others.push(`${made.id} 검은 글자가 K100 이 아님`);
+        // 바탕이 진해 흰 글자뿐이거나(dark·blueprint·sign·nightcity), 글자가 모두 고른 색을 따라가는(bricks) 것은 뺍니다
+        if (made.id !== 'blank' && ![...ink.fills].includes('0 0 0 1') && !/dark|blueprint|sign|nightcity|bricks/.test(made.id)) others.push(`${made.id} 검은 글자가 K100 이 아님`);
       }
     }
     ok(`틀·템플릿 ${count}가지 × 색 × 앞뒤`, solid.fill <= limit + 0.01, `가장 진한 면 ${solid.fill.toFixed(1)}% (${solid.id})`);

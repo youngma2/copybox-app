@@ -184,6 +184,17 @@ function ink() {
     const design = { ...lib.buildDesign({ template: row, size: { widthMm: 90, heightMm: 50 }, fields, logo: null, trade: row.trades[0] }), accent };
     return [design.front, design.back].flatMap((side) => [side.bg, ...side.items.flatMap((item) => item.color ?? [])].map((color) => lib.cmykOf(lib.colorOf(color, design, side)).reduce((a, b) => a + b, 0)));
   }));
+  // 글자색을 직접 적은 어두운 글자와 검정 포인트 색은 먹 하나로 — 네 색이 겹치면 작은 글자가 번집니다
+  const blacks = lib.GALLERY.filter((row) => row.calls).flatMap((row) => {
+    const design = lib.buildDesign({ template: row, size: { widthMm: 90, heightMm: 50 }, fields, logo: null, trade: row.trades[0] });
+    return [design.front, design.back].flatMap((side) => side.items.flatMap((item) => (item.kind === 'text' ? [[row.id, lib.colorOf(item.color, design, side)]] : [])));
+  }).filter(([, hex]) => {
+    // 짙은 남색처럼 고른 색은 네 색이 맞습니다
+    const rgb = [1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), 16));
+    return Math.max(...rgb) < 60 && Math.max(...rgb) - Math.min(...rgb) < 25;
+  });
+  const mixed = blacks.filter(([, hex]) => lib.cmykOf(hex).join() !== '0,0,0,1');
+  ok('검은 글자는 먹 하나로', blacks.length > 10 && mixed.length === 0, mixed.join(' / '));
   ok('새 템플릿 일곱 가지, 네 가지 색 모두 잉크 총량 235% 안', sums.length > 100 && Math.max(...sums) <= MAX_INK, String(Math.max(...sums)));
 }
 

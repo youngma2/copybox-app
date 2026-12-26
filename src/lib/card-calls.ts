@@ -8,7 +8,8 @@ import type { GalleryTemplate } from './card-gallery';
  */
 
 const YELLOW = '#FFD21F';
-const INK = '#1B1F24';
+/** 먹 하나(K100)로 찍히는 검정 */
+const INK = '#1C1E20';
 const shape = (id: string, name: string, x: number, y: number, w: number, h: number, color: ColorRef): CardItem => ({ kind: 'shape', id, shape: name, x, y, w, h, color });
 
 /** 번호를 안 적었으면 예시 번호 — 내용을 적어야 끝낼 수 있습니다 */
@@ -107,7 +108,7 @@ function idChip(room: Room, key: string, x: number, y: number, w: number): CardI
   return [
     rect(`chip-${key}`, x, y, w, 13.4, 'soft'),
     shape(`spot-${key}`, 'chip', x + 1.7, y + 1.7, 10, 10, kind === '카톡' ? '#F7D83C' : '#F0803C'),
-    ...label('kind', kind, x + 6.7, y + 7.8, { size: 9, bold: true, align: 'center', color: '#2B2118', width: 9 }),
+    ...label('kind', kind, x + 6.7, y + 7.8, { size: 9, bold: true, align: 'center', color: '#1E1E1E', width: 9 }),
     ...(id[0]?.text.includes('\n') ? [] : label('hint', `${kind} 아이디`, x + 14, y + 5, { size: 6, width: w - 15 })),
     ...id,
   ];
