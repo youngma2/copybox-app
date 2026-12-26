@@ -69,6 +69,33 @@ const { chromium } = require('playwright');
   await page.reload();
   await box.locator('[data-testid=proof-progress]').waitFor();
   ok('새로 고쳐도 그대로', /다 만들었어요/.test(await words()));
+
+  // 확정한 시안이 용지와 안 맞아 3060이 돌려보낸 뒤 — DB 43차가 남기는 모양을 데모 저장소에 그대로 적습니다.
+  await page.evaluate((orderNo) => {
+    const key = Object.keys(localStorage).find((name) => (localStorage.getItem(name) ?? '').includes('"cardProofLogs"'));
+    const db = JSON.parse(localStorage.getItem(key));
+    const order = db.orders.find((row) => row.orderNumber === orderNo);
+    Object.assign(order, { proofStatus: 'requested', cardPaper: 'randevu240', aiCreditsUsed: 2 });
+    const log = (kind, more) => db.cardProofLogs.push({ ...db.cardProofLogs.find((row) => row.orderId === order.id), id: `t-${kind}`, kind, body: '', proofUrl: null, proofFileName: null, createdAt: new Date().toISOString(), ...more });
+    log('approve', { version: 1, variant: null });
+    log('confirm', { version: 1, variant: 2 });
+    log('repick', { version: 1, variant: 2, body: '고른 용지에 맞지 않아 시안을 다시 고름' });
+    localStorage.setItem(key, JSON.stringify(db));
+  }, no);
+  await page.reload();
+  const card = page.locator(`[data-testid=card-proof-${no}]`);
+  const again = page.locator(`[data-testid=card-proof-repick-${no}]`);
+  await again.waitFor();
+  await page.clock.runFor(1500);
+  if (await close.count()) await close.first().click();
+  ok('용지와 안 맞으면 다시 고르기 안내', /랑데뷰 내추럴.*다른 시안/s.test(await again.innerText()));
+  ok('안 맞은 시안은 못 고름', await card.locator('[data-testid=ai-variant-2]').isDisabled() && await card.locator('[data-testid=ai-variant-1]').isEnabled());
+  if (SHOTS) { await page.clock.runFor(1500); await card.screenshot({ path: `${SHOTS}/${MOBILE ? 'm' : 'pc'}-repick.png` }); }
+  await card.locator('[data-testid=ai-variant-1]').click();
+  await card.locator(`[data-testid=card-proof-confirm-${no}]`).click();
+  await card.locator(`[data-testid=card-proof-confirm-yes-${no}]`).click();
+  await card.locator('[data-testid=card-proof-confirmed]').waitFor();
+  ok('다른 시안으로 다시 확정, 안내는 사라짐', (await again.count()) === 0);
   ok('화면 오류 없음', errors.length === 0, errors.join('|'));
   await browser.close();
   console.log(fail ? `실패 ${fail}` : '모두 통과');

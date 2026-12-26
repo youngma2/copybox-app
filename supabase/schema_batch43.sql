@@ -2,6 +2,7 @@
 --
 --   · 3060이 시안을 만드는 동안 단계와 숫자만 보냅니다(POST /pc/jobs/progress). 이름·글자·그림은 오지 않습니다.
 --   · 작업마다 마지막 것 하나만 남깁니다. 끝난 작업에 늦게 온 것과 번호(seq)가 작은 것은 버립니다.
+--   · 확정한 시안이 고른 용지와 안 맞으면 손님이 다시 고르게 합니다(맨 아래).
 --   · 앞에 기다리는 손님 수는 여기서 셉니다. 손님에게는 숫자만 나갑니다.
 --
 -- 적용 순서: … → 41차 → 42차 → 이 파일. 여러 번 실행해도 안전합니다.
@@ -119,3 +120,52 @@ end;
 $$;
 revoke all on function public.copybox_proof_progress(uuid) from public, anon;
 grant execute on function public.copybox_proof_progress(uuid) to authenticated;
+
+-- 용지와 시안이 안 맞으면 손님이 다시 고르게 --------------------------------------------------
+--   3060이 확정 파일을 만들다가 고른 용지에 맞지 않는 시안이면(넓은 색 면 등) 이유와 함께 돌려보냅니다.
+--   같은 시안으로 다시 해도 똑같으므로 세 번 되풀이하지 않고, 확정을 풀어 손님이 다른 시안을 고르게 합니다.
+--   손님 잘못이 아니므로 시안 횟수를 한 번 돌려줍니다.
+alter table public.card_proof_logs drop constraint if exists card_proof_logs_kind_check;
+alter table public.card_proof_logs
+  add constraint card_proof_logs_kind_check
+  check (kind in ('note', 'request', 'proof', 'approve', 'revision', 'confirm', 'final', 'repick'));
+
+-- 확정을 풀었으면 true. 시안 만들기 작업이거나 이미 인쇄를 시작한 주문이면 아무것도 안 하고 false
+create or replace function public.copybox_pc_paper_mismatch(p_job_id uuid, p_error text)
+returns boolean
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_order public.orders%rowtype;
+  v_job   public.ai_proof_jobs%rowtype;
+begin
+  -- 다른 함수와 같은 차례(주문 → 작업)로 잠급니다.
+  select o.* into v_order from public.orders o
+    join public.ai_proof_jobs j on j.order_id = o.id
+   where j.id = p_job_id for update of o;
+  if not found then return false; end if;
+  select * into v_job from public.ai_proof_jobs
+   where id = p_job_id and kind = 'make_print_pdf' and status = 'claimed' for update;
+  if not found or v_order.proof_status <> 'confirmed'
+     or v_order.status in ('printing', 'done', 'shipped', 'delivered', 'canceled') then
+    return false;
+  end if;
+
+  update public.ai_proof_jobs
+     set status = 'failed', finished_at = now(), error = left(coalesce(nullif(trim(p_error), ''), '용지와 시안이 안 맞음'), 500)
+   where id = p_job_id;
+  update public.orders
+     set proof_status = 'requested', proof_confirmed_at = null, proof_confirmed_version = null, due_ship_date = null,
+         ai_credits_used = greatest(ai_credits_used - 1, 0)
+   where id = v_order.id;
+  -- 3060이 보낸 이유는 손님에게 보이지 않습니다. version·variant 는 다시 못 고르게 할 시안
+  insert into public.card_proof_logs (order_id, customer_id, kind, version, variant, body, actor)
+  values (v_order.id, v_order.customer_id, 'repick', v_job.chosen_version, v_job.chosen_variant,
+          '고른 용지에 맞지 않아 시안을 다시 고름', 'system');
+  return true;
+end;
+$$;
+revoke all on function public.copybox_pc_paper_mismatch(uuid, text) from public, anon, authenticated;
+grant execute on function public.copybox_pc_paper_mismatch(uuid, text) to service_role;

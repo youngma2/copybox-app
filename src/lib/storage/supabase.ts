@@ -569,7 +569,7 @@ function mapReview(row: ReviewRow): Review {
 }
 
 function mapCardProofLog(row: CardProofLogRow): CardProofLog {
-  const kinds = ['note', 'request', 'proof', 'approve', 'revision', 'confirm', 'final'] as const;
+  const kinds = ['note', 'request', 'proof', 'approve', 'revision', 'confirm', 'final', 'repick'] as const;
   const kind = kinds.find((value) => value === row.kind) ?? 'note';
   return {
     id: row.id,

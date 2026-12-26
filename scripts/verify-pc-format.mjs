@@ -48,6 +48,7 @@ ok('hint 양면·back·en·logo', job.hint.sides === 2 && ['logo', 'en', 'back']
 ok('hint count 4·ai_background', job.hint.count === 4 && job.hint.ai_background === true);
 ok('판형 86×52', job.card.w === 86 && job.card.h === 52);
 ok('logo_url', job.logo_url === 'https://logo');
+ok('용지는 시안·확정 작업에 같은 값으로', ['make_previews', 'make_print_pdf'].every((kind) => ['snow250', 'snow300', 'banu250', 'arte310', 'randevu240'].every((paper) => f.buildPcJob({ ...base, kind, order: { ...base.order, card_paper: paper } }, null, []).card.paper === paper)));
 ok('로고 고르기: png만', f.pickLogoFile(base.files)?.name === 'logo.png');
 ok('로고 5MB 넘으면 제외', f.pickLogoFile([{ ...base.files[1], size: 6 * 1024 * 1024 }]) === null);
 ok('뒷면을 안 고르면 back_url null', job.back_url === null);

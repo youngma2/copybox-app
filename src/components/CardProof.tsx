@@ -9,6 +9,7 @@ import {
   CARD_FILE_USE,
   cardFileUseLabel,
   CARD_PHOTO_BASE_LABEL,
+  cardSheetLabel,
 } from '../config/business-card';
 import type { CardProofLog, CardProofUploadInput, Order, OrderWithCustomer } from '../lib/storage/types';
 import { store } from '../lib/storage';
@@ -41,7 +42,7 @@ import {
   PROOF_PRINT_SPEC,
   type AiProofMode,
 } from '../config/ai-proof';
-import { aiCreditsLeft, isAiOrder, latestVariants, pcOnline, pendingJob } from '../lib/ai-proof';
+import { aiCreditsLeft, isAiOrder, isPaperMismatch, latestVariants, paperRepick, pcOnline, pendingJob } from '../lib/ai-proof';
 import { confirmedProof, proofShortLabel } from '../lib/reorder';
 import type { AiProofJob, PcStatus } from '../lib/storage/types';
 
@@ -122,7 +123,9 @@ function ProofTimeline({ logs }: { logs: CardProofLog[] }) {
                         ? '수정 요청'
                         : log.kind === 'final'
                           ? '확정 시안 준비 끝'
-                          : '시안 확정'}
+                          : log.kind === 'repick'
+                            ? '시안 다시 고르기'
+                            : '시안 확정'}
             </span>
             {log.body ? <span className="ml-1 whitespace-pre-line">{log.body}</span> : null}
             {log.proofFileName ? <span className="ml-1 text-ink-400">({log.proofFileName})</span> : null}
@@ -228,9 +231,10 @@ function AiProofCustomer({
   const [working, setWorking] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const left = aiCreditsLeft(order);
+  const repick = paperRepick(order, logs);
   const pickedLog =
     (pick && visible.find((log) => log.kind === 'proof' && log.version === pick.version && (log.variant ?? 1) === pick.variant)) ||
-    (rounds.length === 1 && variants.length === 1 ? variants[0] : null);
+    (rounds.length === 1 && variants.length === 1 && !isPaperMismatch(logs, variants[0]) ? variants[0] : null);
   const pickedRound = pickedLog ? rounds.find((row) => row.version === pickedLog.version)?.round : null;
   const latestRound = rounds[rounds.length - 1]?.round ?? 0;
   const confirmedLog = [...logs].reverse().find((log) => log.kind === 'confirm') ?? null;
@@ -290,6 +294,16 @@ function AiProofCustomer({
         <ProofProgressPanel order={order} note="사장님이 확인한 뒤 보내 드리면 메일로 알려 드릴게요. 창을 닫아도 괜찮아요." />
       ) : (
         <>
+          {repick && (
+            <div role="status" data-testid={`card-proof-repick-${order.orderNumber}`} className="mt-2 rounded-2xl bg-white px-4 py-3.5 text-[12px] leading-relaxed text-ink-700">
+              <p className="text-[16px] font-extrabold leading-snug text-ink-900">시안을 다시 골라 주세요.</p>
+              <p className="mt-1.5">
+                고르신 시안은 색이 넓게 들어가 {cardSheetLabel(order.cardPaper)}에는 깨끗하게 인쇄되지 않아요. 다른 시안을 고르거나 새로 받아 주세요.
+              </p>
+              <p className="mt-1 font-bold text-brand-700">시안 횟수 1회를 돌려 드렸어요.</p>
+              <p className="mt-1">용지를 바꾸고 싶으시면 [이 주문 문의하기]로 알려 주세요.</p>
+            </div>
+          )}
           {!canPick && (
             <ProofProgressPanel
               order={order}
@@ -323,21 +337,22 @@ function AiProofCustomer({
             {variants.map((log) => {
               const no = log.variant ?? 1;
               const selected = pickedLog?.id === log.id;
+              const mismatch = isPaperMismatch(logs, log);
               return (
                 <button
                   key={log.id}
                   type="button"
                   data-testid={`ai-variant-${no}`}
                   aria-pressed={selected}
-                  disabled={!canPick}
+                  disabled={!canPick || mismatch}
                   onClick={() => setPick({ version: log.version ?? 0, variant: no })}
                   className={`overflow-hidden rounded-xl border bg-white text-left transition ${
                     selected ? 'border-brand-600 ring-2 ring-brand-500' : 'border-ink-100 hover:border-ink-300'
                   }`}
                 >
-                  {log.proofUrl && <img src={log.proofUrl} alt={`시안 ${no}번`} className="h-auto w-full object-contain" />}
+                  {log.proofUrl && <img src={log.proofUrl} alt={`시안 ${no}번`} className={`h-auto w-full object-contain ${mismatch ? 'opacity-40' : ''}`} />}
                   <span className="block px-2 py-1 text-[10px] font-bold text-ink-700">
-                    {shownRound?.round}차 {no}번{selected ? ' · 고름' : ''}
+                    {shownRound?.round}차 {no}번{selected ? ' · 고름' : mismatch ? ' · 이 용지엔 안 맞아요' : ''}
                   </span>
                 </button>
               );
@@ -772,12 +787,14 @@ function AiProofAdmin({
   const confirmed = order.proofStatus === 'confirmed';
   const reviewing = order.proofStatus === 'pending_review';
   const pending = pendingJob(jobs);
+  const repick = paperRepick(order, logs);
   const chosen = confirmed ? confirmedProof(order, logs) : null;
   const finalLog = [...logs].reverse().find((log) => log.kind === 'final') ?? null;
   const pcReady = Boolean(order.pcReadyAt || finalLog);
   const attachments = order.files.filter((file) => file.role === 'logo' || file.role === 'sample' || file.role === 'back');
   const online = pcOnline(pc.lastSeenAt);
-  const lastFailed = [...jobs].reverse().find((job) => job.status === 'failed' || (job.error && job.status === 'queued'));
+  // 그 뒤에 같은 작업을 새로 맡겼으면 지난 실패는 보이지 않습니다.
+  const lastFailed = [...jobs].reverse().find((job, index, rows) => (job.status === 'failed' || (job.error && job.status === 'queued')) && !rows.slice(0, index).some((next) => next.kind === job.kind));
 
   const load = useCallback(async () => {
     try {
@@ -805,6 +822,13 @@ function AiProofAdmin({
     } finally {
       setWorking(false);
     }
+  }
+
+  // 용지와 안 맞아 다시 골라야 한다는 알림도 누를 때만 보냅니다.
+  async function notifyCustomer() {
+    const sent = await store.notifyProofReady(order.id);
+    if (sent) onNotice(`${sent.channel === 'alimtalk' ? '알림톡' : '메일'}로 알렸어요.`);
+    else onNotice((await copyText(buildCardProofGuideText(order, logs, link))) ? '안내 문구를 복사해 두었으니 문자·카톡으로 보내 주세요.' : '안내 문구 복사는 실패했어요.');
   }
 
   // [확인 · 고객에게 보내기] — 고객에게 공개하고, 그다음 알림(메일 → 나중에 알림톡)을 보냅니다. 누를 때만 보냄.
@@ -882,9 +906,23 @@ function AiProofAdmin({
           {!online && ' — PC가 켜지면 자동으로 가져가요.'}
         </p>
       )}
+      {repick && (
+        <div data-testid="admin-proof-repick" className="mt-1.5 rounded-lg bg-sun/20 px-2.5 py-2 text-[12px] leading-relaxed text-ink-900">
+          <p><strong>손님이 시안을 다시 골라야 해요.</strong> 고른 시안이 용지({cardSheetLabel(order.cardPaper)})와 안 맞아 확정을 풀고 시안 횟수 1회를 돌려줬어요.</p>
+          <button
+            type="button"
+            data-testid="admin-notify-repick"
+            disabled={working}
+            onClick={() => void run(notifyCustomer)}
+            className="mt-1.5 rounded-full bg-sun px-3.5 py-1.5 text-[12px] font-bold text-ink-900 disabled:opacity-40"
+          >
+            손님께 알리기
+          </button>
+        </div>
+      )}
       {lastFailed?.error && (
         <p className="mt-1.5 rounded-lg bg-rose-50 px-2.5 py-1.5 text-[10.5px] font-semibold text-rose-700">
-          PC 오류{lastFailed.status === 'failed' ? '(3회 실패, 멈춤)' : '(다시 시도 중)'}: {lastFailed.error}
+          PC 오류{lastFailed.status === 'failed' ? (repick ? '(멈춤)' : '(3회 실패, 멈춤)') : '(다시 시도 중)'}: {lastFailed.error}
         </p>
       )}
 

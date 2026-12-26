@@ -292,7 +292,7 @@ export interface OrderMessage {
  *   confirm  : 고객이 [시안 확정(OK)]를 누른 시각과 확정한 시안 버전
  */
 /** final = 3060이 확정을 끝내고 올린 확정 그림(진짜 정보 · 워터마크). 확정 PDF는 3060 안에만 있음 */
-export type CardProofLogKind = 'note' | 'request' | 'proof' | 'approve' | 'revision' | 'confirm' | 'final';
+export type CardProofLogKind = 'note' | 'request' | 'proof' | 'approve' | 'revision' | 'confirm' | 'final' | 'repick';
 
 export interface CardProofLog {
   id: string;

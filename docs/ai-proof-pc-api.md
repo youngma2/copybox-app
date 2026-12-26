@@ -31,7 +31,7 @@
 |---|---|---|
 | `POST /pc/jobs/next` | `{"pc":"3060"}` · 연결 시험은 `{"pc":"3060","peek":true}` | `{"job": {...} 또는 null}` |
 | `POST /pc/jobs/previews` | 아래 '올리는 것' | `{"ok":true,"count":N}` |
-| `POST /pc/jobs/fail` | `{"job_id","order_number","reason"}` | `{"ok":true}` |
+| `POST /pc/jobs/fail` | `{"job_id","order_number","reason","code"}` | `{"ok":true}` |
 | `POST /pc/jobs/status` | `{"order_number","status":"received"}` | `{"ok":true}` |
 | `POST /pc/jobs/progress` | 아래 '3-1. 진행 상태' | `{"ok":true}` |
 
@@ -116,6 +116,12 @@
 ## 3. 실패 — `POST /pc/jobs/fail`
 
 `{"job_id": "…", "order_number": "…", "reason": "한 줄 사유"}` → 3번까지 다시 대기, 그 뒤 '실패'(관리자 화면에 사유).
+
+**용지와 시안이 안 맞을 때** — 확정(`confirm`) 작업에서 `"code": "paper"`를 같이 보냅니다. `code`가 없으면 보통 실패로 봐서 세 번 되풀이합니다.
+- 다시 시키지 않고 확정을 풀어, 손님 화면에 "시안을 다시 골라 주세요."를 보이고 시안 횟수 1회를 돌려줍니다(DB 43차). 답: `{"ok":true,"repick":true}`.
+- 손님은 이미 받은 다른 시안을 고르거나 새로 받습니다. 새로 고르면 `confirm` 작업이 다시 갑니다. 안 맞은 시안은 다시 못 고릅니다.
+- 이유(`reason`)는 관리자 화면에만 보입니다. 이미 인쇄를 시작한 주문이면 보통 실패로 봅니다.
+- `card.paper`는 `previews`·`confirm` 작업에 늘 같은 값으로 갑니다. 명함은 용지를 골라야 주문이 되고, 주문한 뒤에는 손님이 용지를 바꿀 수 없습니다.
 
 ## 3-1. 진행 상태 — `POST /pc/jobs/progress`
 

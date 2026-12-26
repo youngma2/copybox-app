@@ -564,10 +564,12 @@ async function handlePc(path: string, request: Request, env: Env): Promise<Respo
     const jobId = String(body.job_id ?? body.jobId ?? '');
     if (!/^[0-9a-f-]{36}$/i.test(jobId)) throw new HttpError(400, '작업 번호(job_id)가 필요해요.');
     const reason = body.reason ?? body.error;
-    await rpcService<void>(env, 'copybox_pc_fail_job', {
-      p_job_id: jobId,
-      p_error: typeof reason === 'string' ? reason.slice(0, 500) : '알 수 없는 오류',
-    });
+    const args = { p_job_id: jobId, p_error: typeof reason === 'string' ? reason.slice(0, 500) : '알 수 없는 오류' };
+    // 용지와 시안이 안 맞으면 다시 해도 똑같으므로 손님이 다시 고르게 합니다.
+    if (body.code === 'paper' && (await rpcService<boolean>(env, 'copybox_pc_paper_mismatch', args))) {
+      return json(request, env, { ok: true, repick: true });
+    }
+    await rpcService<void>(env, 'copybox_pc_fail_job', args);
     return json(request, env, { ok: true });
   }
 

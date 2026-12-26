@@ -114,6 +114,30 @@ try {
   check('다시 받으면 새 작업을 봄', see(a.auth, a.order).status === 'queued');
   sql(`insert into public.ai_proof_jobs (order_id, kind, created_at, status) values ('${c.order}', 'make_print_pdf', now(), 'claimed');`);
   check('확정 작업은 시안 게이지로 안 봄', see(c.auth, c.order).job_id === c.job);
+
+  // 용지와 시안이 안 맞을 때
+  const d = person(5);
+  const print = randomUUID();
+  sql(`update public.ai_proof_jobs set status = 'done' where id = '${d.job}';
+    update public.orders set proof_status = 'confirmed', proof_confirmed_at = now(), proof_confirmed_version = 1, due_ship_date = current_date, ai_credits_used = 3 where id = '${d.order}';
+    insert into public.ai_proof_jobs (id, order_id, kind, status, attempts, chosen_version, chosen_variant) values ('${print}', '${d.order}', 'make_print_pdf', 'claimed', 1, 1, 2);`);
+  const mismatch = (job) => sql(`set role service_role; select public.copybox_pc_paper_mismatch('${job}', '랑데뷰 내추럴과 안 맞음');`);
+  const now = (row) => sql(`select proof_status, proof_confirmed_at is null, proof_confirmed_version is null, due_ship_date is null, ai_credits_used from public.orders where id = '${row.order}';`);
+  check('손님은 확정 풀기를 못 부름', as(d.auth, `select public.copybox_pc_paper_mismatch('${print}', 'x');`).stderr.includes('permission denied'));
+  sql(`update public.orders set status = 'printing' where id = '${d.order}';`);
+  check('인쇄를 시작한 주문은 안 풀림', mismatch(print) === 'f' && now(d).startsWith('confirmed|'), now(d));
+  sql(`update public.orders set status = 'received' where id = '${d.order}';`);
+  check('확정을 풀고 횟수 1회 돌려줌', mismatch(print) === 't' && now(d) === 'requested|t|t|t|2', now(d));
+  check('다시 시키지 않고 사유는 작업에만', sql(`select status, error from public.ai_proof_jobs where id = '${print}';`) === 'failed|랑데뷰 내추럴과 안 맞음'
+    && sql(`select version, variant, body like '%랑데뷰%' from public.card_proof_logs where order_id = '${d.order}' and kind = 'repick';`) === '1|2|f');
+  check('두 번 와도 한 번만', mismatch(print) === 'f' && now(d).endsWith('|2'), now(d));
+  check('시안 만들기 작업에는 안 씀', mismatch(c.job) === 'f');
+  check('다른 시안으로 다시 확정하면 새 확정 작업', (() => {
+    sql(`insert into public.card_proof_logs (order_id, customer_id, kind, version, variant, body, actor) values
+      ('${d.order}', '${d.customer}', 'proof', 1, 1, '시안', 'system'), ('${d.order}', '${d.customer}', 'proof', 1, 2, '시안', 'system'), ('${d.order}', '${d.customer}', 'approve', 1, null, '확인', 'admin');`);
+    const done = as(d.auth, `select public.copybox_confirm_card_proof('${d.order}', 1, 1);`);
+    return done.status === 0 && sql(`select chosen_variant from public.ai_proof_jobs where order_id = '${d.order}' and kind = 'make_print_pdf' and status = 'queued';`) === '1';
+  })());
 } finally {
   psql('postgres', `drop database if exists ${DB} with (force);`);
 }
