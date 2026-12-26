@@ -1,5 +1,6 @@
 import type { CardSizeOption } from '../config/business-card';
 import { ACCENT_COLORS, LOGO_MM, type CardFont } from '../config/card-design';
+import { licenseWords } from '../config/license';
 import { LOGO_TRADES, type LogoTrade } from '../config/logo-maker';
 import { bareSide } from './card-sheet';
 import { GALLERY, type GalleryTemplate } from './card-gallery';
@@ -351,9 +352,9 @@ const accentOf = (template: CardTemplate) => template.accent ?? (ACCENT_COLORS[0
 /** 로고 그림에는 없고 템플릿에만 있는 업종 — LOGO_TRADES 보다 먼저 봅니다 */
 const CARD_TRADES: (LogoTrade & { works?: string[] })[] = [
   { id: 'driver', label: '대리운전', words: /대리 ?(운전|기사)/, icons: ['car', 'steering-wheel', 'key'], works: ['시내', '시외', '장거리', '법인'] },
-  { id: 'usedcar', label: '중고차', words: /중고 ?차|자동차 ?매매/, icons: ['car', 'key', 'steering-wheel'], works: ['승용', '화물', '매입', '견적'] },
-  { id: 'scrap', label: '폐차', words: /폐차|해체 ?재활용/, icons: ['car', 'wrench', 'truck'], works: ['승용', '화물', '오토바이', '사고차'] },
-  { id: 'demolish', label: '철거', words: /철거|구조물 ?해체/, icons: ['hammer', 'hard-hat', 'crane'], works: ['상가', '주택', '사무실', '원상복구'] },
+  { id: 'usedcar', label: '중고차', words: licenseWords('usedcar'), icons: ['car', 'key', 'steering-wheel'], works: ['승용', '화물', '매입', '견적'] },
+  { id: 'scrap', label: '폐차', words: licenseWords('scrap'), icons: ['car', 'wrench', 'truck'], works: ['승용', '화물', '오토바이', '사고차'] },
+  { id: 'demolish', label: '철거', words: licenseWords('demolish'), icons: ['hammer', 'hard-hat', 'crane'], works: ['상가', '주택', '사무실', '원상복구'] },
   { id: 'moving', label: '이사', words: /이삿짐|이사 ?(센터|짐|업|서비스)|(포장|용달|일반|원룸|가정|사무실|보관) ?이사|^이사$|[가-힣]{2,}이사$/, icons: ['package', 'truck', 'house-line'], works: ['가정', '원룸', '사무실', '보관'] },
   { id: 'cargo', label: '용달', words: /용달|화물/, icons: ['truck', 'package', 'armchair'], works: ['가구', '가전', '원룸 짐', '매장 짐'] },
   ...LOGO_TRADES,

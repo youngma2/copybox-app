@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState, type ButtonHTMLAttributes } from 'react';
 import { cardSizeOption, type CardSize } from '../../../config/business-card';
-import { ACCENT_COLORS, CALL_COLOR_NAMES } from '../../../config/card-design';
+import { ACCENT_COLORS, CALL_COLOR_NAMES, LICENSE_GONE } from '../../../config/card-design';
 import { findProblems, type CardDesign, type SideKey } from '../../../lib/card-design';
 import { GALLERY_FIRST, galleryFor, type GalleryTemplate } from '../../../lib/card-gallery';
+import { licenseMissing } from '../../../lib/card-license';
 import { bareDesign } from '../../../lib/card-sheet';
 import { buildDesign, templateOf, worksOf } from '../../../lib/card-templates';
 import { won } from '../../../lib/format';
@@ -139,7 +140,8 @@ function Picked({ card, design, double, backPrice, onDouble, onEdit, onFillIn, o
   const { ready, failed, retry } = useGlyphs(sides.flatMap((key) => design[key].items));
   const problems = ready ? findProblems(design, sides, (item) => measureItem(item, logo), logo) : [];
   const sample = sides.some((key) => design[key].items.some((item) => item.kind === 'text' && item.sample));
-  const good = ready && !problems.some((row) => row.block);
+  const bald = licenseMissing(design, card.fields, sides);
+  const good = ready && !bald && !problems.some((row) => row.block);
   const { finish } = card;
   useEffect(() => {
     if (good && !done) finish();
@@ -186,8 +188,9 @@ function Picked({ card, design, double, backPrice, onDouble, onEdit, onFillIn, o
           명함에 넣을 내용 적기
         </button>
       ) : (
-        problems.length > 0 && (
+        (bald || problems.length > 0) && (
           <ul data-testid="card-gallery-problems" className="mt-3 space-y-1 text-[13px] font-semibold leading-relaxed text-rose-700">
+            {bald && <li>{LICENSE_GONE}</li>}
             {problems.map((row, index) => (
               <li key={index}>{row.message}</li>
             ))}

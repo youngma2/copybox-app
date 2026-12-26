@@ -13,7 +13,8 @@ const L = load('src/config/license.ts', 'license');
 const { fieldsOf } = load('worker/src/pc-format.ts', 'pc');
 
 ok('업종을 알아봄', L.licenseTrade('중고차 매매', '') === 'usedcar' && L.licenseTrade('', '푸른폐차') === 'scrap' && L.licenseTrade('상가 철거', '') === 'demolish' && L.licenseTrade('', '', 'scrap') === 'scrap');
-ok('다른 업종은 그대로', ['자동차 정비', '세차', '이사', '건설', '미용실', ''].every((text) => L.licenseTrade(text, '') === null));
+ok('흔한 말로 적어도 알아봄', Object.entries({ usedcar: ['중고자동차', '중고 자동차 판매', '중고 화물차'], scrap: ['자동차 해체'], demolish: ['건물 해체', '해체공사', '건축물 해체'] }).every(([trade, texts]) => texts.every((text) => L.licenseTrade(text, '') === trade)));
+ok('다른 업종은 그대로', ['중고 가구', '중고 유모차', '화물차', '신차 장기렌트', '자동차 정비', '세차', '이사', '건설', '미용실', ''].every((text) => L.licenseTrade(text, '') === null));
 const good = ['제2026-12호', '1999-0012', '전남해남2014', '경기 고양 제12-3호', '41', '자동차매매업 제3호'];
 const wrong = ['', '없음', '123-45-67890', '1234567890', '010-1234-5678', '031-000-0000', '1588-0000', '1', 'a@b.c1', '12<b>'];
 ok('등록증 번호는 받음', good.every((text) => L.licenseNumberIssue(text) === null), good.filter((text) => L.licenseNumberIssue(text)).join());
@@ -109,6 +110,49 @@ async function screen(browser, U, width) {
   if (phone) { await page.goBack(); await page.waitForTimeout(400); }
   await page.click(T('card-license-scrap'));
   say('다시 누르면 풀림', await gone());
+
+  // 고친 명함 — 양면(뒷면에 번호)에서 단면으로 바꿔도 번호가 남음
+  await page.evaluate(() => { localStorage.clear(); sessionStorage.clear(); });
+  await page.goto(`${U}#/card`);
+  await page.reload();
+  await page.click(T('card-make-template'));
+  await page.click(T('card-print-double4'));
+  await next();
+  for (const [id, value] of Object.entries({ industry: '건물 해체', name: '박바름', company: '바른건설', phone: '010-1234-5678' })) await page.fill(T(`card-info-${id}`), value);
+  await page.fill(T('card-license-number'), '고양-2026-01-0123');
+  await page.check(T('card-license-agree'));
+  await next();
+  await page.waitForSelector(T('card-gallery'));
+  if (!(await page.isVisible(T('card-gallery-bricks')))) await page.click(T('card-gallery-more'));
+  await page.click(T('card-gallery-bricks'));
+  await page.waitForSelector(T('card-design-done'));
+  const open = async () => { await page.click(T('card-design-open')); await page.waitForSelector(`${T('design-canvas')}[data-ready=true]`); };
+  await open();
+  await page.click(`${T('design-canvas')} [data-item=company]`, { force: true });
+  await page.fill(T('design-text'), '바른철거');
+  await page.click(T('design-close'));
+  if (phone) { await page.goBack(); await page.waitForTimeout(500); await page.goBack(); await page.waitForTimeout(500); }
+  await page.click(T('card-print-single4'));
+  await next(); await next();
+  await page.waitForSelector(T('card-design-done'));
+  await open();
+  const mark = page.locator(`${T('design-canvas')} [data-item=license-front]`);
+  say('고친 명함을 단면으로 바꾸면 앞면에 번호가 들어감', (await mark.count()) === 1);
+  await shot('single');
+  // 번호를 빼면 끝낼 수 없음
+  await mark.click({ force: true });
+  await page.click(T('design-remove'));
+  await page.click(T('design-done'));
+  say('번호를 빼면 막고 넣는 단추를 보여 줌', (await page.isVisible(T('design-editor'))) && (await page.isVisible(T('design-add-license'))));
+  await page.click(T('design-close'));
+  await page.waitForSelector(T('card-gallery-problems'));
+  say('고른 화면에서도 완성되지 않음', (await page.innerText(T('card-gallery-problems'))).includes('등록번호') && (await page.locator(T('card-design-done')).count()) === 0);
+  await open();
+  await page.click(T('design-done'));
+  await page.click(T('design-add-license'));
+  await page.click(T('design-close'));
+  say('다시 넣으면 완성', await page.waitForSelector(T('card-design-done')).then(() => true, () => false));
+
   await page.goto(`${U}#/terms`);
   await page.waitForFunction(() => document.body.innerText.includes('중고차 매매, 폐차, 철거 명함은 등록번호'));
   say('이용약관에도 있음', true);

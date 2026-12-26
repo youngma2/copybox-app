@@ -13,6 +13,8 @@ export const LOGO_SOFT_DPI = 200;
 export const TEXT_MAX = 200;
 export const ITEM_MAX = 40;
 export const HISTORY_MAX = 60;
+/** 등록번호가 필요한 업종인데 손님이 번호를 뺐을 때 */
+export const LICENSE_GONE = '이 업종은 명함에 등록번호가 있어야 해요. [글자·로고 넣기]에서 등록번호를 넣어 주세요.';
 export const DESIGN_ERROR = '명함을 꾸미고 [다 했어요]를 눌러 주세요.';
 
 export interface CardFontSpec {

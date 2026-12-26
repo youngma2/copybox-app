@@ -17,6 +17,7 @@ export interface CardLicense {
 interface LicenseRow {
   id: LicenseTrade;
   label: string;
+  /** 업종이나 상호에서 찾는 말 — 템플릿 업종(card-templates.ts CARD_TRADES)도 이것을 씁니다 */
   words: RegExp;
   /** 명함에 번호와 함께 적는 이름 */
   mark: string;
@@ -25,15 +26,17 @@ interface LicenseRow {
 }
 
 export const LICENSE_TRADES: LicenseRow[] = [
-  { id: 'usedcar', label: '중고차 매매', words: /중고 ?차|자동차 ?매매/, mark: '자동차매매업 등록', paper: '자동차관리사업 등록증' },
-  { id: 'scrap', label: '폐차', words: /폐차|해체 ?재활용/, mark: '자동차해체재활용업 등록', paper: '자동차관리사업 등록증' },
-  { id: 'demolish', label: '철거', words: /철거|구조물 ?해체/, mark: '건설업 등록', paper: '건설업 등록증' },
+  { id: 'usedcar', label: '중고차 매매', words: /중고 ?((자동|화물|승용|수입|외제) ?)?차|중고 ?트럭|자동차 ?매매/, mark: '자동차매매업 등록', paper: '자동차관리사업 등록증' },
+  { id: 'scrap', label: '폐차', words: /폐차|해체 ?재활용|(자동)?차량? ?해체/, mark: '자동차해체재활용업 등록', paper: '자동차관리사업 등록증' },
+  { id: 'demolish', label: '철거', words: /철거|해체 ?공사|(건물|건축물|구조물|시설물) ?해체/, mark: '건설업 등록', paper: '건설업 등록증' },
 ];
 
 /** 문구를 고치면 날짜도 바꿉니다. 고른 업종·번호와 함께 주문에 남습니다. */
 export const LICENSE_VERSION = '2026-12-26';
 export const licenseLabel = (item: string) => `필요한 등록이나 허가를 받은 업체이며, ${item}에 적은 내용의 책임은 주문한 사람에게 있습니다.`;
 export const LICENSE_AGREE_ERROR = '등록 업체 확인에 체크해 주세요.';
+
+export const licenseWords = (trade: LicenseTrade): RegExp => LICENSE_TRADES.find((row) => row.id === trade)!.words;
 
 export const licenseRow = (trade: LicenseTrade | undefined) => LICENSE_TRADES.find((row) => row.id === trade) ?? null;
 

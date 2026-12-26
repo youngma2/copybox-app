@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { bareSheet, cardSizeOption, type CardInfo, type CardPaper, type CardSize } from '../../../config/business-card';
 import { fieldTexts, hasLogo, isMovable, readDesign, resizeDesign, syncDesign, type CardDesign, type CardLogo, type CardSide, type FieldText, type SideKey } from '../../../lib/card-design';
+import { keepLicense } from '../../../lib/card-license';
 import { buildDesign, templateOf, tradeOf } from '../../../lib/card-templates';
 import { readDraft, writeDraft } from '../../draft-store';
 
@@ -94,6 +95,7 @@ export function useCardDesign({ draft, info, english, size, paper, double, logoF
       next = onPaper(syncDesign(resizeDesign(design, cardSizeOption(size)), fields), sheet, single);
       if (removed) next = withoutLogo(next);
       if (replaced && logo && !hasLogo(next)) next = addLogo(next, 'front');
+      next = keepLicense(next, fields, single, logo);
     }
     if (JSON.stringify(next) !== JSON.stringify(design)) setDesign(next);
     else if (!replaced) return;
