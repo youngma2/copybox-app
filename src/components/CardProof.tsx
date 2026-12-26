@@ -298,7 +298,7 @@ function AiProofCustomer({
             <div role="status" data-testid={`card-proof-repick-${order.orderNumber}`} className="mt-2 rounded-2xl bg-white px-4 py-3.5 text-[12px] leading-relaxed text-ink-700">
               <p className="text-[16px] font-extrabold leading-snug text-ink-900">시안을 다시 골라 주세요.</p>
               <p className="mt-1.5">
-                고르신 시안은 색이 넓게 들어가 {cardSheetLabel(order.cardPaper)}에는 깨끗하게 인쇄되지 않아요. 다른 시안을 고르거나 새로 받아 주세요.
+                색이 넓게 들어간 시안이라 {cardSheetLabel(order.cardPaper)}만의 질감과 색감을 살리기 어려워요. 다른 시안을 고르거나 새로 받아 주세요.
               </p>
               <p className="mt-1 font-bold text-brand-700">시안 횟수 1회를 돌려 드렸어요.</p>
               <p className="mt-1">용지를 바꾸고 싶으시면 [이 주문 문의하기]로 알려 주세요.</p>
