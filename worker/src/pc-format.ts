@@ -7,6 +7,7 @@
  * 이 파일은 순수 함수만 둡니다(R2·DB 없음) → scripts/verify-pc-format.mjs 로 바로 시험합니다.
  */
 
+import { PROOF_PRINT_SPEC, WIDE_BLACK_MM } from '../../src/config/ai-proof';
 import { CARD_MOOD_OPTIONS } from '../../src/config/card-mood';
 
 /* ------------------------------------------------------------------ */
@@ -44,6 +45,17 @@ export const LOGO_MAX_BYTES = 5 * 1024 * 1024;
 const CARD_MM: Record<string, { w: number; h: number }> = {
   standard: { w: 90, h: 50 },
   mini: { w: 86, h: 52 },
+};
+
+/** 인쇄 조건 — 앱이 명함 인쇄 파일을 만들고 재는 기준과 같은 값. 여기서 붙이므로 DB 함수를 바꿔도 빠지지 않습니다 */
+const PRINT_SPEC = {
+  bleed_mm: PROOF_PRINT_SPEC.bleedMm,
+  icc: PROOF_PRINT_SPEC.icc,
+  max_ink_percent: PROOF_PRINT_SPEC.maxInkPercent,
+  min_dpi: PROOF_PRINT_SPEC.minDpi,
+  black_text: PROOF_PRINT_SPEC.blackText,
+  wide_black: { c: PROOF_PRINT_SPEC.wideBlackCyan, m: 0, y: 0, k: 100, min_mm: WIDE_BLACK_MM },
+  overprint: PROOF_PRINT_SPEC.overprint,
 };
 
 const str = (value: unknown, max = 200): string => (typeof value === 'string' ? value.trim().slice(0, max) : '');
@@ -186,6 +198,8 @@ export function buildPcJob(
     },
     // 손님이 고른 뒷면 — 있으면 뒷면 전체를 이 그림 그대로 (3060에 읽어 달라고 요청한 새 칸)
     back_url: backUrl,
+    // 인쇄 사고를 막는 기준 — 시안과 확정 작업에 모두 보냅니다
+    print_spec: PRINT_SPEC,
   };
 
   if (row.kind === 'make_previews') {
