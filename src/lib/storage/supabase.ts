@@ -18,6 +18,7 @@ import { COPYRIGHT_VERSION } from '../../config/copyright';
 import { orderLinkUrl } from '../order-link';
 import { pdfPurgeDate } from '../../config/delivery';
 import { FILES_API_URL, offersFileRetention } from '../../config/files';
+import { SUPABASE_ANON_KEY, SUPABASE_URL } from '../../config/server';
 import { asOrderStatus, asPaymentMethod, asPaymentStatus, type OrderStatus } from '../../config/status';
 import {
   isCardPrintMode,
@@ -55,14 +56,10 @@ import {
   type Review,
 } from './types';
 
-const SUPABASE_URL = (import.meta.env.VITE_SUPABASE_URL ?? '').trim().replace(/\/+$/, '');
-const SUPABASE_ANON_KEY = (import.meta.env.VITE_SUPABASE_ANON_KEY ?? '').trim();
 /** 로그인 세션 보관 키 — 같은 기기·브라우저에서 다시 열어도 주문 이력이 이어지도록 localStorage 에 둡니다. */
 const SESSION_KEY = 'copybox.supabase.session';
 /** 예전 버전이 쓰던 키 — 남아 있으면 지웁니다. */
 const LEGACY_TOKEN_KEY = 'copybox.supabase.access_token';
-
-export const isSupabaseConfigured = Boolean(SUPABASE_URL && SUPABASE_ANON_KEY);
 
 /* ------------------------------------------------------------------------- */
 /* 로그인 세션 (Supabase Auth · REST)                                          */

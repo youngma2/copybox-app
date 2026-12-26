@@ -25,7 +25,7 @@ import type { ProductKind } from './config/pricing';
 import { hashParam, hashPath, withParam } from './lib/hash';
 import { navigate, useHash } from './lib/nav';
 import { saveGuestOrder, savedGuestOrder } from './lib/order-link';
-import { openPaymentWindow, paymentReturn, type PaymentReturn } from './lib/payment';
+import { openPaymentWindow, paymentReturn, settleReturn, type PaymentReturn } from './lib/payment';
 import { guideTabFromHash, hashForLegalTab, hashForView, isProductView, priceItemFromHash, termsTabFromHash, viewFromHash, type View } from './lib/routing';
 import { PRODUCT_MODULES, productMeta, productModule } from './products/registry';
 import type { ProductOrderDraft, ReorderSignal } from './products/types';
@@ -116,6 +116,24 @@ export default function App() {
     },
     [showToast],
   );
+
+  // 결제창에서 돌아온 결제를 서버에서 승인받습니다. (개발 모드에서 두 번 돌아도 한 번만)
+  const settling = useRef(false);
+  useEffect(() => {
+    const paid = paymentReturn();
+    if (!paid || settling.current) return;
+    settling.current = true;
+    void settleReturn(paid, setPayResult);
+  }, []);
+  const approval = payResult?.result === 'success' ? payResult.approval : undefined;
+  const customerId = customer?.id;
+  useEffect(() => {
+    if (!approval || approval === 'checking') return;
+    if (customerId) void refreshHistory(customerId);
+    // 주문 조회로 연 주문에서 결제했을 때
+    const saved = savedGuestOrder();
+    if (saved) void store.getGuestOrder(saved).then((order) => order && setGuest(order), () => undefined);
+  }, [approval, customerId, refreshHistory]);
 
   const refreshPublicReviews = useCallback(async () => {
     try {

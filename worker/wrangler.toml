@@ -47,4 +47,5 @@ MAIL_FROM = "카피박스 <proof@example.com>"
 #   PC_API_KEY (매장 PC 전용 열쇠, 24자 이상 무작위), RESEND_API_KEY (메일 발송),
 #   OWNER_EMAIL (DB 백업·주문 사본이 밀리거나 한 달 주문이 30건을 넘으면 알림, 새 주문·새 문의 알림 받을 사장님 메일)
 #   DROP_PC_KEY (3060의 QR 연결 열쇠, 24자 이상 무작위, PC_API_KEY 와 다른 값),
+#   TOSS_SECRET_KEY (토스 결제 승인·취소, 홈페이지의 클라이언트 키와 짝),
 #   NHN_SMS_APP_KEY, NHN_SMS_SECRET_KEY (NHN Cloud 문자),

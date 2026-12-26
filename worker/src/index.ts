@@ -42,6 +42,7 @@
  * 보이지 않는 주문·파일이면 거절합니다. 서비스 키는 매일 파기(cron)에만 씁니다.
  */
 
+import { cancelOrder, confirmPayment, settlePayments, type PaymentEnv } from './payment';
 import { handleLogoLibrary } from './logo-library';
 import { cleanLogoMarks, countLogoPicks, readLogoPicks } from './logo-picks';
 import { AwsClient } from 'aws4fetch';
@@ -57,7 +58,7 @@ import { handlePcFiles, releaseStoredFiles, requestFromVault, vaultProblem, type
 import { parseProgress } from './pc-progress';
 import { cleanMirror, findGaps, lastMirroredAt, mirrorOrders, restoreGaps, type Rpc } from './mirror';
 
-export interface Env extends DropEnv {
+export interface Env extends DropEnv, PaymentEnv {
   BUCKET: R2Bucket;
   R2_BUCKET: string;
   R2_ACCOUNT_ID: string;
@@ -850,6 +851,22 @@ async function handleReadySms(path: string, request: Request, env: Env): Promise
   return json(request, env, { status, detail });
 }
 
+const readJson = async (request: Request) => ((await request.json().catch(() => null)) ?? {}) as Record<string, unknown>;
+
+async function handleCancelOrder(request: Request, env: Env) {
+  const token = bearer(request);
+  const asUser = async <T>(name: string, args: Record<string, unknown>): Promise<T> => {
+    try {
+      return await db<T>(env, token, `rpc/${name}`, { method: 'POST', body: JSON.stringify(args) });
+    } catch (error) {
+      // DB가 정한 이유(취소할 수 없는 때 등)는 손님이 읽을 글만 골라 보여 줍니다.
+      const reason = /"message":"((?:[^"\\]|\\.)*)"/.exec(error instanceof Error ? error.message : '')?.[1];
+      throw reason && /[가-힣]/.test(reason) ? new HttpError(400, reason) : error;
+    }
+  };
+  return cancelOrder(env, mirrorRpc(env), asUser, await readJson(request));
+}
+
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: corsHeaders(request, env) });
@@ -860,6 +877,8 @@ export default {
     if (plate) return plate;
     if (request.method !== 'POST') return json(request, env, { error: '지원하지 않는 요청이에요.' }, 405);
     try {
+      if (path === '/pay/confirm') return json(request, env, await confirmPayment(env, mirrorRpc(env), await readJson(request)));
+      if (path === '/orders/cancel') return json(request, env, await handleCancelOrder(request, env));
       if (path === '/upload-url') return await handleUploadUrl(request, env);
       if (path === '/complete') return await handleComplete(request, env);
       if (path === '/download-url') return await handleDownloadUrl(request, env);
@@ -889,6 +908,11 @@ export default {
       ctx.waitUntil(sendQueuedMail(env, mirrorRpc(env)));
       ctx.waitUntil(checkSentSms(env, mirrorRpc(env)));
       ctx.waitUntil(cleanDrop(env));
+      ctx.waitUntil(
+        settlePayments(env, mirrorRpc(env), async (subject, text) => {
+          if (env.OWNER_EMAIL && env.RESEND_API_KEY && env.MAIL_FROM) await mailOwner(env, subject, text);
+        }).catch((error) => console.error('결제 맞추기 실패', error instanceof Error ? error.message : error)),
+      );
       if (env.MIRROR_DB) ctx.waitUntil(mirrorOrders(env.MIRROR_DB, mirrorRpc(env)));
       return;
     }
