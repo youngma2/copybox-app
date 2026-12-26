@@ -31,12 +31,24 @@ ok('① customer id·이름·연락처', job.customer.id === base.customer.id &&
 ok('order_number', job.order_number === 'CB-261219-000001');
 ok('hint 업종 cafe', job.hint.industry === 'cafe' && job.hint.industry_text === '동네 카페');
 ok('hint 분위기 warm', job.hint.moods.includes('warm') && job.hint.moods.length <= 2);
+{
+  const moodJob = (info, note = null) => f.buildPcJob({ ...base, note, order: { ...base.order, card_info: { ...base.order.card_info, ...info } } }, null, []).hint;
+  const bold = moodJob({ mood: '화려·개성 있는 분위기', brandDescription: '깔끔한 동네 카페' });
+  ok('화려·개성은 bold, 고른 분위기가 첫 번째', bold.moods.join() === 'bold,clean');
+  ok('분위기 설명 mood_text', bold.mood_text === '화려·개성 있는 분위기. 강한 색·큰 로고로 눈에 띄는 명함');
+  const labels = ['깔끔·정돈된 분위기', '차분·신뢰감 있는 분위기', '따뜻·친근한 분위기', '고급·모던한 분위기', '화려·개성 있는 분위기'];
+  ok('다섯 가지가 저마다 다른 이름으로', labels.map((mood) => moodJob({ mood, manualRequest: '' }).moods.join()).join() === 'clean,trust,warm,luxury,bold');
+  ok('귀여운 느낌은 cute', moodJob({ mood: '귀엽고 발랄하게', manualRequest: '' }).moods[0] === 'cute');
+  ok('직접 적은 분위기는 200자까지', moodJob({ mood: '가'.repeat(500) }).mood_text.length === 200);
+  ok('안 고르면 빈칸', moodJob({ mood: '' }).mood_text === '');
+}
 ok('hint 색 blue (남색)', job.hint.color === 'blue');
 ok('hint 배치 center', job.hint.group === 'center');
 ok('hint 양면·back·en·logo', job.hint.sides === 2 && ['logo', 'en', 'back'].every((i) => job.hint.items.includes(i)));
 ok('hint count 4·ai_background', job.hint.count === 4 && job.hint.ai_background === true);
 ok('판형 86×52', job.card.w === 86 && job.card.h === 52);
 ok('logo_url', job.logo_url === 'https://logo');
+ok('용지는 시안·확정 작업에 같은 값으로', ['make_previews', 'make_print_pdf'].every((kind) => ['snow250', 'snow300', 'banu250', 'arte310', 'randevu240'].every((paper) => f.buildPcJob({ ...base, kind, order: { ...base.order, card_paper: paper } }, null, []).card.paper === paper)));
 ok('로고 고르기: png만', f.pickLogoFile(base.files)?.name === 'logo.png');
 ok('로고 5MB 넘으면 제외', f.pickLogoFile([{ ...base.files[1], size: 6 * 1024 * 1024 }]) === null);
 ok('뒷면을 안 고르면 back_url null', job.back_url === null);
@@ -63,6 +75,8 @@ const up = f.parseUpload({ job_id: base.job_id, order_number: 'CB-261219-000001'
 ok('upload: 1장·draft', up.drafts.length === 1 && up.drafts[0].meta.draft === '1:3' && up.drafts[0].no === 3);
 ok('upload: 그림 디코딩', up.drafts[0].front.contentType === 'image/jpeg' && up.drafts[0].front.bytes.length === 15);
 ok('upload: marks 0~1로 자름', up.drafts[0].meta.marks[0].y === 1);
+const inked = f.parseUpload({ job_id: base.job_id, type: 'previews', ink: { picked: [80, 70, 60, 40], printed: [70, 60, 50, 55], limit: 235 }, drafts: [{ draft: '1:1', no: 1, front: jpg }] });
+ok('upload: 잉크를 줄인 숫자(ink)가 더 붙어도 받고 저장은 안 함', inked.drafts.length === 1 && !JSON.stringify(inked.drafts[0].meta).includes('ink'));
 const throws = (fn) => { try { fn(); return false; } catch (e) { return e instanceof f.FormatError; } };
 ok('upload: 13장 거절', throws(() => f.parseUpload({ job_id: base.job_id, drafts: Array(13).fill({ front: jpg }) })));
 ok('upload: data URL 아니면 거절', throws(() => f.parseUpload({ job_id: base.job_id, drafts: [{ front: 'https://x' }] })));

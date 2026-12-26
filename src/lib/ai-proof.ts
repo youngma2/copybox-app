@@ -26,6 +26,18 @@ export function latestVariants(logs: CardProofLog[]): CardProofLog[] {
     .sort((a, b) => (a.variant ?? 0) - (b.variant ?? 0));
 }
 
+/** 고른 용지와 안 맞아 손님이 다시 골라야 하면 그 기록(version·variant = 못 쓰는 시안). 다시 받거나 확정하면 null */
+export function paperRepick(order: Pick<Order, 'proofStatus'>, logs: CardProofLog[]): CardProofLog | null {
+  if (order.proofStatus !== 'requested') return null;
+  const last = logs.filter((log) => ['repick', 'revision', 'confirm', 'approve'].includes(log.kind)).pop();
+  return last?.kind === 'repick' ? last : null;
+}
+
+/** 용지와 안 맞아 확정이 풀린 시안인지 — 다시 고르지 못하게 */
+export function isPaperMismatch(logs: CardProofLog[], proof: CardProofLog): boolean {
+  return logs.some((log) => log.kind === 'repick' && log.version === proof.version && (log.variant ?? 1) === (proof.variant ?? 1));
+}
+
 /** 진행 중인(대기·작업 중) PC 작업 */
 export function pendingJob(jobs: AiProofJob[]): AiProofJob | null {
   return [...jobs].reverse().find((job) => job.status === 'queued' || job.status === 'claimed') ?? null;
