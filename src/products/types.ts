@@ -84,7 +84,7 @@ export interface QuoteView {
   /** 부수를 곱한 뒤 빼는 할인 (첫 주문 할인) */
   orderDiscounts?: QuoteLine[];
   total: number;
-  /** 접수 내용 요약 — 고른 옵션 그대로 */
+  /** 주문 내용 요약 — 고른 옵션 그대로 */
   optionRows: { label: string; value: string }[];
   /** 명함 문구·정보처럼 상품에만 있는 추가 내용 */
   extras: { label: string; value: string }[];
@@ -137,7 +137,7 @@ export interface ProductPageProps {
   onNotice: (message: string) => void;
   onClearReceipt: () => void;
   onViewHistory: () => void;
-  /** 토스 결제창 열기 (접수증의 [결제하기]) */
+  /** 토스 결제창 열기 (주문 확인서의 [결제하기]) */
   onPay: (order: Order) => void;
   payingOrderId: string | null;
   /** '다시 주문' 옵션을 화면에 반영했을 때 호출 — 같은 신호가 다시 적용되지 않게 합니다. */

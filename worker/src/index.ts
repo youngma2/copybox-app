@@ -50,6 +50,7 @@ import { cleanDrop, handleDrop, type DropEnv } from './drop';
 import { HttpError } from './http-error';
 import { smsTextProblem } from '../../src/config/sms';
 import { proofProductName } from '../../src/config/goods';
+import { FILES_LOCKED_TEXT, filesLocked } from '../../src/config/accept';
 import { buildPcJob, FormatError, parseUpload, pickBackFile, pickLogoFile, type ClaimedRow, type ParsedImage, type ParsedUpload } from './pc-format';
 import { customerHtml, escapeHtml, orderLink, sendMail, sendQueuedMail } from './mail';
 import { sendInfoNotices, type NoticeEnv } from './info-notice';
@@ -308,18 +309,32 @@ async function handleComplete(request: Request, env: Env): Promise<Response> {
   return json(request, env, rows[0] ?? null);
 }
 
+interface LockRow {
+  product: string;
+  proof_status: string;
+  accepted_at: string | null;
+}
+
+function locked(order: LockRow): boolean {
+  return filesLocked({ product: order.product, proofStatus: order.proof_status, acceptedAt: order.accepted_at });
+}
+
 async function handleDownloadUrl(request: Request, env: Env): Promise<Response> {
   const token = bearer(request);
-  const body = (await request.json()) as { fileId?: string };
+  const body = (await request.json()) as { fileId?: string; check?: boolean };
   if (!body.fileId) throw new HttpError(400, '파일을 골라 주세요.');
   // RLS 덕분에 본인 파일 또는 사장님만 행이 보입니다.
-  const rows = await db<{ storage_path: string | null; file_name: string; in_vault: boolean }[]>(
+  const rows = await db<{ storage_path: string | null; file_name: string; in_vault: boolean; orders: LockRow }[]>(
     env,
     token,
-    `order_files?select=storage_path,file_name,in_vault&id=eq.${encodeURIComponent(body.fileId)}&limit=1`,
+    `order_files?select=storage_path,file_name,in_vault,orders(product,proof_status,accepted_at)&id=eq.${encodeURIComponent(body.fileId)}&limit=1`,
   );
   const file = rows[0];
   if (!file) throw new HttpError(404, '파일을 찾을 수 없어요.');
+  // 접수 전에는 사장님도 받지 못합니다. check 는 화면 안에서 컬러 쪽만 세어 볼 때 (손님은 늘 받음)
+  if (!body.check && locked(file.orders) && (await db<boolean>(env, token, 'rpc/is_copybox_staff', { method: 'POST', body: '{}' }))) {
+    throw new HttpError(409, FILES_LOCKED_TEXT);
+  }
   if (!file.storage_path) throw new HttpError(410, '보관 기간이 지나 파기된 파일이에요.');
   // R2에 없으면 3060·NAS에 있는 사본을 꺼내 달라고 합니다. 화면은 잠시 뒤 다시 물어봅니다.
   const missing = !file.in_vault && !(await env.BUCKET.head(file.storage_path));
@@ -342,7 +357,7 @@ interface BackupRow {
   retain: boolean;
   role: string | null;
   sort_order: number | null;
-  orders: { order_number: string; pdf_purge_at: string | null; customers: { name: string } | null } | null;
+  orders: (LockRow & { order_number: string; pdf_purge_at: string | null; customers: { name: string } | null }) | null;
 }
 
 async function handleBackupFiles(request: Request, env: Env): Promise<Response> {
@@ -351,7 +366,7 @@ async function handleBackupFiles(request: Request, env: Env): Promise<Response> 
   if (!staff) throw new HttpError(403, '사장님 계정만 백업할 수 있어요.');
   const body = (await request.json()) as { from?: string; to?: string };
   const params = [
-    'select=id,file_name,file_size,storage_path,created_at,retain,role,sort_order,orders(order_number,pdf_purge_at,customers(name))',
+    'select=id,file_name,file_size,storage_path,created_at,retain,role,sort_order,orders(order_number,pdf_purge_at,product,proof_status,accepted_at,customers(name))',
     'storage_path=not.is.null',
     'in_vault=is.false', // 3060·NAS로 옮긴 파일은 그쪽에 이미 있습니다
     'order=created_at.asc',
@@ -361,7 +376,7 @@ async function handleBackupFiles(request: Request, env: Env): Promise<Response> 
   if (body.to) params.push(`created_at=lt.${encodeURIComponent(body.to)}`);
   const rows = await db<BackupRow[]>(env, token, `order_files?${params.join('&')}`);
   const files = await Promise.all(
-    rows.map(async (row) => {
+    rows.filter((row) => !row.orders || !locked(row.orders)).map(async (row) => {
       const orderNumber = row.orders?.order_number ?? 'unknown';
       // 내려받을 때 이름: 주문번호_순서_파일명 (본문 01, 02… / 표지) — 받은 폴더에서 묶는 순서대로 정렬됩니다.
       const seq = String(row.sort_order ?? 1).padStart(2, '0');

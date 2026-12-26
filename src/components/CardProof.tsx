@@ -42,6 +42,7 @@ import {
   PROOF_PRINT_SPEC,
   type AiProofMode,
 } from '../config/ai-proof';
+import { FILES_LOCKED_TEXT, filesLocked } from '../config/accept';
 import { aiCreditsLeft, isAiOrder, isPaperMismatch, latestVariants, paperRepick, pcOnline, pendingJob } from '../lib/ai-proof';
 import { confirmedProof, proofShortLabel } from '../lib/reorder';
 import type { AiProofJob, PcStatus } from '../lib/storage/types';
@@ -367,7 +368,7 @@ function AiProofCustomer({
           {confirmOpen && pickedLog ? (
             <div className="mt-2 rounded-lg border border-ink-300 bg-white px-2.5 py-2.5" data-testid="card-proof-confirm-panel">
               <p className="text-[11px] font-bold text-ink-900">{pickedRound}차 {pickedLog.variant ?? 1}번 시안으로 확정할까요?</p>
-              <p className="mt-1 text-[10px] leading-relaxed text-ink-600">확정 후에는 수정·취소·환불이 불가합니다.</p>
+              <p className="mt-1 text-[10px] leading-relaxed text-ink-600">확정하시면 시안은 더 고칠 수 없어요. 취소는 매장에서 접수하기 전까지 할 수 있어요.</p>
               <div className="mt-2 flex gap-1.5">
                 <button
                   type="button"
@@ -376,7 +377,7 @@ function AiProofCustomer({
                   onClick={() => void run(() => onConfirm(order.id, pickedLog.variant ?? null, pickedLog.version).then(() => setConfirmOpen(false)))}
                   className="rounded-lg bg-ink-900 px-3 py-1.5 text-[11px] font-bold text-white disabled:opacity-50"
                 >
-                  {working ? '확정 중…' : '확정하고 인쇄 진행'}
+                  {working ? '확정 중…' : '이 시안으로 확정'}
                 </button>
                 <button type="button" onClick={() => setConfirmOpen(false)} className="rounded-lg border border-ink-200 bg-white px-3 py-1.5 text-[11px] font-semibold text-ink-600">
                   취소
@@ -537,7 +538,7 @@ function UploadedProofCustomer({
           <strong className="font-bold">시안 확정 완료</strong> · {order.proofConfirmedAt ? formatOrderDate(order.proofConfirmedAt) : '-'} (v
           {order.proofConfirmedVersion ?? '-'})
           <br />
-          확정된 시안으로 인쇄가 진행됩니다. {isGoods(order.product) ? goodsLeadLabel(order.product) : CARD_PROOF.leadLabel}.
+          확정하신 시안으로 매장에서 접수해 만들어요. {isGoods(order.product) ? goodsLeadLabel(order.product) : CARD_PROOF.leadLabel}.
         </p>
       ) : (
         <>
@@ -606,8 +607,8 @@ function UploadedProofCustomer({
             <div className="mt-2 rounded-lg border border-ink-300 bg-white px-2.5 py-2.5" data-testid="card-proof-confirm-panel">
               <p className="text-[11px] font-bold text-ink-900">시안을 확정할까요?</p>
               <p className="mt-1 text-[10px] leading-relaxed text-ink-600">
-                확정 시각과 확정한 시안(v{proof?.version ?? '-'})이 그대로 보관되고, 이때부터 인쇄가 시작됩니다. 확정 후에는 수정·취소·환불이
-                불가합니다.
+                확정 시각과 확정한 시안(v{proof?.version ?? '-'})이 그대로 보관됩니다. 확정하시면 시안은 더 고칠 수 없고, 취소는 매장에서
+                접수하기 전까지 할 수 있어요.
               </p>
               <div className="mt-2 flex gap-1.5">
                 <button
@@ -617,7 +618,7 @@ function UploadedProofCustomer({
                   onClick={() => void confirm()}
                   className="rounded-lg bg-ink-900 px-3 py-1.5 text-[11px] font-bold text-white disabled:opacity-50"
                 >
-                  {working ? '확정 중…' : '확정하고 인쇄 진행'}
+                  {working ? '확정 중…' : '이 시안으로 확정'}
                 </button>
                 <button
                   type="button"
@@ -968,22 +969,28 @@ function AiProofAdmin({
             )}
           </p>
           <div className="mt-1.5 space-y-1.5" data-testid="admin-print-files">
-            {!pcReady ? (
-              <p className="text-ink-600">3060이 고른 시안에 고객 정보를 넣어 확정 파일 2개(시안용·인쇄소 접수용)를 만드는 중이에요.</p>
+            {!order.acceptedAt ? (
+              <p data-testid="admin-print-waiting" className="font-semibold text-brand-700">
+                위의 [접수]를 누르면 3060이 인쇄 파일(시안용·인쇄소용)을 만들어요.
+              </p>
+            ) : !pcReady ? (
+              <p className="text-ink-600">3060이 고른 시안에 고객 정보를 넣어 확정 파일 2개(시안용·인쇄소용)를 만드는 중이에요.</p>
             ) : (
               <>
                 {finalLog?.proofUrl && (
                   <img src={finalLog.proofUrl} alt="3060 확정 그림" data-testid="admin-final-image" className="max-h-[160px] w-auto max-w-full rounded-lg border border-ink-100 bg-white object-contain" />
                 )}
                 <p className="text-ink-700" data-testid="admin-pc-ready">
-                  확정 파일 2개(시안용·인쇄소 접수용)는 <strong>3060 '손님 주문'</strong>에서 받아요. 카피박스에는 올리지 않아요.
+                  확정 파일 2개(시안용·인쇄소용)는 <strong>3060 '손님 주문'</strong>에서 받아요. 카피박스에는 올리지 않아요.
                   {order.pcReadyAt ? ` · 만든 시각 ${formatOrderDate(order.pcReadyAt)}` : ''}
                 </p>
               </>
             )}
-            <p data-testid="admin-pc-received" className={`font-semibold ${order.pcReceivedAt ? 'text-mint' : 'text-ink-500'}`}>
-              {order.pcReceivedAt ? `인쇄소 접수함 · ${formatOrderDate(order.pcReceivedAt)} (3060에서 누름)` : '인쇄소 접수 전 — 3060에서 [접수함]을 누르면 여기에 표시돼요.'}
-            </p>
+            {order.acceptedAt && (
+              <p data-testid="admin-pc-received" className={`font-semibold ${order.pcReceivedAt ? 'text-mint' : 'text-ink-500'}`}>
+                {order.pcReceivedAt ? `인쇄소에 넣음 · ${formatOrderDate(order.pcReceivedAt)} (3060에서 누름)` : '인쇄소에 넣기 전 — 3060에서 [접수함]을 누르면 여기에 표시돼요.'}
+              </p>
+            )}
             <p className="text-[10px] text-ink-500">
               공용 기준: 재단 여유 사방 {PROOF_PRINT_SPEC.bleedMm}mm · CMYK {PROOF_PRINT_SPEC.icc} · 검정 글자 {PROOF_PRINT_SPEC.blackText} · 잉크 {PROOF_PRINT_SPEC.maxInkPercent}% 이하 · {PROOF_PRINT_SPEC.minDpi}dpi 이상
             </p>
@@ -1090,6 +1097,8 @@ function UploadedProofAdmin({
   const confirmed = order.proofStatus === 'confirmed';
   const requested = order.proofStatus === 'requested' || order.proofStatus === 'revision_requested' || confirmed;
   const canApprove = Boolean(proof) && !requested;
+  // 확정한 PDF 시안은 그대로 인쇄 파일이라 접수 전에는 내주지 않습니다. 그림 시안은 보기만 하는 것이라 그대로 둡니다.
+  const locked = filesLocked(order) && proof !== null && !isImageProof(proof);
   const stepNo = confirmed ? 3 : requested ? 3 : proof ? 2 : order.proofStatus === 'design_requested' ? 1 : 0;
 
   async function handleFile(file: File | undefined) {
@@ -1240,12 +1249,12 @@ function UploadedProofAdmin({
       {confirmed ? (
         <p className="mt-2 rounded-lg bg-mint/10 px-2.5 py-2 text-[10.5px] font-semibold text-mint">
           고객 확정 완료 · {order.proofConfirmedAt ? formatOrderDate(order.proofConfirmedAt) : '-'} (v
-          {order.proofConfirmedVersion ?? '-'}) · 인쇄 가능
+          {order.proofConfirmedVersion ?? '-'}) · {order.acceptedAt ? '인쇄 가능' : '[접수]를 누르면 파일을 받을 수 있어요'}
         </p>
       ) : requested ? (
         <p className="mt-2 rounded-lg bg-white px-2.5 py-2 text-[10.5px] leading-relaxed text-amber-900 ring-1 ring-amber-200">
-          고객 시안 확인 링크가 열려 있습니다. 고객이 <strong className="font-bold">[시안 확정(OK)]</strong>를 누르면 인쇄를
-          시작할 수 있어요.
+          고객 시안 확인 링크가 열려 있습니다. 고객이 <strong className="font-bold">[시안 확정(OK)]</strong>를 누르면 접수할
+          수 있어요.
         </p>
       ) : (
         <p className="mt-2 rounded-lg bg-white px-2.5 py-2 text-[10.5px] leading-relaxed text-amber-900 ring-1 ring-amber-200">
@@ -1255,7 +1264,7 @@ function UploadedProofAdmin({
       )}
 
       <div className="mt-2">
-        <ProofPreview log={proof} />
+        {locked ? <p className="rounded-lg bg-white px-3 py-2.5 text-[12px] font-bold text-brand-700">{FILES_LOCKED_TEXT}</p> : <ProofPreview log={proof} />}
         {proof && <p className="mt-1 text-[10px] text-ink-500">{proofVersionLabel(proof)}</p>}
       </div>
 
@@ -1263,14 +1272,18 @@ function UploadedProofAdmin({
         <div className="mt-2 flex flex-wrap items-center gap-1.5" data-testid="admin-proof-versions">
           {proofs.map((log) => (
             <span key={log.id} className="inline-flex items-center">
-              <a
-                href={log.proofUrl ?? '#'}
-                target="_blank"
-                rel="noreferrer"
-                className="rounded-lg border border-ink-200 bg-white px-2 py-1 text-[10px] font-semibold text-ink-700"
-              >
-                v{log.version ?? '?'}
-              </a>
+              {locked && !isImageProof(log) ? (
+                <span className="px-2 py-1 text-[10px] font-semibold text-ink-500">v{log.version ?? '?'}</span>
+              ) : (
+                <a
+                  href={log.proofUrl ?? '#'}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="rounded-lg border border-ink-200 bg-white px-2 py-1 text-[10px] font-semibold text-ink-700"
+                >
+                  v{log.version ?? '?'}
+                </a>
+              )}
               <RetainToggle
                 retained={log.retain}
                 consent={order.fileRetentionConsent}

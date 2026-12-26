@@ -247,7 +247,7 @@ $$;
 
 -- 5) 취소 ------------------------------------------------------------------------------
 -- 취소할 수 있는 때는 44차 copybox_cancel_block() 과 트리거가 정합니다.
--- 손님 본인 또는 사장님이 부릅니다. 주문을 먼저 취소로 바꾸고, 결제한 주문이면 환불할 기록을 돌려줍니다.
+-- 손님 본인(비회원 조회로 연 손님 포함) 또는 사장님이 부릅니다. 주문을 먼저 취소로 바꾸고, 결제한 주문이면 환불할 기록을 돌려줍니다.
 -- p_reason 값과 [접수] 뒤에 통과하는 값은 44차가 정합니다. 손님은 늘 change_mind(단순 변심).
 create or replace function public.copybox_cancel_order(p_order_id uuid, p_reason text default 'change_mind')
 returns jsonb
@@ -263,7 +263,7 @@ declare
   v_id     uuid;
 begin
   select o.* into v_order from public.orders o join public.customers c on c.id = o.customer_id
-   where o.id = p_order_id and (v_staff or (c.auth_user_id = auth.uid() and c.deleted_at is null)) for update of o;
+   where o.id = p_order_id and (v_staff or (public.copybox_can_open_order(o.id) and c.deleted_at is null)) for update of o;
   if not found then raise exception '본인 주문만 취소할 수 있어요.'; end if;
 
   if v_order.status <> 'canceled' then
@@ -300,7 +300,7 @@ as $$
   update public.order_payments set status = 'canceled', canceled_at = now(), last_error = null where id = p_id and status = 'canceling';
 $$;
 
--- 취소한 주문은 되살리거나 시안을 확정하지 못합니다 (환불한 주문을 만들지 않게).
+-- 취소한 주문은 되살리거나 접수하거나 시안을 확정하지 못합니다 (환불한 주문을 만들지 않게).
 create or replace function public.copybox_keep_canceled()
 returns trigger
 language plpgsql
@@ -310,6 +310,10 @@ begin
   if old.status = 'canceled' and (new.status <> 'canceled' or new.accepted_at is distinct from old.accepted_at
      or (new.proof_status = 'confirmed' and old.proof_status <> 'confirmed')) then
     raise exception '취소한 주문은 다시 진행할 수 없어요. 새로 주문해 주세요.';
+  end if;
+  -- 결제하지 않은 주문은 접수(인쇄 파일 받기)할 수 없습니다.
+  if new.accepted_at is not null and old.accepted_at is null and new.payment_status = 'unpaid' then
+    raise exception '아직 결제하지 않은 주문이에요.';
   end if;
   return new;
 end;

@@ -312,7 +312,16 @@ VITE_SUPABASE_ANON_KEY=<공개 키 sb_publishable_…>
 - `supabase/schema_batch36.sql` 은 35차 뒤에 실행합니다. 끝난 주문 파일을 3060·NAS에 보관하고 R2에서 지우는 장부입니다(`docs/order-file-vault-api.md`).
 - `supabase/schema_batch37.sql` 은 36차 뒤에 실행합니다. 3060이 만든 시안·인쇄 파일과 손님 정보도 기간이 끝나면 지우라고 알립니다. 9차·21차·33차·36차를 다시 실행하면 37차도 다시 실행합니다.
 - `supabase/schema_batch43.sql` 은 41차(와 42차) 뒤에 실행합니다. 손님이 시안을 기다릴 때 보는 진행 상태(게이지·앞에 기다리는 손님 수)와, 확정한 시안이 용지와 안 맞을 때 다시 고르기입니다. Worker·홈페이지보다 먼저 실행합니다. 시험: `scripts/verify-proof-progress.mjs`(문구·Worker), `scripts/verify-proof-progress-db.mjs`(로컬 PostgreSQL), `scripts/verify-proof-progress.cjs`(화면).
+- `supabase/schema_batch44.sql` 은 43차 뒤, 45차(결제·환불)보다 먼저 실행합니다. Worker·홈페이지보다도 먼저입니다. 8차·9차·37차·43차를 다시 실행하면 44차도 다시 실행합니다.
 - `supabase/schema_batch45.sql` 은 44차(취소할 수 있는 때) 뒤에 실행합니다. 새 온라인 주문이 '미결제'로 시작하고, 토스 승인·환불 기록(`order_payments`)이 생깁니다. Worker·홈페이지보다 먼저 실행합니다. 시험: `scripts/verify-toss-approve.mjs`(로컬 PostgreSQL), `scripts/verify-toss-return.cjs`(화면).
+
+## 접수와 취소 (44차)
+
+- 사장님이 관리자 화면에서 [접수]를 눌러야 인쇄 파일이 나옵니다. 모든 상품이 같습니다. 접수 전에는 파일 받기·백업 목록이 막히고(`src/config/accept.ts`, 화면과 Worker가 같이 씀), AI 명함의 인쇄 파일 작업도 접수할 때 3060에 맡깁니다.
+- 시안을 만드는 상품은 시안을 만드는 데 손님 파일이 필요해서, 시안을 확정한 뒤부터 접수할 때까지만 막습니다.
+- 손님은 접수 전이면 [주문 취소]로 바로 취소하고, 접수 뒤에는 [취소 요청]을 한 번 보냅니다. 사장님이 받아 주거나 거절합니다. 만들 수 없는 주문과 카피박스 잘못은 접수 뒤에도 사장님이 취소할 수 있습니다.
+- 바로 취소할 수 있는지는 DB `copybox_cancel_block` 과 앱 `src/lib/cancel.ts` 두 곳이 같은 규칙입니다. 실제 취소와 환불은 Worker `/orders/cancel`(45차)이 합니다.
+- 시험: `scripts/verify-accept-cancel-db.mjs`(로컬 PostgreSQL), `scripts/verify-accept-cancel.cjs`(화면), `scripts/verify-file-vault.mjs`(파일 잠금).
 
 ### 안료 잉크 인쇄용 파일
 - 손님이 [흑백으로 뽑기]를 고르거나 본문 PDF가 여러 개면, 관리 화면을 열어 둔 브라우저가 인쇄용 PDF를 미리 만듭니다(`src/lib/print-file/`). 새로 고치면 다시 만들고, 서버에는 올리지 않습니다.

@@ -30,8 +30,8 @@ export const AI_PROOF = {
   extraPrice: 0,
   /** PC가 한 번에 만드는 시안 장수 */
   previewCount: 4,
-  /** 흐린 시안 긴 변 픽셀 — 화면 크기는 같게, 해상도만 낮춤 (워터마크 없음) */
-  previewMaxPx: 640,
+  /** 시안 그림 긴 변 픽셀 — 3060이 가운데에 '카피박스 시안' 워터마크를 넣어 올림 (12-26 3060 확인) */
+  previewMaxPx: 800,
   /** 흐린 시안 한 장 최대 크기 (data URL 바이트) */
   previewMaxBytes: 400 * 1024,
   /** PC가 이 시간 넘게 연락이 없으면 관리자 화면에 '연결 끊김' 표시 (분) */

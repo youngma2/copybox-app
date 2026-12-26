@@ -15,10 +15,13 @@ export default function FileLink({
   file,
   admin,
   label,
+  locked = false,
 }: {
   file: OrderFile;
   /** 묶는 순서 표시 — "본문 1" / "표지" */
   label?: string;
+  /** 사장님 화면 — 접수 전이라 내려받기를 숨김 (config/accept.ts) */
+  locked?: boolean;
   /** 사장님 화면 — 손님 보관 동의 여부와 [보관] 체크 */
   admin?: { consent: boolean; onChanged: () => void; onNotice: (message: string) => void };
 }) {
@@ -64,7 +67,7 @@ export default function FileLink({
         {label && <span className="mr-1 rounded bg-ink-100 px-1 py-0.5 text-[9px] font-bold text-ink-600">{label}</span>}
         {file.fileName}
         {file.pageCount ? ` · ${file.pageCount}페이지` : ''}
-        {stored && (
+        {stored && !locked && (
           <button
             type="button"
             onClick={() => void download()}

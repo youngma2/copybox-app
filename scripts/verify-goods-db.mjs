@@ -164,6 +164,7 @@ try {
   const customer = owner;
   const staff = randomUUID();
   sql(`insert into auth.users (id) values ('${staff}'); insert into public.staff_members (user_id) values ('${staff}');`);
+  sql(`update public.orders set payment_status = 'confirmed' where id = '${order.id}';`); // 결제한 주문만 인쇄로 넘어갑니다
   const print = () => attempt(async () => sql(`update public.orders set status = 'printing' where id = '${order.id}';`));
   check('시안 확정 전에는 인쇄로 못 넘김', Boolean((await print()).error?.includes('시안 확정')));
   const proof = (version) => sql(`insert into public.card_proof_logs (order_id, customer_id, kind, version, body, proof_url, actor) values ('${order.id}', '${order.customerId}', 'proof', ${version}, '시안', 'x', 'admin');`);

@@ -39,6 +39,7 @@ import {
   type AiProofJob,
   type CardProofLog,
   type BackupFile,
+  type CancelRefund,
   type DbBackupRun,
   type OrderMirrorCheck,
   type OrderMirrorRestore,
@@ -266,6 +267,12 @@ interface OrderRow {
   ai_credits_used?: number | null;
   pc_ready_at?: string | null;
   pc_received_at?: string | null;
+  accepted_at?: string | null;
+  cancel_reason?: Order['cancelReason'];
+  cancel_requested_at?: string | null;
+  cancel_request?: string | null;
+  cancel_refused_at?: string | null;
+  cancel_refusal?: string | null;
   page_unit_price: number;
   binding_unit_price: number;
   single_volume?: boolean | null;
@@ -494,6 +501,12 @@ function mapOrder(row: OrderRow): Order {
     aiCreditsUsed: row.ai_credits_used ?? 0,
     pcReadyAt: row.pc_ready_at ?? null,
     pcReceivedAt: row.pc_received_at ?? null,
+    acceptedAt: row.accepted_at ?? null,
+    cancelReason: row.cancel_reason ?? null,
+    cancelRequestedAt: row.cancel_requested_at ?? null,
+    cancelRequest: row.cancel_request ?? null,
+    cancelRefusedAt: row.cancel_refused_at ?? null,
+    cancelRefusal: row.cancel_refusal ?? null,
     pageUnitPrice: row.page_unit_price,
     bindingUnitPrice: row.binding_unit_price,
     singleVolume: row.single_volume === true,
@@ -678,14 +691,16 @@ async function filesApi<T>(path: string, body: unknown): Promise<T> {
   }
   if (!response.ok) {
     const message = (data as { error?: string } | null)?.error ?? '';
+    // 취소할 수 없는 이유는 DB가 손님이 읽을 글로 돌려줍니다.
+    if (path === '/orders/cancel' && message && response.status === 400) throw new StoreError(message);
     throw new StoreError(`파일 서버 요청에 실패했습니다 (${response.status}). ${message}`.trim());
   }
   return data as T;
 }
 
 /** 내려받기 주소 — 3060·NAS에 보관한 파일이면 꺼내 달라고 부탁하고 FilePreparingError 를 냅니다. */
-async function downloadUrl(fileId: string): Promise<string> {
-  const result = await filesApi<{ url: string } | { preparing: true; pcOnline: boolean }>('/download-url', { fileId });
+async function downloadUrl(fileId: string, check = false): Promise<string> {
+  const result = await filesApi<{ url: string } | { preparing: true; pcOnline: boolean }>('/download-url', { fileId, check });
   if ('preparing' in result) throw new FilePreparingError(result.pcOnline);
   return result.url;
 }
@@ -1058,7 +1073,7 @@ const supabaseStore: CopyboxStore = {
       }
     }
     const uploadWarning = failed.length
-      ? `주문(${orderNumber})은 접수됐지만 파일 ${failed.length}개를 올리지 못했어요. 이 파일만 매장으로 다시 보내 주세요: ${failed.join(', ')}`
+      ? `주문(${orderNumber})은 저장됐지만 파일 ${failed.length}개를 올리지 못했어요. 이 파일만 매장으로 다시 보내 주세요: ${failed.join(', ')}`
       : undefined;
 
     if (needsProof(quote.product)) {
@@ -1095,6 +1110,15 @@ const supabaseStore: CopyboxStore = {
       method: 'PATCH',
       body: JSON.stringify(body),
     });
+  },
+  async cancelOrder(orderId, reason) {
+    return (await filesApi<{ refund: CancelRefund }>('/orders/cancel', { orderId, reason })).refund;
+  },
+  async requestCancel(orderId, body) {
+    await rest('rpc/copybox_request_cancel', { method: 'POST', body: JSON.stringify({ p_order_id: orderId, p_body: body }) });
+  },
+  async refuseCancel(orderId, body) {
+    await rest('rpc/copybox_refuse_cancel', { method: 'POST', body: JSON.stringify({ p_order_id: orderId, p_body: body }) });
   },
   async confirmPayment(orderId) {
     await rest<OrderRow[]>(`orders?id=eq.${encodeURIComponent(orderId)}`, {
@@ -1484,9 +1508,9 @@ const supabaseStore: CopyboxStore = {
     return downloadUrl(fileId);
   },
 
-  async readOrderFile(file) {
+  async readOrderFile(file, check) {
     if (!filesEnabled || !file.storagePath) return null;
-    const response = await fetch(await downloadUrl(file.id));
+    const response = await fetch(await downloadUrl(file.id, check));
     if (!response.ok) throw new StoreError('파일을 내려받지 못했어요. 잠시 뒤 다시 눌러 주세요.');
     return new Uint8Array(await response.arrayBuffer());
   },

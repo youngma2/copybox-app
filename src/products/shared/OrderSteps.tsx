@@ -35,7 +35,7 @@ export function useOrderSteps(route: string, count: number, done: boolean) {
     [route],
   );
 
-  /** 접수가 끝나면 단계와 상관없이 접수증(마지막 단계)만 보여 줍니다. */
+  /** 주문이 끝나면 단계와 상관없이 주문 확인서(마지막 단계)만 보여 줍니다. */
   const current = done ? count : step;
   const only = (...steps: number[]) => (steps.includes(current) ? '' : 'max-lg:hidden');
 

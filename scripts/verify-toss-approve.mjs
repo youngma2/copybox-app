@@ -278,6 +278,26 @@ try {
   answer = await cancel(7, STAFF, 'fault');
   check('접수 뒤 우리 잘못이면 사장님이 환불', answer.refund === 'done' && order(7).startsWith('canceled') && pay('key7') === 'canceled', answer);
 
+  addOrder(10);
+  check('결제 안 한 주문은 접수하지 못함', refusal(() => as(STAFF, `update public.orders set status = 'printing' where id = '${orderId(10)}'`)).includes('결제하지 않은'));
+  window_('key10', 10);
+  await confirm('key10', 10);
+  as(STAFF, `update public.orders set status = 'printing' where id = '${orderId(10)}'`);
+  answer = await cancel(10, STAFF, 'requested');
+  check('요청이 없는데 받아 주기는 안 됨', answer.status === 400 && order(10).startsWith('printing') && calls.length === 0, answer);
+  as(GUEST_A, `select public.copybox_request_cancel('${orderId(10)}', '잘못 주문했어요');`);
+  answer = await cancel(10, GUEST_A, 'requested');
+  check('손님이 스스로 받아 주기를 할 수 없음', answer.status === 400 && order(10).startsWith('printing'), answer);
+  answer = await cancel(10, STAFF, 'requested');
+  check('사장님이 취소 요청을 받아 주면 전액 환불', answer.refund === 'done' && order(10).startsWith('canceled') && payments.get('key10').status === 'CANCELED', answer);
+
+  addOrder(11);
+  window_('key11', 11);
+  await confirm('key11', 11);
+  sql(`insert into public.order_guest_access (order_id, auth_user_id, expires_at) values ('${orderId(11)}', '${GUEST_B}', now() + interval '1 hour')`);
+  answer = await cancel(11, GUEST_B);
+  check('비회원 조회로 연 주문도 취소·환불됨', answer.refund === 'done' && order(11).startsWith('canceled'), answer);
+
   /* ---- 첫 주문 할인 ---- */
   const open = (user) => as(user, 'select public.copybox_first_order_open();') === 't';
   addOrder(8, 'b', { first_order_discount: true });

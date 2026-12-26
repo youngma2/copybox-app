@@ -38,7 +38,7 @@ export const CARD_HERO: HeroContent = {
     {
       no: '03',
       title: '시안 확인 후 인쇄',
-      body: '시안 확인 요청 → 고객 [시안 확정(OK)] 후 인쇄·재단합니다. 확정 후 영업일 2~3일 내 출고됩니다.',
+      body: '시안 확인 요청 → 고객 [시안 확정(OK)] 후 매장에서 접수해 인쇄·재단합니다. 확정 후 영업일 2~3일 내 출고됩니다.',
     },
   ],
   priceTags: [
@@ -53,4 +53,4 @@ export const CARD_QUOTE_INTRO =
   '디자인 파일이 없으면 문구만 적어 주세요. 시안 확인·확정 후 인쇄를 시작합니다.';
 
 export const CARD_NAME = '명함';
-export const CARD_ORDER_TITLE = '명함 주문 접수';
+export const CARD_ORDER_TITLE = '명함 주문';

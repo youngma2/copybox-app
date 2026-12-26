@@ -16,7 +16,7 @@ export default function AdminQuestions({
   onNotice,
 }: {
   orders: OrderWithCustomer[];
-  /** 알림 메일 링크로 들어온 접수번호 */
+  /** 알림 메일 링크로 들어온 주문번호 */
   linkedOrder: string | null;
   onShowOrder: (orderNumber: string) => void;
   onRefresh: () => void;

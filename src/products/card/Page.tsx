@@ -521,7 +521,7 @@ function LastProofChoice({
         />
         <span className="min-w-0">
           <strong className="font-semibold text-ink-900">
-            지난번 확정 시안(접수번호 <span className="num">{orderNumber}</span>, {proofShortLabel(proof)})과 같게 만들어 주세요
+            지난번 확정 시안(주문번호 <span className="num">{orderNumber}</span>, {proofShortLabel(proof)})과 같게 만들어 주세요
           </strong>
           <span className="mt-0.5 block text-[11px] text-ink-500">
             매장이 보관된 시안과 같은지 비교해 확인한 뒤 보내 드려요. 연락처·직함 등 바뀐 부분은 요청 사항에 적어 주세요.

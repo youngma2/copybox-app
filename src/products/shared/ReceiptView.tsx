@@ -32,7 +32,7 @@ function hasCardInfo(info: CardInfo): boolean {
   );
 }
 
-/** 접수증 — 저장된 주문(Order) 기록만 그립니다. */
+/** 주문 확인서 — 저장된 주문(Order) 기록만 그립니다. */
 export default function ReceiptView({
   record,
   customer,
@@ -83,15 +83,15 @@ export default function ReceiptView({
           {unpaid ? <IconClock className="h-7 w-7" /> : <IconCheck className="h-7 w-7" />}
         </span>
         <h2 data-testid="receipt-title" className="mt-4 text-[24px] font-extrabold tracking-tight text-ink-900 sm:text-[28px]">
-          {unpaid ? '아직 결제가 남았어요' : '주문이 접수됐어요'}
+          {unpaid ? '아직 결제가 남았어요' : '주문이 들어왔어요'}
         </h2>
         <p className="mt-2 text-[13px] leading-relaxed text-ink-600">
           {customer?.name ?? '고객'}님,{' '}
           {unpaid ? '주문 내용은 저장했어요. 결제를 마쳐야 작업을 시작합니다.' : '결제 확인 후 바로 작업을 시작합니다.'}
           <br />
-          접수 내용은 <strong className="font-semibold text-ink-800">내 주문 이력</strong>에서 언제든 다시 볼 수 있습니다.
+          주문 내용은 <strong className="font-semibold text-ink-800">내 주문 이력</strong>에서 언제든 다시 볼 수 있습니다.
           <br />
-          다른 휴대폰·PC에서는 아래 접수번호와 연락처로 조회하세요.
+          다른 휴대폰·PC에서는 아래 주문번호와 연락처로 조회하세요.
         </p>
       </div>
 
@@ -110,13 +110,13 @@ export default function ReceiptView({
       <div className="mt-6 overflow-hidden rounded-2xl border border-ink-100 bg-white shadow-card">
         <div className="flex flex-wrap items-start justify-between gap-3 border-b border-dashed border-ink-200 bg-ink-50/60 px-5 py-4">
           <div className="min-w-0">
-            <p className="text-[10px] font-bold tracking-[0.2em] text-ink-400">COPYBOX 접수증</p>
+            <p className="text-[10px] font-bold tracking-[0.2em] text-ink-400">COPYBOX 주문 확인서</p>
             <p data-testid="receipt-order-no" className="num mt-1 break-all text-[15px] font-extrabold text-ink-900">
               {record.orderNumber}
             </p>
           </div>
           <div className="text-right">
-            <p className="text-[10px] text-ink-400">접수 일시</p>
+            <p className="text-[10px] text-ink-400">주문 일시</p>
             <p className="num mt-0.5 text-[11px] font-semibold text-ink-800">{formatOrderDate(record.createdAt)}</p>
           </div>
         </div>
@@ -147,7 +147,7 @@ export default function ReceiptView({
                       .map((file) => `${file.fileName}${file.pageCount ? ` (${file.pageCount}페이지)` : ''}`)
                       .join(', ')
                   : isCard
-                    ? `${proofProductName(record.product)} · 문구 접수`
+                    ? `${proofProductName(record.product)} · 문구 받음`
                     : '미첨부'}
               </dd>
             </div>
@@ -313,7 +313,7 @@ export default function ReceiptView({
           <p className="font-bold">{proofProductName(record.product)}{goods ? '는' : '은'} 시안 확인 후 인쇄합니다</p>
           <p className="mt-1">
             {goods ? (record.goodsText?.make === 'file' ? '올려 주신 파일로 만든 시안을' : '고르신 디자인으로 만든 시안을') : record.cardInfo?.design ? '꾸며 주신 명함으로 만든 시안을' : record.cardInfo?.fileUse === 'print' ? '올려 주신 파일로 만든 시안을' : 'AI가 만든 시안을'} 보내 드리면 <strong className="font-semibold">내 주문 이력</strong>에서 고르고{' '}
-            <strong className="font-semibold">[시안 확정(OK)]</strong>를 눌러 주세요. 확정 후 인쇄가 시작되어 영업일 {goods ? GOODS_LEAD[goods].text : '2~3일'} 내 출고됩니다.
+            <strong className="font-semibold">[시안 확정(OK)]</strong>를 눌러 주세요. 확정하시면 매장에서 접수해 만들고, 시안 확정 후 영업일 {goods ? GOODS_LEAD[goods].text : '2~3일'} 내 출고됩니다.
           </p>
           <p className="mt-1 font-semibold">{record.cardInfo?.proofSource === 'ai' ? `※ ${AI_CREDIT_NOTICE}` : CARD_PROOF.revisionNotice}</p>
           <p className="mt-1">{CARD_PROOF.confirmWarning}</p>

@@ -46,7 +46,7 @@ interface OrderPanelProps {
 
 type Step = 'form' | 'pay';
 
-/** 주문 접수 + 결제 확인 — 상품과 무관한 공통 절차입니다. */
+/** 주문 + 결제 확인 — 상품과 무관한 공통 절차입니다. */
 export default function OrderPanel({
   view,
   pickup,
@@ -99,7 +99,7 @@ export default function OrderPanel({
     setEmail((current) => (current === '' ? customer.email ?? '' : current));
   }, [customer]);
 
-  // 접수증이 그려진 뒤에 접수 위치로 이동 (폼이 사라져 높이가 바뀌므로)
+  // 주문 확인서가 그려진 뒤에 그 위치로 이동 (폼이 사라져 높이가 바뀌므로)
   useEffect(() => {
     if (!receipt) return;
     const timer = window.setTimeout(() => {
@@ -122,7 +122,7 @@ export default function OrderPanel({
     : phone.trim() === ''
       ? '연락처를 적어 주세요. 완성 안내를 이 번호로 드려요.'
       : '번호가 맞는지 확인해 주세요. 예: 010-1234-5678';
-  const emailError = isValidEmail(email) ? null : '메일 주소를 확인해 주세요. 주문 접수와 문의 답글을 보내 드려요.';
+  const emailError = isValidEmail(email) ? null : '메일 주소를 확인해 주세요. 주문 확인과 문의 답글을 보내 드려요.';
   const addressError =
     pickup === 'store'
       ? null
@@ -257,7 +257,7 @@ export default function OrderPanel({
                     <IconUser className="h-4 w-4 shrink-0" />
                     <span className="min-w-0 truncate">
                       {customer.name ? `${customer.name}님 · ` : ''}
-                      {PROVIDER_LABEL[customer.provider]} 주문으로 접수합니다
+                      {PROVIDER_LABEL[customer.provider]} 주문으로 저장합니다
                     </span>
                   </p>
                   <span className="text-[10px] text-brand-600">내 주문 이력에 쌓여요</span>
@@ -427,7 +427,7 @@ export default function OrderPanel({
             <div className={`min-w-0 space-y-3 ${step === 'pay' ? '' : 'max-lg:hidden'}`}>
               <div className="card overflow-hidden">
                 <div className="border-b border-ink-100 px-5 py-3.5">
-                  <h3 className="text-[14px] font-bold text-ink-900">접수 내용 요약</h3>
+                  <h3 className="text-[14px] font-bold text-ink-900">주문 내용 요약</h3>
                   <p className="mt-0.5 text-[10px] text-ink-400">{view.productName}</p>
                 </div>
                 <div className="px-5 py-4">

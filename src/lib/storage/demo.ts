@@ -36,6 +36,7 @@ import { asCoverPaper, asCoverSides } from '../../config/cover';
 import { asVolumeEnds } from '../volumes';
 import { PICKUP_PHOTO_MAX } from '../../config/store';
 import { COPYRIGHT_ERROR } from '../../config/copyright';
+import { CANCEL_REASON_LABEL, cancelBlock, cancelRequestState } from '../cancel';
 import { reusableProof } from '../reorder';
 import { orderLinkUrl } from '../order-link';
 import { orderFilePrefix } from '../order-files';
@@ -215,6 +216,14 @@ function migrateOrder(raw: Partial<Order> & Record<string, unknown>): Order {
     aiCreditsUsed: typeof raw.aiCreditsUsed === 'number' ? raw.aiCreditsUsed : 0,
     pcReadyAt: (raw.pcReadyAt as string | null) ?? null,
     pcReceivedAt: (raw.pcReceivedAt as string | null) ?? null,
+    acceptedAt:
+      (raw.acceptedAt as string | null) ??
+      (['printing', 'done', 'shipped', 'delivered'].includes(status) ? String(raw.updatedAt ?? createdAt) : null),
+    cancelReason: (raw.cancelReason as Order['cancelReason']) ?? null,
+    cancelRequestedAt: (raw.cancelRequestedAt as string | null) ?? null,
+    cancelRequest: (raw.cancelRequest as string | null) ?? null,
+    cancelRefusedAt: (raw.cancelRefusedAt as string | null) ?? null,
+    cancelRefusal: (raw.cancelRefusal as string | null) ?? null,
     pageUnitPrice: Number(raw.pageUnitPrice ?? 0),
     bindingUnitPrice: Number(raw.bindingUnitPrice ?? bindingOption.price),
     singleVolume: raw.singleVolume === true,
@@ -425,6 +434,12 @@ function buildOrder(
     proofConfirmedVersion: null,
     aiCreditsUsed: 0,
     pcReadyAt: null,
+    acceptedAt: null,
+    cancelReason: null,
+    cancelRequestedAt: null,
+    cancelRequest: null,
+    cancelRefusedAt: null,
+    cancelRefusal: null,
     pcReceivedAt: null,
     pageUnitPrice: quote.unitPrice,
     bindingUnitPrice: quote.bindingUnitPrice,
@@ -478,7 +493,7 @@ function buildOrder(
     fromStatus: null,
     toStatus: 'received',
     changedBy: null,
-    note: '결제 완료 · 주문 접수',
+    note: '결제 완료 · 주문',
     createdAt,
   });
   if (needsProof(quote.product)) {
@@ -637,7 +652,7 @@ function proofLog(db: DemoDb, orderId: string, input: CardProofLogInput, created
   return log;
 }
 
-/** 시안 확정 전에는 카드 주문을 인쇄중 이후로 넘기지 않습니다. */
+/** 시안 확정 전에는 카드 주문을 접수 이후로 넘기지 않습니다. */
 function assertCardProofConfirmed(order: Order, status: OrderStatus): void {
   if (!needsProof(order.product)) return;
   if (status === 'received' || status === 'canceled') return;
@@ -652,13 +667,30 @@ function assertParcelInput(input: { actualBoxes: number; actualGrams: number; ac
   if (!Number.isInteger(input.actualFee) || input.actualFee < 0 || input.actualFee > 1000000) throw new StoreError('낸 택배비를 원 단위로 바르게 적어 주세요.');
 }
 
-function updateDemoStatus(db: DemoDb, orderId: string, status: OrderStatus): void {
+function updateDemoStatus(db: DemoDb, orderId: string, status: OrderStatus, note = '사장님 상태 변경'): void {
   const order = db.orders.find((row) => row.id === orderId);
   if (!order) throw new StoreError('해당 주문을 찾을 수 없습니다.');
   if (order.status === status) return;
   assertCardProofConfirmed(order, status);
+  if (order.status === 'canceled') throw new StoreError('취소한 주문은 접수할 수 없어요.');
+  if (order.acceptedAt && status === 'received') throw new StoreError('접수한 주문은 접수 전으로 되돌릴 수 없어요.');
   const createdAt = nowIso();
   const previous = order.status;
+  if (!order.acceptedAt && status !== 'canceled') {
+    order.acceptedAt = createdAt;
+    // AI 시안 — 접수할 때 고른 시안으로 인쇄 PDF(CMYK)를 만들도록 매장 PC에 맡깁니다 (고객 횟수 차감 없음).
+    const confirm = db.cardProofLogs.filter((log) => log.orderId === order.id && log.kind === 'confirm').pop();
+    if (order.cardInfo?.proofSource === 'ai' && confirm) {
+      queueAiJob(db, order, {
+        kind: 'make_print_pdf',
+        mode: null,
+        charged: false,
+        note: null,
+        chosenVersion: confirm.version,
+        chosenVariant: confirm.variant,
+      }, createdAt);
+    }
+  }
   order.status = status;
   order.updatedAt = createdAt;
   if ((status === 'shipped' || status === 'delivered') && !order.pdfPurgeAt) {
@@ -671,7 +703,7 @@ function updateDemoStatus(db: DemoDb, orderId: string, status: OrderStatus): voi
     fromStatus: previous,
     toStatus: status,
     changedBy: null,
-    note: '사장님 상태 변경',
+    note,
     createdAt,
   });
 }
@@ -980,6 +1012,40 @@ const demoStore: CopyboxStore = {
   async updateOrderStatus(orderId, status) {
     const db = loadDb();
     updateDemoStatus(db, orderId, status);
+    saveDb(db);
+  },
+
+  async cancelOrder(orderId, reason) {
+    const db = loadDb();
+    const order = db.orders.find((row) => row.id === orderId);
+    if (!order) throw new StoreError('해당 주문을 찾을 수 없습니다.');
+    const block = cancelBlock(order);
+    if (block && (order.status === 'canceled' || reason === 'change_mind')) throw new StoreError(block);
+    if (reason === 'requested' && cancelRequestState(order) !== 'waiting') throw new StoreError('기다리는 취소 요청이 없어요.');
+    order.cancelReason = reason;
+    updateDemoStatus(db, orderId, 'canceled', CANCEL_REASON_LABEL[reason]);
+    for (const job of db.aiJobs) if (job.orderId === orderId && job.status === 'queued') job.status = 'canceled';
+    saveDb(db);
+    return order.paymentStatus === 'confirmed' ? 'done' : 'none';
+  },
+
+  async requestCancel(orderId, body) {
+    const db = loadDb();
+    const order = db.orders.find((row) => row.id === orderId);
+    if (!order) throw new StoreError('해당 주문을 찾을 수 없습니다.');
+    if (cancelRequestState(order) !== 'open') throw new StoreError('취소 요청은 한 번만 보낼 수 있어요. 문의에 남겨 주세요.');
+    if (!body.trim()) throw new StoreError('취소하시려는 이유를 적어 주세요.');
+    order.cancelRequestedAt = nowIso();
+    order.cancelRequest = body.trim().slice(0, 300);
+    saveDb(db);
+  },
+
+  async refuseCancel(orderId, body) {
+    const db = loadDb();
+    const order = db.orders.find((row) => row.id === orderId);
+    if (!order || cancelRequestState(order) !== 'waiting') throw new StoreError('기다리는 취소 요청이 없어요.');
+    order.cancelRefusedAt = nowIso();
+    order.cancelRefusal = body.trim().slice(0, 300) || null;
     saveDb(db);
   },
 
@@ -1306,7 +1372,7 @@ const demoStore: CopyboxStore = {
     if (!order) throw new StoreError('해당 주문을 찾을 수 없습니다.');
     if (!needsProof(order.product)) throw new StoreError('시안을 확인하는 주문에서만 시안 수정을 요청할 수 있습니다.');
     if (order.proofStatus === 'confirmed') {
-      throw new StoreError('이미 시안을 확정한 주문입니다. 확정 후에는 수정·취소·환불이 불가합니다.');
+      throw new StoreError('이미 시안을 확정한 주문입니다. 확정 후에는 고칠 수 없어요.');
     }
     if (order.proofStatus === 'not_requested' || order.proofStatus === 'design_requested') {
       throw new StoreError('아직 사장님이 시안을 확인해 보내 드리지 않았습니다. 시안 확인 요청이 오면 수정을 요청해 주세요.');
@@ -1345,6 +1411,7 @@ const demoStore: CopyboxStore = {
     const order = db.orders.find((row) => row.id === orderId);
     if (!order) throw new StoreError('해당 주문을 찾을 수 없습니다.');
     if (!needsProof(order.product)) throw new StoreError('시안을 확인하는 주문에서만 시안을 확정할 수 있습니다.');
+    if (order.status === 'canceled') throw new StoreError('취소한 주문이에요.');
     if (order.proofStatus === 'confirmed') {
       throw new StoreError('이미 시안을 확정한 주문입니다.');
     }
@@ -1387,17 +1454,6 @@ const demoStore: CopyboxStore = {
     order.proofConfirmedVersion = version;
     order.dueShipDate = isoDate(cardDueShipDate(createdAt, isGoods(order.product) ? GOODS_LEAD[order.product].days : CARD_PROOF.leadBusinessDays));
     order.updatedAt = createdAt;
-    // AI 시안 — 고른 시안으로 인쇄 PDF(CMYK)를 만들도록 매장 PC에 맡깁니다 (고객 횟수 차감 없음).
-    if (isAi) {
-      queueAiJob(db, order, {
-        kind: 'make_print_pdf',
-        mode: null,
-        charged: false,
-        note: null,
-        chosenVersion: version,
-        chosenVariant: confirmedProof?.variant ?? null,
-      }, createdAt);
-    }
     saveDb(db);
     return clone(log);
   },
@@ -1785,6 +1841,7 @@ const demoStore: CopyboxStore = {
         flow.slice(0, target + 1).forEach((status, index) => {
           const at = new Date(seed.createdAt.getTime() + (index + 1) * 6 * 60 * 60 * 1000).toISOString();
           order.status = status;
+          order.acceptedAt ??= at;
           order.updatedAt = at;
           if ((status === 'shipped' || status === 'delivered') && !order.pdfPurgeAt) {
             order.pdfPurgeAt = pdfPurgeDate(at)?.toISOString() ?? null;

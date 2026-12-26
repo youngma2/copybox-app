@@ -106,6 +106,7 @@ async function run(browser, row) {
       const order = db.orders.find((o) => o.orderNumber === number);
       if (change === 'cancel') order.status = 'canceled';
       else {
+        order.status = 'printing';
         db.reviews = db.reviews.filter((review) => review.orderId !== order.id);
         db.cardProofLogs.push({ ...db.cardProofLogs.find((log) => log.orderId === order.id), id: 'test-revision', kind: 'revision', body: '글자를 키워 주세요' });
       }
@@ -115,7 +116,7 @@ async function run(browser, row) {
     await page.waitForSelector(`[data-order-number="${no}"]`);
     await page.waitForTimeout(400);
   };
-  await admin(`admin-status-${no}-delivered`);
+  await admin(`admin-accept-${no}`, `admin-accept-yes-${no}`, `admin-status-${no}-delivered`);
   ok2('결제가 확인되지 않으면 준다고 하지 않음', (await see('review-form-' + no)) && !(await see('review-gift-offer')));
   await admin(`admin-payment-${no}`, `admin-status-${no}-printing`);
   ok2('배송 완료 전에는 단추가 없음', !(await see(`photo-card-${no}`)) && !(await see('review-form-' + no)));

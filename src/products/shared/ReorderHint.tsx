@@ -6,7 +6,7 @@ export default function ReorderHint({ orderNumber, onDismiss }: { orderNumber: s
       className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-brand-200 bg-brand-50 px-3.5 py-2.5"
     >
       <p className="min-w-0 break-words text-[12px] font-semibold text-brand-800">
-        접수번호 <span className="num">{orderNumber}</span>의 옵션을 불러왔어요. 파일만 다시 올려 주세요.
+        주문번호 <span className="num">{orderNumber}</span>의 옵션을 불러왔어요. 파일만 다시 올려 주세요.
       </p>
       <button
         type="button"

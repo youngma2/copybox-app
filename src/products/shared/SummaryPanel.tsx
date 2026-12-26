@@ -47,7 +47,7 @@ export default function SummaryPanel({
                   {file.name}
                 </p>
                 <p className="text-[12px] text-ink-400">
-                  {file.autoDetected ? `${file.pages}페이지 자동 인식` : '파일 접수 완료'}
+                  {file.autoDetected ? `${file.pages}페이지 자동 인식` : '파일 넣음'}
                 </p>
               </div>
             ) : (
@@ -168,7 +168,7 @@ export default function SummaryPanel({
           )}
 
           <button type="button" data-testid="goto-order" onClick={onOrder} className="btn-sun mt-4 w-full !py-4 !text-base max-lg:hidden">
-            이 견적으로 주문 접수
+            이 견적으로 주문하기
             <IconArrowRight className="h-4 w-4" />
           </button>
 

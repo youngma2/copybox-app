@@ -9,7 +9,7 @@ import type { Order } from './storage/types';
  * 토스페이먼츠 결제창
  *
  * 주문을 먼저 저장한 뒤 결제창을 엽니다(결제하고 돌아올 때 화면이 새로 열려 올린 파일이 사라지기 때문).
- * 결제가 끝나면 토스가 ?pay=success&order=접수번호&paymentKey=…&orderId=…&amount=… 를 붙여 돌려보냅니다.
+ * 결제가 끝나면 토스가 ?pay=success&order=주문번호&paymentKey=…&orderId=…&amount=… 를 붙여 돌려보냅니다.
  *
  * 그 값을 서버(Worker /pay/confirm)로 보내면 서버가 금액을 맞춰 보고 토스에 승인을 부탁합니다. 승인 전에는 돈이 나가지 않습니다.
  * 서버가 연결되지 않은 데모에서는 승인하지 않으므로 시험용 키만 받습니다.

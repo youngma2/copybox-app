@@ -243,6 +243,7 @@ try {
   const field = (id, name) => sql(`select ${name} from public.orders where id = '${id}'`);
   const status = (id, to) => sql(`update public.orders set status = '${to}' where id = '${id}';`);
   const [visit, post, other] = [await newOrder(books({ pickup: 'store' }, false)), await newOrder(books({}, false)), await newOrder(books({}, false))];
+  sql(`update public.orders set payment_status = 'confirmed' where id in ('${visit.id}', '${post.id}', '${other.id}');`); // 결제한 주문만 접수됩니다
   check('알리기 · 완료 전에는 거절', (await as(boss, notice(visit.id))).error?.includes('완료로 바꾼'));
   status(visit.id, 'done');
   check('알리기 · 손님은 못 함', (await as(owner(visit.id), notice(visit.id))).error?.includes('사장님만'));
