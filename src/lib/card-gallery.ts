@@ -1,4 +1,5 @@
 import { M, brand, contactBlock, lastLine, logoIn, plate, put, rect, role, type CardTemplate, type Room } from './card-templates';
+import { CALL_TEMPLATES } from './card-calls';
 import type { CardFont } from '../config/card-design';
 import { score, templateKey, type Picks } from './logo-rank';
 import { ptToMm, type CardItem, type CardSide, type ColorRef } from './card-design';
@@ -12,6 +13,10 @@ export interface GalleryTemplate extends CardTemplate {
   trades?: string[];
   /** 미리 골라 둔 색 — 첫 번째가 처음 색 */
   colors: `#${string}`[];
+  /** 본래 색을 적게 쓰는 디자인 — 색을 빼는 용지에서 먼저 보입니다 */
+  quiet?: true;
+  /** 앞면은 전화번호, 뒷면은 아이디와 하는 일 */
+  calls?: true;
 }
 
 const shape = (id: string, name: string, x: number, y: number, w: number, h: number, color: ColorRef): CardItem => ({ kind: 'shape', id, shape: name, x, y, w, h, color });
@@ -38,7 +43,7 @@ const mark = (room: Room, x: number, middle: number, size: number, color: ColorR
 
 const GOODS = ['bakery', 'cafe', 'food', 'bar', 'farm', 'sea', 'shop', 'flower', 'pet'];
 const SOFT = ['hair', 'nail', 'beauty', 'flower', 'cafe', 'fashion', 'photo', 'care'];
-const BUILD = ['build', 'interior', 'electric', 'it', 'design', 'car', 'clean'];
+const BUILD = ['build', 'interior', 'electric', 'it', 'design', 'car', 'clean', 'usedcar', 'scrap', 'demolish'];
 const TRUST = ['law', 'estate', 'clinic', 'dental', 'academy', 'travel'];
 const PLAY = ['academy', 'art', 'music', 'pet', 'care', 'fitness', 'bakery'];
 
@@ -102,6 +107,7 @@ export const GALLERY: GalleryTemplate[] = [
   },
   {
     id: 'arch',
+    quiet: true,
     label: '둥근 창',
     trades: SOFT,
     colors: ['#C2447A', '#5E3A22', '#1F6B45', '#56358A'],
@@ -149,6 +155,7 @@ export const GALLERY: GalleryTemplate[] = [
   },
   {
     id: 'frame',
+    quiet: true,
     label: '얇은 테두리',
     trades: TRUST,
     colors: ['#1F6B45', '#1B2B5E', '#5E3A22', '#141414'],
@@ -198,6 +205,7 @@ export const GALLERY: GalleryTemplate[] = [
   },
   {
     id: 'poster',
+    quiet: true,
     label: '큰 상호',
     colors: ['#141414', '#B8262C', '#1E4FD8', '#56358A'],
     accent: '#141414',
@@ -273,6 +281,7 @@ export const GALLERY: GalleryTemplate[] = [
   },
   {
     id: 'seal',
+    quiet: true,
     label: '붓글씨와 도장',
     trades: ['food', 'bar', 'cafe', 'art', 'farm', 'clinic', 'fashion'],
     colors: ['#B8262C', '#1B2B5E', '#5E3A22', '#1F6B45'],
@@ -317,6 +326,7 @@ export const GALLERY: GalleryTemplate[] = [
     },
     back: bigIconBack,
   },
+  ...CALL_TEMPLATES,
 ];
 
 /** [템플릿 고르기]에서 처음에 보이는 수 */
@@ -324,13 +334,15 @@ export const GALLERY_FIRST = 6;
 
 /**
  * 업종에 맞는 것 → 어디에나 어울리는 것 → 다른 업종용. 그 안에서는 많이 고른 것부터(영민님 2026-12-25).
+ * 같은 자리에서는 고른 용지에 맞는 것 먼저 — 바탕을 채우는 용지는 색을 가득 쓴 것, 랑데뷰처럼 채우지 않는 용지는 색이 적은 것(영민님 2026-12-26).
  * 업종을 모르면 모두 한데 놓고 많이 고른 것부터. 처음 보이는 마지막 자리는 가장 덜 보인 것에 줍니다.
  */
-export function galleryFor(trade: string | null, picks: Picks = {}): GalleryTemplate[] {
+export function galleryFor(trade: string | null, picks: Picks = {}, bare = false): GalleryTemplate[] {
   const rank = (row: GalleryTemplate) => (!row.trades ? 1 : trade && row.trades.includes(trade) ? 0 : 2);
   const at = (row: GalleryTemplate) => picks[templateKey(row.id)] ?? [0, 0, 0];
+  const paper = (row: GalleryTemplate) => (Boolean(row.quiet) === bare || (bare && row.calls) ? 0 : 1);
   const tier = (row: GalleryTemplate) => (trade ? rank(row) : 0);
-  const best = [...GALLERY].sort((a, b) => rank(a) - rank(b)).sort((a, b) => tier(a) - tier(b) || score(at(b)) - score(at(a)));
+  const best = [...GALLERY].sort((a, b) => rank(a) - rank(b)).sort((a, b) => tier(a) - tier(b) || paper(a) - paper(b) || score(at(b)) - score(at(a)));
   const top = best.slice(0, GALLERY_FIRST - 1);
   const rest = best.slice(GALLERY_FIRST - 1);
   const fitting = rest.filter((row) => tier(row) < 2);

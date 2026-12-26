@@ -4,7 +4,7 @@
  */
 import { cardSizeOption, type CardSizeOption } from '../config/business-card';
 import { artOf } from './card-art';
-import { colorOf, logoBox, readDesign, type CardDesign, type CardLogo } from './card-design';
+import { screenColor, logoBox, readDesign, type CardDesign, type CardLogo } from './card-design';
 import { toBlob } from './card-image';
 import { isDrawable } from './photo-card-rule';
 import { loadGlyphs, shapeScale, shapeText } from './card-type';
@@ -67,7 +67,7 @@ function drawDesign(design: CardDesign, logo: { image: HTMLImageElement; size: C
   const [canvas, context] = canvasOf(design.widthMm * scale, design.heightMm * scale);
   const side = design.front;
   context.scale(scale, scale);
-  context.fillStyle = colorOf(side.bg, design, side);
+  context.fillStyle = screenColor(side.bg, design, side);
   context.fillRect(0, 0, design.widthMm, design.heightMm);
   for (const item of side.items) {
     if (item.kind === 'logo') {
@@ -76,7 +76,7 @@ function drawDesign(design: CardDesign, logo: { image: HTMLImageElement; size: C
       context.drawImage(logo.image, box.l, box.t, box.r - box.l, box.b - box.t);
       continue;
     }
-    context.fillStyle = colorOf(item.color, design, side);
+    context.fillStyle = screenColor(item.color, design, side);
     if (item.kind === 'rect') {
       context.fillRect(item.x, item.y, item.w, item.h);
       continue;

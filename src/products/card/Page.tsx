@@ -19,6 +19,10 @@ import CardOptionsPanel from './OptionsPanel';
 import CardBackPicker from './CardBackPicker';
 import AiProofFields, { type AiAttachment } from './AiProofFields';
 import MakeChoice from './MakeChoice';
+import RefuseNote from './RefuseNote';
+import LicensePick from './LicensePick';
+import { useLicenseCheck } from './license-check';
+import { LICENSE_VERSION, licenseRow, licenseTrade, type LicenseTrade } from '../../config/license';
 import { useCardDesign } from './design/useCardDesign';
 import { DESIGN_ERROR } from '../../config/card-design';
 import type { CardDesign } from '../../lib/card-design';
@@ -26,6 +30,7 @@ import OwnFileFields, { FILE_USE_ERROR } from './OwnFileFields';
 import { proofShortLabel } from '../../lib/reorder';
 import { cardBackFile, loadBackLogo } from '../../lib/card-back';
 import { clearAiUses } from '../../lib/ai-uses';
+import { refusedCard } from '../../config/refuse';
 import { countOrdered, countPlates, templateKey } from '../../lib/logo-rank';
 import { sourceOf, whiteMissing } from '../../lib/card-image';
 import { cardBackPrice } from '../../config/card-back';
@@ -137,9 +142,20 @@ export default function CardProductPage({
   const [useWarned, setUseWarned] = useState(false);
   /** 손님이 직접 만드는 주문 — 직접 제작·템플릿 */
   const designing = make !== 'ai' && !ownFile;
+  const license = useLicenseCheck({
+    info: options.info,
+    onChange: (next) => setOptions((now) => ({ ...now, info: { ...now.info, license: next } })),
+    current: steps.current,
+    go: steps.go,
+  });
   const logoPicture = aiFiles.find((row) => row.role === 'logo') ?? null;
+  /** 명함에 넣을 글자 — 등록번호는 필요한 업종일 때만 */
+  const textInfo = useMemo(
+    () => ({ ...options.info, license: license.trade ? { trade: license.trade, number: options.info.license?.number ?? '' } : undefined }),
+    [options.info, license.trade],
+  );
   // 방법을 바꿔 봐도 각각 만들던 것이 남게 따로 둡니다.
-  const written = { info: options.info, english: options.english, size: options.size, logoFile: logoPicture?.file ?? null };
+  const written = { info: textInfo, english: options.english, size: options.size, paper: options.paper, double: options.print === 'double4', logoFile: logoPicture?.file ?? null };
   const drawn = useCardDesign({ draft: 'card-design', ...written });
   const templated = useCardDesign({ draft: 'card-template', ...written });
   const card = make === 'template' ? templated : drawn;
@@ -158,10 +174,14 @@ export default function CardProductPage({
     go: steps.go,
   });
 
-  const { record, view } = useMemo(
-    () => calculateCardQuote(cardOrderOptions(options, ownFile && fileUse, hasPhoto, designing ? card.design : undefined)),
-    [options, ownFile, fileUse, hasPhoto, designing, card.design],
-  );
+  const { record, view } = useMemo(() => {
+    const { trade, checked } = license;
+    const signed = trade
+      ? { trade, number: options.info.license?.number.trim() ?? '', ...(checked ? { agreedAt: new Date().toISOString(), version: LICENSE_VERSION } : {}) }
+      : undefined;
+    return calculateCardQuote(cardOrderOptions(options, ownFile && fileUse, hasPhoto, designing ? card.design : undefined, signed));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [options, ownFile, fileUse, hasPhoto, designing, card.design, license.trade, license.checked]);
   const proofSource = record.cardInfo.proofSource;
   const useMissing = ownFile !== null && fileUse === null;
 
@@ -199,9 +219,22 @@ export default function CardProductPage({
     window.setTimeout(() => document.getElementById('card-logo-white')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 140);
   }
 
+  /** 처음 화면에서 등록번호가 필요한 업종 고르기 — 업종 칸도 같이 채웁니다. 다시 누르면 풀립니다. */
+  function pickLicense(next: LicenseTrade | null) {
+    setOptions((now) => {
+      const { industry, license: last } = now.info;
+      const replace = !industry.trim() || licenseTrade(industry, '') !== null;
+      return {
+        ...now,
+        info: { ...now.info, industry: replace ? licenseRow(next ?? undefined)?.label ?? '' : industry, license: { trade: next ?? undefined, number: last?.number ?? '' } },
+      };
+    });
+  }
+
   /** 단계 이동 — 완성된 파일로 만들 때는 시안에 쓸 것(3단계)이 없어 건너뜁니다. */
   function goStep(next: number) {
     if (useMissing && steps.current === 2 && next > 2) fixUse();
+    else if (license.blocks(next)) license.fix();
     else if (designing && !card.done && steps.current === 3 && next > 3) fixDesign();
     else if (whiteOpen && steps.current === 3 && next > 3) fixWhite();
     else if (ownFile && next === 3) copyright.goStep(steps.current < 3 ? 4 : 2);
@@ -225,7 +258,7 @@ export default function CardProductPage({
       text: order.cardText ?? '',
       // 파일은 다시 올려야 하므로 지난 주문의 파일 쓰임·사진 답은 가져오지 않습니다.
       // 추천 뒷면은 그때 로고로 그린 것이라 이어 쓰지 않습니다(지난번 시안에 이미 들어 있음).
-      info: { ...DEFAULT_CARD_OPTIONS.info, ...(order.cardInfo ?? {}), proofSource: undefined, fileUse: undefined, photoBase: undefined, design: undefined, backDesign: undefined, aiMode: undefined, make: order.cardInfo?.design ? madeOf(order.cardInfo.design) : undefined },
+      info: { ...DEFAULT_CARD_OPTIONS.info, ...(order.cardInfo ?? {}), proofSource: undefined, fileUse: undefined, photoBase: undefined, design: undefined, backDesign: undefined, license: order.cardInfo?.license && { trade: order.cardInfo.license.trade, number: order.cardInfo.license.number }, aiMode: undefined, make: order.cardInfo?.design ? madeOf(order.cardInfo.design) : undefined },
       english: Boolean(order.cardInfo?.englishName?.trim()),
     });
     pickFile(null);
@@ -249,6 +282,7 @@ export default function CardProductPage({
 
   // 추천 뒷면 — 넣으면 양면, 빼면 단면. 인쇄 면을 손으로 바꾸면 추천 뒷면은 빠집니다.
   const back = make === 'ai' && !ownFile && options.print === 'double4' ? options.info.backDesign ?? null : null;
+  const refused = refusedCard(options.info.industry, options.info.company);
   const logoFile = aiFiles.find((row) => row.role === 'logo')?.file ?? null;
   const backShape = { size: cardSizeOption(options.size), portrait: false };
   const patchOptions = useCallback((next: Partial<CardOptions>) => {
@@ -380,6 +414,10 @@ export default function CardProductPage({
           <div className={`flex min-w-0 flex-col gap-4 ${steps.only(1, 2, 3)}`}>
             <div className={steps.only(1)}>
               <MakeChoice make={make} onChange={changeMake} />
+              <div className="mt-4 grid gap-4">
+                <LicensePick value={license.trade} onChange={pickLicense} />
+                <RefuseNote />
+              </div>
             </div>
             {(make === 'draw' || !AI_PROOF.enabled) && (
               <div className={steps.only(2)}>
@@ -403,6 +441,7 @@ export default function CardProductPage({
                 infoFor={designing ? (make === 'template' ? 'template' : 'make') : !ownFile ? 'design' : fileUse === 'edit' ? 'edit' : 'none'}
               />
             </div>
+            {license.field && <div className={steps.only(2)}>{license.field}</div>}
             {designing && (
               <div className={steps.only(3)}>
                 <Suspense fallback={<p className="card px-5 py-10 text-center text-[13px] text-ink-600">불러오는 중이에요…</p>}>
@@ -413,6 +452,7 @@ export default function CardProductPage({
                     onFillIn={fillIn}
                     size={options.size}
                     double={options.print === 'double4'}
+                    backPrice={cardBackPrice(options.paper, options.units)}
                     onDouble={() => patch({ print: 'double4' })}
                     businessName={options.info.company || options.info.name}
                     industry={options.info.industry}
@@ -461,6 +501,11 @@ export default function CardProductPage({
       </section>
 
       <div className={steps.only(5)}>
+        {refused && !receipt && (
+          <div className="container-page mb-4">
+            <RefuseNote found={refused} />
+          </div>
+        )}
         <OrderPanel
           view={view}
           pickup="delivery"
@@ -477,11 +522,12 @@ export default function CardProductPage({
           fileIssue={
             useMissing
               ? { message: FILE_USE_ERROR, onFix: fixUse }
-              : designing && !card.done
-                ? { message: make === 'template' ? '템플릿을 골라 명함을 완성해 주세요.' : DESIGN_ERROR, onFix: fixDesign }
-                : whiteOpen
-                  ? { message: WHITE_ERROR, onFix: fixWhite }
-                  : copyright.issue
+              : license.issue ??
+                (designing && !card.done
+                  ? { message: make === 'template' ? '템플릿을 골라 명함을 완성해 주세요.' : DESIGN_ERROR, onFix: fixDesign }
+                  : whiteOpen
+                    ? { message: WHITE_ERROR, onFix: fixWhite }
+                    : copyright.issue)
           }
         />
       </div>

@@ -50,6 +50,9 @@ PDF를 끌어다 놓으면 브라우저 안에서 페이지 수를 세고, 옵�
 
 - 직접 제작(`draw`) / AI로 만들기(`ai`) / 템플릿 고르기(`template`) — `MakeChoice.tsx`, 이름은 `CARD_MAKE_LABEL`. 완성된 파일은 [직접 제작]에서 올립니다. AI 시안 횟수(3번)는 [AI로 만들기]만 씁니다.
 - 템플릿은 `src/lib/card-gallery.ts`의 `GALLERY`, 그림은 `src/lib/card-art.ts`. 모두 직접 그린 것이고 업종 그림만 Phosphor Icons입니다. 업종에 맞는 것부터 보이고, 고르면 적은 글자가 들어가 바로 완성됩니다(`TemplatePicker.tsx`).
+- 받지 않는 명함(대부업·유흥·중고차 매매·철거 등)은 `src/config/refuse.ts` 한 곳에서 정하고, 첫 화면·결제 전·이용약관에 나옵니다. 시험: `node scripts/verify-card-refuse.cjs`
+- 전화번호가 큰 업종 템플릿 일곱 가지(대리운전·이사·용달·중고차·폐차·철거)는 `src/lib/card-calls.ts`. 앞면은 번호, 뒷면은 이름·카톡과 당근 아이디·하는 일입니다. 하는 일은 업종에 맞춰 미리 넣고(`card-templates.ts`의 `CARD_TRADES`) 손님이 고칩니다. 한 면만 인쇄하면 하는 일 자리에 등록번호가 들어갑니다.
+- 바탕을 색으로 채울 수 있는 면은 용지마다 다릅니다(`business-card.ts`의 `fill`). 스노우지는 앞뒤 모두, 반누보·아르떼는 양면이면 한 면만(앞면, 앞면이 옅고 뒷면이 짙으면 뒷면), 랑데뷰는 채우지 않습니다. 랑데뷰는 종이 결이 보이게 바탕과 넓은 색 면만 빼고 글자·로고·선·작은 색 조각은 남기며(`src/lib/card-sheet.ts`), 색이 적은 템플릿(`quiet`)이 먼저 보입니다. 종이 색은 화면에만 보이고 인쇄하지 않습니다. 시험: `node scripts/verify-card-calls.cjs`
 - 많이 고른 템플릿이 앞에 옵니다. 본 수·고른 수·주문 수를 로고 그림과 같은 표에 `template-이름`으로 세고(`src/lib/logo-rank.ts`), 업종에 맞는 것 안에서 순위를 매깁니다(`galleryFor`). 처음 보이는 여섯 가운데 마지막 자리는 가장 덜 보인 템플릿입니다. 관리자 화면 [명함 템플릿]에서 횟수를 봅니다. 시험: `node scripts/verify-template-rank.cjs`
 - 템플릿을 더할 때는 `worker/src/logo-picks.ts`의 `TEMPLATES`에도 넣고, `node scripts/verify-card-template.cjs`로 긴 글자·로고·두 규격에서 겹치지 않는지 확인합니다.
 
@@ -328,6 +331,14 @@ VITE_SUPABASE_ANON_KEY=<anon key>
 - 완성 사진 5장, [찾으러 오세요 알리기]: 문구는 `src/lib/ready-notice.ts`. 자동으로 보내지 않고 문자 앱을 열거나 복사만 합니다. 캐비닛 위치·비밀번호는 저장하지 않습니다. 사진 올린 시각·알린 시각·받은 시각만 주문에 남습니다.
 - 제본 실물 사진: `src/assets/binding/` 에 `coil.jpg`·`wire.jpg` 를 넣고 배포하면 그림 대신 사진이 나옵니다.
 - 시험: `scripts/verify-print-options.cjs`, `scripts/verify-pickup-confirm.cjs`(화면), `scripts/verify-first-order-db.mjs`(앱과 DB 금액 비교)
+
+## 등록번호가 필요한 명함
+
+- 중고차 매매·폐차·철거는 등록한 업체만 광고할 수 있어, 등록번호와 [필수] 확인을 받아야 주문할 수 있습니다. 업종·문구·번호 검사는 `src/config/license.ts`, 화면은 `src/products/card/LicensePick.tsx`·`license-check.tsx` 입니다. 문구를 고치면 `LICENSE_VERSION` 날짜도 바꿉니다.
+- 전국 공통 번호 양식을 공식 자료에서 찾지 못해, 사업자등록번호·전화번호처럼 다른 번호를 적은 것만 걸러 냅니다. 진짜 등록된 번호인지는 조회하지 않습니다.
+- 번호는 명함 글자(`license` 칸)와 시안 PC에 보내는 `extra` 에 들어가고, 확인 시각은 DB가 찍어 `orders.card_info.license` 에 남깁니다(`supabase/schema_batch42.sql`). **앱을 Supabase 에 연결하기 전에 먼저 실행**합니다.
+- 받지 않는 업종(대부업·유흥 등)은 `src/config/refuse.ts` 입니다.
+- 시험: `scripts/verify-card-license.cjs`(화면), `scripts/verify-card-license-db.mjs`(로컬 PostgreSQL)
 
 ## 파일 저작권 확인
 

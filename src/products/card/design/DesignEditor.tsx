@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { CardSize } from '../../../config/business-card';
-import { HISTORY_MAX, ITEM_MAX, SAFE_MM } from '../../../config/card-design';
+import { HISTORY_MAX, ITEM_MAX, LICENSE_GONE, SAFE_MM } from '../../../config/card-design';
 import { won } from '../../../lib/format';
 import { hashParam } from '../../../lib/hash';
 import { findProblems, isMovable, type CardDesign, type CardLogo, type FieldText, type MovableItem, type Problem, type SideKey, type TextItem } from '../../../lib/card-design';
+import { licenseMissing } from '../../../lib/card-license';
 import { IconClose } from '../../../components/Icons';
 import { QrReceiveButton } from '../../../components/QrReceive';
 import { CardFace, frameOf, measureItem, useGlyphs } from './CardFace';
@@ -234,6 +235,12 @@ export default function DesignEditor({
       setSelected(block.itemId);
       setItemTab('text');
       return setNote(block.message);
+    }
+    if (licenseMissing(work, fields, sides)) {
+      if (!double) setSide('front');
+      setSelected(null);
+      setCardTab('add');
+      return setNote(LICENSE_GONE);
     }
     if (double && !seenBack) {
       goSide('back');

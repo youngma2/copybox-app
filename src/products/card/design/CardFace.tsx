@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { colorOf, logoBox, type Box, type CardDesign, type CardItem, type CardLogo, type MovableItem, type SideKey, type TextItem } from '../../../lib/card-design';
+import { screenColor, logoBox, type Box, type CardDesign, type CardItem, type CardLogo, type MovableItem, type SideKey, type TextItem } from '../../../lib/card-design';
 import { artOf } from '../../../lib/card-art';
 import { loadGlyphs, placeBox, shapeScale, shapeText, type GlyphNeed } from '../../../lib/card-type';
 
@@ -42,9 +42,9 @@ export function CardFace({ design, side, logo, bleed = 0 }: { design: CardDesign
   const face = design[side];
   return (
     <>
-      <rect x={-bleed} y={-bleed} width={design.widthMm + bleed * 2} height={design.heightMm + bleed * 2} fill={colorOf(face.bg, design, face)} />
+      <rect x={-bleed} y={-bleed} width={design.widthMm + bleed * 2} height={design.heightMm + bleed * 2} fill={screenColor(face.bg, design, face)} />
       {face.items.map((item) => {
-        if (item.kind === 'rect') return <rect key={item.id} x={item.x} y={item.y} width={item.w} height={item.h} fill={colorOf(item.color, design, face)} />;
+        if (item.kind === 'rect') return <rect key={item.id} x={item.x} y={item.y} width={item.w} height={item.h} fill={screenColor(item.color, design, face)} />;
         if (item.kind === 'shape') {
           const art = artOf(item.shape);
           if (!art) return null;
@@ -52,7 +52,7 @@ export function CardFace({ design, side, logo, bleed = 0 }: { design: CardDesign
           const size = { x: -bleed, y: -bleed, width: design.widthMm + bleed * 2, height: design.heightMm + bleed * 2 };
           return (
             <svg key={item.id} {...size} viewBox={`${size.x} ${size.y} ${size.width} ${size.height}`} overflow="hidden">
-              <path d={art.d} transform={`translate(${item.x} ${item.y}) scale(${item.w / art.vw} ${item.h / art.vh})`} fill={colorOf(item.color, design, face)} />
+              <path d={art.d} transform={`translate(${item.x} ${item.y}) scale(${item.w / art.vw} ${item.h / art.vh})`} fill={screenColor(item.color, design, face)} />
             </svg>
           );
         }
@@ -69,7 +69,7 @@ export function CardFace({ design, side, logo, bleed = 0 }: { design: CardDesign
               data-item={item.id}
               d={shape.d}
               transform={`translate(${item.x} ${item.y}) scale(${shapeScale(item)})`}
-              fill={colorOf(item.color, design, face)}
+              fill={screenColor(item.color, design, face)}
               opacity={item.sample ? 0.45 : 1}
             />
           )

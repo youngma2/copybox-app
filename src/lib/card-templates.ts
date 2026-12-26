@@ -1,6 +1,8 @@
-import type { CardSizeOption } from '../config/business-card';
+import type { CardSizeOption, PaperFill } from '../config/business-card';
 import { ACCENT_COLORS, LOGO_MM, type CardFont } from '../config/card-design';
+import { licenseWords } from '../config/license';
 import { LOGO_TRADES, type LogoTrade } from '../config/logo-maker';
+import { onFill } from './card-sheet';
 import { GALLERY, type GalleryTemplate } from './card-gallery';
 import { LINE_HEIGHT, ptToMm, type Align, type CardDesign, type CardItem, type CardLogo, type CardSide, type ColorRef, type FieldText, type TextItem } from './card-design';
 
@@ -18,6 +20,16 @@ export interface Room {
   logo: CardLogo | null;
   /** 업종 그림 이름 (card-art.ts). 업종을 모르면 null */
   icon: string | null;
+  /** 업종 이름 — 전화번호가 큰 업종만, 아니면 빈 글자 */
+  label: string;
+  /** 하는 일 (넷까지) */
+  works: string[];
+  /** 하는 일을 손님이 적었는지 */
+  edited: boolean;
+  /** 앞면만 인쇄 */
+  single: boolean;
+  /** 색을 빼는 용지 */
+  bare: boolean;
 }
 
 interface Style {
@@ -29,16 +41,19 @@ interface Style {
   spacing?: number;
   /** 이 폭을 넘으면 글자를 줄이고, 그래도 넘으면 줄을 나눕니다 */
   width: number;
+  /** 줄을 나누기 전에 여기까지 줄입니다 (pt) */
+  min?: number;
   /** 줄이 나뉘면 아래로 늘립니다 (보통은 밑의 글자와 겹치지 않게 위로) */
   down?: boolean;
 }
 
 /** 글꼴을 받기 전에 어림하는 글자 폭 (글자 크기의 배수) */
-function roughWidth(text: string, spacing = 0): number {
-  return Array.from(text).reduce((sum, char) => sum + (/\s/.test(char) ? 0.28 : /[\u0020-\u007e]/.test(char) ? 0.6 : 0.95) + spacing, 0);
+export function roughWidth(text: string, spacing = 0, font: CardFont = 'gothic'): number {
+  const latin = (char: string) => (font !== 'anton' ? 0.6 : char === '1' ? 0.335 : char === '-' ? 0.315 : 0.5);
+  return Array.from(text).reduce((sum, char) => sum + (/\s/.test(char) ? 0.28 : /[\u0020-\u007e]/.test(char) ? latin(char) : 0.95) + spacing, 0);
 }
 
-function wrap(text: string, max: number): string {
+export function wrap(text: string, max: number): string {
   const rows: string[] = [];
   text.split(' ').forEach((word) => {
     const last = rows[rows.length - 1];
@@ -50,9 +65,10 @@ function wrap(text: string, max: number): string {
 
 export function put(key: string, text: string, x: number, y: number, style: Style): TextItem[] {
   if (!text) return [];
-  const { size, width, spacing = 0, align = 'left', color = 'text', bold = false, font = 'gothic', down = false } = style;
-  const fits = (pt: number) => roughWidth(text, spacing) * ptToMm(pt) <= width;
-  const sizePt = Math.round(Math.max(Math.min(size, 6.5), fits(size) ? size : width / roughWidth(text, spacing) / ptToMm(1)) * 2) / 2;
+  const { size, width, spacing = 0, align = 'left', color = 'text', bold = false, font = 'gothic', min = 6.5, down = false } = style;
+  const fits = (pt: number) => roughWidth(text, spacing, font) * ptToMm(pt) <= width;
+  // 올림하면 폭을 살짝 넘어 줄이 나뉩니다
+  const sizePt = Math.floor(Math.max(Math.min(size, min), fits(size) ? size : width / roughWidth(text, spacing, font) / ptToMm(1)) * 2) / 2;
   const fitted = fits(sizePt) ? text : wrap(text, width / ptToMm(sizePt));
   const lift = down ? 0 : (fitted.split('\n').length - 1) * ptToMm(sizePt) * LINE_HEIGHT;
   return [{ kind: 'text', id: key, field: key, text: fitted, font, bold, sizePt, spacing, color, align, x, y: y - lift }];
@@ -121,6 +137,8 @@ export interface CardTemplate {
   accent?: `#${string}`;
   front: (room: Room) => CardSide;
   back?: (room: Room) => CardSide;
+  /** 영문명을 적어도 영문 뒷면으로 바꾸지 않습니다 */
+  calls?: true;
 }
 
 /** [직접 제작]에서 고르는 글자 자리. 완성된 디자인은 card-gallery.ts */
@@ -331,9 +349,23 @@ export function templateOf(id: string): CardTemplate {
 
 const accentOf = (template: CardTemplate) => template.accent ?? (ACCENT_COLORS[0].hex as `#${string}`);
 
+/** 로고 그림에는 없고 템플릿에만 있는 업종 — LOGO_TRADES 보다 먼저 봅니다 */
+const CARD_TRADES: (LogoTrade & { works?: string[] })[] = [
+  { id: 'driver', label: '대리운전', words: /대리 ?(운전|기사)/, icons: ['car', 'steering-wheel', 'key'], works: ['시내', '시외', '장거리', '법인'] },
+  { id: 'usedcar', label: '중고차', words: licenseWords('usedcar'), icons: ['car', 'key', 'steering-wheel'], works: ['승용', '화물', '매입', '견적'] },
+  { id: 'scrap', label: '폐차', words: licenseWords('scrap'), icons: ['car', 'wrench', 'truck'], works: ['승용', '화물', '오토바이', '사고차'] },
+  { id: 'demolish', label: '철거', words: licenseWords('demolish'), icons: ['hammer', 'hard-hat', 'crane'], works: ['상가', '주택', '사무실', '원상복구'] },
+  { id: 'moving', label: '이사', words: /이삿짐|이사 ?(센터|짐|업|서비스)|(포장|용달|일반|원룸|가정|사무실|보관) ?이사|^이사$|[가-힣]{2,}이사$/, icons: ['package', 'truck', 'house-line'], works: ['가정', '원룸', '사무실', '보관'] },
+  { id: 'cargo', label: '용달', words: /용달|화물/, icons: ['truck', 'package', 'armchair'], works: ['가구', '가전', '원룸 짐', '매장 짐'] },
+  ...LOGO_TRADES,
+];
+
+/** 업종에 맞춰 미리 넣는 하는 일 */
+export const worksOf = (trade: string | null | undefined): string[] => CARD_TRADES.find((row) => row.id === trade)?.works ?? [];
+
 /** 업종 칸, 없으면 상호에서 찾은 업종 */
 export function tradeOf(industry: string, company: string): LogoTrade | null {
-  const find = (text: string) => (text.trim() ? LOGO_TRADES.find((row) => row.words.test(text)) ?? null : null);
+  const find = (text: string) => (text.trim() ? CARD_TRADES.find((row) => row.words.test(text)) ?? null : null);
   return find(industry) ?? find(company);
 }
 
@@ -344,44 +376,66 @@ export function buildDesign({
   logo,
   trade,
   keep,
+  sheet = keep?.sheet ?? null,
+  fill = keep?.fill ?? 'both',
+  single = keep?.single ?? false,
+  works = keep?.works,
 }: {
   template: CardTemplate;
   size: CardSizeOption;
   fields: FieldText[];
   logo: CardLogo | null;
-  /** 업종 (LOGO_TRADES 의 id) */
+  /** 업종 (CARD_TRADES 의 id) */
   trade?: string;
   /** 틀만 바꿀 때 — 손님이 고른 색은 그대로, 안 골랐으면 새 틀의 색 */
   keep?: CardDesign | null;
+  /** 화면에 보일 종이 색. 흰 종이면 null */
+  sheet?: string | null;
+  /** 바탕을 채워도 되는 면 */
+  fill?: PaperFill;
+  /** 앞면만 인쇄 */
+  single?: boolean;
+  /** 손님이 적은 하는 일 */
+  works?: string[];
 }): CardDesign {
   // 이름도 회사도 안 적었으면 빈 명함이 되므로 예시를 넣고, 예시가 남아 있으면 끝낼 수 없게 합니다.
   const useSample = !fields.some((row) => row.key === 'name' || row.key === 'company');
   const all = useSample ? [...SAMPLE.filter((row) => !fields.some((own) => own.key === row.key)), ...fields] : fields;
   const texts = new Map(all.map((row) => [row.key, row.text]));
   const own = new Set(fields.map((row) => row.key));
+  const found = CARD_TRADES.find((row) => row.id === trade);
   const room: Room = {
     w: template.tall ? size.heightMm : size.widthMm,
     h: template.tall ? size.widthMm : size.heightMm,
     text: (key) => texts.get(key) ?? '',
     contacts: all.filter((row) => !['name', 'title', 'company', 'english'].includes(row.key)),
     logo,
-    icon: LOGO_TRADES.find((row) => row.id === trade)?.icons[0] ?? null,
+    icon: found?.icons[0] ?? null,
+    label: found?.works ? found.label : '',
+    works: (works ?? found?.works ?? []).map((row) => row.trim()).filter(Boolean),
+    edited: works !== undefined,
+    single,
+    bare: fill === 'none',
   };
   const picked = keep && keep.accent !== accentOf(templateOf(keep.template)) ? keep.accent : null;
   const mark = (side: CardSide): CardSide => ({
     ...side,
-    items: side.items.map((item) => (item.kind === 'text' && item.field && !own.has(item.field) ? { ...item, sample: true } : item)),
+    items: side.items.map((item) => (item.kind === 'text' && item.field && !own.has(item.field.split('/')[0]) ? { ...item, sample: true } : item)),
   });
-  return {
+  return onFill({
     v: 1,
     template: template.id,
     ...(GALLERY.includes(template as GalleryTemplate) ? { made: 'template' as const } : {}),
     ...(trade ? { trade } : {}),
+    ...(works ? { works } : {}),
+    ...(sheet ? { sheet: sheet as `#${string}` } : {}),
+    ...(fill === 'both' ? {} : { fill }),
+    ...(single ? { single: true as const } : {}),
     widthMm: room.w,
     heightMm: room.h,
     text: keep?.text ?? '#1E1E1E',
     accent: picked ?? accentOf(template),
     front: mark(template.front(room)),
-    back: mark(room.text('english') || !template.back ? backSide(room, template) : template.back(room)),
-  };
+    back: mark((room.text('english') && !template.calls) || !template.back ? backSide(room, template) : template.back(room)),
+  });
 }

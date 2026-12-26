@@ -12,6 +12,7 @@
     "sample-pdf": "node scripts/make-sample-pdf.mjs"
   },
   "dependencies": {
+    "@fontsource/anton": "^5.3.1",
     "@fontsource/bebas-neue": "^5.3.1",
     "@fontsource/black-han-sans": "^5.3.1",
     "@fontsource/cinzel": "^5.3.1",

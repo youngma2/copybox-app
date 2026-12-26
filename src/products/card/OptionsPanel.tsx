@@ -39,7 +39,7 @@ function ExtraContactsEditor({ value, onChange }: { value: ExtraContact[]; onCha
             value={row.kind}
             aria-label="연락처 종류"
             onChange={(event) => patch(index, { kind: event.target.value as ExtraContactKind })}
-            className="field !w-[88px] shrink-0 !py-2 !text-[12px]"
+            className="field !w-[104px] shrink-0 !py-2 !text-[12px]"
           >
             {kinds.map((kind) => (
               <option key={kind} value={kind}>
@@ -51,7 +51,7 @@ function ExtraContactsEditor({ value, onChange }: { value: ExtraContact[]; onCha
             value={row.value}
             data-testid={`card-extra-contact-${index}`}
             onChange={(event) => patch(index, { value: event.target.value })}
-            placeholder={row.kind === 'email' ? 'name@example.com' : '02-000-0000'}
+            placeholder={row.kind === 'email' ? 'name@example.com' : row.kind === 'kakao' || row.kind === 'daangn' ? '친구 추가할 아이디' : '02-000-0000'}
             className="field min-w-0 flex-1 !py-2 !text-[12px]"
           />
           <button
@@ -71,7 +71,7 @@ function ExtraContactsEditor({ value, onChange }: { value: ExtraContact[]; onCha
           onClick={() => onChange([...value, { kind: 'phone', value: '' }])}
           className="rounded-lg border border-dashed border-ink-300 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-ink-600 hover:bg-ink-50"
         >
-          + 연락처 추가 (전화·휴대폰·팩스·이메일)
+          + 연락처 추가 (전화·팩스·이메일·카톡·당근)
         </button>
       )}
     </div>
@@ -93,7 +93,7 @@ function PaperSample({ paperId }: { paperId: CardPaper }) {
   );
 }
 
-type CardTextField = Exclude<keyof CardInfo, 'proofSource' | 'extraContacts' | 'aiMode' | 'manualRequest' | 'make' | 'fileUse' | 'photoBase' | 'backDesign' | 'design'>;
+type CardTextField = Exclude<keyof CardInfo, 'proofSource' | 'extraContacts' | 'aiMode' | 'manualRequest' | 'make' | 'fileUse' | 'photoBase' | 'backDesign' | 'design' | 'license'>;
 
 const CARD_INFO_FIELDS: { key: CardTextField; label: string; placeholder: string; testId: string }[] = [
   { key: 'name', label: '성함', placeholder: CARD_DUMMY.name, testId: 'card-info-name' },

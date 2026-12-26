@@ -116,6 +116,8 @@ export function pickBackFile(files: ClaimedRow['files']) {
   return files.find((file) => file.role === 'back' && /\.(png|jpe?g)$/i.test(file.name)) ?? null;
 }
 
+const LICENSE_MARK: Record<string, string> = { usedcar: '자동차매매업 등록', scrap: '자동차해체재활용업 등록', demolish: '건설업 등록' };
+
 type ExtraContact = { kind?: unknown; value?: unknown };
 
 /** 진짜 정보 칸 — 비어 있는 칸은 넣지 않음(= 명함에서 빠짐) */
@@ -138,7 +140,7 @@ export function fieldsOf(info: Record<string, unknown>): Record<string, string> 
     if (titleEn) fields.title_en = titleEn;
   }
   const extras: string[] = [];
-  const label: Record<string, string> = { phone: 'T', fax: 'F', email: 'E', mobile: 'M' };
+  const label: Record<string, string> = { phone: 'T', fax: 'F', email: 'E', mobile: 'M', kakao: '카톡', daangn: '당근' };
   for (const row of (Array.isArray(info.extraContacts) ? info.extraContacts : []) as ExtraContact[]) {
     const kind = typeof row?.kind === 'string' ? row.kind : '';
     const value = str(row?.value, 80);
@@ -147,6 +149,11 @@ export function fieldsOf(info: Record<string, unknown>): Record<string, string> 
     else if (kind === 'email' && !fields.email) fields.email = value;
     else extras.push(`${label[kind] ?? ''} ${value}`.trim());
   }
+  // 등록번호가 필요한 업종 — 앱 src/config/license.ts licenseText 와 같은 글
+  const license = (info.license ?? {}) as { trade?: unknown; number?: unknown };
+  const mark = LICENSE_MARK[str(license.trade, 20)];
+  const number = str(license.number, 40);
+  if (mark && number) extras.unshift(/등록|허가|업/.test(number) ? number : `${mark} ${number}`);
   if (extras.length) fields.extra = extras.join(' · ').slice(0, 200);
   return fields;
 }

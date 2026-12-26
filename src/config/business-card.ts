@@ -19,6 +19,7 @@
 
 import { clamp } from './pricing';
 import type { CardBackId } from './card-back';
+import type { CardLicense } from './license';
 import type { AiProofMode, CardMake, CardProofSource, ExtraContact } from './ai-proof';
 import type { CardDesign } from '../lib/card-design';
 
@@ -82,6 +83,8 @@ export interface CardInfo {
   photoBase?: CardPhotoBase;
   /** 추천 뒷면 — 단면 손님이 [이 뒷면 넣기]를 누른 것. 그림은 role 'back' 파일로 같이 올립니다 */
   backDesign?: CardBackId;
+  /** 등록번호가 필요한 업종(중고차 매매·폐차·철거)의 번호와 확인 */
+  license?: CardLicense;
 }
 
 /** 완성된 명함 파일로 무엇을 할지 (12-25 영민님)
@@ -204,6 +207,14 @@ export const CARD_SHEETS_PER_UNIT = 200;
 export const CARD_MIN_UNITS = 1;
 export const CARD_MAX_UNITS = 20;
 
+/**
+ * 바탕 전체에 색을 채워도 되는 면 (영민님 2026-12-26). 용지를 더하면 시안 PC에도 먼저 알려야 합니다.
+ *  - both: 아트지·스노우지 — 앞뒤 모두
+ *  - one: 표면이 부드러운 수입지(아르떼·반누보 화이트·스노우화이트) — 양면이면 한 면만
+ *  - none: 종이 색이나 결이 살아야 하는 용지 — 미색지(랑데뷰), 요철(띤또레또·휘라레), 펄지(스타드림). 작은 포인트 색만
+ */
+export type PaperFill = 'both' | 'one' | 'none';
+
 export interface CardPaperOption {
   id: CardPaper;
   /** 제지사 정식 품명 */
@@ -218,6 +229,8 @@ export interface CardPaperOption {
   feel: string;
   /** 그림에 칠하는 종이 색 */
   color: string;
+  /** 바탕을 색으로 채워도 되는 면 */
+  fill: PaperFill;
   /** 어울리는 용도 */
   best: string;
   /** 단면 4도(컬러) 200매 기준가 (원) */
@@ -235,6 +248,7 @@ export const CARD_PAPER_OPTIONS: CardPaperOption[] = [
     texture: '표면이 고르고 매끈한 무광 백색지 · 잉크가 번짐 없이 또렷하게 앉습니다.',
     feel: '매끈한 무광',
     color: '#FFFFFF',
+    fill: 'both',
     best: '사진·로고가 들어가는 기본 명함',
     price: 15000,
     photoUrl: null,
@@ -247,6 +261,7 @@ export const CARD_PAPER_OPTIONS: CardPaperOption[] = [
     texture: '스노우지 250g과 같은 질감에 두께를 더해 손에 잡히는 느낌이 단단합니다.',
     feel: '도톰한 무광',
     color: '#FFFFFF',
+    fill: 'both',
     best: '기본 명함을 조금 더 두껍게',
     price: 17000,
     photoUrl: null,
@@ -259,6 +274,7 @@ export const CARD_PAPER_OPTIONS: CardPaperOption[] = [
     texture: '살짝 아이보리 기운이 도는 자연스러운 백색 · 손끝에 닿는 결이 은은합니다.',
     feel: '은은한 결',
     color: '#FFFDF5',
+    fill: 'one',
     best: '차분한 톤을 좋아하는 분',
     price: 20000,
     photoUrl: null,
@@ -271,6 +287,7 @@ export const CARD_PAPER_OPTIONS: CardPaperOption[] = [
     texture: '비침이 적은 두툼한 백색 무광지 · 컬러 사진을 넣어도 색이 맑게 올라옵니다.',
     feel: '두툼한 무광',
     color: '#FFFFFF',
+    fill: 'one',
     best: '컬러 인쇄가 많은 명함',
     price: 24000,
     photoUrl: null,
@@ -282,7 +299,8 @@ export const CARD_PAPER_OPTIONS: CardPaperOption[] = [
     gsm: 240,
     texture: '재생펄프 특유의 부드러운 베이지 톤 · 잔결이 살아 있어 손맛이 좋습니다.',
     feel: '부드러운 베이지',
-    color: '#F6EFE1',
+    color: '#FBF7F0',
+    fill: 'none',
     best: '따뜻하고 자연스러운 분위기',
     price: 23000,
     photoUrl: null,
@@ -376,6 +394,12 @@ export function isCardPrintMode(value: unknown): value is CardPrintMode {
 /** "스노우지 250g" 처럼 평량까지 붙인 품명 */
 export function cardSheetLabel(paper: CardPaper | string | null | undefined): string {
   return cardPaperOption(paper).name;
+}
+
+/** 화면에 보일 종이 색(흰 종이는 null)과, 바탕을 채워도 되는 면 */
+export function paperLook(paper: CardPaper | string | null | undefined): { sheet: string | null; fill: PaperFill } {
+  const option = cardPaperOption(paper);
+  return { sheet: option.color === '#FFFFFF' ? null : option.color, fill: option.fill };
 }
 
 /** 200매 1묶음 판매가 = 용지 기준가 + 인쇄 면 차액 */

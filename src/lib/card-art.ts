@@ -1,3 +1,4 @@
+import { LINE_ART } from './card-art-lines';
 import { LOGO_ICONS, type LogoIcon, type LogoIconId } from './logo-icons';
 
 /**
@@ -42,6 +43,7 @@ const ART = new Map<string, Art>(Object.entries({
   grid: { vw: 90, vh: 60, d: grid() },
   'drops-a': { vw: 92, vh: 52, d: drops(0) },
   'drops-b': { vw: 92, vh: 52, d: drops(1) },
+  ...LINE_ART,
 }));
 
 /** 'icon-scissors' 는 속을 채운 업종 그림, 'iconline-scissors' 는 테두리만 */

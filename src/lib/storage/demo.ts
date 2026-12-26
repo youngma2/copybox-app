@@ -580,6 +580,7 @@ function normalizeCardInfo(info: CardInfo | null | undefined): CardInfo | null {
   if (isCardBack(info.backDesign)) trimmed.backDesign = info.backDesign;
   const extra = cleanExtraContacts(info.extraContacts);
   if (extra.length > 0) trimmed.extraContacts = extra;
+  if (info.license) trimmed.license = info.license;
   return trimmed;
 }
 

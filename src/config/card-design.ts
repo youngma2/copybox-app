@@ -13,6 +13,8 @@ export const LOGO_SOFT_DPI = 200;
 export const TEXT_MAX = 200;
 export const ITEM_MAX = 40;
 export const HISTORY_MAX = 60;
+/** 등록번호가 필요한 업종인데 손님이 번호를 뺐을 때 */
+export const LICENSE_GONE = '이 업종은 명함에 등록번호가 있어야 해요. [글자·로고 넣기]에서 등록번호를 넣어 주세요.';
 export const DESIGN_ERROR = '명함을 꾸미고 [다 했어요]를 눌러 주세요.';
 
 export interface CardFontSpec {
@@ -43,6 +45,7 @@ export const CARD_FONTS = {
   playfair: { label: '우아한', pkg: 'playfair-display', weights: [400, 700], instead: ['myeongjo', 'gothic'] },
   cinzel: { label: '고전', pkg: 'cinzel', weights: [400, 700], instead: ['myeongjo', 'gothic'] },
   bebas: { label: '길쭉한', pkg: 'bebas-neue', weights: [400], instead: ['gothic'], heavy: true },
+  anton: { label: '두꺼운', pkg: 'anton', weights: [400], instead: ['heavy', 'gothic'], heavy: true },
   josefin: { label: '가벼운', pkg: 'josefin-sans', weights: [400, 700], instead: ['gothic'] },
   pacifico: { label: '필기체', pkg: 'pacifico', weights: [400], instead: ['gothic'] },
 } as const satisfies Record<string, CardFontSpec>;
@@ -51,7 +54,7 @@ export type CardFont = keyof typeof CARD_FONTS;
 /** 글꼴 고르는 화면의 묶음 — 보기 글자와 글꼴 */
 export const CARD_FONT_GROUPS: { id: string; label: string; sample: string; fonts: CardFont[] }[] = [
   { id: 'hangul', label: '한글', sample: '명함', fonts: ['gothic', 'myeongjo', 'heavy', 'round', 'modern', 'sign', 'hand', 'brush'] },
-  { id: 'latin', label: '영어', sample: 'Card', fonts: ['playfair', 'cinzel', 'bebas', 'josefin', 'pacifico'] },
+  { id: 'latin', label: '영어', sample: 'Card', fonts: ['playfair', 'cinzel', 'bebas', 'anton', 'josefin', 'pacifico'] },
   { id: 'hanja', label: '한자', sample: '名銜', fonts: ['gothic', 'myeongjo', 'brushHanja'] },
 ];
 
@@ -73,6 +76,9 @@ export const ACCENT_COLORS: NamedColor[] = [
   { hex: '#56358A', label: '보라' },
   { hex: '#C2447A', label: '분홍' },
 ];
+
+/** 전화번호가 큰 템플릿에만 있는 색 */
+export const CALL_COLOR_NAMES: Record<string, string> = { '#14213D': '짙은 남색', '#D8431A': '다홍', '#17479E': '짙은 파랑', '#13603A': '짙은 초록', '#1F1D1A': '검정', '#0B5D4A': '청록' };
 
 export const PAPER_COLORS: NamedColor[] = [
   { hex: '#FFFFFF', label: '흰색' },
