@@ -25,11 +25,11 @@
    ```bash
    npm install
    npx wrangler login
-   # wrangler.toml 의 SUPABASE_URL·SUPABASE_ANON_KEY 를 카피박스 전용 프로젝트 값으로 바꾸기
+   # wrangler.toml 의 SUPABASE_URL·SUPABASE_ANON_KEY(공개 키 sb_publishable_…) 를 카피박스 전용 프로젝트 값으로 바꾸기
    npx wrangler secret put R2_ACCOUNT_ID
    npx wrangler secret put R2_ACCESS_KEY_ID
    npx wrangler secret put R2_SECRET_ACCESS_KEY
-   npx wrangler secret put SUPABASE_SERVICE_ROLE_KEY   # 매일 파기에만 씁니다
+   npx wrangler secret put SUPABASE_SERVICE_ROLE_KEY   # Supabase 의 비밀 키(sb_secret_…). 파기·메일·3060 연결에 씁니다
    npx wrangler deploy
    ```
 5. 나온 Worker 주소(`https://copybox-files.<계정>.workers.dev`)를 사이트 환경변수 `VITE_FILES_API_URL` 에 넣고 다시 배포

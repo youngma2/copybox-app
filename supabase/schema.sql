@@ -23,6 +23,17 @@
 create extension if not exists pgcrypto;
 
 -- ---------------------------------------------------------------------------
+-- 앱·Worker 가 표와 함수를 부를 권한 — 표를 만들기 **전에** 있어야 합니다.
+-- 2026-05-30 뒤에 만든 Supabase 프로젝트는 새 표에 권한을 자동으로 주지 않아서, 이 줄이 없으면
+-- 홈페이지가 표를 하나도 못 읽습니다. 예전 프로젝트의 기본값과 똑같이 맞춥니다.
+-- 누가 어떤 줄을 보는지는 아래 RLS 정책이, 막아야 할 표·함수는 각 차수의 revoke 가 정합니다.
+-- ---------------------------------------------------------------------------
+grant usage on schema public to anon, authenticated, service_role;
+alter default privileges in schema public grant all on tables to anon, authenticated, service_role;
+alter default privileges in schema public grant all on sequences to anon, authenticated, service_role;
+alter default privileges in schema public grant all on functions to anon, authenticated, service_role;
+
+-- ---------------------------------------------------------------------------
 -- 공통: updated_at 자동 갱신
 -- ---------------------------------------------------------------------------
 create or replace function public.copybox_touch_updated_at()

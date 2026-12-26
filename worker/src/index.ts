@@ -116,13 +116,21 @@ function json(request: Request, env: Env, body: unknown, status = 200): Response
   });
 }
 
-/** 손님 로그인 토큰으로 PostgREST 를 부릅니다 (RLS 그대로 적용). */
+/**
+ * 손님 로그인 토큰이면 공개 키와 함께, 서버 비밀 키면 그 키만 보냅니다.
+ * 새 비밀 키(sb_secret_…)는 JWT 가 아니라서 Authorization 에 넣으면 거절됩니다. 예전 service_role 키(eyJ…)는 둘 다 필요합니다.
+ */
+function dbAuth(env: Env, token: string): Record<string, string> {
+  if (token !== env.SUPABASE_SERVICE_ROLE_KEY) return { apikey: env.SUPABASE_ANON_KEY, Authorization: `Bearer ${token}` };
+  return token.startsWith('sb_') ? { apikey: token } : { apikey: token, Authorization: `Bearer ${token}` };
+}
+
+/** 손님 로그인 토큰으로 PostgREST 를 부릅니다 (RLS 그대로 적용). 서버 일은 비밀 키로 부릅니다. */
 async function db<T>(env: Env, token: string, path: string, init: RequestInit = {}): Promise<T> {
   const response = await fetch(`${env.SUPABASE_URL}/rest/v1/${path}`, {
     ...init,
     headers: {
-      apikey: env.SUPABASE_ANON_KEY,
-      Authorization: `Bearer ${token}`,
+      ...dbAuth(env, token),
       'Content-Type': 'application/json',
       Prefer: 'return=representation',
       ...(init.headers ?? {}),

@@ -117,12 +117,17 @@ function writeSession(session: AuthSession | null): void {
   }
 }
 
+/** 로그인 전에는 공개 키만 보냅니다. 새 공개 키(sb_publishable_…)는 JWT 가 아니라서 Authorization 에 넣으면 거절됩니다. */
+function authHeaders(token?: string): Record<string, string> {
+  const bearer = token ?? (SUPABASE_ANON_KEY.startsWith('sb_') ? '' : SUPABASE_ANON_KEY);
+  return { apikey: SUPABASE_ANON_KEY, ...(bearer ? { Authorization: `Bearer ${bearer}` } : {}) };
+}
+
 async function authRequest(path: string, body: unknown, bearer?: string): Promise<AuthSession> {
   const response = await fetch(`${SUPABASE_URL}/auth/v1/${path}`, {
     method: 'POST',
     headers: {
-      apikey: SUPABASE_ANON_KEY,
-      Authorization: `Bearer ${bearer ?? SUPABASE_ANON_KEY}`,
+      ...authHeaders(bearer),
       'Content-Type': 'application/json',
     },
     body: JSON.stringify(body),
@@ -599,12 +604,10 @@ async function rest<T>(path: string, init: RequestInit = {}, auth: 'required' | 
   if (!session && auth === 'required') {
     throw new StoreError('로그인 세션이 없습니다. 손님 정보 보호를 위해 로그인 후에만 읽고 쓸 수 있습니다.');
   }
-  const token = session?.accessToken ?? SUPABASE_ANON_KEY;
   const response = await fetch(`${SUPABASE_URL}/rest/v1/${path}`, {
     ...init,
     headers: {
-      apikey: SUPABASE_ANON_KEY,
-      Authorization: `Bearer ${token}`,
+      ...authHeaders(session?.accessToken),
       'Content-Type': 'application/json',
       Prefer: 'return=representation',
       ...(init.headers ?? {}),

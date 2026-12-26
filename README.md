@@ -248,7 +248,7 @@ copybox-app/
 
 ```
 VITE_SUPABASE_URL=https://<프로젝트>.supabase.co
-VITE_SUPABASE_ANON_KEY=<anon key>
+VITE_SUPABASE_ANON_KEY=<공개 키 sb_publishable_…>
 ```
 
 - **Supabase(무료 500MB)** — 손님·주문·상태·메시지·리뷰·파일 경로(메타데이터)만 저장
@@ -348,7 +348,8 @@ VITE_SUPABASE_ANON_KEY=<anon key>
 
 ## Supabase 적용 순서
 
-1. 카피박스 전용 Supabase 프로젝트 생성 → SQL Editor 에서 아래 순서로 실행 (여러 번 실행해도 안전)
+1. 카피박스 전용 Supabase 프로젝트 생성 → **빈 새 프로젝트**면 `node scripts/build-db-setup.mjs 저장할파일.sql` 로 전체를 한 파일로 묶어 한 번에 실행합니다
+   (중간에 실패하면 전부 되돌아갑니다. 시험: `scripts/verify-db-setup.mjs`). 이미 쓰는 DB에는 새로 생긴 차수만 번호 순서로 실행합니다.
    `supabase/schema.sql` → `supabase/schema_batch4.sql` → `supabase/schema_batch5.sql` → `supabase/schema_batch6.sql` → `supabase/schema_batch7.sql`
    - `schema_batch5.sql` 은 새 주문 금액을 DB가 단가표로 다시 계산해 검증하고(위조 방지), 결제·시안 상태를 초기값으로 고정합니다.
    - `schema_batch7.sql` 은 여러 파일 한 권(본문 순서)·표지 따로(본문과 같은 장당 단가)·스프링 제본만 받도록 검증을 바꿉니다.
@@ -360,6 +361,9 @@ VITE_SUPABASE_ANON_KEY=<anon key>
    (카카오·네이버·구글 로그인은 추후)
    나머지 `schema_batch8.sql` 부터는 번호 순서대로 모두 실행합니다. `schema_batch12.sql` 은 DB 백업 기록용(`tools/db-backup/README.md`), `schema_batch13.sql` 은 주문 사본용(`worker/README.md`)입니다.
 5. 앱 환경변수(`VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, `VITE_FILES_API_URL`) 설정 후 배포. 로그인 토큰을 환경변수로 넣지 마세요(공개 사이트에 그대로 노출됩니다).
+   - Supabase **Settings > API Keys** 의 공개 키(`sb_publishable_…`)를 `VITE_SUPABASE_ANON_KEY` 에 넣습니다. 비밀 키(`sb_secret_…`)는 Worker 에만 넣습니다.
+     예전 `anon`·`service_role` 키는 2027년 초에 없어지니 새로 넣지 않습니다. 시험: `scripts/verify-supabase-keys.mjs`
+   - 손님에게 열기 전에는 Cloudflare Pages 의 **Preview** 환경변수에만 넣습니다. Production 에 넣으면 copybox.newdnp.com 이 바로 실제 주문을 받습니다.
 
 6. **개인정보 처리방침(`#/privacy`) 맞추기**: `src/config/privacy.ts` 의 `DB_REGION` 을 채우고, 주문 사본(D1)·메일(Resend)을 켤 때 `ORDER_COPY_ON`·`MAIL_ON` 을 `true` 로. 토스페이먼츠·택배사·명함 인쇄소도 쓰기 전에 추가합니다.
 
