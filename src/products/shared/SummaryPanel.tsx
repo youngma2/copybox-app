@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { COLOR_NOTE } from '../../config/store';
+import { COLOR_NOTE, RUN_COLOR_NOTE } from '../../config/store';
 import { vatSplitText, won } from '../../lib/format';
 import { PICKUP_SHORT, type PickupMethod } from '../../config/delivery';
 import type { UploadedFileMeta } from '../../components/Uploader';
@@ -161,9 +161,9 @@ export default function SummaryPanel({
             </p>
           </div>
 
-          {view.hasColor && (
+          {(view.hasColor || view.sharedRun) && (
             <p data-testid="color-note" className="mt-3 rounded-xl bg-ink-50 px-3 py-2.5 text-[12px] leading-relaxed text-ink-600">
-              {COLOR_NOTE}
+              {[view.hasColor && COLOR_NOTE, view.sharedRun && RUN_COLOR_NOTE].filter(Boolean).join(' ')}
             </p>
           )}
 

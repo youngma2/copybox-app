@@ -203,6 +203,7 @@ export function calculateCardQuote(options: CardOptions, now: Date = new Date())
     },
     // 시안을 만드는 주문은 로고 칸에서 색 차이를 이미 알려 줍니다.
     hasColor: info.fileUse !== undefined,
+    sharedRun: true,
     fileHint: info.design ? `${cardFileUseLabel(info)}으로 인쇄해요. ${qty}매 기준입니다.` : `명함은 문구만 적으면 AI가 시안을 만들어요. 지금은 ${qty}매 기준입니다.`,
     notesPlaceholder: '예: 로고는 왼쪽 위에 작게 넣어 주세요 / 뒷면은 비워 주세요',
     emailHint: '주문 접수·시안 확인·문의 답글을 이 메일로 알려 드립니다.',

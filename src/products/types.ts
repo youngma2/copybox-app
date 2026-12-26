@@ -99,6 +99,8 @@ export interface QuoteView {
   fileHint: string;
   /** 컬러가 들어간 주문 — 색 차이 안내를 보여 줍니다 */
   hasColor: boolean;
+  /** 여러 주문을 한 판에 모아 찍는 상품 — 인쇄할 때마다 색이 조금 다르다는 안내를 보여 줍니다 */
+  sharedRun?: boolean;
   notesPlaceholder: string;
   emailHint: string;
   /** '이렇게 진행돼요' 3단계 */
