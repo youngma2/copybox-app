@@ -112,7 +112,7 @@ export default function AiProofFields({
   );
 }
 
-/** 사진 바탕이 인쇄한 색인지 종이 색인지 — 안 골라도 막지 않고 '잘 모르겠어요'로 접수합니다. */
+/** 사진 바탕이 인쇄한 색인지 종이 색인지 — 안 골라도 막지 않고 '잘 모르겠어요'로 주문받습니다. */
 function PhotoBase({ value, onChange }: { value?: CardPhotoBase; onChange: (value: CardPhotoBase) => void }) {
   return (
     <div data-testid="card-photo-base" className="mt-2 rounded-xl border border-ink-100 bg-ink-50/40 p-3">

@@ -138,7 +138,7 @@ export function buildCardProofRequestSpec(order: OrderLike, logs: CardProofLog[]
   const lines: string[] = [
     '[카피박스 · 명함 시안 요청서]',
     `주문번호: ${order.orderNumber}`,
-    `접수일시: ${formatOrderDate(order.createdAt)}`,
+    `주문일시: ${formatOrderDate(order.createdAt)}`,
     '',
     '[고객 정보]',
     `· 성함: ${info?.name || order.customer?.name || '-'}`,
@@ -202,7 +202,7 @@ function goodsRequestSpec(order: OrderLike, kind: GoodsKind, logs: CardProofLog[
   return [
     `[카피박스 · ${proofProductName(kind)} 시안 요청서]`,
     `주문번호: ${order.orderNumber}`,
-    `접수일시: ${formatOrderDate(order.createdAt)}`,
+    `주문일시: ${formatOrderDate(order.createdAt)}`,
     '',
     '[고른 것]',
     `· ${goods ? goodsSpecText(goods) : '-'}`,

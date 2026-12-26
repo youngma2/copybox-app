@@ -412,7 +412,7 @@ export default function CardOptionsPanel({
         <div className="space-y-2 rounded-xl border border-sun/60 bg-sun/10 px-3 py-3 max-lg:hidden text-[11px] leading-relaxed text-ink-700">
           <p className="font-bold text-ink-900">🕒 명함은 {CARD_PROOF.leadLabel}입니다.</p>
           <p>
-            주문 접수 → <strong className="font-semibold">시안 확인 요청</strong> → 고객{' '}
+            주문 → <strong className="font-semibold">시안 확인 요청</strong> → 고객{' '}
             <strong className="font-semibold">[시안 확정(OK)]</strong> 후 인쇄·재단이 시작됩니다. 시안 확인 전에는 인쇄가 진행되지 않습니다.
           </p>
           <p className="font-semibold text-amber-800">※ {AI_CREDIT_NOTICE}</p>

@@ -37,8 +37,8 @@ try {
   for (const file of readdirSync(join(root, 'supabase')).filter((name) => /^schema.*\.sql$/.test(name)).sort((a, b) => order(a) - order(b))) {
     sql(readFileSync(join(root, 'supabase', file), 'utf8'));
   }
-  const again = run(DB, readFileSync(join(root, 'supabase/schema_batch43.sql'), 'utf8'));
-  check('43차를 두 번 실행해도 됨', again.status === 0, again.stderr);
+  const again = run(DB, ['schema_batch43.sql', 'schema_batch44.sql'].map((file) => readFileSync(join(root, 'supabase', file), 'utf8')).join('\n'));
+  check('43차를 두 번 실행해도 됨 (그 뒤 44차도 다시)', again.status === 0, again.stderr);
 
   sql('alter table public.orders disable trigger user;');
   let count = 0;
@@ -124,20 +124,23 @@ try {
   const mismatch = (job) => sql(`set role service_role; select public.copybox_pc_paper_mismatch('${job}', '랑데뷰 내추럴과 안 맞음');`);
   const now = (row) => sql(`select proof_status, proof_confirmed_at is null, proof_confirmed_version is null, due_ship_date is null, ai_credits_used from public.orders where id = '${row.order}';`);
   check('손님은 확정 풀기를 못 부름', as(d.auth, `select public.copybox_pc_paper_mismatch('${print}', 'x');`).stderr.includes('permission denied'));
-  sql(`update public.orders set status = 'printing' where id = '${d.order}';`);
-  check('인쇄를 시작한 주문은 안 풀림', mismatch(print) === 'f' && now(d).startsWith('confirmed|'), now(d));
-  sql(`update public.orders set status = 'received' where id = '${d.order}';`);
+  sql(`update public.orders set status = 'done', accepted_at = now() where id = '${d.order}';`);
+  check('다 만든 주문은 안 풀림', mismatch(print) === 'f' && now(d).startsWith('confirmed|'), now(d));
+  sql(`update public.orders set status = 'printing' where id = '${d.order}';
+    alter table public.orders enable trigger orders_accept_guard; alter table public.orders enable trigger orders_accept_queue_print;`);
   check('확정을 풀고 횟수 1회 돌려줌', mismatch(print) === 't' && now(d) === 'requested|t|t|t|2', now(d));
   check('다시 시키지 않고 사유는 작업에만', sql(`select status, error from public.ai_proof_jobs where id = '${print}';`) === 'failed|랑데뷰 내추럴과 안 맞음'
     && sql(`select version, variant, body like '%랑데뷰%' from public.card_proof_logs where order_id = '${d.order}' and kind = 'repick';`) === '1|2|f');
+  check('접수도 풀려 다시 접수 전이 됨', sql(`select status, accepted_at is null from public.orders where id = '${d.order}';`) === 'received|t');
   check('두 번 와도 한 번만', mismatch(print) === 'f' && now(d).endsWith('|2'), now(d));
   check('시안 만들기 작업에는 안 씀', mismatch(c.job) === 'f');
-  check('다른 시안으로 다시 확정하면 새 확정 작업', (() => {
+  check('다른 시안으로 다시 확정하고 접수하면 새 확정 작업', (() => {
     sql(`insert into public.card_proof_logs (order_id, customer_id, kind, version, variant, body, actor) values
       ('${d.order}', '${d.customer}', 'proof', 1, 1, '시안', 'system'), ('${d.order}', '${d.customer}', 'proof', 1, 2, '시안', 'system'), ('${d.order}', '${d.customer}', 'approve', 1, null, '확인', 'admin');`);
     const same = as(d.auth, `select public.copybox_confirm_card_proof('${d.order}', 2, 1);`);
     check('용지와 안 맞던 시안은 손님이 다시 확정 못 함', same.status !== 0 && same.stderr.includes('맞지 않는 시안') && now(d) === 'requested|t|t|t|2', same.stderr);
     const done = as(d.auth, `select public.copybox_confirm_card_proof('${d.order}', 1, 1);`);
+    sql(`update public.orders set status = 'printing' where id = '${d.order}';`);
     return done.status === 0 && sql(`select chosen_variant from public.ai_proof_jobs where order_id = '${d.order}' and kind = 'make_print_pdf' and status = 'queued';`) === '1';
   })());
   const paper = sql(`update public.ai_proof_jobs set status = 'claimed', attempts = 1 where order_id = '${d.order}' and kind = 'make_print_pdf' and status = 'queued' returning id;`);

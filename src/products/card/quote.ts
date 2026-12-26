@@ -205,7 +205,7 @@ export function calculateCardQuote(options: CardOptions, now: Date = new Date())
     hasColor: info.fileUse !== undefined,
     fileHint: info.design ? `${cardFileUseLabel(info)}으로 인쇄해요. ${qty}매 기준입니다.` : `명함은 문구만 적으면 AI가 시안을 만들어요. 지금은 ${qty}매 기준입니다.`,
     notesPlaceholder: '예: 로고는 왼쪽 위에 작게 넣어 주세요 / 뒷면은 비워 주세요',
-    emailHint: '주문 접수·시안 확인·문의 답글을 이 메일로 알려 드립니다.',
+    emailHint: '주문 확인·시안 확인·문의 답글을 이 메일로 알려 드립니다.',
     steps: [
       '결제 완료 → 사장님 주문 목록에 표시',
       proofSource === 'ai' ? `시안 확인 요청 → 마음에 드는 시안 고르기 (총 ${AI_PROOF.credits}번까지 받기)` : info.design ? '만든 그대로인지 시안 확인하기' : '올린 파일로 만든 시안 확인하기',

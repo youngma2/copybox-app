@@ -127,6 +127,10 @@ const ok = (name, pass, extra = '') => { console.log(pass ? 'PASS' : 'FAIL', nam
   const card = pc.locator(`${T('admin-order')}[data-order-number="${number}"]`);
   ok('관리: 몇 쪽을 어떻게 뽑는지 크게', (await card.locator(T('print-file-summary')).innerText()) === '컬러 3쪽(4~5, 10) · 흑백 9쪽 · 단면 · 1부', await card.locator(T('print-file-summary')).innerText());
   await card.locator(T('print-file-ok')).waitFor({ timeout: 120000 });
+  ok('관리: 접수 전에는 파일을 주지 않음', (await card.locator(T('print-file-locked')).isVisible()) && !(await card.locator(T('print-file-save')).count()) && !(await card.locator(T('print-file-original')).count()));
+  await card.locator(T(`admin-accept-${number}`)).click();
+  await card.locator(T(`admin-accept-yes-${number}`)).click();
+  await card.locator(T('print-file-save')).waitFor();
   ok('관리: 누르지 않아도 미리 만들어 둠', (await card.locator(T('print-file-save')).innerText()) === '인쇄용 파일 받기');
   const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'gray-'));
   const [download] = await Promise.all([pc.waitForEvent('download'), card.locator(T('print-file-save')).click()]);
@@ -187,6 +191,9 @@ const ok = (name, pass, extra = '') => { console.log(pass ? 'PASS' : 'FAIL', nam
     await page.click(T('tab-admin'));
     const box = page.locator(`${T('admin-order')}[data-order-number="${no}"] ${T('print-file')}`);
     await box.locator(`${T('print-file-gap')}, ${T('print-file-ok')}, ${T('print-file-stop')}`).first().waitFor({ timeout: 60000 });
+    await page.click(T(`admin-accept-${no}`));
+    await page.click(T(`admin-accept-yes-${no}`));
+    await box.locator(T('print-file-original')).waitFor();
     return { name, page, box, text: await box.innerText(), gap: (await box.locator(T('print-file-gap')).count()) > 0, save: (await box.locator(T('print-file-save')).count()) > 0 };
   };
   const one = [file('하나.pdf')];

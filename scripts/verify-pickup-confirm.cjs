@@ -43,6 +43,8 @@ const { chromium } = require('playwright');
   await page.click('[data-testid=tab-admin]');
   await page.waitForSelector(admin);
   ok('사장님: 물건만 찍으라는 안내', (await page.locator(`${admin} [data-testid=pickup-photo-guide]`).innerText()).includes('완성품만'));
+  await page.click(`[data-testid=admin-accept-${no}]`);
+  await page.click(`[data-testid=admin-accept-yes-${no}]`);
   await page.click(`[data-testid=admin-status-${no}-done]`);
   await page.waitForTimeout(300);
   ok('사장님: 포장해서 표시', (await page.locator(admin).innerText()).includes('매장 방문 수령 · 포장해서'));

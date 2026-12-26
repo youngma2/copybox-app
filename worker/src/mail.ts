@@ -170,7 +170,7 @@ function orderMailBody(name: string, row: OrderRow): string {
     ['수령 방법', PICKUP_LABEL[row.pickup as keyof typeof PICKUP_LABEL] ?? row.pickup],
     ['출고 예정', isGoods(row.product) ? goodsLeadLabel(row.product) : row.product === 'card' ? CARD_PROOF.leadLabel : `${formatDateLabel(row.due_ship_date)}까지`],
   ];
-  return `<p>${escapeHtml(name)}님, 주문이 접수됐어요.</p>
+  return `<p>${escapeHtml(name)}님, 주문이 들어왔어요.</p>
 <table style="border-collapse:collapse;font-size:14px">
 ${lines.map(([label, value]) => `<tr><td style="padding:4px 14px 4px 0;color:#666;white-space:nowrap;vertical-align:top">${label}</td><td style="padding:4px 0">${escapeHtml(value)}</td></tr>`).join('\n')}
 </table>
@@ -218,7 +218,7 @@ function buildMail(env: MailEnv, { kind, order_row: row, customer_name: name, cu
     ? {
         to: email,
         replyTo: BUSINESS.email,
-        subject: `[카피박스] 주문이 접수됐어요 - ${no}`,
+        subject: `[카피박스] 주문이 들어왔어요 - ${no}`,
         html: customerHtml(orderMailBody(name, row), { label: '내 주문 보기', link }, no),
       }
     : {

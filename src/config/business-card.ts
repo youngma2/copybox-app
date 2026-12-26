@@ -325,8 +325,8 @@ export const CARD_PROOF = {
   requiresProof: true,
   revisionNotice: '※ 시안 수정은 최대 2회까지 가능합니다 (2회 초과 수정 불가)',
   confirmWarning:
-    '시안 받는 횟수가 정해져 있으니 오타·연락처·배치를 확인하신 뒤 확정 버튼을 눌러 주세요. 시안 확정 후에는 즉시 인쇄가 진행되어 수정·취소·환불이 불가합니다.',
-  confirmNote: '시안 확정 전에는 인쇄가 시작되지 않습니다. 확정 시각과 확정 시안은 그대로 보관됩니다.',
+    '시안 받는 횟수가 정해져 있으니 오타·연락처·배치를 확인하신 뒤 확정 버튼을 눌러 주세요. 확정하시면 시안은 더 고칠 수 없습니다. 취소는 매장에서 접수하기 전까지 하실 수 있습니다.',
+  confirmNote: '시안을 확정하시면 매장에서 접수해 만듭니다. 확정 시각과 확정 시안은 그대로 보관됩니다.',
 } as const;
 
 export const CARD_PROOF_STATUS_LABEL: Record<CardProofStatus, string> = {
@@ -334,7 +334,7 @@ export const CARD_PROOF_STATUS_LABEL: Record<CardProofStatus, string> = {
   design_requested: '시안 제작 요청',
   pending_review: '시안 확인 중(사장님)',
   requested: '시안 확인 요청',
-  revision_requested: '수정 요청 접수',
+  revision_requested: '수정 요청 받음',
   confirmed: '시안 확정',
 };
 
