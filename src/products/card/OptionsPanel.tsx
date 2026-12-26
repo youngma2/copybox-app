@@ -148,11 +148,11 @@ export default function CardOptionsPanel({
         </div>
       </div>
 
-      <div className={`space-y-5 px-4 py-5 sm:px-5 md:px-6 md:py-6 ${mobilePart === 'spec' ? '' : 'max-lg:hidden'}`}>
+      <div className={`space-y-7 px-4 py-5 md:px-6 md:py-6 ${mobilePart === 'spec' ? '' : 'max-lg:hidden'}`}>
         {/* 규격 — 대표 2종 */}
         <div>
           <div className="mb-2 flex flex-wrap items-center justify-between gap-1">
-            <span className="text-[13px] font-bold text-ink-800">명함 규격</span>
+            <span className="opt-title">명함 규격</span>
           </div>
           <div role="group" aria-label="명함 규격" className="grid grid-cols-2 gap-2">
             {CARD_SIZE_OPTIONS.map((option) => {
@@ -164,26 +164,20 @@ export default function CardOptionsPanel({
                   aria-pressed={selected}
                   data-testid={`card-size-${option.id}`}
                   onClick={() => onChange({ size: option.id as CardSize })}
-                  className={`relative grid h-24 min-w-0 place-items-center rounded-xl border text-center transition ${
-                    selected
-                      ? 'border-brand-600 bg-brand-50 ring-1 ring-brand-600'
-                      : 'border-ink-100 bg-ink-50/60 hover:border-ink-200'
-                  }`}
+                  className={`relative grid h-[118px] min-w-0 place-items-center text-center ${selected ? 'pick-on' : 'pick'}`}
                 >
-                  {/* 실제 비율 그대로, 두 칸을 같은 배율(1mm = 1.36px)로 연하게 그린 명함 — 칸보다 늘 작습니다 */}
+                  {/* 실제 비율 그대로, 두 칸을 같은 배율(1mm = 1.52px)로 그린 명함 — 칸보다 늘 작습니다 */}
                   <span
                     aria-hidden="true"
                     data-testid={`card-shape-${option.id}`}
-                    style={{ width: option.widthMm * 1.36, height: option.heightMm * 1.36 }}
-                    className={`absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-[3px] border bg-white/60 ${
-                      selected ? 'border-brand-200' : 'border-ink-200/70'
-                    }`}
+                    style={{ width: option.widthMm * 1.52, height: option.heightMm * 1.52 }}
+                    className={`absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-[4px] ${selected ? 'bg-sun' : 'bg-white'}`}
                   />
-                  <span className="relative">
-                    <span className={`block truncate text-[13px] font-bold ${selected ? 'text-brand-700' : 'text-ink-900'}`}>
+                  <span className="relative text-ink-900">
+                    <span className="block truncate text-[16px] font-extrabold">
                       {option.short}
                     </span>
-                    <span className={`text-[10px] font-semibold ${selected ? 'text-brand-600' : 'text-ink-400'}`}>
+                    <span className="text-[13px] font-semibold">
                       {option.caption}
                     </span>
                   </span>
@@ -193,14 +187,12 @@ export default function CardOptionsPanel({
           </div>
         </div>
 
-        <div className="h-px bg-ink-100" />
-
         <div>
           <div className="mb-2 flex flex-wrap items-center justify-between gap-1">
-            <span className="text-[13px] font-bold text-ink-800">용지</span>
-            <span className="flex items-center gap-2 text-[11px] text-ink-600">
+            <span className="opt-title">용지</span>
+            <span className="flex items-center gap-2 text-[13px] text-ink-600">
               {CARD_SHEETS_PER_UNIT}매 가격
-              <span className="rounded-full bg-sun/70 px-2 py-0.5 text-[10px] font-bold text-ink-900">{CARD_OPEN_BADGE}</span>
+              <span className="rounded-full bg-sun px-2.5 py-1 text-[12px] font-bold text-ink-900">{CARD_OPEN_BADGE}</span>
             </span>
           </div>
           <div className="grid gap-2" role="group" aria-label="명함 용지">
@@ -213,22 +205,18 @@ export default function CardOptionsPanel({
                   aria-pressed={selected}
                   data-testid={`card-paper-${option.id}`}
                   onClick={() => onChange({ paper: option.id })}
-                  className={`flex min-w-0 items-center gap-3 rounded-xl border px-2.5 py-2.5 text-left transition ${
-                    selected
-                      ? 'border-brand-600 bg-brand-50 ring-1 ring-brand-600'
-                      : 'border-ink-100 bg-white hover:border-ink-200 hover:bg-ink-50/60'
-                  }`}
+                  className={`flex min-w-0 items-center gap-3 px-4 py-3 text-left ${selected ? 'pick-on' : 'pick'}`}
                 >
                   <PaperSample paperId={option.id} />
                   <span className="min-w-0 flex-1">
-                    <span className={`block break-words text-[13px] font-bold ${selected ? 'text-brand-700' : 'text-ink-900'}`}>
+                    <span className="block break-words text-[16px] font-extrabold">
                       {option.name}
                     </span>
-                    <span className={`mt-0.5 block break-words text-[10px] leading-relaxed ${selected ? 'text-brand-600' : 'text-ink-500'}`}>
+                    <span className={`mt-0.5 block break-words text-[13px] leading-snug ${selected ? 'text-white' : 'text-ink-600'}`}>
                       {option.gsm}g/㎡ · {option.texture}
                     </span>
                   </span>
-                  <span className={`num shrink-0 text-right text-[12px] font-extrabold ${selected ? 'text-brand-700' : 'text-ink-900'}`}>
+                  <span className="num shrink-0 text-right text-[16px] font-extrabold">
                     {won(cardUnitPrice(option.id, value.print))}
                   </span>
                 </button>
@@ -239,7 +227,7 @@ export default function CardOptionsPanel({
 
         <div>
           <div className="mb-2 flex items-center justify-between">
-            <span className="text-[13px] font-bold text-ink-800">인쇄 면</span>
+            <span className="opt-title">인쇄 면</span>
           </div>
           <Segmented
             label="인쇄 면"
@@ -253,7 +241,7 @@ export default function CardOptionsPanel({
 
         <div>
           <div className="mb-2 flex items-center justify-between">
-            <span className="text-[13px] font-bold text-ink-800">수량</span>
+            <span className="opt-title">수량</span>
           </div>
           <Stepper
             value={value.units}
@@ -264,19 +252,19 @@ export default function CardOptionsPanel({
             testId="card-units-input"
             unit="묶음"
           />
-          <p className="mt-1.5 text-[10px] text-ink-400">
+          <p className="opt-note mt-2">
             1묶음 = 200매 · 지금은 <strong className="font-semibold text-ink-700">{value.units * CARD_SHEETS_PER_UNIT}매</strong>
           </p>
         </div>
 
       </div>
 
-      <div className={`space-y-5 px-4 py-5 sm:px-5 md:px-6 md:py-6 lg:pt-0 ${mobilePart === 'info' ? '' : 'max-lg:hidden'}`}>
+      <div className={`space-y-7 px-4 py-5 md:px-6 md:py-6 lg:pt-0 ${mobilePart === 'info' ? '' : 'max-lg:hidden'}`}>
         {infoFor !== 'none' && (
         <>
         <div className="rounded-xl border border-ink-100 bg-ink-50/40 px-3 py-3" data-testid="card-info">
           <div className="flex flex-wrap items-center justify-between gap-1">
-            <span className="text-[13px] font-bold text-ink-800">{infoFor === 'edit' ? '바꿀 정보' : '명함에 넣을 정보'}</span>
+            <span className="opt-title">{infoFor === 'edit' ? '바꿀 정보' : '명함에 넣을 정보'}</span>
             {infoFor === 'edit' && <span className="text-[12px] text-ink-600">바꿀 것만 적어 주세요.</span>}
           </div>
           <div className="mt-2.5 grid gap-2.5 sm:grid-cols-2">
@@ -405,7 +393,7 @@ export default function CardOptionsPanel({
         {infoFor !== 'make' && infoFor !== 'template' && (
         <div>
           <label htmlFor="card-text" className="mb-1.5 block text-[13px] font-bold text-ink-800">
-            추가 문구 · 요청 <span className="text-[10px] font-medium text-ink-400">(선택)</span>
+            추가 문구 · 요청 <span className="text-[13px] text-ink-600">(선택)</span>
           </label>
           <textarea
             id="card-text"

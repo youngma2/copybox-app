@@ -3,6 +3,7 @@
  * 실제 저장 위치(localStorage 시안 / Supabase+R2)는 lib/storage/index.ts 가 고릅니다.
  */
 
+import type { GoodsSpec, GoodsText } from '../../config/goods';
 import type { BodyPaper } from '../../config/paper';
 import type { AccountProvider } from '../auth';
 import type { Quote } from '../quote';
@@ -47,6 +48,8 @@ export interface LogoTextLine {
   y: number;
   w: number;
   h: number;
+  /** 글씨만 지운 그림에서 오려 넣을 자리 [x, y, w, h]. 없으면 앱이 글줄 둘레를 잡습니다 */
+  area?: [number, number, number, number];
   /** #rrggbb */
   color: string;
   /** 읽은 글자. 못 읽었으면 빈 글자 */
@@ -174,6 +177,9 @@ export interface Order {
   cardText: string | null;
   /** 명함에 넣는 고객 정보 (성함·직함·회사·연락처·이메일·주소) */
   cardInfo: CardInfo | null;
+  /** 봉투·전단지에서 고른 것과 넣을 내용 — 다른 상품은 null */
+  goods: GoodsSpec | null;
+  goodsText: GoodsText | null;
   /** 시안 확인 상태 — 주문 상태(5단계)와 별도로 관리합니다. */
   proofStatus: CardProofStatus;
   /** 고객이 요청한 시안 수정 횟수 (0~2) */
@@ -363,6 +369,8 @@ export interface Review {
   rating: number;
   body: string;
   photoUrl: string | null;
+  /** 사진 명함을 받고 쓴 후기 — 공개 화면에 표시합니다 */
+  photoCard: boolean;
   visible: boolean;
   adminReply: string | null;
   adminReplyAt: string | null;

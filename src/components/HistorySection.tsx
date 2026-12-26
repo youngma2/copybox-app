@@ -1,3 +1,4 @@
+import { goodsLeadLabel, isGoods, needsProof } from '../config/goods';
 import { orderFileLabel, sortOrderFiles } from '../lib/order-files';
 import FileLink from './FileLink';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
@@ -16,8 +17,10 @@ import { canPay, type PaymentReturn } from '../lib/payment';
 import { PAYMENT_WINDOW_NOTE } from '../config/payment';
 import OrderMessages from './OrderMessages';
 import PickupPhotos from './PickupPhotos';
-import { ReviewForm, Stars } from './Reviews';
+import { GiftNote, ReviewForm, Stars } from './Reviews';
+import { hasCardPicture, photoCardOffered } from '../lib/photo-card-rule';
 import { CardProofCustomer } from './CardProof';
+import PhotoCard from './PhotoCard';
 import { IconArrowRight, IconChat, IconRefresh, IconShield, IconUser } from './Icons';
 
 interface HistorySectionProps {
@@ -146,7 +149,7 @@ export default function HistorySection({
   }
 
   return (
-    <section className="container-page py-10 sm:py-14">
+    <section className="container-page py-10 max-lg:pt-3 sm:py-14">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div className="min-w-0">
           <p className="text-xs font-bold tracking-[0.18em] text-brand-600">MY ORDERS</p>
@@ -356,7 +359,7 @@ export default function HistorySection({
                           </button>
                         )}
                         <StatusBadge status={order.status} />
-                        {order.product === 'card' && (
+                        {needsProof(order.product) && (
                           <a
                             href={`#/history?order=${encodeURIComponent(order.orderNumber)}`}
                             data-testid={`history-proof-link-${order.orderNumber}`}
@@ -437,7 +440,7 @@ export default function HistorySection({
                         </div>
                       </dl>
 
-                      {order.product === 'card' && (
+                      {needsProof(order.product) && (
                         <div id={`proof-${order.orderNumber}`} className="scroll-mt-20">
                         <CardProofCustomer
                           order={order}
@@ -451,19 +454,19 @@ export default function HistorySection({
                       )}
 
                       <div className="grid gap-2 sm:grid-cols-2">
-                        {order.product !== 'card' ? (
+                        {!needsProof(order.product) ? (
                           <PickupPhotos order={order} editable={false} onConfirm={() => onConfirmPickup(order.id)} />
                         ) : (
                           <span className="hidden sm:block" />
                         )}
                         <div className="rounded-lg bg-ink-50/70 px-3 py-2 text-[10px] leading-relaxed text-ink-500">
                           <p className="text-[11px] font-semibold text-ink-400">진행 단계</p>
-                          {order.product === 'card' ? (
+                          {needsProof(order.product) ? (
                             <>
                               <p className="mt-1 text-ink-700">
-                                AI 시안 만들기 → 매장 확인 → 시안 고르기 → <strong className="font-bold">시안 확정</strong> → 인쇄중 → 완료 → <strong className="font-bold">출고</strong>
+                                {isGoods(order.product) ? '시안 만들기' : 'AI 시안 만들기'} → 매장 확인 → 시안 고르기 → <strong className="font-bold">시안 확정</strong> → 인쇄중 → 완료 → <strong className="font-bold">출고</strong>
                               </p>
-                              <p className="mt-1">시안 확정 후 인쇄가 시작되어 {CARD_PROOF.leadLabel}입니다.</p>
+                              <p className="mt-1">시안 확정 후 인쇄가 시작되어 {isGoods(order.product) ? goodsLeadLabel(order.product) : CARD_PROOF.leadLabel}입니다.</p>
                             </>
                           ) : (
                             <>
@@ -501,6 +504,7 @@ export default function HistorySection({
                               <span className="rounded-full bg-ink-100 px-2 py-0.5 text-[9px] font-bold text-ink-500">비공개</span>
                             )}
                           </div>
+                          <GiftNote review={review} />
                           <p className="mt-1 break-words text-[11.5px] text-ink-700">{review.body || '별점만 남겼어요.'}</p>
                           {review.photoUrl && (
                             <img src={review.photoUrl} alt="후기 사진" className="mt-1.5 h-16 w-16 rounded-lg border border-ink-100 object-cover" />
@@ -514,13 +518,16 @@ export default function HistorySection({
                       ) : order.status === 'delivered' ? (
                         <ReviewForm
                           orderNumber={order.orderNumber}
+                          gift={photoCardOffered(order, proofLogs)}
                           onSubmit={(input) => onSaveReview(order, input)}
                         />
                       ) : (
                         <p className="rounded-lg bg-ink-50/60 px-3 py-2 text-[10px] text-ink-400">
                           배송 완료되면 이 주문에 별점·한줄 후기를 남길 수 있어요.
+                          {photoCardOffered(order, proofLogs) && ' 후기를 남기시면 별점과 상관없이 사진 명함을 드려요.'}
                         </p>
                       )}
+                      {!guest && review?.photoCard && order.status !== 'canceled' && hasCardPicture(order) && <PhotoCard order={order} />}
                     </div>
 
                     {!guest && (

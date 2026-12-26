@@ -4,11 +4,13 @@
  *   홈페이지  POST /drop/open {kind} → {id, key, phoneKey, no, expiresAt}
  *             POST /drop/poll · /drop/file {fileId} · /drop/done {fileId, ok, reason} · /drop/close   (Authorization: Bearer <key>)
  *   휴대폰    POST /drop/phone/status · /drop/phone/progress {percent} · /drop/phone/upload           (Authorization: Bearer <phoneKey>)
+ *   사진 명함(PC→휴대폰)  POST /drop/give/open → {key, phoneKey} · /drop/give/upload (<key>, 확인·닫기는 /drop/poll · /drop/close)
+ *             POST /drop/give/status · /drop/give/file {fileId}   (Authorization: Bearer <phoneKey>)
  *   3060      POST /pc/drop/open · poll · file · done · close (X-Drop-Key, 형식은 docs/qr-drop-api.md)
  *
- * 휴대폰 열쇠(QR 안)로는 넣기만 하고 파일을 읽지 못합니다. 3060은 자기가 연 QR만 봅니다.
+ * 휴대폰 열쇠(QR 안)로는 넣기만 하고 파일을 읽지 못합니다. 사진 명함 QR은 거꾸로 읽기만 합니다. 3060은 자기가 연 QR만 봅니다.
  */
-import { DROP_KINDS, isDropKind, SENDING_STALE_MS, WEB_DROP, type DropKind } from '../../src/config/qr-drop';
+import { DROP_KINDS, isDropKind, PHONE_GIVE, SENDING_STALE_MS, WEB_DROP, type DropKind } from '../../src/config/qr-drop';
 import { HttpError } from './http-error';
 
 export interface DropEnv {
@@ -22,7 +24,7 @@ export interface DropEnv {
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
-const DAY = 24 * HOUR;
+export const DAY = 24 * HOUR;
 /** 3060이 못 가져간 파일을 지우는 때 */
 const PC_KEEP_MS = 3 * DAY;
 /** 홈페이지 QR은 창을 닫으면 가져갈 곳이 없어 금방 지웁니다. */
@@ -43,7 +45,7 @@ const LIMIT = {
 interface Box {
   id: string;
   source: 'web' | 'pc';
-  kind: DropKind;
+  kind: DropKind | typeof PHONE_GIVE.kind;
   no: number;
   exts: string;
   max_bytes: number;
@@ -89,7 +91,7 @@ async function jsonBody(request: Request): Promise<Record<string, unknown>> {
 /* ── 장난 막기 ── */
 
 /** 접속 주소는 되돌릴 수 없는 값으로만 셉니다. IPv6는 한 집이 쓰는 앞부분(/64)만 봅니다. */
-async function visitor(request: Request, env: DropEnv): Promise<string> {
+export async function visitor(request: Request, env: DropEnv): Promise<string> {
   const ip = request.headers.get('CF-Connecting-IP') ?? 'unknown';
   const place = ip.includes(':') ? ip.split(':').slice(0, 4).join(':') : ip;
   const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(env.SUPABASE_SERVICE_ROLE_KEY), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
@@ -97,7 +99,7 @@ async function visitor(request: Request, env: DropEnv): Promise<string> {
 }
 
 /** 정한 양을 넘지 않을 때만 더합니다. */
-async function spend(db: D1Database, bucket: string, who: string, amount: number, limit: number): Promise<boolean> {
+export async function spend(db: D1Database, bucket: string, who: string, amount: number, limit: number): Promise<boolean> {
   const row = await db
     .prepare(
       `insert into drop_usage (bucket, who, used, created_at) values (?1, ?2, ?3, ?5)
@@ -115,7 +117,7 @@ const dayBucket = () => `bytes ${new Date().toISOString().slice(0, 10)}`;
 
 interface NewBox {
   source: Box['source'];
-  kind: DropKind;
+  kind: Box['kind'];
   no: number;
   exts: string[];
   maxBytes: number;
@@ -203,8 +205,18 @@ async function finishFile(env: DropEnv, db: D1Database, box: Box, body: Record<s
   return {};
 }
 
-async function closeBox(db: D1Database, box: Box) {
+const isGive = (box: Box) => box.kind === PHONE_GIVE.kind;
+
+/** 파일을 먼저 지워야, 중간에 실패해도 1분 예약이 다시 지웁니다. */
+async function removeBox(env: DropEnv, db: D1Database, id: string) {
+  const files = await db.prepare('select id from drop_files where box_id = ?').bind(id).all<{ id: string }>();
+  if (files.results.length > 0) await env.BUCKET.delete(files.results.map((file) => objectKey(id, file.id)));
+  await db.batch([db.prepare('delete from drop_files where box_id = ?').bind(id), db.prepare('delete from drop_boxes where id = ?').bind(id)]);
+}
+
+async function closeBox(env: DropEnv, db: D1Database, box: Box) {
   await db.prepare('update drop_boxes set closed_at = ? where id = ? and closed_at is null').bind(Date.now(), box.id).run();
+  if (isGive(box)) await removeBox(env, db, box.id);
   return {};
 }
 
@@ -354,20 +366,44 @@ function database(env: DropEnv): D1Database {
   return env.DROP_DB;
 }
 
+async function spendOpen(request: Request, env: DropEnv, db: D1Database) {
+  if (!(await spend(db, `opens ${new Date().toISOString().slice(0, 13)}`, await visitor(request, env), 1, LIMIT.opensPerHour))) {
+    throw new HttpError(429, 'QR을 너무 많이 열었어요. 한 시간 뒤에 다시 열어 주세요.');
+  }
+}
+
+/** 사진 명함 — PC가 올리고 휴대폰이 읽기만 합니다. */
+async function handleGive(path: string, request: Request, env: DropEnv, db: D1Database): Promise<unknown> {
+  if (path === '/drop/give/open') {
+    await spendOpen(request, env, db);
+    return createBox(db, { source: 'web', ...PHONE_GIVE, no: 1 });
+  }
+  const box = await boxBy(db, path === '/drop/give/upload' ? 'owner_hash' : 'phone_hash', bearer(request));
+  if (!isGive(box) || !accepting(box)) throw new HttpError(410, 'QR 시간이 지났어요.');
+  if (path === '/drop/give/upload') return phoneUpload(request, env, db, box);
+  if (path === '/drop/give/status') {
+    await db.prepare('update drop_boxes set opened = 1 where id = ?').bind(box.id).run();
+    return { files: (await describeBoxes(db, [box]))[0].files.map(({ id, name }) => ({ id, name })) };
+  }
+  if (path === '/drop/give/file') return readFile(env, db, box, (await jsonBody(request)).fileId);
+  throw new HttpError(404, '없는 주소예요.');
+}
+
 async function handleWeb(path: string, request: Request, env: DropEnv): Promise<unknown> {
   const db = database(env);
   if (path === '/drop/open') {
     const { kind } = await jsonBody(request);
     if (!isDropKind(kind)) throw new HttpError(400, '받을 칸을 골라 주세요.');
-    if (!(await spend(db, `opens ${new Date().toISOString().slice(0, 13)}`, await visitor(request, env), 1, LIMIT.opensPerHour))) {
-      throw new HttpError(429, 'QR을 너무 많이 열었어요. 한 시간 뒤에 다시 열어 주세요.');
-    }
+    await spendOpen(request, env, db);
     const no = 1 + (crypto.getRandomValues(new Uint32Array(1))[0] % 99);
     return createBox(db, { source: 'web', kind, no, exts: WEB_DROP.exts[kind], maxBytes: WEB_DROP.maxBytes, maxFiles: WEB_DROP.maxFiles, minutes: WEB_DROP.minutes });
   }
 
+  if (path.startsWith('/drop/give/')) return handleGive(path, request, env, db);
+
   if (path.startsWith('/drop/phone/')) {
     const box = await boxBy(db, 'phone_hash', bearer(request));
+    if (isGive(box)) throw new HttpError(410, 'QR 시간이 지났어요.');
     if (path === '/drop/phone/status') return phoneStatus(db, box);
     if (path === '/drop/phone/progress') return phoneProgress(db, box, await jsonBody(request));
     if (path === '/drop/phone/upload') return phoneUpload(request, env, db, box);
@@ -379,7 +415,7 @@ async function handleWeb(path: string, request: Request, env: DropEnv): Promise<
   if (path === '/drop/poll') return { ...(await describeBoxes(db, [box]))[0], live: accepting(box) };
   if (path === '/drop/file') return readFile(env, db, box, body.fileId);
   if (path === '/drop/done') return finishFile(env, db, box, body, body.fileId);
-  if (path === '/drop/close') return closeBox(db, box);
+  if (path === '/drop/close') return closeBox(env, db, box);
   throw new HttpError(404, '없는 주소예요.');
 }
 
@@ -430,7 +466,7 @@ async function handlePc(path: string, request: Request, env: DropEnv): Promise<u
 
   if (path === '/pc/drop/file') return readFile(env, db, await pcBox(db, body.id), body.file_id);
   if (path === '/pc/drop/done') return finishFile(env, db, await pcBox(db, body.id), body, body.file_id);
-  if (path === '/pc/drop/close') return closeBox(db, await pcBox(db, body.id));
+  if (path === '/pc/drop/close') return closeBox(env, db, await pcBox(db, body.id));
   throw new HttpError(404, '없는 주소예요.');
 }
 
@@ -444,14 +480,9 @@ export async function cleanDrop(env: DropEnv, now = Date.now()): Promise<void> {
   const db = env.DROP_DB;
   if (!db) return;
   const { results } = await db
-    .prepare(`select id from drop_boxes where (source = 'web' and coalesce(closed_at, expires_at) < ?) or (source = 'pc' and created_at < ?) limit 50`)
-    .bind(now - WEB_KEEP_MS, now - PC_KEEP_MS)
+    .prepare(`select id from drop_boxes where (source = 'web' and coalesce(closed_at, expires_at) < case when kind = ? then ? else ? end) or (source = 'pc' and created_at < ?) limit 50`)
+    .bind(PHONE_GIVE.kind, now, now - WEB_KEEP_MS, now - PC_KEEP_MS)
     .all<{ id: string }>();
-  for (const { id } of results) {
-    const files = await db.prepare('select id from drop_files where box_id = ?').bind(id).all<{ id: string }>();
-    // 파일을 먼저 지워야, 중간에 실패해도 다음 번에 다시 지웁니다.
-    if (files.results.length > 0) await env.BUCKET.delete(files.results.map((file) => objectKey(id, file.id)));
-    await db.batch([db.prepare('delete from drop_files where box_id = ?').bind(id), db.prepare('delete from drop_boxes where id = ?').bind(id)]);
-  }
+  for (const { id } of results) await removeBox(env, db, id);
   await db.prepare('delete from drop_usage where created_at < ?').bind(now - 2 * DAY).run();
 }

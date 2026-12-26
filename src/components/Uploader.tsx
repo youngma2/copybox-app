@@ -26,6 +26,8 @@ interface UploaderProps {
   onRawFile?: (file: File | null) => void;
   /** print: 페이지 수 자동 인식 / card: 디자인 파일(페이지 개념 없음) */
   variant?: 'print' | 'card';
+  /** 완성된 파일을 받는 상품 이름 — variant card 에서만 */
+  itemName?: string;
   /** 칸 맨 아래에 붙이는 내용 (저작권 확인) */
   footer?: ReactNode;
 }
@@ -49,7 +51,7 @@ const KIND_STYLE: Record<FileKind, { badge: string; label: string }> = {
   image: { badge: 'bg-amber-50 text-amber-600', label: '이미지' },
 };
 
-export default function Uploader({ file, pages, onFileChange, onPagesChange, onRawFile, variant = 'print', footer }: UploaderProps) {
+export default function Uploader({ file, pages, onFileChange, onPagesChange, onRawFile, variant = 'print', itemName = '명함', footer }: UploaderProps) {
   const isCard = variant === 'card';
   const inputRef = useRef<HTMLInputElement>(null);
   const dragDepth = useRef(0);
@@ -128,7 +130,7 @@ export default function Uploader({ file, pages, onFileChange, onPagesChange, onR
           </span>
           <div>
             <h3 id="upload-title" className="text-[15px] font-bold tracking-tight text-ink-900">
-              {isCard ? '완성된 명함 파일 (선택)' : '인쇄할 파일'}
+              {isCard ? `완성된 ${itemName} 파일${itemName === '명함' ? ' (선택)' : ''}` : '인쇄할 파일'}
             </h3>
             <p className="text-[11px] text-ink-400">
               {isCard ? 'PDF · AI · JPG · PNG' : 'PDF는 페이지 수를 자동으로 인식해요'}
@@ -153,7 +155,7 @@ export default function Uploader({ file, pages, onFileChange, onPagesChange, onR
           accept={isCard ? CARD_ACCEPT : ACCEPT}
           className="sr-only"
           data-testid="file-input"
-          aria-label={isCard ? '완성된 명함 파일 선택' : '인쇄할 파일 선택'}
+          aria-label={isCard ? `완성된 ${itemName} 파일 선택` : '인쇄할 파일 선택'}
           onChange={(event) => {
             const picked = event.target.files?.[0];
             if (picked) void handleFile(picked);
@@ -164,7 +166,7 @@ export default function Uploader({ file, pages, onFileChange, onPagesChange, onR
           role="button"
           tabIndex={0}
           data-testid="dropzone"
-          aria-label={isCard ? '완성된 명함 파일을 끌어다 놓거나 눌러서 선택' : '파일을 끌어다 놓거나 눌러서 선택'}
+          aria-label={isCard ? `완성된 ${itemName} 파일을 끌어다 놓거나 눌러서 선택` : '파일을 끌어다 놓거나 눌러서 선택'}
           onClick={openPicker}
           onKeyDown={(event) => {
             if (event.key === 'Enter' || event.key === ' ') {
@@ -229,7 +231,7 @@ export default function Uploader({ file, pages, onFileChange, onPagesChange, onR
                     </span>
                   ) : (
                     <span className="rounded-full bg-amber-50 px-2 py-0.5 font-bold text-amber-600">
-                      {isCard ? '명함 파일' : '페이지 직접 입력'}
+                      {isCard ? `${itemName} 파일` : '페이지 직접 입력'}
                     </span>
                   )}
                 </div>

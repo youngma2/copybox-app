@@ -7,6 +7,7 @@
  *   메일은 `mailto:` 링크로 작성 창만 열고 절대 자동 발송하지 않습니다.
  */
 
+import { flyerPaper, flyerSize, goodsLeadLabel, goodsNote, goodsSpecText, isGoods, proofProductName, type GoodsKind } from '../config/goods';
 import { BUSINESS } from '../config/store';
 import {
   CARD_PROOF,
@@ -52,6 +53,17 @@ function proofCountNotice(order: OrderLike): string {
   return isAiOrder(order) ? AI_CREDIT_NOTICE : CARD_PROOF.revisionNotice.replace('※ ', '');
 }
 
+/** 고른 옵션 줄 — 상품마다 */
+function optionLines(order: OrderLike, joined: boolean): string[] {
+  if (order.goods) return [`· 고른 것: ${goodsSpecText(order.goods)}`];
+  return [
+    ...(joined
+      ? [`· 용지/인쇄 면: ${cardSheetLabel(order.cardPaper)} · ${cardPrintOption(order.cardPrint).label} · ${order.cardQty}매`]
+      : [`· 용지: ${cardSheetLabel(order.cardPaper)} · ${order.cardQty}매`, `· 인쇄: ${cardPrintOption(order.cardPrint).label}`]),
+    `· 규격: ${spaceSpec(order)}`,
+  ];
+}
+
 function spaceSpec(order: OrderLike) {
   const size = cardSizeOption(order.cardSize);
   return `${size.workWidthMm}×${size.workHeightMm}mm 작업 / ${size.widthMm}×${size.heightMm}mm 재단 / CMYK`;
@@ -62,9 +74,9 @@ export function buildCardProofGuideText(order: OrderLike, logs: CardProofLog[], 
   const proof = latestProof(logs);
   const version = proof?.version ? `v${proof.version}` : 'v1';
   return [
-    `[카피박스] 명함 시안 확인 요청 - ${order.orderNumber}`,
+    `[카피박스] ${proofProductName(order.product)} 시안 확인 요청 - ${order.orderNumber}`,
     '',
-    `${order.customer?.name ?? '고객'}님, 요청하신 명함 시안(${version})이 준비되었습니다.`,
+    `${order.customer?.name ?? '고객'}님, 요청하신 ${proofProductName(order.product)} 시안(${version})이 준비되었습니다.`,
     `▶ 확인 링크: ${link ?? proofCheckLink(order.orderNumber)}`,
     '',
     '· 위 링크를 누르면 로그인 없이 이 주문의 시안이 열립니다. 다른 분께 보내지 마세요.',
@@ -72,8 +84,7 @@ export function buildCardProofGuideText(order: OrderLike, logs: CardProofLog[], 
     `· ${CARD_PROOF.confirmWarning}`,
     '',
     `· 주문번호: ${order.orderNumber}`,
-    `· 용지/인쇄 면: ${cardSheetLabel(order.cardPaper)} · ${cardPrintOption(order.cardPrint).label} · ${order.cardQty}매`,
-    `· 규격: ${spaceSpec(order)}`,
+    ...optionLines(order, true),
     '',
     '카피박스',
   ].join('\n');
@@ -84,11 +95,11 @@ export function buildCardProofMail(order: OrderLike, logs: CardProofLog[], link:
   const proof = latestProof(logs);
   const version = proof?.version ? `v${proof.version}` : 'v1';
   const to = order.customer?.email ?? '';
-  const subject = `${CARD_PROOF.mailSubjectPrefix} - ${order.orderNumber}`;
+  const subject = `[카피박스] ${proofProductName(order.product)} 시안 확인 요청 - ${order.orderNumber}`;
   const body = [
     `${order.customer?.name ?? '고객'}님, 안녕하세요. 카피박스입니다.`,
     '',
-    `요청하신 명함 시안(${version})이 준비되어 보내 드립니다.`,
+    `요청하신 ${proofProductName(order.product)} 시안(${version})이 준비되어 보내 드립니다.`,
     '',
     '▶ 주문번호: ' + order.orderNumber,
     '▶ 시안 버전: ' + version,
@@ -98,9 +109,7 @@ export function buildCardProofMail(order: OrderLike, logs: CardProofLog[], link:
     `· ${CARD_PROOF.confirmWarning}`,
     `· ${proofCountNotice(order)}`,
     '',
-    `· 용지: ${cardSheetLabel(order.cardPaper)} · ${order.cardQty}매`,
-    `· 인쇄: ${cardPrintOption(order.cardPrint).label}`,
-    `· 규격: ${spaceSpec(order)}`,
+    ...optionLines(order, false),
     '',
     '감사합니다.',
     '',
@@ -121,6 +130,7 @@ export function mailtoHref(mail: { to: string; subject: string; body: string }):
  * 한 장의 요청서로 묶어 복사합니다. 3060에서 시안을 만들 때 그대로 붙여 넣습니다.
  */
 export function buildCardProofRequestSpec(order: OrderLike, logs: CardProofLog[]): string {
+  if (isGoods(order.product)) return goodsRequestSpec(order, order.product, logs);
   const info = order.cardInfo;
   const revisions = revisionLogs(logs);
   const proofs = proofVersions(logs);
@@ -183,6 +193,35 @@ export function buildCardProofRequestSpec(order: OrderLike, logs: CardProofLog[]
     `· [출고 기준] ${CARD_PROOF.leadLabel}`,
   ];
   return lines.filter((line) => line !== undefined).join('\n');
+}
+
+/** 봉투·전단지 시안 요청서 */
+function goodsRequestSpec(order: OrderLike, kind: GoodsKind, logs: CardProofLog[]): string {
+  const revisions = revisionLogs(logs);
+  const { goods, goodsText } = order;
+  return [
+    `[카피박스 · ${proofProductName(kind)} 시안 요청서]`,
+    `주문번호: ${order.orderNumber}`,
+    `접수일시: ${formatOrderDate(order.createdAt)}`,
+    '',
+    '[고른 것]',
+    `· ${goods ? goodsSpecText(goods) : '-'}`,
+    '',
+    '[넣을 내용]',
+    ...goodsNote(kind, goodsText).map((line) => `· ${line}`),
+    order.customerRequest?.trim() ? `주문 메모: ${order.customerRequest.trim()}` : '',
+    '',
+    '[인쇄 규격]',
+    ...(goods?.type === 'flyer'
+      ? [`· 작업 사이즈: ${flyerSize(goods.size).widthMm + flyerPaper(goods.paper).bleedMm * 2}×${flyerSize(goods.size).heightMm + flyerPaper(goods.paper).bleedMm * 2}mm`]
+      : ['· 인쇄소 칼선에 맞춰 작업, 바깥면 한 면 인쇄']),
+    '· CMYK · 300dpi 이상 · 총 잉크량 235% 이하 · 글자 전부 아웃라인',
+    '',
+    `[수정 요청 원문] (${revisionCounterLabel(order.proofRevisionCount)})`,
+    ...(revisions.length ? revisions.map((log, index) => `${index + 1}차 (${formatOrderDate(log.createdAt)}): ${log.body ?? '-'}`) : ['- 없음']),
+    '',
+    `· [출고 기준] ${goodsLeadLabel(kind)}`,
+  ].join('\n');
 }
 
 /** 화면 표시용: "v2 · 2026년 11월 28일 (금) 오후 3:10" */

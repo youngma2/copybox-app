@@ -30,7 +30,7 @@ async function post(path: string, key: string | null, body: unknown = {}): Promi
 const call = async <T>(path: string, key: string | null, body?: unknown) => (await post(path, key, body)).json() as Promise<T>;
 
 const DEMO = 'demo.';
-const pageUrl = (phoneKey: string) => `${window.location.origin}${window.location.pathname}#/u?k=${phoneKey}`;
+const pageUrl = (phoneKey: string, page: 'u' | 'p' = 'u') => `${window.location.origin}${window.location.pathname}#/${page}?k=${phoneKey}`;
 
 /* ── 받는 쪽 ── */
 
@@ -71,6 +71,32 @@ export async function fetchDropFile(box: DropBox, file: DropNews['files'][number
 export const doneDrop = (box: DropBox, fileId: string, reason: string | null) => call('/drop/done', box.key, { fileId, ok: reason === null, reason });
 export const closeDrop = (box: DropBox) => (box.demo ? Promise.resolve() : call('/drop/close', box.key).catch(() => undefined));
 
+/* ── 거꾸로 휴대폰에 주기 (사진 명함) ── */
+
+/** 사진을 잠깐 올려 두고 휴대폰이 열 주소를 받습니다. 다 쓰면 closeDrop 으로 닫아야 바로 지워집니다. */
+export async function openGive(file: File): Promise<DropBox> {
+  const url = (key: string) => pageUrl(key, 'p');
+  if (!FILES_API_URL) return { key: '', no: 0, url: url('demo'), demo: true };
+  const opened = await call<{ key: string; phoneKey: string }>('/drop/give/open', null);
+  const box = { key: opened.key, no: 0, url: url(opened.phoneKey), demo: false };
+  try {
+    await upload('/drop/give/upload', box.key, file);
+  } catch (error) {
+    void closeDrop(box);
+    throw error;
+  }
+  return box;
+}
+
+/** 휴대폰 — 올려 둔 사진을 가져옵니다. */
+export async function takeGiven(key: string): Promise<File> {
+  if (!FILES_API_URL || !key) throw new DropError(key === 'demo' ? '아직 문을 열기 전이라 사진을 받을 수 없어요.' : 'QR 시간이 지났어요.', 410);
+  const { files } = await call<{ files: { id: string; name: string }[] }>('/drop/give/status', key);
+  if (files.length === 0) throw new DropError('사진을 찾지 못했어요.', 404);
+  const response = await post('/drop/give/file', key, { fileId: files[0].id });
+  return new File([await response.blob()], files[0].name, { type: 'image/png' });
+}
+
 /* ── 휴대폰 ── */
 
 export interface PhoneBox {
@@ -97,7 +123,9 @@ export async function phoneStatus(key: string): Promise<PhoneBox> {
 
 export const phoneProgress = (key: string, percent: number | null) => call('/drop/phone/progress', key, { percent }).catch(() => undefined);
 
-export async function phoneUpload(key: string, file: File, onProgress: (ratio: number) => void): Promise<string> {
+export const phoneUpload = (key: string, file: File, onProgress: (ratio: number) => void) => upload('/drop/phone/upload', key, file, onProgress);
+
+async function upload(path: string, key: string, file: File, onProgress?: (ratio: number) => void): Promise<string> {
   const digest = await crypto.subtle.digest('SHA-256', await file.arrayBuffer()).catch(() => {
     throw new DropError('파일을 읽지 못했어요. 다시 골라 주세요.');
   });
@@ -105,12 +133,12 @@ export async function phoneUpload(key: string, file: File, onProgress: (ratio: n
   return new Promise((resolve, reject) => {
     // 올린 만큼을 알 수 있는 것은 XMLHttpRequest 뿐입니다.
     const request = new XMLHttpRequest();
-    request.open('POST', `${FILES_API_URL}/drop/phone/upload`);
+    request.open('POST', `${FILES_API_URL}${path}`);
     request.setRequestHeader('Authorization', `Bearer ${key}`);
     request.setRequestHeader('X-File-Name', encodeURIComponent(file.name));
     request.setRequestHeader('X-File-Sha256', sha256);
     request.setRequestHeader('Content-Type', 'application/octet-stream');
-    request.upload.onprogress = (event) => event.lengthComputable && onProgress(event.loaded / event.total);
+    request.upload.onprogress = (event) => event.lengthComputable && onProgress?.(event.loaded / event.total);
     request.onerror = () => reject(new DropError(OFFLINE));
     request.onload = () => {
       let said: { id?: string; error?: string } = {};

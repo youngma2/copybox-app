@@ -1,8 +1,8 @@
-import { useCallback, useEffect, useRef } from 'react';
+import { useCallback, useEffect, useRef, type ReactNode } from 'react';
 import { won } from '../../lib/format';
 import { hashParam, hashPath, withParam } from '../../lib/hash';
 import { navigate, useHash } from '../../lib/nav';
-import { IconArrowRight, IconCheck } from '../../components/Icons';
+import { IconArrowRight } from '../../components/Icons';
 
 export interface OrderStep {
   /** 위쪽 단계 표시에 쓰는 짧은 이름 */
@@ -42,47 +42,51 @@ export function useOrderSteps(route: string, count: number, done: boolean) {
   return { current, go, only };
 }
 
-/** 위쪽 단계 표시 — 눌러서 그 단계로 바로 갈 수 있습니다. */
+/** 파란 머리의 단계 표시와 제목 — 눌러서 그 단계로 바로 갈 수 있습니다. children 은 제목 아래의 그림·단가. */
 export function OrderStepHeader({
   steps,
   current,
   onGo,
+  children,
 }: {
   steps: OrderStep[];
   current: number;
   onGo: (step: number) => void;
+  children?: ReactNode;
 }) {
   return (
-    <div className="container-page pt-4 lg:hidden" data-testid="order-steps">
-      <ol className="flex gap-1.5" aria-label="주문 단계">
-        {steps.map((step, index) => {
-          const no = index + 1;
-          const active = no === current;
-          const passed = no < current;
-          return (
-            <li key={step.short} className="min-w-0 flex-1">
-              <button
-                type="button"
-                data-testid={`order-step-${no}`}
-                aria-current={active ? 'step' : undefined}
-                onClick={() => onGo(no)}
-                className="w-full pb-1 pt-1 text-center"
-              >
-                <span className={`block h-1.5 rounded-full ${active || passed ? 'bg-brand-600' : 'bg-ink-100'}`} />
-                <span
-                  className={`mt-1.5 flex items-center justify-center gap-0.5 text-[12px] ${
-                    active ? 'font-extrabold text-brand-700' : passed ? 'font-semibold text-brand-600' : 'font-medium text-ink-400'
-                  }`}
+    <div className="bg-brand-600 pt-1 text-white lg:hidden" data-testid="order-steps">
+      <div className="container-page">
+        <ol className="flex gap-0.5" aria-label="주문 단계">
+          {steps.map((step, index) => {
+            const no = index + 1;
+            const active = no === current;
+            return (
+              <li key={step.short}>
+                <button
+                  type="button"
+                  data-testid={`order-step-${no}`}
+                  aria-current={active ? 'step' : undefined}
+                  aria-label={`${no}단계 ${step.short}`}
+                  onClick={() => onGo(no)}
+                  className="grid h-11 min-w-[36px] place-items-center"
                 >
-                  {passed && <IconCheck className="h-3 w-3 shrink-0" />}
-                  <span className="truncate">{step.short}</span>
-                </span>
-              </button>
-            </li>
-          );
-        })}
-      </ol>
-      <h2 className="mt-3 text-[20px] font-extrabold tracking-tight text-ink-900">{steps[current - 1].title}</h2>
+                  <span
+                    className={`num flex h-7 min-w-[28px] items-center justify-center rounded-full text-[14px] font-bold ${
+                      active ? 'bg-sun px-3 text-ink-900' : 'bg-brand-deep text-white'
+                    }`}
+                  >
+                    {active ? `${no} ${step.short}` : no}
+                  </span>
+                </button>
+              </li>
+            );
+          })}
+        </ol>
+        <h2 className="mt-1 break-keep text-[26px] font-extrabold leading-tight tracking-[-0.035em]">{steps[current - 1].title}</h2>
+        {children && <div className="pt-5">{children}</div>}
+      </div>
+      <div className="sheet-top mt-6" />
     </div>
   );
 }
@@ -106,12 +110,12 @@ export function OrderStepBar({
   return (
     <div
       data-testid="order-step-bar"
-      className="fixed inset-x-0 bottom-[calc(3.5rem+env(safe-area-inset-bottom))] z-30 rounded-t-2xl bg-ink-900 px-4 py-2.5 text-white shadow-lift lg:hidden"
+      className="fixed inset-x-0 bottom-[calc(3.5rem+env(safe-area-inset-bottom))] z-30 bg-ink-900 px-4 py-2.5 text-white shadow-lift lg:hidden"
     >
       <div className="mx-auto flex max-w-6xl items-center justify-between gap-3">
         <div className="min-w-0">
-          <p className="truncate text-[11px] font-medium text-brand-200">{title}</p>
-          <p className="num text-[20px] font-black leading-tight text-white" data-testid="step-total">
+          <p className="truncate text-[12px] font-medium text-brand-200">{title}</p>
+          <p className="num text-[23px] font-black leading-tight tracking-tight text-white" data-testid="step-total">
             {won(total)}
           </p>
         </div>
@@ -121,7 +125,7 @@ export function OrderStepBar({
               type="button"
               data-testid="step-prev"
               onClick={() => onGo(current - 1)}
-              className="rounded-xl bg-white/10 px-4 py-3 text-[14px] font-semibold text-white"
+              className="px-3 py-3 text-[15px] font-semibold text-white"
             >
               이전
             </button>
@@ -130,7 +134,7 @@ export function OrderStepBar({
             type="button"
             data-testid="step-next"
             onClick={() => onGo(current + 1)}
-            className="btn-sun !px-5 !py-3 !text-[14px]"
+            className="btn-sun !px-6 !py-3.5 !text-[16px]"
           >
             {current === last - 1 ? '주문하기' : '다음'}
             <IconArrowRight className="h-4 w-4" />

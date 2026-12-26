@@ -50,7 +50,8 @@ PDF를 끌어다 놓으면 브라우저 안에서 페이지 수를 세고, 옵�
 
 - 직접 제작(`draw`) / AI로 만들기(`ai`) / 템플릿 고르기(`template`) — `MakeChoice.tsx`, 이름은 `CARD_MAKE_LABEL`. 완성된 파일은 [직접 제작]에서 올립니다. AI 시안 횟수(3번)는 [AI로 만들기]만 씁니다.
 - 템플릿은 `src/lib/card-gallery.ts`의 `GALLERY`, 그림은 `src/lib/card-art.ts`. 모두 직접 그린 것이고 업종 그림만 Phosphor Icons입니다. 업종에 맞는 것부터 보이고, 고르면 적은 글자가 들어가 바로 완성됩니다(`TemplatePicker.tsx`).
-- 템플릿을 더할 때는 `node scripts/verify-card-template.cjs`로 긴 글자·로고·두 규격에서 겹치지 않는지 확인합니다.
+- 많이 고른 템플릿이 앞에 옵니다. 본 수·고른 수·주문 수를 로고 그림과 같은 표에 `template-이름`으로 세고(`src/lib/logo-rank.ts`), 업종에 맞는 것 안에서 순위를 매깁니다(`galleryFor`). 처음 보이는 여섯 가운데 마지막 자리는 가장 덜 보인 템플릿입니다. 관리자 화면 [명함 템플릿]에서 횟수를 봅니다. 시험: `node scripts/verify-template-rank.cjs`
+- 템플릿을 더할 때는 `worker/src/logo-picks.ts`의 `TEMPLATES`에도 넣고, `node scripts/verify-card-template.cjs`로 긴 글자·로고·두 규격에서 겹치지 않는지 확인합니다.
 
 ## 명함 편집 화면
 
@@ -60,12 +61,12 @@ PDF를 끌어다 놓으면 브라우저 안에서 페이지 수를 세고, 옵�
 
 ## 명함 AI가 그린 로고 (2026-12-25, 미리 뽑아 둔 그림)
 
-- 3060이 미리 뽑아 둔 그림 가운데 잘 나온 것만 `public/logo-library/`에 두고, [로고 만들기] 창에서 [AI가 그린 로고 보기]를 누르면 3장씩 바로 보여 줍니다. 처음 + 두 번 더(`LOGO_AI`)이고 남은 횟수를 보여 줍니다. 업종·느낌·색을 바꿔 봐도 한 번이고, 새로고침해도 이어집니다(`src/lib/ai-uses.ts`, 주문을 넣으면 처음부터). 시안 횟수와는 따로입니다. `list.json`이 비어 있으면 이 칸이 보이지 않습니다.
+- 3060이 미리 뽑아 둔 그림 가운데 잘 나온 것만 파일 보관함(R2)에 두고(깃허브에는 넣지 않음, 올리는 방법은 [worker/README.md](worker/README.md) 'AI 로고 그림'), [로고 만들기] 창에서 [AI가 그린 로고 보기]를 누르면 3장씩 바로 보여 줍니다. 처음 + 두 번 더(`LOGO_AI`)이고 남은 횟수를 보여 줍니다. 업종·느낌·색을 바꿔 봐도 한 번이고, 새로고침해도 이어집니다(`src/lib/ai-uses.ts`, 주문을 넣으면 처음부터). 시안 횟수와는 따로입니다. 목록이 비어 있거나 `VITE_FILES_API_URL`이 없으면 이 칸이 보이지 않습니다.
 - 누르면 업종 → 그림 느낌 → 색을 한 번에 하나씩 묻습니다(`LogoWizard.tsx`, 느낌·배색 아홉 가지씩). 고른 느낌이 먼저 나오고, '알아서'면 아홉 장이 모두 다른 느낌으로 나옵니다. [이전]과 [알아서 해 주세요]는 늘 보입니다.
 - 같은 업종 손님끼리 겹쳐 보이지 않게 그림 차례·색·글꼴을 상호마다 다르게 섞습니다(`src/lib/logo-library.ts`). 상호에 뜻이 있으면(달무늬 → 달) 그 그림도 한 장씩 나옵니다.
 - 그림은 색이 세 단계(진한·중간·연한)로 나뉜 작은 PNG라 어떤 배색으로든 바뀝니다(`src/lib/logo-symbol.ts`). 안쪽 흰색은 비우고 [흰 그림]에서만 남깁니다.
 - 상호는 앱이 진짜 글꼴로 넣어 한글이 틀리지 않습니다.
-- 뽑을 문장: `src/config/logo-prompts.ts`, 목록 만들기: `scripts/make-logo-list.mjs`, 받은 그림 넣기: `scripts/import-logos.py`. 시험: `scripts/verify-logo-ai.cjs`, `scripts/verify-logo-prompts.mjs`
+- 뽑을 문장: `src/config/logo-prompts.ts`, 목록 만들기: `scripts/make-logo-list.mjs`, 받은 그림 넣기: `scripts/import-logos.py`. 시험: `scripts/verify-logo-ai.cjs`, `scripts/verify-logo-library.mjs`, `scripts/verify-logo-prompts.mjs`
 
 ## 명함 추천 뒷면 (2026-12-25)
 
@@ -305,6 +306,7 @@ VITE_SUPABASE_ANON_KEY=<anon key>
 - 점포 이름에 제주·서귀포·울릉·연평·백령이 있으면 저절로 더하고 DB도 확인합니다. 이름에 안 드러나는 점포는 손님이 체크합니다.
 - `supabase/schema_batch32.sql` 은 24차 뒤에 실행합니다. 24차를 다시 실행했으면 32차와 33차도 다시 실행하세요.
 - `supabase/schema_batch35.sql` 은 33차 뒤에 실행합니다. 안료 잉크 혼합 주문의 컬러 쪽 번호와 손님이 흑백으로 뽑기로 한 쪽 번호를 저장합니다.
+- `supabase/schema_batch38.sql` 은 37차 뒤에 실행합니다. 후기를 쓴 손님에게 주는 사진 명함: 받은 후기인지 DB가 정해 공개 화면에 표시합니다. 그림은 손님 기기에서 만들고(`src/lib/photo-card.ts`), 휴대폰은 바로 저장, PC는 QR(`#/p?k=열쇠`)로 휴대폰에 옮깁니다. QR은 `worker/README.md` 'QR로 파일 받기'와 같은 서버를 씁니다.
 - `supabase/schema_batch36.sql` 은 35차 뒤에 실행합니다. 끝난 주문 파일을 3060·NAS에 보관하고 R2에서 지우는 장부입니다(`docs/order-file-vault-api.md`).
 - `supabase/schema_batch37.sql` 은 36차 뒤에 실행합니다. 3060이 만든 시안·인쇄 파일과 손님 정보도 기간이 끝나면 지우라고 알립니다. 9차·21차·33차·36차를 다시 실행하면 37차도 다시 실행합니다.
 

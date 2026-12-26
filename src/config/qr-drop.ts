@@ -13,7 +13,7 @@ export const DROP_KINDS: Record<DropKind, { title: string; sources: DropSource[]
   logo: { title: '로고 보내기', sources: ['album', 'files'] },
   photo: { title: '명함 사진 보내기', sources: ['camera', 'album'] },
   image: { title: '그림 보내기', sources: ['album', 'files'] },
-  draft: { title: '명함 파일 보내기', sources: ['files', 'album'] },
+  draft: { title: '완성된 파일 보내기', sources: ['files', 'album'] },
 };
 
 export const isDropKind = (value: unknown): value is DropKind => typeof value === 'string' && value in DROP_KINDS;
@@ -30,6 +30,12 @@ export const WEB_DROP = {
     draft: ['pdf', 'ai', 'eps', 'psd', 'svg', 'jpg', 'jpeg', 'png', 'tif', 'tiff'],
   } satisfies Record<DropKind, string[]>,
 };
+
+/**
+ * 거꾸로 PC에서 휴대폰으로 — 사진 명함을 QR로 받습니다(#/p?k=열쇠).
+ * PC에서 창을 닫거나 시간이 지나면 바로 지웁니다.
+ */
+export const PHONE_GIVE = { kind: 'card', exts: ['png'], maxBytes: 10 * 1024 * 1024, maxFiles: 1, minutes: 15 };
 
 /** 휴대폰이 보내는 중이라는 소식이 이만큼 끊기면 그만둔 것으로 봅니다. */
 export const SENDING_STALE_MS = 60_000;

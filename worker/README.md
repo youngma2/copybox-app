@@ -138,8 +138,26 @@ Cloudflare가 멈춰도 주문은 막히지 않고, DB의 보낼 목록에 남�
 
 - 사이트는 `VITE_FILES_API_URL` 이 있어야 실제로 받습니다. 없으면 QR과 휴대폰 화면만 보입니다.
 - 못 가져간 파일은 1분 예약이 지웁니다: 홈페이지 QR은 닫거나 끝난 지 한 시간 뒤, 3060 QR은 연 지 3일 뒤.
+- 사진 명함은 거꾸로 PC가 올리고 휴대폰이 받습니다(`/drop/give/*`). PC에서 창을 닫으면 바로, 닫지 않아도 15분 뒤 1분 예약이 지웁니다. 새로 만들 표는 없습니다.
 - 한 접속 주소에서 QR은 한 시간에 30번, 파일은 하루 300MB, 모두 합쳐 하루 2GB까지입니다(`drop.ts` 의 `LIMIT`). 접속 주소는 알아볼 수 없게 바꿔 세고 이틀 뒤 지웁니다.
 - 3060이 부르는 형식: `docs/qr-drop-api.md` · 시험: `node scripts/verify-qr-drop.cjs` (Cloudflare 계정 없이 로컬에서)
+
+## AI 로고 그림 (12-25)
+
+미리 뽑아 고른 로고 그림은 깃허브에 넣지 않고 R2 `logo-library/` 아래에만 둡니다. Worker 가 `GET /logo-library/{id}.png` 와 `GET /logo-library/list.json` 으로 내줍니다. 이 폴더 말고는 주소만으로 볼 수 없습니다.
+한 장 약 10KB, 900장이면 약 9MB라 R2 무료 범위 안입니다.
+
+1. 고른 그림만 한 폴더에 모읍니다(`python3 scripts/import-logos.py 받은그림폴더 고른폴더`, 뺄 그림은 지우기).
+2. 그 폴더에서 목록 만들기: `ls *.png | sed 's/\.png$//' | jq -R . | jq -s . > list.json`
+   앞에 적은 그림이 먼저 추천되므로, 기록이 쌓이기 전에 앞에 보일 좋은 그림의 id를 맨 위로 옮깁니다.
+3. 올리기(그림 먼저, 목록은 마지막): `for f in *.png list.json; do npx wrangler r2 object put "copybox-files/logo-library/$f" --file "$f" --remote; done`
+
+4. 많이 고른 그림이 앞에 오게 세기: QR 의 D1 을 만든 뒤 `npx wrangler d1 execute copybox-drop --remote --file logo-schema.sql` (안 하면 추천은 목록 차례대로)
+
+- 명함 템플릿도 같은 표에 `template-이름`으로 셉니다(`logo-picks.ts`의 `TEMPLATES`). 템플릿을 더하면 그 목록에도 넣습니다.
+- 업종·그림 번호별로 본 수, 고른 수, 주문한 수만 셉니다. 손님 정보는 없고, 한 접속 주소는 그림마다 하루 한 번만 셉니다.
+- 그림 하나를 빼려면 `list.json` 에서 id만 지우고 다시 올립니다. 5분 안에 바뀝니다.
+- 시험: `node scripts/verify-logo-library.mjs`, `node scripts/verify-logo-rank.cjs`
 
 ## 백업
 

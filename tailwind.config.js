@@ -36,6 +36,10 @@ export default {
           600: '#1E4FD8',
           700: '#1A41B4',
         },
+        /** 파란 바탕 위의 탭·단계 */
+        'brand-deep': '#1840B8',
+        /** 고르지 않은 칸 */
+        soft: '#EDF2FD',
         paper: '#F3F6FD',
         sun: '#FFD84D',
         'sun-deep': '#E8B800',

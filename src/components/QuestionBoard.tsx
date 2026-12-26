@@ -57,7 +57,7 @@ export default function QuestionBoard({ customer, orders, loading, openOrder, on
   );
 
   return (
-    <section className="container-page py-10 sm:py-14" data-testid="page-ask">
+    <section className="container-page py-10 max-lg:pt-3 sm:py-14" data-testid="page-ask">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div className="min-w-0">
           <h1 className="text-[26px] font-extrabold tracking-tight text-ink-900 sm:text-[32px]">문의 게시판</h1>

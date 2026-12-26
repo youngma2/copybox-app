@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { Suspense, lazy, useEffect, useState } from 'react';
 import type { Review } from '../lib/storage/types';
 import type { CardProofLog, CardProofUploadInput, Customer, OrderWithCustomer, StatusHistory } from '../lib/storage/types';
 import type { OrderStatus } from '../config/status';
@@ -16,6 +16,8 @@ import { FileVaultAlert, useFileVaultStatus } from './admin/FileVault';
 import { OrderMirrorAlert, useOrderMirrorStatus } from './admin/OrderMirror';
 import { AdminReviews } from './Reviews';
 import { IconShield } from './Icons';
+
+const AdminTemplates = lazy(() => import('./admin/AdminTemplates'));
 
 interface AdminSectionProps {
   orders: OrderWithCustomer[];
@@ -43,13 +45,14 @@ interface AdminSectionProps {
   onNotice: (message: string) => void;
 }
 
-type AdminTab = 'orders' | 'questions' | 'customers' | 'dashboard' | 'parcel' | 'reviews' | 'backup';
+type AdminTab = 'orders' | 'questions' | 'customers' | 'dashboard' | 'templates' | 'parcel' | 'reviews' | 'backup';
 
 const TABS: { id: AdminTab; label: string; short: string }[] = [
   { id: 'orders', label: '주문 관리', short: '주문' },
   { id: 'questions', label: '문의 게시판', short: '문의' },
   { id: 'customers', label: '고객 DB', short: '고객' },
   { id: 'dashboard', label: '매출 대시보드', short: '매출' },
+  { id: 'templates', label: '명함 템플릿', short: '템플릿' },
   { id: 'parcel', label: '택배 예측', short: '택배' },
   { id: 'reviews', label: '리뷰 관리', short: '리뷰' },
   { id: 'backup', label: '백업', short: '백업' },
@@ -92,7 +95,7 @@ export default function AdminSection({
   const fileVault = useFileVaultStatus();
 
   return (
-    <section className="container-page py-10 sm:py-14">
+    <section className="container-page py-10 max-lg:pt-3 sm:py-14">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div className="min-w-0">
           <p className="text-xs font-bold tracking-[0.18em] text-brand-600">ADMIN</p>
@@ -190,6 +193,11 @@ export default function AdminSection({
         )}
         {tab === 'customers' && <AdminCustomers customers={customers} orders={orders} onAnswered={onAnswered} onNotice={onNotice} />}
         {tab === 'dashboard' && <AdminDashboard orders={orders} />}
+        {tab === 'templates' && (
+          <Suspense fallback={null}>
+            <AdminTemplates />
+          </Suspense>
+        )}
         {tab === 'parcel' && <ParcelAccuracy orders={orders} />}
         {tab === 'backup' && (
           <AdminBackup

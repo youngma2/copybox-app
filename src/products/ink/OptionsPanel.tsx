@@ -97,12 +97,12 @@ export default function InkOptionsPanel({
         </div>
       </div>
 
-      <div className="space-y-5 px-4 py-5 sm:px-5 md:px-6 md:py-6">
-        <div className="grid gap-5 sm:grid-cols-2">
+      <div className="space-y-7 px-4 py-5 md:px-6 md:py-6">
+        <div className="grid gap-x-5 gap-y-7 sm:grid-cols-2">
           <div>
             <div className="mb-2 flex items-center justify-between">
-              <span className="text-[13px] font-bold text-ink-800">색상 메뉴</span>
-              <span className="text-[10px] font-medium text-ink-400">컬러 / 혼합</span>
+              <span className="opt-title">색상 메뉴</span>
+              <span className="text-[13px] text-ink-600">컬러 / 혼합</span>
             </div>
             <Segmented
               label="색상 메뉴"
@@ -112,7 +112,7 @@ export default function InkOptionsPanel({
               options={colorOptions}
               onChange={(color) => onChange({ color })}
             />
-            <p className="mt-1.5 text-[10px] leading-relaxed text-ink-400">
+            <p className="opt-note mt-2">
               {value.color === 'color'
                 ? '문서 전체를 컬러로 인쇄해요.'
                 : 'PDF 페이지마다 색을 검사해 컬러·흑백 쪽수를 나눠 계산해요.'}
@@ -123,8 +123,8 @@ export default function InkOptionsPanel({
 
           <div>
             <div className="mb-2 flex items-center justify-between">
-              <span className="text-[13px] font-bold text-ink-800">인쇄 방식</span>
-              <span className="text-[10px] font-medium text-ink-400">단면 / 양면</span>
+              <span className="opt-title">인쇄 방식</span>
+              <span className="text-[13px] text-ink-600">단면 / 양면</span>
             </div>
             <Segmented
               label="인쇄 방식"
@@ -134,7 +134,7 @@ export default function InkOptionsPanel({
               options={sideOptions}
               onChange={(sides) => onChange({ sides })}
             />
-            <p className="mt-1.5 text-[10px] text-ink-400">
+            <p className="opt-note mt-2">
               양면은 종이{' '}
               {(mixed ? mixedTotal : value.pages) > 0
                 ? Math.ceil((mixed ? mixedTotal : value.pages) / 2)
@@ -146,7 +146,7 @@ export default function InkOptionsPanel({
           {mixed ? (
             <div data-testid="ink-mixed-panel">
               <div className="mb-2 flex items-center justify-between gap-2">
-                <span className="text-[13px] font-bold text-ink-800">자동 판별 쪽수</span>
+                <span className="opt-title">자동 판별 쪽수</span>
                 {scan.status === 'scanning' ? (
                   <span className="rounded-full bg-brand-50 px-2 py-0.5 text-[10px] font-bold text-brand-700">
                     분석 중 {scan.done}/{scan.total}
@@ -202,7 +202,7 @@ export default function InkOptionsPanel({
                   합계 {mixedTotal}쪽
                 </span>
               </div>
-              <p className="mt-1.5 text-[10px] leading-relaxed text-ink-400">
+              <p className="opt-note mt-2">
                 {scan.status === 'error'
                   ? scan.message
                   : fileName
@@ -231,7 +231,7 @@ export default function InkOptionsPanel({
           </p>
 
           <div>
-            <p className="mb-2 text-[13px] font-bold text-ink-800">부수</p>
+            <p className="opt-title mb-2">부수</p>
             <Stepper
               value={value.copies}
               min={MIN_COPIES}
@@ -241,16 +241,14 @@ export default function InkOptionsPanel({
               testId="ink-copies-input"
               unit="부"
             />
-            <p className="mt-1.5 text-[11px] text-ink-500">제본비는 부수마다 더해져요.</p>
+            <p className="opt-note mt-2">제본비는 부수마다 더해져요.</p>
           </div>
         </div>
 
-        <div className="h-px bg-ink-100" />
-
         <div>
           <div className="mb-2 flex items-center justify-between">
-            <span className="text-[13px] font-bold text-ink-800">제본 방식</span>
-            <span className="text-[10px] font-medium text-ink-400">3종 · 1부 기준 · A4 흑백과 같은 금액</span>
+            <span className="opt-title">제본 방식</span>
+            <span className="text-[13px] text-ink-600">3종 · 1부 기준 · A4 흑백과 같은 금액</span>
           </div>
           <BindingPicker value={value.binding} testIdPrefix="ink-binding" onChange={(binding) => onChange({ binding })} />
           <BindingSplitField
@@ -260,8 +258,6 @@ export default function InkOptionsPanel({
             onChange={onChange}
           />
         </div>
-
-        <div className="h-px bg-ink-100" />
 
         <DeliveryLines methods={ORDER_PICKUP_METHODS} shipping={shipping} />
 

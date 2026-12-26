@@ -41,10 +41,13 @@
  * 보이지 않는 주문·파일이면 거절합니다. 서비스 키는 매일 파기(cron)에만 씁니다.
  */
 
+import { handleLogoLibrary } from './logo-library';
+import { cleanLogoMarks, countLogoPicks, readLogoPicks } from './logo-picks';
 import { AwsClient } from 'aws4fetch';
 import { cleanDrop, handleDrop, type DropEnv } from './drop';
 import { HttpError } from './http-error';
 import { smsTextProblem } from '../../src/config/sms';
+import { proofProductName } from '../../src/config/goods';
 import { buildPcJob, FormatError, parseUpload, pickBackFile, pickLogoFile, type ClaimedRow, type ParsedImage, type ParsedUpload } from './pc-format';
 import { customerHtml, escapeHtml, orderLink, sendMail, sendQueuedMail } from './mail';
 import { sendInfoNotices, type NoticeEnv } from './info-notice';
@@ -609,6 +612,8 @@ async function purgeDueProofImages(env: Env): Promise<void> {
 interface ProofReadyMessage {
   to: { name: string; email: string | null; phone: string };
   orderNumber: string;
+  /** 명함 · 봉투 · 전단지 */
+  item: string;
   link: string;
 }
 
@@ -620,9 +625,9 @@ async function sendProofReady(env: Env, message: ProofReadyMessage): Promise<{ c
     if (!message.to.email) throw new HttpError(400, '고객 이메일이 없어 메일 알림을 보낼 수 없어요. 안내 문구를 복사해 문자로 보내 주세요.');
     const response = await sendMail(env, {
       to: message.to.email,
-      subject: `[카피박스] 명함 시안 확인 요청 - ${message.orderNumber}`,
+      subject: `[카피박스] ${message.item} 시안 확인 요청 - ${message.orderNumber}`,
       html: customerHtml(
-        `<p>${escapeHtml(message.to.name)}님, 주문하신 명함 시안이 준비됐어요.</p>\n<p>아래 버튼을 누르면 시안 확인 화면으로 바로 들어가요.</p>`,
+        `<p>${escapeHtml(message.to.name)}님, 주문하신 ${message.item} 시안이 준비됐어요.</p>\n<p>아래 버튼을 누르면 시안 확인 화면으로 바로 들어가요.</p>`,
         { label: '시안 확인하기', link: message.link },
         message.orderNumber,
       ),
@@ -772,10 +777,10 @@ async function handleNotifyProofReady(request: Request, env: Env): Promise<Respo
   if (!staff) throw new HttpError(403, '사장님 계정만 알림을 보낼 수 있어요.');
   const body = (await request.json()) as { orderId?: string };
   if (!body.orderId) throw new HttpError(400, '주문을 골라 주세요.');
-  const rows = await db<{ id: string; order_number: string; proof_status: string; customers: { name: string; email: string | null; phone: string } | null }[]>(
+  const rows = await db<{ id: string; order_number: string; product: string; proof_status: string; customers: { name: string; email: string | null; phone: string } | null }[]>(
     env,
     token,
-    `orders?select=id,order_number,proof_status,customers(name,email,phone)&id=eq.${encodeURIComponent(body.orderId)}&limit=1`,
+    `orders?select=id,order_number,product,proof_status,customers(name,email,phone)&id=eq.${encodeURIComponent(body.orderId)}&limit=1`,
   );
   const order = rows[0];
   if (!order || !order.customers) throw new HttpError(404, '주문을 찾을 수 없어요.');
@@ -784,7 +789,7 @@ async function handleNotifyProofReady(request: Request, env: Env): Promise<Respo
   const link = orderLink(env, await rpcService<string>(env, 'copybox_order_key', { p_order_id: order.id }));
   let result: { channel: string; detail: string };
   try {
-    result = await sendProofReady(env, { to: order.customers, orderNumber: order.order_number, link });
+    result = await sendProofReady(env, { to: order.customers, orderNumber: order.order_number, item: proofProductName(order.product), link });
   } catch (error) {
     await db(env, env.SUPABASE_SERVICE_ROLE_KEY, 'notification_logs', {
       method: 'POST',
@@ -829,8 +834,12 @@ async function handleReadySms(path: string, request: Request, env: Env): Promise
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: corsHeaders(request, env) });
-    if (request.method !== 'POST') return json(request, env, { error: '지원하지 않는 요청이에요.' }, 405);
     const path = new URL(request.url).pathname.replace(/\/+$/, '');
+    // 표를 아직 안 만들었어도 추천은 목록 차례대로 나오게
+    if (path === '/logo-library/picks.json' && request.method === 'GET') return json(request, env, await readLogoPicks(env).catch(() => ({})));
+    const plate = await handleLogoLibrary(path, request, env.BUCKET);
+    if (plate) return plate;
+    if (request.method !== 'POST') return json(request, env, { error: '지원하지 않는 요청이에요.' }, 405);
     try {
       if (path === '/upload-url') return await handleUploadUrl(request, env);
       if (path === '/complete') return await handleComplete(request, env);
@@ -838,6 +847,7 @@ export default {
       if (path === '/backup/files') return await handleBackupFiles(request, env);
       if (path.startsWith('/mirror/')) return await handleMirror(path, request, env);
       if (path === '/proof-images') return await handleProofImages(request, env);
+      if (path === '/logo-library/count') return json(request, env, await countLogoPicks(request, env));
       if (path.startsWith('/drop/') || path.startsWith('/pc/drop/')) {
         const result = await handleDrop(path, request, env);
         if (!(result instanceof Response)) return json(request, env, result);
@@ -872,6 +882,8 @@ export default {
         releaseStoredFiles(vaultDeps(env)),
         purgeDuePickupPhotos(env),
         alertLateBackup(env),
+        // 표를 아직 안 만들었어도 다른 청소가 멈추지 않게
+        cleanLogoMarks(env).catch(() => undefined),
         alertBusyMonth(env, event.scheduledTime),
         env.MIRROR_DB ? cleanMirror(env.MIRROR_DB, mirrorRpc(env)) : undefined,
       ]),

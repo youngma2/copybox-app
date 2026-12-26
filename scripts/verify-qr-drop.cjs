@@ -55,7 +55,7 @@ async function api(route, { key, dropKey, body = {}, raw, headers = {}, ip = '10
   try { json = JSON.parse(buffer.toString()); } catch { /* 파일 */ }
   return { status: response.status, json, buffer, headers: response.headers };
 }
-const upload = (key, name, raw, more = {}) => api('/drop/phone/upload', { key, raw, ...more, headers: { 'X-File-Name': encodeURIComponent(name), 'X-File-Sha256': sha(raw), ...more.headers } });
+const upload = (key, name, raw, more = {}) => api(more.route ?? '/drop/phone/upload', { key, raw, ...more, headers: { 'X-File-Name': encodeURIComponent(name), 'X-File-Sha256': sha(raw), ...more.headers } });
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
 
 async function apiTests() {
@@ -110,6 +110,27 @@ async function apiTests() {
   const [file] = (await api('/drop/poll', { key: web.key })).json.files;
   ok('다른 QR의 열쇠로는 파일을 못 받음', (await api('/drop/file', { key: other.key, body: { fileId: file.id } })).status === 404);
   ok('열쇠는 해시로만 저장', !JSON.stringify(sql('select * from drop_boxes')).includes(web.key) && !JSON.stringify(sql('select * from drop_boxes')).includes(web.phoneKey));
+
+  // 사진 명함: PC가 올리고 휴대폰은 읽기만
+  const phoneCard = '/drop/give/file';
+  const openCard = async () => { const card = (await api('/drop/give/open')).json; return { ...card, sent: await upload(card.key, '사진명함.png', PNG, { route: '/drop/give/upload' }) }; };
+  const card = await openCard();
+  ok('사진 명함: PC가 올림', card.sent.status === 200, JSON.stringify(card.sent.json));
+  ok('사진 명함: 휴대폰 열쇠로는 못 올림', (await upload(card.phoneKey, 'a.png', PNG, { route: '/drop/give/upload' })).status === 410 && (await upload(card.phoneKey, 'a.png', PNG)).status === 410);
+  ok('사진 명함: PNG만', (await upload(card.key, 'a.pdf', Buffer.from('%PDF-1.4'), { route: '/drop/give/upload' })).status === 400);
+  const listed = (await api('/drop/give/status', { key: card.phoneKey })).json.files;
+  ok('사진 명함: 휴대폰이 그대로 받음', listed.length === 1 && listed[0].name === '사진명함.png' && (await api(phoneCard, { key: card.phoneKey, body: { fileId: listed[0].id } })).buffer.equals(PNG));
+  ok('사진 명함: PC가 열린 것을 앎', (await api('/drop/poll', { key: card.key })).json.opened === true);
+  ok('사진 명함: 다른 QR로는 못 읽음', (await api(phoneCard, { key: web.phoneKey, body: { fileId: listed[0].id } })).status === 410 && (await api(phoneCard, { key: (await openCard()).phoneKey, body: { fileId: listed[0].id } })).status === 404);
+  const rows = (id) => sql(`select (select count(*) from drop_files where box_id = '${id}') + (select count(*) from drop_boxes where id = '${id}') as n`)[0].n;
+  await api('/drop/close', { key: card.key });
+  ok('사진 명함: 닫으면 바로 지움', rows(card.id) === 0 && (await api(phoneCard, { key: card.phoneKey, body: { fileId: listed[0].id } })).status === 410);
+  const late = await openCard();
+  sql(`update drop_boxes set expires_at = 1 where id = '${late.id}'`);
+  ok('사진 명함: 시간이 지나면 못 읽음', (await api('/drop/give/status', { key: late.phoneKey })).status === 410);
+  await fetch(`${API}/__scheduled?cron=*+*+*+*+*`);
+  for (let i = 0; i < 10 && rows(late.id) > 0; i += 1) await sleep(300);
+  ok('사진 명함: 시간이 지나면 1분 예약이 지움', rows(late.id) === 0);
 
   sql(`update drop_boxes set expires_at = 1 where id = '${other.id}'`);
   ok('시간이 지난 QR은 못 씀', (await upload(other.phoneKey, 'z.png', PNG)).status === 410);
@@ -306,6 +327,63 @@ async function screens() {
     await fifth.close();
   }
 
+  /** 사진 명함 — PC의 QR을 휴대폰으로 찍어 저장 */
+  async function photoCard(site, live) {
+    const pc = await cardPage(site);
+    const name = live ? '사진 명함' : '사진 명함·시험 운영';
+    await pc.click(T('card-make-template'));
+    for (const [id, value] of Object.entries({ name: '김하늘', title: '대표', company: '하늘헤어', industry: '미용실', phone: '010-1234-5678', email: 'sky@example.com' })) await pc.fill(T(`card-info-${id}`), value);
+    await pc.click(T('card-gallery-slant'));
+    await pc.waitForSelector(T('card-design-done'));
+    await pc.check(T('copyright-agree'));
+    for (const [id, value] of Object.entries({ name: '김하늘', phone: '01012345678', email: 'sky@example.com', address: '경기도 고양시' })) await pc.fill(T(`order-${id}`), value);
+    for (const id of ['order-agree', 'order-refund-agree', 'submit-order', 'confirm-payment']) await pc.click(T(id));
+    const no = (await pc.locator(T('receipt-order-no')).first().innerText()).trim();
+    // 후기를 쓴 뒤의 모습을 바로 만듭니다 (그 과정은 verify-photo-card.cjs)
+    await pc.evaluate((number) => {
+      const db = JSON.parse(localStorage.getItem('copybox.v3.db'));
+      const order = db.orders.find((row) => row.orderNumber === number);
+      order.status = 'delivered';
+      db.reviews.push({ ...db.reviews[0], id: 'test-review', orderId: order.id, customerId: order.customerId, photoCard: true });
+      localStorage.setItem('copybox.v3.db', JSON.stringify(db));
+    }, no);
+    await pc.goto(`${site}#/history`);
+    await pc.reload();
+    await pc.click(T(`photo-card-open-${no}`));
+    await pc.waitForSelector(T('qr-receive-code'));
+    await shot(pc, `8_사진명함_PC${live ? '' : '_시험'}.png`);
+    const phone = await openPhone(pc);
+    if (!live) {
+      ok(`${name}: 아직 못 받는다고 알림`, (await phone.innerText(T('phone-take-over'))).includes('문을 열기 전'));
+      return;
+    }
+    await phone.waitForSelector(T('photo-card-save'));
+    const size = await phone.locator(`${T('phone-take')} img`).evaluate(async (image) => { await image.decode(); return [image.naturalWidth, image.naturalHeight]; });
+    ok(`${name}: 휴대폰에 그대로 옴`, size.join() === '888,532', size.join());
+    await shot(phone, '9_사진명함_휴대폰.png');
+    const [saved] = await Promise.all([phone.waitForEvent('download'), phone.click(T('photo-card-save'))]);
+    ok(`${name}: 휴대폰에 저장`, fs.readFileSync(await saved.path()).subarray(1, 4).toString() === 'PNG');
+    await pc.waitForFunction(() => document.querySelector('[data-testid=photo-card-qr-step]').textContent.includes('휴대폰에서 열었어요'));
+    const url = await pc.getAttribute(T('qr-receive-code'), 'data-url');
+    const left = () => sql(`select count(*) as n from drop_boxes where phone_hash = '${sha(url.split('k=')[1])}'`)[0].n;
+    const before = left();
+    await pc.keyboard.press('Escape');
+    for (let i = 0; i < 20 && left() > 0; i += 1) await sleep(200);
+    ok(`${name}: PC 창을 닫으면 서버에서 지움`, before === 1 && left() === 0);
+    await phone.reload();
+    await phone.waitForSelector(T('phone-take-over'));
+    ok(`${name}: 닫은 뒤에는 새 QR 안내`, (await phone.innerText(T('phone-take-over'))).includes('새 QR'));
+    await shot(phone, '10_사진명함_끝난QR.png');
+    // 다시 열어 시간이 지난 모습
+    await pc.click(T(`photo-card-open-${no}`));
+    await pc.waitForSelector(T('qr-receive-code'));
+    const again = await pc.getAttribute(T('qr-receive-code'), 'data-url');
+    sql(`update drop_boxes set expires_at = 1 where phone_hash = '${sha(again.split('k=')[1])}'`);
+    await pc.click(T('photo-card-qr-again'));
+    await pc.waitForSelector(T('qr-receive-code'));
+    ok(`${name}: 시간이 지나면 새 QR`, (await pc.getAttribute(T('qr-receive-code'), 'data-url')) !== again);
+  }
+
   /** 파일 서버가 없는 지금 홈페이지 */
   async function demoSite() {
     const demo = await cardPage(DEMO_SITE);
@@ -318,7 +396,7 @@ async function screens() {
   }
 
   try {
-    await Promise.all([pictureFields(), finishedFile().then(designEditor), demoSite()]);
+    await Promise.all([pictureFields(), finishedFile().then(designEditor), demoSite(), photoCard(SITE, true), photoCard(DEMO_SITE, false)]);
   } finally {
     await browser.close();
   }

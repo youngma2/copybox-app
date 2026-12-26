@@ -3,6 +3,7 @@
  * (명함은 배송·제본 규칙이 달라 자기 파일에서 따로 만듭니다.)
  */
 
+import type { GoodsKind } from '../../config/goods';
 import type { BindingOption, BindingPlan } from '../../config/pricing';
 import {
   ECO_DISCOUNT_RATE,
@@ -90,7 +91,7 @@ export interface ParcelChoice {
 
 /** A4·잉크 공통 — 어림 무게로 우체국/반값택배 요금을 계산하고, 고른 방법을 확정합니다 */
 export function parcelChoice(
-  product: ProductKind,
+  product: Exclude<ProductKind, GoodsKind>,
   requested: PickupMethod,
   packaging: PickupPackaging,
   sheets: number,

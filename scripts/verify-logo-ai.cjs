@@ -33,6 +33,9 @@ async function open(browser, U, [width, height], mode, ok, company = '달무늬 
   await step('logo-maker-open');
   await page.click(T('logo-maker-open'));
   await page.waitForSelector(T('logo-option-3'));
+  // 맨 위 추천 로고는 바로 받습니다 — 아래 시험은 누른 뒤 받은 그림만 봅니다 (추천은 verify-logo-rank.cjs)
+  if (!mode) await page.waitForSelector(T('logo-best-3'));
+  asked.length = 0;
   return { context, page, asked };
 }
 
@@ -209,11 +212,12 @@ async function unknown(browser, U, ok) {
   await page.click(T('logo-wizard-trade-next'));
   await page.click(T('logo-wizard-auto'));
   await page.waitForSelector(T('logo-ai-option-3'));
+  // 아래에서 상호를 PC방으로 바꾸면 그 업종 추천 로고를 새로 받으므로 먼저 봅니다
+  ok('[모르는 업종] 엉뚱한 업종 그림이 안 나옴', asked.length === 3 && asked.every((id) => id.startsWith('mean-')), asked.join());
   ok('[한글 상호] 모던한 글꼴도 있음', await page.isVisible(T('logo-ai-face-modern')));
   await page.fill(T('logo-maker-name'), '로하스PC방');
   await page.waitForFunction(() => !document.querySelector('[data-testid=logo-ai-face-modern]'));
   ok('[영어 섞인 상호] P·C가 뒤집혀 보이는 글꼴은 빠짐', (await page.locator('[data-testid^=logo-ai-face-]').count()) >= 5);
-  ok('[모르는 업종] 엉뚱한 업종 그림이 안 나옴', asked.length === 3 && asked.every((id) => id.startsWith('mean-')), asked.join());
   await context.close();
 }
 

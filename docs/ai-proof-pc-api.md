@@ -148,10 +148,10 @@
 
 ## 로고 그림 — 미리 뽑아 두기 (12-25, 작업 API 없음)
 
-영민님 결정(12-25): 로고 그림은 손님이 기다리는 동안 그리지 않습니다. 3060이 Z-Image Turbo로 업종별 그림을 **미리 뽑아 두고**, 잘 나온 것만 골라 앱에 넣습니다(`public/logo-library/`). 손님은 바로 보고, 3060이 꺼져 있어도 됩니다. 상호 글씨·글꼴·색·배치는 앱이 넣습니다.
+영민님 결정(12-25): 로고 그림은 손님이 기다리는 동안 그리지 않습니다. 3060이 Z-Image Turbo로 업종별 그림을 **미리 뽑아 두고**, 잘 나온 것만 골라 파일 보관함(R2 `logo-library/`)에 넣습니다. 그림은 깃허브에 올리지 않습니다. 손님은 바로 보고, 3060이 꺼져 있어도 됩니다. 상호 글씨·글꼴·색·배치는 앱이 넣습니다.
 
 - 목록과 부탁 내용: work-log `06_카피박스/로고그림/`. 문장은 `src/config/logo-prompts.ts`에서만 고치고 `node scripts/make-logo-list.mjs 저장할파일.json`으로 다시 만듭니다.
-- 받은 그림 넣기: `python3 scripts/import-logos.py 받은그림폴더 저장할폴더` → 고른 것만 `public/logo-library/{id}.png`에 두고 `list.json`에 id를 적습니다.
+- 받은 그림 넣기: `python3 scripts/import-logos.py 받은그림폴더 저장할폴더` → 고른 것만 R2에 올립니다([worker/README.md](../worker/README.md) 'AI 로고 그림').
 - `type: "logo"` 작업과 `/pc/jobs/logos`는 만들지 않습니다.
 
 ## 로고 보정 (`type: "logo_fix"`) — 형식만 정함, 아직 연결 전 (12-25)
@@ -167,19 +167,22 @@
 - 주문 전 작업이라 `order_number`와 `customer`가 없습니다. 여백은 앱이 미리 잘라 보냅니다(긴 쪽이 대개 400px 아래).
 - 손님이 화면에서 기다리므로 시안·확정 작업보다 **먼저** 줍니다. 되도록 30초 안에, 앱은 90초까지 기다립니다.
 
-### 올리는 것 — `POST /pc/jobs/logo-fixed`
+### 그림 올리기: `POST /pc/jobs/logo-file?job_id=uuid&part=image` (그다음 `part=clean`)
+본문은 PNG 파일 그대로(`Content-Type: image/png`, base64 아님), 하나에 5MB까지. 열쇠는 다른 `/pc/*`와 같은 헤더. `clean`이 없으면 안 올립니다.
 
+### 끝내기: `POST /pc/jobs/logo-fixed`
 ```json
 {
   "job_id": "uuid", "type": "logo_fix",
-  "image": "data:image/png;base64,…",
-  "clean": "data:image/png;base64,…",
   "lines": [
-    {"x": 0.12, "y": 0.80, "w": 0.76, "h": 0.07, "color": "#1b2b5e", "text": "SINCE 2014", "clear": false, "can_type": true}
+    {"no": 1, "x": 0.12, "y": 0.80, "w": 0.76, "h": 0.07, "area": [0.11, 0.79, 0.78, 0.09],
+     "px": 9, "color": "#1b2b5e", "text": "", "clear": false, "can_type": true, "why": "", "advice": ""}
   ]
 }
 ```
-
+- `/pc/jobs/next`에 `"only": ["logo_fix"]`이 있으면 그 종류만 줍니다(시안을 만드는 중에도 보정은 받게).
+- 그림을 따로 받는 것은 큰 base64를 Worker가 풀다가 계산 시간 한도에 걸리지 않게 하기 위해서입니다(3060과 맞춤 12-25).
+- 3060은 받은 로고와 결과를 하루 뒤 모두 지웁니다. 손님이 고른 로고는 주문 파일로 다시 갑니다.
 - 가로·세로를 똑같이 4배. 긴 쪽이 2400px을 넘으면 2400px로. PNG 한 장, 5MB 이하. 자르거나 여백을 더하지 않습니다.
 - **글자·그림의 모양과 색은 그대로.** 새로 그리는 AI(FLUX) 말고 확대 전용 AI(Real-ESRGAN 등)를 쓰고 얼굴 보정은 끕니다. 투명한 곳은 투명하게 두고 흰색을 지우지 않습니다.
 - 앱이 원래 크기로 줄여 비교해서(`sameShape`) 비율이나 모양이 다르면 손님에게 보이지 않습니다.
@@ -192,6 +195,7 @@
 | `clean` | `image`와 가로세로가 똑같은 PNG. 글씨만 지우고 그 자리는 둘레 색(투명하면 투명)으로 채운 그림. 5MB 이하 |
 | `x` `y` `w` `h` | 글줄의 왼쪽·위·너비·높이. 그림 전체를 1로 본 비율. 글씨에 딱 맞게, 줄끼리 겹치지 않게. 한 줄에 하나씩(한 줄 40자까지) |
 | `color` | 글씨 색 `#rrggbb`. 흐려진 색이 아니라 원래 색으로 보이는 것 |
+| `area` | `clean`에서 오려 넣을 자리 `[x, y, w, h]`. 글씨를 다 덮고 줄끼리 겹치지 않게. 없으면 앱이 글줄 둘레를 잡음 |
 | `text` | 읽은 글자. **자신이 없으면 빈칸**(짐작해서 적지 않기) |
 | `clear` | 글자가 잘 보이면 `true`, 뭉개져 알아보기 어려우면 `false` |
 | `can_type` | 글꼴로 다시 넣을 수 있으면 `true`. 휘거나 기울거나 그림과 붙은 글이면 `false` |
@@ -201,6 +205,6 @@
 
 ### 카피박스가 연결할 때 만들 것
 
-- Worker: 손님용 `POST /logo/fix`(PNG 올리기 → `{"id"}`)와 `POST /logo/fix-result`(`{"id"}` → `{"status": "waiting|done|failed|off", "image", "clean", "lines"}`), PC용 `/pc/jobs/logo-fixed`. 앱의 `requestLogoEnhance`·`getLogoEnhance`와 같은 모양입니다.
-- DB: `ai_proof_jobs.order_id`는 비울 수 없으므로 작업 표를 따로 둡니다. 그림은 R2에 두고 하루 뒤 지웁니다. 화면에는 보정 횟수를 보이지 않으므로(영민님 12-25), 로그인(익명 포함) 손님마다 하루 횟수와 전체 대기 수를 **서버에서** 조용히 제한합니다(넘으면 `off`). 결과를 못 준 것은 세지 않습니다. `off`는 3060이 10분 넘게 묻지 않았거나 영업시간이 아닐 때입니다. 주문 전에 로고가 매장으로 오므로 개인정보 처리방침의 보관 기간에 "보정하려고 보낸 로고는 하루 뒤 삭제"를 더합니다.
+- Worker: 손님용 `POST /logo/fix`(PNG 올리기 → `{"id"}`)와 `POST /logo/fix-result`(`{"id"}` → `{"status": "waiting|done|failed|off", "image", "clean", "lines"}`), PC용 `/pc/jobs/logo-file`·`/pc/jobs/logo-fixed`. 앱의 `requestLogoEnhance`·`getLogoEnhance`와 같은 모양입니다.
+- DB: `ai_proof_jobs.order_id`는 비울 수 없으므로 작업 표를 따로 둡니다. 그림은 R2에 두고 하루 뒤 지웁니다. 화면에는 보정 횟수를 보이지 않으므로(영민님 12-25), 로그인(익명 포함) 손님마다 하루 횟수와 전체 대기 수를 **서버에서** 조용히 제한합니다(넘으면 `off`). 결과를 못 준 것은 세지 않습니다. `off`는 3060이 10분 넘게 묻지 않았거나 영업시간이 아닐 때입니다. 주문 전에 로고가 매장으로 오므로 개인정보 처리방침에 "보내신 지 하루 뒤까지"로 적어 두었습니다(`src/components/PrivacyPolicy.tsx`). 카피박스(R2)와 3060 모두 하루 안에 지우고, NAS·백업·기록에 남기지 않습니다. 손님이 고른 로고는 주문할 때 주문 파일로 다시 갑니다.
 

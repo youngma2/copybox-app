@@ -31,7 +31,7 @@ export default function SummaryPanel({
       <div className="overflow-hidden rounded-3xl bg-white shadow-lift">
         <div className="flex items-start justify-between gap-3 bg-ink-900 px-5 py-4 text-white">
           <div>
-            <p className="text-[11px] font-medium text-white/60">예상 견적</p>
+            <p className="text-[13px] font-medium text-white/60">예상 견적</p>
             <p className="mt-0.5 text-[15px] font-bold">{view.productName}</p>
           </div>
         </div>
@@ -46,12 +46,12 @@ export default function SummaryPanel({
                 <p className="truncate text-[12px] font-bold text-ink-900" title={file.name}>
                   {file.name}
                 </p>
-                <p className="text-[10px] text-ink-400">
+                <p className="text-[12px] text-ink-400">
                   {file.autoDetected ? `${file.pages}페이지 자동 인식` : '파일 접수 완료'}
                 </p>
               </div>
             ) : (
-              <p className="text-[11px] leading-relaxed text-ink-400">{view.fileHint}</p>
+              <p className="text-[13px] leading-relaxed text-ink-400">{view.fileHint}</p>
             )}
           </div>
 
@@ -71,14 +71,14 @@ export default function SummaryPanel({
               <Line key={line.label} line={line} />
             ))}
             {view.firstOrderHint && (
-              <p data-testid="first-order-hint" className="text-[11px] font-medium leading-relaxed text-mint">
+              <p data-testid="first-order-hint" className="text-[13px] font-medium leading-relaxed text-mint">
                 {view.firstOrderHint}
               </p>
             )}
 
             <div className="rounded-xl border border-ink-100 bg-white px-3 py-2.5">
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-[12px] font-semibold text-ink-800">수령 방법</span>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-[14px] font-bold text-ink-800">수령 방법</span>
                 <div className="flex gap-1" role="group" aria-label="수령 방법">
                   {pickupOptions.map((method) => {
                     const selected = pickup === method;
@@ -92,8 +92,8 @@ export default function SummaryPanel({
                         title={unavailable ? view.shipping.methodNotes?.[method] : undefined}
                         data-testid={`summary-pickup-${method}`}
                         onClick={() => onChangePickup(method)}
-                        className={`rounded-lg px-2 py-1 text-[10px] font-bold transition disabled:cursor-not-allowed disabled:opacity-40 ${
-                          selected ? 'bg-brand-600 text-white' : 'bg-paper text-ink-600 hover:bg-brand-50'
+                        className={`rounded-full px-3 py-2 text-[12px] font-bold transition disabled:cursor-not-allowed disabled:opacity-40 ${
+                          selected ? 'bg-brand-600 text-white' : 'bg-soft text-ink-900 hover:bg-brand-100'
                         }`}
                       >
                         {pickupOptions.length > 1 ? PICKUP_SHORT[method] : method === 'store' ? '방문 수령' : '택배'}
@@ -103,7 +103,7 @@ export default function SummaryPanel({
                 </div>
               </div>
               {isDelivery ? (
-                <div className="mt-2 space-y-1 text-[11px]">
+                <div className="mt-2 space-y-1 text-[13px]">
                   <div className="flex justify-between gap-2 text-ink-600">
                     <span>{view.shipping.deliveryLabel}</span>
                     <span className="num font-semibold text-ink-800">{won(view.shipping.deliveryFee)}</span>
@@ -114,10 +114,10 @@ export default function SummaryPanel({
                       <span className="num font-semibold text-ink-800">{won(view.shipping.packagingFee)}</span>
                     </div>
                   )}
-                  <p className="pt-0.5 text-[10px] leading-relaxed text-ink-400">{view.shipping.summaryNote}</p>
+                  <p className="pt-0.5 text-[12px] leading-relaxed text-ink-600">{view.shipping.summaryNote}</p>
                 </div>
               ) : (
-                <div className="mt-2 space-y-1 text-[11px]">
+                <div className="mt-2 space-y-1 text-[13px]">
                   <div className="flex justify-between gap-2 text-ink-600">
                     <span>택배비 (방문 수령)</span>
                     <span className="num font-semibold text-ink-800">{won(view.shipping.deliveryFee)}</span>
@@ -147,12 +147,12 @@ export default function SummaryPanel({
                 {won(view.total)}
               </p>
             </div>
-            <p data-testid="total-vat" className="num mt-2 text-right text-[11px] text-ink-600">
+            <p data-testid="total-vat" className="num mt-2 text-right text-[13px] text-ink-600">
               {vatSplitText(view.total)}
             </p>
           </div>
 
-          <div className="mt-3 flex items-start gap-2 rounded-xl bg-mint/5 px-3 py-2.5 text-[10px] leading-relaxed text-ink-600">
+          <div className="mt-3 flex items-start gap-2 rounded-xl bg-mint/5 px-3 py-2.5 text-[12px] leading-relaxed text-ink-600">
             <IconClock className="mt-px h-3.5 w-3.5 shrink-0 text-mint" />
             <p>
               <strong className="font-bold text-mint">{view.lead.headline}</strong>
@@ -172,14 +172,14 @@ export default function SummaryPanel({
             <IconArrowRight className="h-4 w-4" />
           </button>
 
-          <div className="mt-3 flex items-start gap-1.5 text-[10px] leading-relaxed text-ink-400">
+          <div className="mt-3 flex items-start gap-1.5 text-[12px] leading-relaxed text-ink-400">
             <IconShield className="mt-px h-3.5 w-3.5 shrink-0 text-ink-400" />
             <p>파일은 브라우저 안에서만 확인하며, 주민번호·카드번호는 받지 않습니다.</p>
           </div>
         </div>
       </div>
 
-      <div className="mt-3 flex items-center gap-2 rounded-xl border max-lg:hidden border-ink-100 bg-white/70 px-3.5 py-2.5 text-[11px] text-ink-600">
+      <div className="mt-3 flex items-center gap-2 rounded-xl border max-lg:hidden border-ink-100 bg-white/70 px-3.5 py-2.5 text-[13px] text-ink-600">
         <IconPrinter className="h-4 w-4 shrink-0 text-ink-400" />
         <p>
           출력 후 <strong className="font-semibold text-ink-800">1부씩 검수</strong>하고, 문제가 있으면 다시 출력해 드려요.

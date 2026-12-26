@@ -1,5 +1,6 @@
 import { M, brand, contactBlock, lastLine, logoIn, plate, put, rect, role, type CardTemplate, type Room } from './card-templates';
 import type { CardFont } from '../config/card-design';
+import { score, templateKey, type Picks } from './logo-rank';
 import { ptToMm, type CardItem, type CardSide, type ColorRef } from './card-design';
 
 /**
@@ -36,7 +37,7 @@ const mark = (room: Room, x: number, middle: number, size: number, color: ColorR
   room.icon ? icon(room, 'icon', x - size / 2, middle - size / 2, size, color, line) : initial(room, x, middle, size * 2.2, 'myeongjo', color);
 
 const GOODS = ['bakery', 'cafe', 'food', 'bar', 'farm', 'sea', 'shop', 'flower', 'pet'];
-const SOFT = ['hair', 'beauty', 'flower', 'cafe', 'fashion', 'photo', 'care'];
+const SOFT = ['hair', 'nail', 'beauty', 'flower', 'cafe', 'fashion', 'photo', 'care'];
 const BUILD = ['build', 'interior', 'electric', 'it', 'design', 'car', 'clean'];
 const TRUST = ['law', 'estate', 'clinic', 'dental', 'academy', 'travel'];
 const PLAY = ['academy', 'art', 'music', 'pet', 'care', 'fitness', 'bakery'];
@@ -318,8 +319,21 @@ export const GALLERY: GalleryTemplate[] = [
   },
 ];
 
-/** 업종에 맞는 것을 먼저, 다른 업종용은 맨 뒤로 */
-export function galleryFor(trade: string | null): GalleryTemplate[] {
+/** [템플릿 고르기]에서 처음에 보이는 수 */
+export const GALLERY_FIRST = 6;
+
+/**
+ * 업종에 맞는 것 → 어디에나 어울리는 것 → 다른 업종용. 그 안에서는 많이 고른 것부터(영민님 2026-12-25).
+ * 업종을 모르면 모두 한데 놓고 많이 고른 것부터. 처음 보이는 마지막 자리는 가장 덜 보인 것에 줍니다.
+ */
+export function galleryFor(trade: string | null, picks: Picks = {}): GalleryTemplate[] {
   const rank = (row: GalleryTemplate) => (!row.trades ? 1 : trade && row.trades.includes(trade) ? 0 : 2);
-  return [...GALLERY].sort((a, b) => rank(a) - rank(b));
+  const at = (row: GalleryTemplate) => picks[templateKey(row.id)] ?? [0, 0, 0];
+  const tier = (row: GalleryTemplate) => (trade ? rank(row) : 0);
+  const best = [...GALLERY].sort((a, b) => rank(a) - rank(b)).sort((a, b) => tier(a) - tier(b) || score(at(b)) - score(at(a)));
+  const top = best.slice(0, GALLERY_FIRST - 1);
+  const rest = best.slice(GALLERY_FIRST - 1);
+  const fitting = rest.filter((row) => tier(row) < 2);
+  const fresh = [...(fitting.length ? fitting : rest)].sort((a, b) => at(a)[0] - at(b)[0])[0];
+  return [...top, fresh, ...rest.filter((row) => row !== fresh)];
 }
