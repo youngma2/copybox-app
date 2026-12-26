@@ -138,6 +138,10 @@ try {
     const done = as(d.auth, `select public.copybox_confirm_card_proof('${d.order}', 1, 1);`);
     return done.status === 0 && sql(`select chosen_variant from public.ai_proof_jobs where order_id = '${d.order}' and kind = 'make_print_pdf' and status = 'queued';`) === '1';
   })());
+  const paper = sql(`update public.ai_proof_jobs set status = 'claimed', attempts = 1 where order_id = '${d.order}' and kind = 'make_print_pdf' and status = 'queued' returning id;`);
+  check('손님은 작업 멈추기를 못 부름', as(d.auth, `select public.copybox_pc_stop_job('${paper}', 'x');`).stderr.includes('permission denied'));
+  sql(`set role service_role; select public.copybox_pc_stop_job('${paper}', '모르는 용지');`);
+  check('모르는 용지는 한 번에 멈추고 확정·횟수는 그대로', sql(`select status, error from public.ai_proof_jobs where id = '${paper}';`) === 'failed|모르는 용지' && /^confirmed\|.*\|2$/.test(now(d)), now(d));
 } finally {
   psql('postgres', `drop database if exists ${DB} with (force);`);
 }

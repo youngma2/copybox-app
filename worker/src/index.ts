@@ -569,7 +569,8 @@ async function handlePc(path: string, request: Request, env: Env): Promise<Respo
     if (body.code === 'paper' && (await rpcService<boolean>(env, 'copybox_pc_paper_mismatch', args))) {
       return json(request, env, { ok: true, repick: true });
     }
-    await rpcService<void>(env, 'copybox_pc_fail_job', args);
+    // 모르는 용지는 되풀이하지 않고 멈춰 관리 화면에 알립니다.
+    await rpcService<void>(env, body.code === 'paper_unknown' ? 'copybox_pc_stop_job' : 'copybox_pc_fail_job', args);
     return json(request, env, { ok: true });
   }
 

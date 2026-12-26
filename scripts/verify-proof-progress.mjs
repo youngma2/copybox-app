@@ -68,5 +68,16 @@ ok('모양이 틀리면 400, DB는 안 부름', statuses.every((status) => statu
 await post({ ...good, step: 'received', n: null, total: null, eta_sec: null });
 ok('received는 숫자 없이', JSON.stringify([calls[1].body.p_n, calls[1].body.p_total, calls[1].body.p_eta]) === '[null,null,null]');
 
+/* 실패 이유(code)마다 부르는 함수 */
+const failWith = async (code, released) => {
+  const names = [];
+  globalThis.fetch = async (url) => { names.push(String(url).split('/rpc/')[1]); return Response.json(released); };
+  const reply = await worker.fetch(new Request('http://w/pc/jobs/fail', { method: 'POST', headers: { 'X-PC-Key': KEY }, body: JSON.stringify({ job_id: good.job_id, reason: '시험', code }) }), env, { waitUntil() {} });
+  return `${names.join()} ${JSON.stringify(await reply.json())}`;
+};
+const fails = [await failWith('paper', true), await failWith('paper', false), await failWith('paper_unknown', false), await failWith(undefined, false)];
+ok('용지와 안 맞으면 확정 풀기, 못 풀면 보통 실패', fails[0] === 'copybox_pc_paper_mismatch {"ok":true,"repick":true}' && fails[1] === 'copybox_pc_paper_mismatch,copybox_pc_fail_job {"ok":true}', fails);
+ok('모르는 용지는 멈추기, code가 없으면 보통 실패', fails[2] === 'copybox_pc_stop_job {"ok":true}' && fails[3] === 'copybox_pc_fail_job {"ok":true}', fails);
+
 console.log(fail ? `실패 ${fail}` : '모두 통과');
 process.exit(fail ? 1 : 0);

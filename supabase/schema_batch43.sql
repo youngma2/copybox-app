@@ -169,3 +169,17 @@ end;
 $$;
 revoke all on function public.copybox_pc_paper_mismatch(uuid, text) from public, anon, authenticated;
 grant execute on function public.copybox_pc_paper_mismatch(uuid, text) to service_role;
+
+-- 3060이 모르는 용지 — 다시 해도, 다른 시안을 골라도 풀리지 않으므로 바로 멈추고 관리 화면에 이유를 보입니다.
+create or replace function public.copybox_pc_stop_job(p_job_id uuid, p_error text)
+returns void
+language sql
+security definer
+set search_path = public
+as $$
+  update public.ai_proof_jobs
+     set status = 'failed', finished_at = now(), error = left(coalesce(nullif(trim(p_error), ''), '알 수 없는 용지'), 500)
+   where id = p_job_id and status = 'claimed';
+$$;
+revoke all on function public.copybox_pc_stop_job(uuid, text) from public, anon, authenticated;
+grant execute on function public.copybox_pc_stop_job(uuid, text) to service_role;

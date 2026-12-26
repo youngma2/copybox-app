@@ -922,7 +922,7 @@ function AiProofAdmin({
       )}
       {lastFailed?.error && (
         <p className="mt-1.5 rounded-lg bg-rose-50 px-2.5 py-1.5 text-[10.5px] font-semibold text-rose-700">
-          PC 오류{lastFailed.status === 'failed' ? (repick ? '(멈춤)' : '(3회 실패, 멈춤)') : '(다시 시도 중)'}: {lastFailed.error}
+          PC 오류{lastFailed.status === 'failed' ? (lastFailed.attempts >= 3 ? '(3회 실패, 멈춤)' : '(멈춤)') : '(다시 시도 중)'}: {lastFailed.error}
         </p>
       )}
 
