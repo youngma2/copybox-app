@@ -15,7 +15,7 @@ const thumbClass = (design: CardDesign) => (design.heightMm > design.widthMm ? '
 
 /** [템플릿 고르기] — 고르면 적은 글자가 들어간 완성된 명함이 되고, 고칠 것이 없으면 바로 다음으로 넘어갑니다. */
 export default function TemplatePicker({ card, size, ...rest }: Omit<PickedProps, 'design' | 'onBrowse'> & { size: CardSize }) {
-  const { design, logo, fields, trade, sheet, single } = card;
+  const { design, logo, fields, trade, sheet, bare, single } = card;
   const [browsing, setBrowsing] = useState(false);
   const [all, setAll] = useState(false);
   const [picks, setPicks] = useState<Picks | null>(null);
@@ -30,7 +30,7 @@ export default function TemplatePicker({ card, size, ...rest }: Omit<PickedProps
   if (!design || browsing) {
     // 보여 준 뒤에 차례가 바뀌지 않게 기록부터 읽습니다 (늦으면 1초 뒤 우리가 정한 차례)
     if (!picks) return <div className="mt-3 min-h-[240px]" aria-busy="true" />;
-    const rows = galleryFor(trade, picks, sheet !== null);
+    const rows = galleryFor(trade, picks, bare);
     return (
       <>
         <div className="mt-3 grid grid-cols-2 items-end gap-2 sm:grid-cols-3" data-testid="card-gallery">
@@ -48,7 +48,7 @@ export default function TemplatePicker({ card, size, ...rest }: Omit<PickedProps
               }}
               className={`grid h-full place-items-center rounded-xl border p-2 ${design?.template === row.id ? 'border-brand-600 bg-brand-50 ring-1 ring-brand-600' : 'border-ink-200 bg-ink-50'}`}
             >
-              <CardThumb design={buildDesign({ template: row, size: cardSizeOption(size), fields, logo, trade: trade ?? undefined, sheet, single, works: design?.works })} logo={logo} className={row.tall ? 'h-[150px]' : 'w-full'} />
+              <CardThumb design={buildDesign({ template: row, size: cardSizeOption(size), fields, logo, trade: trade ?? undefined, sheet, bare, single, works: design?.works })} logo={logo} className={row.tall ? 'h-[150px]' : 'w-full'} />
             </GalleryButton>
           ))}
         </div>
@@ -97,7 +97,7 @@ interface PickedProps {
 
 /** 꾸민 뒤에 색을 빼는 용지로 바꾼 명함 — 고친 모습을 마음대로 바꾸지 않고 물어봅니다 */
 export function BareNote({ card: { design, change } }: { card: ReturnType<typeof useCardDesign> }) {
-  const bare = design?.sheet && design.edited ? bareDesign(design) : design;
+  const bare = design?.bare && design.edited ? bareDesign(design) : design;
   if (!bare || bare === design) return null;
   return (
     <div data-testid="card-bare-note" className="mt-3 rounded-xl border border-ink-200 p-3 text-center">

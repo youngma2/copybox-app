@@ -52,7 +52,7 @@ PDF를 끌어다 놓으면 브라우저 안에서 페이지 수를 세고, 옵�
 - 템플릿은 `src/lib/card-gallery.ts`의 `GALLERY`, 그림은 `src/lib/card-art.ts`. 모두 직접 그린 것이고 업종 그림만 Phosphor Icons입니다. 업종에 맞는 것부터 보이고, 고르면 적은 글자가 들어가 바로 완성됩니다(`TemplatePicker.tsx`).
 - 받지 않는 명함(대부업·유흥·중고차 매매·철거 등)은 `src/config/refuse.ts` 한 곳에서 정하고, 첫 화면·결제 전·이용약관에 나옵니다. 시험: `node scripts/verify-card-refuse.cjs`
 - 전화번호가 큰 업종 템플릿 일곱 가지(대리운전·이사·용달·중고차·폐차·철거)는 `src/lib/card-calls.ts`. 앞면은 번호, 뒷면은 이름·카톡과 당근 아이디·하는 일입니다. 하는 일은 업종에 맞춰 미리 넣고(`card-templates.ts`의 `CARD_TRADES`) 손님이 고칩니다. 한 면만 인쇄하면 하는 일 자리에 등록번호가 들어갑니다.
-- 바탕에 색을 가득 넣는 용지는 스노우지뿐입니다(`business-card.ts`의 `fullColor`). 나머지 용지는 종이 결이 보이게 바탕과 넓은 색 면만 빼고 글자·로고·선·작은 색 조각은 남기며(`src/lib/card-sheet.ts`), 색이 적은 템플릿(`quiet`)이 먼저 보입니다. 종이 색은 화면에만 보이고 인쇄하지 않습니다. 시험: `node scripts/verify-card-calls.cjs`
+- 바탕의 색을 빼는 용지는 랑데뷰뿐이고, 스노우지·반누보·아르떼는 색을 다 씁니다(`business-card.ts`의 `fullColor`, 종이의 질감과 색을 보고 정합니다). 랑데뷰는 종이 결이 보이게 바탕과 넓은 색 면만 빼고 글자·로고·선·작은 색 조각은 남기며(`src/lib/card-sheet.ts`), 색이 적은 템플릿(`quiet`)이 먼저 보입니다. 종이 색은 화면에만 보이고 인쇄하지 않습니다. 시험: `node scripts/verify-card-calls.cjs`
 - 많이 고른 템플릿이 앞에 옵니다. 본 수·고른 수·주문 수를 로고 그림과 같은 표에 `template-이름`으로 세고(`src/lib/logo-rank.ts`), 업종에 맞는 것 안에서 순위를 매깁니다(`galleryFor`). 처음 보이는 여섯 가운데 마지막 자리는 가장 덜 보인 템플릿입니다. 관리자 화면 [명함 템플릿]에서 횟수를 봅니다. 시험: `node scripts/verify-template-rank.cjs`
 - 템플릿을 더할 때는 `worker/src/logo-picks.ts`의 `TEMPLATES`에도 넣고, `node scripts/verify-card-template.cjs`로 긴 글자·로고·두 규격에서 겹치지 않는지 확인합니다.
 

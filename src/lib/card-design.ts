@@ -88,8 +88,10 @@ export interface CardDesign {
   edited?: true;
   /** 손님이 적은 '하는 일' — 없으면 업종에 맞춰 넣습니다 */
   works?: string[];
-  /** 색을 빼는 용지의 종이 색. 화면에서만 흰 곳에 보이고 인쇄하지 않습니다 */
+  /** 흰색이 아닌 종이의 색. 화면에서만 흰 곳에 보이고 인쇄하지 않습니다 */
   sheet?: `#${string}`;
+  /** 바탕과 넓은 면의 색을 빼는 용지 */
+  bare?: true;
   /** 앞면만 인쇄 */
   single?: true;
 }
@@ -420,8 +422,9 @@ export function readDesign(value: unknown): CardDesign | null {
   const trade = typeof raw.trade === 'string' ? { trade: raw.trade.slice(0, 20) } : {};
   const works = Array.isArray(raw.works) ? { works: raw.works.filter((row) => typeof row === 'string').slice(0, 4).map((row) => row.slice(0, 12)) } : {};
   const sheet = HEX.test(String(raw.sheet)) ? { sheet: raw.sheet } : {};
+  const bare = raw.bare === true ? { bare: true as const } : {};
   const single = raw.single === true ? { single: raw.single } : {};
-  return { v: 1, template: String(raw.template), ...made, ...trade, ...works, ...sheet, ...single, widthMm, heightMm, text: raw.text, accent: raw.accent, front, back, edited: true };
+  return { v: 1, template: String(raw.template), ...made, ...trade, ...works, ...sheet, ...bare, ...single, widthMm, heightMm, text: raw.text, accent: raw.accent, front, back, edited: true };
 }
 
 export const ptToMm = (pt: number) => pt * MM_PER_PT;

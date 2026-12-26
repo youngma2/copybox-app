@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { bareSheet, cardSizeOption, type CardInfo, type CardPaper, type CardSize } from '../../../config/business-card';
+import { paperLook, cardSizeOption, type CardInfo, type CardPaper, type CardSize } from '../../../config/business-card';
 import { fieldTexts, hasLogo, isMovable, readDesign, resizeDesign, syncDesign, type CardDesign, type CardLogo, type CardSide, type FieldText, type SideKey } from '../../../lib/card-design';
 import { keepLicense } from '../../../lib/card-license';
 import { buildDesign, templateOf, tradeOf } from '../../../lib/card-templates';
@@ -61,9 +61,9 @@ export function changeTemplate(design: CardDesign, id: string, fields: FieldText
 }
 
 /** 용지·인쇄 면만 바꿔 적습니다. 손님이 고친 모습은 그대로 둡니다 */
-function onPaper(design: CardDesign, sheet: string | null, single: boolean): CardDesign {
-  const { sheet: _sheet, single: _single, ...rest } = design;
-  return { ...rest, ...(sheet ? { sheet: sheet as `#${string}` } : {}), ...(single ? { single: true as const } : {}) };
+function onPaper(design: CardDesign, sheet: string | null, bare: boolean, single: boolean): CardDesign {
+  const { sheet: _sheet, bare: _bare, single: _single, ...rest } = design;
+  return { ...rest, ...(sheet ? { sheet: sheet as `#${string}` } : {}), ...(bare ? { bare: true as const } : {}), ...(single ? { single: true as const } : {}) };
 }
 
 /** 손님이 만드는 명함([직접 제작]·[템플릿 고르기]) — 주문서에 적은 글자·규격·로고를 따라가며 꾸민 내용을 들고 있습니다. */
@@ -76,7 +76,7 @@ export function useCardDesign({ draft, info, english, size, paper, double, logoF
   /** 템플릿에 넣을 업종 그림 */
   const trade = draft === 'card-template' ? (tradeOf(info.industry, info.company)?.id ?? null) : null;
   /** 용지와 인쇄 면에 따라 모습이 달라집니다 */
-  const sheet = bareSheet(paper);
+  const { sheet, bare } = paperLook(paper);
   const single = !double;
   const lastLogo = useRef(logoFile);
 
@@ -90,9 +90,9 @@ export function useCardDesign({ draft, info, english, size, paper, double, logoF
     if (!design) return;
     let next: CardDesign;
     if (!design.edited) {
-      next = buildDesign({ template: templateOf(design.template), size: cardSizeOption(size), fields, logo, trade: trade ?? undefined, keep: design, sheet, single });
+      next = buildDesign({ template: templateOf(design.template), size: cardSizeOption(size), fields, logo, trade: trade ?? undefined, keep: design, sheet, bare, single });
     } else {
-      next = onPaper(syncDesign(resizeDesign(design, cardSizeOption(size)), fields), sheet, single);
+      next = onPaper(syncDesign(resizeDesign(design, cardSizeOption(size)), fields), sheet, bare, single);
       if (removed) next = withoutLogo(next);
       if (replaced && logo && !hasLogo(next)) next = addLogo(next, 'front');
       next = keepLicense(next, fields, single, logo);
@@ -102,10 +102,10 @@ export function useCardDesign({ draft, info, english, size, paper, double, logoF
     setDone(false);
     // 꾸민 내용(design)이 바뀔 때가 아니라 주문서가 바뀔 때만 맞춥니다.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [fields, size, sheet, single, logoFile, logo, trade]);
+  }, [fields, size, sheet, bare, single, logoFile, logo, trade]);
 
   /** 틀을 새로 채웁니다 */
-  const build = (id: string, works?: string[]) => buildDesign({ template: templateOf(id), size: cardSizeOption(size), fields, logo, trade: trade ?? undefined, keep: design, sheet, single, works: works ?? design?.works });
+  const build = (id: string, works?: string[]) => buildDesign({ template: templateOf(id), size: cardSizeOption(size), fields, logo, trade: trade ?? undefined, keep: design, sheet, bare, single, works: works ?? design?.works });
 
   const finish = useCallback(() => setDone(true), []);
 
@@ -116,6 +116,7 @@ export function useCardDesign({ draft, info, english, size, paper, double, logoF
     fields,
     trade,
     sheet,
+    bare,
     single,
     change(next: CardDesign) {
       setDesign(next);
@@ -123,7 +124,7 @@ export function useCardDesign({ draft, info, english, size, paper, double, logoF
     },
     finish,
     start: (id: string) => {
-      setDesign(design ? changeTemplate({ ...onPaper(design, sheet, single), trade: trade ?? undefined }, id, fields, size, logo) : build(id));
+      setDesign(design ? changeTemplate({ ...onPaper(design, sheet, bare, single), trade: trade ?? undefined }, id, fields, size, logo) : build(id));
       setDone(false);
     },
     /** 하는 일을 고칩니다. null 이면 업종에 맞춘 것으로 */

@@ -6,7 +6,7 @@
 
 - 단위는 mm, 원점은 **재단선 왼쪽 위**, 아래가 +. 재단 여유(사방 1mm)는 음수 자리로 나갑니다.
 - `widthMm`·`heightMm`: 재단 크기. 세로 명함은 가로·세로가 바뀝니다(50×90, 52×86).
-- `template`: 틀 이름. `made: "template"`이면 [템플릿 고르기]로 만든 명함이고, `trade`는 그림을 고른 업종(`LOGO_TRADES`나 `CARD_TRADES`의 id)입니다. `works`는 손님이 고친 하는 일, `single`은 앞면만 인쇄, `sheet`는 색을 빼는 용지의 종이 색으로 화면에만 쓰고 인쇄하지 않습니다.
+- `template`: 틀 이름. `made: "template"`이면 [템플릿 고르기]로 만든 명함이고, `trade`는 그림을 고른 업종(`LOGO_TRADES`나 `CARD_TRADES`의 id)입니다. `works`는 손님이 고친 하는 일, `single`은 앞면만 인쇄, `sheet`는 종이 색으로 화면에만 쓰고 인쇄하지 않습니다. `bare`는 바탕과 넓은 면의 색을 빼는 용지(랑데뷰)입니다.
 - `front`·`back`: `bg`(바탕색)와 `items`(뒤에서 앞으로). `back`은 늘 있지만 양면 주문일 때만 인쇄합니다.
 - 색: `#RRGGBB`는 그대로, `accent`·`text`는 전체 색(`design.accent`·`design.text`)을 따라가되 바탕에서 안 읽히면 흰색이나 글자색으로 바뀝니다. `onAccent`는 포인트 색 위의 글자, `soft`는 바탕에 은은하게 깔리는 포인트 색, `tint`·`deep`은 포인트 색보다 밝은·어두운 색, `paper`는 흰색. 계산은 `colorOf()`.
 

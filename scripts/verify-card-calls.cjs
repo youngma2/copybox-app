@@ -84,11 +84,21 @@ async function flow(browser, width) {
   ok(`${tag} 비우면 그림이 하나 빠짐`, (await icons()) === before - 1, `${before} → ${await icons()}`);
   await shot('고른뒤-스노우지');
 
-  // 용지를 바꾸면 색을 뺀 모습
+  // 반누보·아르떼는 색을 다 쓰고, 랑데뷰만 색을 뺀 모습
+  for (const [paper, name] of [['banu250', '반누보'], ['arte310', '아르떼']]) {
+    await prev(); await prev();
+    await page.click(T(`card-paper-${paper}`));
+    await next(); await next();
+    await page.waitForTimeout(300);
+    ok(`${tag} ${name}도 바탕색 가득`, (await turns(0, '#14213D')) && (await done()), await bg(0));
+    await page.click(T('card-gallery-browse'));
+    ok(`${tag} ${name} 추천 차례는 스노우지와 같음`, (await ids()).join() === full.join(), (await ids()).join());
+    await page.click(T('card-gallery-nightcity'));
+  }
   await prev(); await prev();
   await page.click(T('card-paper-randevu240'));
   await next(); await next();
-  ok(`${tag} 랑데뷰는 바탕이 종이 색`, (await turns(0, '#F6EFE1')) && (await turns(1, '#F6EFE1')) && (await done()), await bg(0));
+  ok(`${tag} 랑데뷰는 바탕이 종이 색`, (await turns(0, '#FBF7F0')) && (await turns(1, '#FBF7F0')) && (await done()), await bg(0));
   await shot('고른뒤-랑데뷰');
   await page.click(T('card-gallery-browse'));
   const quiet = await ids();
@@ -121,7 +131,7 @@ async function flow(browser, width) {
   ok(`${tag} 고친 명함은 그대로 두고 물어봄`, (await page.waitForSelector(T('card-bare-note')).then(() => true, () => false)) && (await bg(0)) === '#D8431A', await bg(0));
   await shot('용지바꿈-물어보기');
   await page.click(T('card-bare'));
-  ok(`${tag} [바탕색 빼기]`, (await turns(0, '#F6EFE1')) && (await page.locator(T('card-bare-note')).count()) === 0 && (await done()));
+  ok(`${tag} [바탕색 빼기]`, (await turns(0, '#FBF7F0')) && (await page.locator(T('card-bare-note')).count()) === 0 && (await done()));
 
   // 주문 PDF — 종이 색은 인쇄하지 않음
   await page.check(T('copyright-agree'));
@@ -137,7 +147,7 @@ async function flow(browser, width) {
   });
   const inks = pages.join('\n').match(/[\d.]+ [\d.]+ [\d.]+ [\d.]+ k\b/g).map((row) => row.split(' ').slice(0, 4).reduce((sum, value) => sum + Number(value), 0));
   ok(`${tag} 인쇄 PDF 두 쪽, 잉크 총량 235% 안`, pages.length === 2 && Math.max(...inks) <= MAX_INK, `${pages.length}쪽 ${Math.max(...inks)}`);
-  // 랑데뷰 종이 색 #F6EFE1 의 잉크는 0.15 안팎, 트럭에서 가장 옅은 창문은 0.24
+  // 랑데뷰 종이 색 #FBF7F0 의 잉크는 0.1 이 안 되고, 트럭에서 가장 옅은 창문은 0.24
   ok(`${tag} 종이 색은 인쇄하지 않음`, Math.min(...inks) > 0.2, String(Math.min(...inks)));
   ok(`${tag} 옆으로 넘치지 않음`, await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   await context.close();
@@ -187,6 +197,7 @@ const LONG = { industry: '용달', company: '새벽하늘 종합운송서비스 
     flow(browser, 1280),
     each(browser, 'snow250', 'standard', LONG),
     each(browser, 'randevu240', 'mini', LONG),
+    each(browser, 'randevu240', 'standard', { industry: '이사', company: '든든이사' }),
     each(browser, 'banu250', 'standard', { industry: '이사', company: '든든이사' }),
   ]);
   await browser.close();

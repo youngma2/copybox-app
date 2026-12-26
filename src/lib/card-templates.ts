@@ -377,6 +377,7 @@ export function buildDesign({
   trade,
   keep,
   sheet = keep?.sheet ?? null,
+  bare = keep?.bare ?? false,
   single = keep?.single ?? false,
   works = keep?.works,
 }: {
@@ -388,8 +389,10 @@ export function buildDesign({
   trade?: string;
   /** 틀만 바꿀 때 — 손님이 고른 색은 그대로, 안 골랐으면 새 틀의 색 */
   keep?: CardDesign | null;
-  /** 색을 빼는 용지의 종이 색. 스노우지면 null */
+  /** 화면에 보일 종이 색. 흰 종이면 null */
   sheet?: string | null;
+  /** 바탕의 색을 빼는 용지 */
+  bare?: boolean;
   /** 앞면만 인쇄 */
   single?: boolean;
   /** 손님이 적은 하는 일 */
@@ -412,14 +415,14 @@ export function buildDesign({
     works: (works ?? found?.works ?? []).map((row) => row.trim()).filter(Boolean),
     edited: works !== undefined,
     single,
-    bare: Boolean(sheet),
+    bare,
   };
   const picked = keep && keep.accent !== accentOf(templateOf(keep.template)) ? keep.accent : null;
   const mark = (side: CardSide): CardSide => ({
     ...side,
     items: side.items.map((item) => (item.kind === 'text' && item.field && !own.has(item.field.split('/')[0]) ? { ...item, sample: true } : item)),
   });
-  const paint = (side: CardSide) => mark(sheet ? bareSide(side, room.w, room.h) : side);
+  const paint = (side: CardSide) => mark(bare ? bareSide(side, room.w, room.h) : side);
   return {
     v: 1,
     template: template.id,
@@ -427,6 +430,7 @@ export function buildDesign({
     ...(trade ? { trade } : {}),
     ...(works ? { works } : {}),
     ...(sheet ? { sheet: sheet as `#${string}` } : {}),
+    ...(bare ? { bare: true as const } : {}),
     ...(single ? { single: true as const } : {}),
     widthMm: room.w,
     heightMm: room.h,

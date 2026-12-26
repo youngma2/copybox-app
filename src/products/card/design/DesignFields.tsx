@@ -86,7 +86,7 @@ export default function DesignFields({
           </div>
         ) : (
           <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
-            {TEMPLATES.filter((row) => !card.sheet || row.id !== 'dark').map((row) => (
+            {TEMPLATES.filter((row) => !card.bare || row.id !== 'dark').map((row) => (
               <button
                 key={row.id}
                 type="button"
@@ -97,7 +97,7 @@ export default function DesignFields({
                 }}
                 className="flex flex-col items-center justify-end gap-2 rounded-xl border border-ink-200 bg-ink-50 p-2.5"
               >
-                <CardThumb design={buildDesign({ template: row, size: cardSizeOption(size), fields, logo, sheet: card.sheet })} logo={logo} className={row.tall ? 'h-[150px]' : 'w-full'} />
+                <CardThumb design={buildDesign({ template: row, size: cardSizeOption(size), fields, logo, sheet: card.sheet, bare: card.bare })} logo={logo} className={row.tall ? 'h-[150px]' : 'w-full'} />
                 <span className="text-[13px] font-bold text-ink-800">{row.label}</span>
               </button>
             ))}

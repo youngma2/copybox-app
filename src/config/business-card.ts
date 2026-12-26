@@ -221,7 +221,7 @@ export interface CardPaperOption {
   feel: string;
   /** 그림에 칠하는 종이 색 */
   color: string;
-  /** 아트지·스노우지처럼 잉크가 잘 앉아 바탕에 색을 가득 넣어도 되는 용지. 나머지는 종이 결이 보이게 색을 뺍니다 (영민님 2026-12-26) */
+  /** 바탕에 색을 가득 넣어도 되는 용지. 수입지는 종이의 질감과 색을 보고 정합니다(영민님 2026-12-26). 용지를 더하면 시안 PC에도 먼저 알려야 합니다 */
   fullColor: boolean;
   /** 어울리는 용도 */
   best: string;
@@ -266,7 +266,7 @@ export const CARD_PAPER_OPTIONS: CardPaperOption[] = [
     texture: '살짝 아이보리 기운이 도는 자연스러운 백색 · 손끝에 닿는 결이 은은합니다.',
     feel: '은은한 결',
     color: '#FFFDF5',
-    fullColor: false,
+    fullColor: true,
     best: '차분한 톤을 좋아하는 분',
     price: 20000,
     photoUrl: null,
@@ -276,11 +276,11 @@ export const CARD_PAPER_OPTIONS: CardPaperOption[] = [
     name: '아르떼 울트라화이트 310g',
     short: '아르떼 울트라화이트',
     gsm: 310,
-    texture: '비침이 적은 두툼한 백색 무광지 · 글자와 로고만 넣어도 단정합니다.',
+    texture: '비침이 적은 두툼한 백색 무광지 · 컬러 사진을 넣어도 색이 맑게 올라옵니다.',
     feel: '두툼한 무광',
     color: '#FFFFFF',
-    fullColor: false,
-    best: '두툼하고 단정한 명함',
+    fullColor: true,
+    best: '컬러 인쇄가 많은 명함',
     price: 24000,
     photoUrl: null,
   },
@@ -291,7 +291,7 @@ export const CARD_PAPER_OPTIONS: CardPaperOption[] = [
     gsm: 240,
     texture: '재생펄프 특유의 부드러운 베이지 톤 · 잔결이 살아 있어 손맛이 좋습니다.',
     feel: '부드러운 베이지',
-    color: '#F6EFE1',
+    color: '#FBF7F0',
     fullColor: false,
     best: '따뜻하고 자연스러운 분위기',
     price: 23000,
@@ -388,10 +388,10 @@ export function cardSheetLabel(paper: CardPaper | string | null | undefined): st
   return cardPaperOption(paper).name;
 }
 
-/** 색을 빼는 용지면 그 종이 색, 색을 가득 넣어도 되면 null */
-export function bareSheet(paper: CardPaper | string | null | undefined): string | null {
+/** 화면에 보일 종이 색(흰 종이는 null)과, 바탕의 색을 빼는 용지인지 */
+export function paperLook(paper: CardPaper | string | null | undefined): { sheet: string | null; bare: boolean } {
   const option = cardPaperOption(paper);
-  return option.fullColor ? null : option.color;
+  return { sheet: option.color === '#FFFFFF' ? null : option.color, bare: !option.fullColor };
 }
 
 /** 200매 1묶음 판매가 = 용지 기준가 + 인쇄 면 차액 */

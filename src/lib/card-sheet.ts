@@ -2,7 +2,7 @@ import { artOf } from './card-art';
 import { luminance, type CardDesign, type CardItem, type CardSide, type ColorRef } from './card-design';
 
 /**
- * 색을 빼는 용지(반누보·아르떼·랑데뷰)에서의 모습 — 바탕 전체나 넓은 면을 덮는 색만 걷어 종이 결이 보이게 하고, 글자·로고·선과 작은 색 조각은 남깁니다(영민님 2026-12-26).
+ * 색을 빼는 용지(랑데뷰, business-card.ts 의 fullColor: false)에서의 모습 — 바탕 전체나 넓은 면을 덮는 색만 걷어 종이 결이 보이게 하고, 글자·로고·선과 작은 색 조각은 남깁니다(영민님 2026-12-26).
  * 색 면은 같은 이름에 '-line' 을 붙인 선 그림(card-art-lines.ts)이 있으면 그것으로, 없으면 뺍니다.
  */
 
