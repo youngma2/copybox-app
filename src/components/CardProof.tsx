@@ -29,6 +29,7 @@ import {
   revisionLogs,
 } from '../lib/card-proof';
 import { IconFile, IconShield } from './Icons';
+import ProofProgressPanel from './ProofProgress';
 import {
   AI_CREDIT_NOTICE,
   AI_JOB_KIND_LABEL,
@@ -286,18 +287,14 @@ function AiProofCustomer({
           </p>
         </div>
       ) : !canPick && rounds.length === 0 ? (
-        <p className="mt-2 rounded-lg bg-white px-2.5 py-3 text-[11px] leading-relaxed text-ink-600" data-testid={`card-proof-waiting-${order.orderNumber}`}>
-          {order.proofStatus === 'revision_requested'
-            ? '새 시안을 만들고 있어요. 사장님이 확인한 뒤 보내 드리면 메일로 알려 드릴게요.'
-            : '시안을 만들고 있어요. 사장님이 확인한 뒤 보내 드리면 메일로 알려 드릴게요.'}{' '}
-          ({AI_PROOF.readyLabel})
-        </p>
+        <ProofProgressPanel order={order} note="사장님이 확인한 뒤 보내 드리면 메일로 알려 드릴게요. 창을 닫아도 괜찮아요." />
       ) : (
         <>
           {!canPick && (
-            <p className="mt-2 rounded-lg bg-white px-2.5 py-2 text-[11px] leading-relaxed text-ink-600" data-testid={`card-proof-waiting-${order.orderNumber}`}>
-              {latestRound + 1}차 시안을 만들고 있어요. 사장님이 확인한 뒤 보내 드리면 메일로 알려 드릴게요. 지난 시안은 아래에서 다시 볼 수 있어요.
-            </p>
+            <ProofProgressPanel
+              order={order}
+              note={`${latestRound + 1}차 시안은 사장님이 확인한 뒤 보내 드리면 메일로 알려 드릴게요. 지난 시안은 아래에서 다시 볼 수 있어요.`}
+            />
           )}
           {rounds.length > 1 && (
             <div className="mt-2 flex flex-wrap gap-1.5" role="tablist" data-testid={`ai-rounds-${order.orderNumber}`}>

@@ -21,6 +21,7 @@
  *                                 type "ready" = 확정 끝(확정 그림 한 장만, PDF는 3060 안에만)
  *   POST /pc/jobs/status          PC: 영민님이 3060에서 [접수함] → 상태만 (received)
  *   POST /pc/jobs/fail            PC: 실패 알림 (3번까지 다시 시도)
+ *   POST /pc/jobs/progress        PC: 시안을 만드는 동안 단계와 숫자 (손님 화면 게이지, pc-progress.ts)
  *   PC는 헤더 `X-PC-Key` 로 인증합니다 (wrangler secret PC_API_KEY). 포트를 열 필요가 없습니다.
  *
  *   ── QR로 휴대폰 파일 받기 (drop.ts) ──
@@ -53,6 +54,7 @@ import { customerHtml, escapeHtml, orderLink, sendMail, sendQueuedMail } from '.
 import { sendInfoNotices, type NoticeEnv } from './info-notice';
 import { checkSentSms, sendReadySms, smsEnabled } from './sms';
 import { handlePcFiles, releaseStoredFiles, requestFromVault, vaultProblem, type VaultDeps } from './vault';
+import { parseProgress } from './pc-progress';
 import { cleanMirror, findGaps, lastMirroredAt, mirrorOrders, restoreGaps, type Rpc } from './mirror';
 
 export interface Env extends DropEnv {
@@ -549,6 +551,12 @@ async function handlePc(path: string, request: Request, env: Env): Promise<Respo
     if (!orderNumber) throw new HttpError(400, '주문번호(order_number)가 필요해요.');
     if (body.status !== 'received') throw new HttpError(400, "status는 'received'(접수함)만 받아요.");
     await rpcService<boolean>(env, 'copybox_pc_set_status', { p_order_number: orderNumber, p_status: 'received' });
+    return json(request, env, { ok: true });
+  }
+
+  // 늦게 왔거나 이미 끝난 작업의 것이면 DB가 버립니다. 3060은 할 일이 없으므로 똑같이 ok 로 답합니다.
+  if (path === '/pc/jobs/progress') {
+    await rpcService<boolean>(env, 'copybox_pc_set_progress', { ...parseProgress(body) });
     return json(request, env, { ok: true });
   }
 

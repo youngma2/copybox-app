@@ -16,6 +16,7 @@ import type {
   CardProofStatus,
   CardSize,
 } from '../../config/business-card';
+import type { ProofProgress } from '../proof-progress';
 import type { AiProofJobKind, AiProofJobStatus, AiProofMode } from '../../config/ai-proof';
 import type { BindingId, ColorMode, CoverColor, CoverPaper, PaperSize, ProductKind, Sides } from '../../config/pricing';
 
@@ -637,6 +638,8 @@ export interface CopyboxStore {
   confirmCardProof(orderId: string, variant?: number | null, version?: number | null): Promise<CardProofLog>;
   /** AI 시안 — 이 주문의 PC 작업 목록 (사장님) */
   listAiProofJobs(orderId: string): Promise<AiProofJob[]>;
+  /** AI 시안 — 손님이 보는 마지막 시안 작업의 진행 상태. 작업이 없으면 null */
+  getProofProgress(orderId: string): Promise<ProofProgress | null>;
   /** AI 시안 — 사장님 [다시 만들기 요청] (흐린 시안을 새로 받음, 고객 횟수 차감 없음) */
   requestAiProofRedo(orderId: string, note: string): Promise<AiProofJob>;
   /** AI 시안 — 고객 [시안 다시 받기] (직접/자동 골라 1회 차감, 총 AI_PROOF.credits 회) */
@@ -650,7 +653,7 @@ export interface CopyboxStore {
    *  보낼 수 없는 모드면 null (그때는 안내 문구 복사·메일 쓰기로 대신합니다). */
   notifyProofReady(orderId: string): Promise<{ channel: string } | null>;
   /** 데모 전용 — 가짜 PC가 대기 중인 작업을 처리합니다 (운영 모드에는 없음) */
-  runDemoPc?(): Promise<number>;
+  runDemoPc?(onlyJobId?: string): Promise<number>;
   /** 회원 탈퇴 — 이름·연락처·주소·파일 즉시 파기, 법으로 남기는 거래 기록만 따로 보관 */
   deleteMyData(customerId: string): Promise<void>;
   seedSampleData(): Promise<void>;

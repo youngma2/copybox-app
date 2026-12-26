@@ -309,6 +309,7 @@ VITE_SUPABASE_ANON_KEY=<anon key>
 - `supabase/schema_batch38.sql` 은 37차 뒤에 실행합니다. 후기를 쓴 손님에게 주는 사진 명함: 받은 후기인지 DB가 정해 공개 화면에 표시합니다. 그림은 손님 기기에서 만들고(`src/lib/photo-card.ts`), 휴대폰은 바로 저장, PC는 QR(`#/p?k=열쇠`)로 휴대폰에 옮깁니다. QR은 `worker/README.md` 'QR로 파일 받기'와 같은 서버를 씁니다.
 - `supabase/schema_batch36.sql` 은 35차 뒤에 실행합니다. 끝난 주문 파일을 3060·NAS에 보관하고 R2에서 지우는 장부입니다(`docs/order-file-vault-api.md`).
 - `supabase/schema_batch37.sql` 은 36차 뒤에 실행합니다. 3060이 만든 시안·인쇄 파일과 손님 정보도 기간이 끝나면 지우라고 알립니다. 9차·21차·33차·36차를 다시 실행하면 37차도 다시 실행합니다.
+- `supabase/schema_batch43.sql` 은 41차(와 42차) 뒤에 실행합니다. 손님이 시안을 기다릴 때 보는 진행 상태(게이지·앞에 기다리는 손님 수)입니다. Worker·홈페이지보다 먼저 실행합니다. 시험: `scripts/verify-proof-progress.mjs`(문구·Worker), `scripts/verify-proof-progress-db.mjs`(로컬 PostgreSQL), `scripts/verify-proof-progress.cjs`(화면).
 
 ### 안료 잉크 인쇄용 파일
 - 손님이 [흑백으로 뽑기]를 고르거나 본문 PDF가 여러 개면, 관리 화면을 열어 둔 브라우저가 인쇄용 PDF를 미리 만듭니다(`src/lib/print-file/`). 새로 고치면 다시 만들고, 서버에는 올리지 않습니다.

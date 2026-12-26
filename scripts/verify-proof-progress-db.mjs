@@ -1,0 +1,121 @@
+/**
+ * 시안 진행 상태(43차) DB 시험 — 로컬 PostgreSQL.
+ *   COPYBOX_TEST_PG=postgresql://postgres:비밀번호@127.0.0.1:5432/postgres node scripts/verify-proof-progress-db.mjs
+ * 시험용 DB 하나를 만들고 지웁니다. 실제 DB 주소를 넣지 마세요.
+ */
+import { spawnSync } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
+import { readFileSync, readdirSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+
+const root = resolve(import.meta.dirname, '..');
+const admin = new URL(process.env.COPYBOX_TEST_PG ?? 'http://none');
+if (!['127.0.0.1', 'localhost'].includes(admin.hostname)) throw new Error('COPYBOX_TEST_PG 에 로컬 PostgreSQL 주소를 넣어 주세요.');
+const DB = 'copybox_proof_progress_test';
+function run(name, text) {
+  const url = Object.assign(new URL(admin), { pathname: `/${name}` }).href;
+  return spawnSync('psql', [url, '-XqAt', '-v', 'ON_ERROR_STOP=1'], { input: text, encoding: 'utf8', maxBuffer: 1 << 28 });
+}
+function psql(name, text) {
+  const result = run(name, text);
+  if (result.status !== 0) throw new Error(result.stderr.trim());
+  return result.stdout.trim();
+}
+const sql = (text) => psql(DB, text);
+let failed = 0;
+function check(label, ok, detail = '') {
+  console.log(`${ok ? 'PASS' : 'FAIL'} ${label}${ok ? '' : ` ${JSON.stringify(detail)}`}`);
+  if (!ok) failed += 1;
+}
+
+const mimic = readFileSync(join(root, 'tools/db-backup/test_backup.py'), 'utf8').match(/SUPABASE = """([\s\S]*?)"""/)[1];
+psql('postgres', `drop database if exists ${DB} with (force);`);
+psql('postgres', `create database ${DB};`);
+try {
+  sql(mimic);
+  const order = (name) => Number(name.replace(/\D/g, '') || 0);
+  for (const file of readdirSync(join(root, 'supabase')).filter((name) => /^schema.*\.sql$/.test(name)).sort((a, b) => order(a) - order(b))) {
+    sql(readFileSync(join(root, 'supabase', file), 'utf8'));
+  }
+  const again = run(DB, readFileSync(join(root, 'supabase/schema_batch43.sql'), 'utf8'));
+  check('43차를 두 번 실행해도 됨', again.status === 0, again.stderr);
+
+  sql('alter table public.orders disable trigger user;');
+  let count = 0;
+  /** 손님 하나와 AI 시안 주문 하나, 대기 작업 하나 (minutesAgo 분 전에 주문) */
+  const person = (minutesAgo) => {
+    const p = { auth: randomUUID(), customer: randomUUID() };
+    count += 1;
+    sql(`insert into auth.users (id) values ('${p.auth}');
+      insert into public.customers (id, auth_user_id, name, phone) values ('${p.customer}', '${p.auth}', '시험손님', '0101234${String(count).padStart(4, '0')}');`);
+    return { ...p, ...addOrder(p.customer, minutesAgo) };
+  };
+  const addOrder = (customer, minutesAgo, kind = 'make_previews') => {
+    const [id, job] = [randomUUID(), randomUUID()];
+    count += 1;
+    const number = `CB-261226-${String(count).padStart(6, '0')}`;
+    sql(`insert into public.orders (id, order_number, customer_id, product, color_mode, sides, pages, copies, page_unit_price, print_cost, total_price, payment_method, card_print, card_info, status, payment_status, proof_status)
+      values ('${id}', '${number}', '${customer}', 'card', 'color', 'single', 200, 1, 18000, 18000, 18000, 'card', 'single4', '{"proofSource":"ai"}', 'received', 'confirmed', 'design_requested');
+      insert into public.ai_proof_jobs (id, order_id, kind, mode, created_at) values ('${job}', '${id}', '${kind}', 'auto', now() - interval '${minutesAgo} minutes');`);
+    return { order: id, number, job };
+  };
+  const as = (user, text, role = 'authenticated') => run(DB, `begin; set local role ${role}; select set_config('request.jwt.claim.sub', '${user}', true), set_config('request.jwt.claims', '{"sub":"${user}","role":"${role}"}', true); ${text} commit;`);
+  const see = (user, orderId) => {
+    const result = as(user, `select coalesce(public.copybox_proof_progress('${orderId}')::text, 'null');`);
+    if (result.status !== 0) throw new Error(result.stderr);
+    return JSON.parse(result.stdout.trim().split('\n').at(-1));
+  };
+  const send = (row, seq, step, n = null, total = null, eta = null, number = row.number) =>
+    sql(`set role service_role; select public.copybox_pc_set_progress('${row.job}', '${number}', ${seq}, '${step}', ${n}, ${total}, ${eta});`);
+  const claim = () => JSON.parse(sql(`set role service_role; select public.copybox_pc_claim_job('시험', false);`) || 'null');
+
+  const a = person(30);
+  const b = person(20);
+  const c = person(10);
+  const more = addOrder(a.customer, 25);
+  check('앞에 기다리는 사람 수 (주문 수가 아니라 사람)', see(a.auth, a.order).ahead === 0 && see(b.auth, b.order).ahead === 1 && see(c.auth, c.order).ahead === 2, see(c.auth, c.order));
+  check('내 다른 주문은 앞사람이 아님', see(a.auth, more.order).ahead === 0);
+  const own = see(c.auth, c.order);
+  check('손님에게는 정해진 칸만', Object.keys(own).sort().join() === 'age_sec,ahead,eta_sec,job_id,n,status,step,total', own);
+  check('남의 주문은 안 보임', see(b.auth, a.order) === null);
+  check('로그인 안 한 사람은 못 부름', as(a.auth, `select public.copybox_proof_progress('${a.order}');`, 'anon').stderr.includes('permission denied'));
+  check('손님은 진행 상태를 못 적음', as(a.auth, `select public.copybox_pc_set_progress('${a.job}', '${a.number}', 1, 'plan', null, null, null);`).stderr.includes('permission denied'));
+  check('비회원 조회로 연 주문은 그 기간만', (() => {
+    sql(`insert into public.order_guest_access (order_id, auth_user_id, expires_at) values ('${a.order}', '${b.auth}', now() + interval '1 hour');`);
+    const open = see(b.auth, a.order) !== null;
+    sql(`update public.order_guest_access set expires_at = now() - interval '1 second';`);
+    return open && see(b.auth, a.order) === null;
+  })());
+
+  check('가져가기 전에 온 소식은 버림', send(a, 1, 'plan') === 'f');
+  check('차례대로 가져감', claim().job_id === a.job);
+  check('가져간 뒤 첫 소식', send(a, 3, 'draw', 1, 3, 40) === 't' && see(a.auth, a.order).step === 'draw' && see(a.auth, a.order).eta_sec === 40);
+  check('같거나 작은 번호는 버림', send(a, 3, 'plan') === 'f' && send(a, 2, 'plan') === 'f' && see(a.auth, a.order).step === 'draw');
+  check('주문번호가 다르면 버림', send(a, 9, 'plan', null, null, null, b.number) === 'f');
+  check('만드는 중인 사람도 앞사람', see(b.auth, b.order).ahead === 1);
+  check('모르는 단계는 DB도 막음', run(DB, `update public.ai_proof_jobs set progress_step = 'x' where id = '${a.job}';`).status !== 0);
+  check('소식이 오면 PC가 켜진 것으로 봄', (() => {
+    sql(`update public.pc_status set last_seen_at = now() - interval '1 hour';`);
+    send(a, 4, 'draw', 2, 3, 20);
+    return sql(`select last_seen_at > now() - interval '1 minute' from public.pc_status;`) === 't';
+  })());
+
+  sql(`set role service_role; select public.copybox_pc_fail_job('${a.job}', '시험');`);
+  const back = see(a.auth, a.order);
+  check('실패해 다시 기다리면 지난 상태를 비움', back.status === 'queued' && back.step === null && back.eta_sec === null, back);
+  check('다시 가져가면 번호 1부터 받음', claim().job_id === a.job && send(a, 1, 'received') === 't');
+  sql(`update public.ai_proof_jobs set status = 'done', finished_at = now() where id = '${a.job}';`);
+  check('끝난 뒤 온 소식은 버림', send(a, 99, 'finish', 3, 3, 0) === 'f' && see(a.auth, a.order).status === 'done');
+
+  const before = see(c.auth, c.order).ahead;
+  sql(`update public.orders set status = 'canceled' where id = '${b.order}';`);
+  check('취소한 주문은 앞사람에서 뺌', before === 2 && see(c.auth, c.order).ahead === 1, before);
+  sql(`insert into public.ai_proof_jobs (order_id, kind, mode) values ('${a.order}', 'make_previews', 'auto');`);
+  check('다시 받으면 새 작업을 봄', see(a.auth, a.order).status === 'queued');
+  sql(`insert into public.ai_proof_jobs (order_id, kind, created_at, status) values ('${c.order}', 'make_print_pdf', now(), 'claimed');`);
+  check('확정 작업은 시안 게이지로 안 봄', see(c.auth, c.order).job_id === c.job);
+} finally {
+  psql('postgres', `drop database if exists ${DB} with (force);`);
+}
+console.log(failed ? `실패 ${failed}` : '모두 통과');
+process.exit(failed ? 1 : 0);
