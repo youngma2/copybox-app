@@ -59,6 +59,9 @@ export const BUSINESS = {
 /** 컬러가 들어간 주문에만 보여 주는 짧은 안내 — 전체 글은 배송·취소·환불 화면(config/terms.ts) */
 export const COLOR_NOTE = '화면과 인쇄물의 색은 조금 다를 수 있어요. 작은 색 차이는 불량으로 보지 않아요. 눈에 띄게 다르면 사진과 함께 알려 주세요.';
 
+/** 여러 주문을 한 판에 모아 찍는 상품(명함·봉투·전단지)에 보여 줍니다 — 합판은 같은 파일도 ±5~10%가 정상(성원애드피아 공식 FAQ) */
+export const RUN_COLOR_NOTE = '같은 파일도 인쇄할 때마다 색이 5~10%쯤 달라질 수 있어요.';
+
 export const CS_EMAIL_PLAIN = 'newdnp.cs@gmail.com';
 
 /** 처음 열 때 나오는 안내 — 금액·날짜는 단가 설정에서 가져옵니다 */

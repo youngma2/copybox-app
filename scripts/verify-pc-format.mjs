@@ -54,6 +54,10 @@ ok('로고 5MB 넘으면 제외', f.pickLogoFile([{ ...base.files[1], size: 6 * 
 ok('뒷면을 안 고르면 back_url null', job.back_url === null);
 ok('고른 뒷면 back_url (시안·확정 모두)', ['make_previews', 'make_print_pdf'].every((kind) => f.buildPcJob({ ...base, kind }, null, [], 'https://back').back_url === 'https://back'));
 ok('뒷면 고르기: back만', f.pickBackFile([...base.files, { ...base.files[1], id: 'f3', role: 'back', name: '추천뒷면.png' }])?.id === 'f3' && f.pickBackFile(base.files) === null);
+ok('인쇄 조건 print_spec (시안·확정 모두)', ['make_previews', 'make_print_pdf'].every((kind) => {
+  const spec = f.buildPcJob({ ...base, kind }, null, []).print_spec;
+  return spec.max_ink_percent === 235 && spec.black_text === 'K100' && spec.wide_black.k === 100 && spec.wide_black.c >= 10 && spec.wide_black.c <= 20 && spec.wide_black.m + spec.wide_black.y === 0 && spec.bleed_mm === 1;
+}));
 ok('previews 작업엔 진짜 정보 칸 없음', !('fields' in job));
 ok('올린 파일·사진이 없으면 표시 없음', job.file_use === null && job.photo_base === null);
 const withInfo = (more) => f.buildPcJob({ ...base, order: { ...base.order, card_info: { ...base.order.card_info, ...more } } }, null, [{ role: 'body', name: 'card.pdf', url: 'x' }]);

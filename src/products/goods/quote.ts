@@ -100,6 +100,7 @@ export function calculateGoodsQuote(spec: GoodsSpec, text: GoodsText, now: Date 
     },
     fileHint: text.make === 'file' ? '완성된 파일을 올려 주세요.' : '고르신 디자인으로 시안을 만들어 보내 드려요.',
     hasColor: true,
+    sharedRun: true,
     notesPlaceholder: kind === 'envelope' ? '예: 로고를 조금 크게 넣어 주세요' : '예: 전화번호를 가장 크게 넣어 주세요',
     emailHint: '주문 접수·시안 확인·문의 답글을 이 메일로 알려 드립니다.',
     steps: ['결제가 끝나면 시안을 준비해요', '시안을 보고 고칠 곳을 알려 주세요 (2번까지)', `[시안 확정(OK)] 뒤 영업일 ${GOODS_LEAD[kind].text} 안에 출고해요`],

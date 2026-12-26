@@ -117,11 +117,17 @@ export const PROOF_PRINT_SPEC = {
   /** 재단 여유 — 사방 1mm (작업 사이즈 = 재단 + 2mm) */
   bleedMm: 1,
   icc: 'Japan Color 2001 Coated',
-  maxInkPercent: 240,
+  /** C+M+Y+K 합 한도 — 성원애드피아는 250%부터 뒷묻음이 자주 생긴다고 안내 (영민님 12-25 결정: 235) */
+  maxInkPercent: 235,
   minDpi: 300,
   blackText: 'K100',
+  /** 넓은 검정 바탕은 진한 먹 — K100 에 C 10~20% (성원애드피아 공식 FAQ, 영민님 12-26). 작은 글자·선은 겹쳐 번지지 않게 K100 만 */
+  wideBlackCyan: 15,
   overprint: false,
 } as const;
+
+/** 검정이 이보다 넓은 면이면 진한 먹, 좁은 띠·선이면 먹 하나로 (짧은 쪽, mm) */
+export const WIDE_BLACK_MM = 8;
 
 /** 확정하면 3060이 늘 함께 만드는 파일 2개 — 12-18부터 3060 안에만 둠(카피박스엔 안 올림). 예전 주문 기록 표시용 */
 export const PROOF_OUTPUT_FILES = [

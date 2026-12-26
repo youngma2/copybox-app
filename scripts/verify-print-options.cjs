@@ -240,6 +240,9 @@ const ok = (label, cond, detail = '') => {
   ok('A4 흑백은 색 차이 안내 없음', !(await noted(plain)));
   await plain.check(T('cover-toggle'));
   ok('컬러 표지면 색 차이 안내', await noted(plain));
+  const runs = async (p) => (await noted(p)) && (await p.innerText(T('color-note'))).includes('인쇄할 때마다 색이 5~10%');
+  ok('A4·안료 잉크는 인쇄할 때마다 다르다는 말 없음', !(await runs(plain)) && !(await runs(ink)));
+  for (const route of ['card', 'envelope', 'flyer']) ok(`${route} 인쇄할 때마다 5~10% 안내`, await runs(await open(`#/${route}`)));
   const total = await cost(plain, 'total-amount');
   const [supply, vat] = (await plain.innerText(T('total-vat'))).match(/[\d,]+(?=원)/g).map((text) => Number(text.replace(/,/g, '')));
   ok('공급가액 + 부가세 = 총액', supply + vat === total && supply === Math.round(total / 1.1), `${supply} + ${vat} = ${total}`);

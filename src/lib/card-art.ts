@@ -9,6 +9,8 @@ export interface Art {
   vw: number;
   vh: number;
   d: string;
+  /** 넓게 칠하는 모양 — 검정이면 진한 먹으로 찍습니다 (card-pdf.ts) */
+  wide?: true;
 }
 
 const circle = (x: number, y: number, r: number) => `M${x - r} ${y}a${r} ${r} 0 1 0 ${r * 2} 0a${r} ${r} 0 1 0 ${-r * 2} 0Z`;
@@ -31,14 +33,14 @@ const DROPS: [number, number, number][][] = [
 const drops = (set: number) => DROPS[set].map(([x, y, r]) => circle(x, y, r)).join('');
 
 const ART = new Map<string, Art>(Object.entries({
-  disc: { vw: 100, vh: 100, d: circle(50, 50, 50) },
-  slant: { vw: 100, vh: 100, d: 'M34 0H100V100H0Z' },
+  disc: { vw: 100, vh: 100, d: circle(50, 50, 50), wide: true },
+  slant: { vw: 100, vh: 100, d: 'M34 0H100V100H0Z', wide: true },
   'slant-edge': { vw: 100, vh: 100, d: 'M34 0H42L8 100H0Z' },
-  arch: { vw: 60, vh: 90, d: 'M0 90V30a30 30 0 0 1 60 0V90Z' },
-  'wave-front': { vw: 100, vh: 30, d: 'M0 12C16 2 30 3 48 9S82 16 100 5V30H0Z' },
-  'wave-back': { vw: 100, vh: 30, d: 'M0 6C20 0 34 10 54 9S86 0 100 3V30H0Z' },
-  'awning-a': { vw: 100, vh: 17, d: awning(0) },
-  'awning-b': { vw: 100, vh: 17, d: awning(1) },
+  arch: { vw: 60, vh: 90, d: 'M0 90V30a30 30 0 0 1 60 0V90Z', wide: true },
+  'wave-front': { vw: 100, vh: 30, d: 'M0 12C16 2 30 3 48 9S82 16 100 5V30H0Z', wide: true },
+  'wave-back': { vw: 100, vh: 30, d: 'M0 6C20 0 34 10 54 9S86 0 100 3V30H0Z', wide: true },
+  'awning-a': { vw: 100, vh: 17, d: awning(0), wide: true },
+  'awning-b': { vw: 100, vh: 17, d: awning(1), wide: true },
   grid: { vw: 90, vh: 60, d: grid() },
   'drops-a': { vw: 92, vh: 52, d: drops(0) },
   'drops-b': { vw: 92, vh: 52, d: drops(1) },

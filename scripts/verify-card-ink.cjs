@@ -67,7 +67,9 @@ async function inkOf(bytes) {
       return { limit: PROOF_PRINT_SPEC.maxInkPercent, sweep: { max, at, shift } };
     });
     ok(`모든 색에서 ${limit}% 이하`, sweep.max <= limit + 0.01, `가장 진한 색 ${sweep.max.toFixed(1)}% (${sweep.at})`);
-    ok('총량을 줄여도 색 차이는 작음(255 가운데 12 이하)', sweep.shift <= 12, sweep.shift.toFixed(1));
+    // 먹은 두고 두 색(합 200%)을 줄일 때 생길 수 있는 가장 큰 차이. 한도를 내리면 커집니다 (240%면 11.5, 235%면 13.5)
+    const least = ((3 - limit / 100) ** 2 / 8) * 255;
+    ok('한도에 꼭 필요한 만큼만 색을 줄임(255 가운데)', sweep.shift <= least + 0.1, `${sweep.shift.toFixed(1)} / ${least.toFixed(1)}`);
 
     const count = await page.evaluate(() => [...kit.TEMPLATES, ...kit.GALLERY].length);
     let solid = { fill: 0 }; const others = [];
@@ -89,6 +91,65 @@ async function inkOf(bytes) {
     }
     ok(`틀·템플릿 ${count}가지 × 색 × 앞뒤`, solid.fill <= limit + 0.01, `가장 진한 면 ${solid.fill.toFixed(1)}% (${solid.id})`);
     ok('모두 CMYK, 검은 글자는 K100', others.length === 0, [...new Set(others)].join());
+
+    // 검정: 넓은 면은 K100+C15, 글자·선·작은 그림은 K100 하나 (영민님 12-26)
+    const black = await page.evaluate(async () => {
+      const make = async (id, change) => {
+        const design = { ...kit.buildDesign({ template: kit.templateOf(id), size: kit.CARD_SIZE_OPTIONS[0], fields, logo: null, trade: 'hair' }), accent: '#141414' };
+        return base64(await kit.designPdf(change ? change(design) : design, ['front'], null));
+      };
+      return {
+        바탕: await make('dark'),
+        띠: await make('side'),
+        모양: await make('slant'),
+        차양: await make('awning'),
+        글자와선: await make('split'),
+        테두리: await make('frame'),
+      };
+    });
+    for (const [name, file] of Object.entries(black)) {
+      const { fills } = await inkOf(Buffer.from(file, 'base64'));
+      const wide = [...fills].includes('0.15 0 0 1');
+      const mixed = [...fills].filter((ink) => ink.endsWith(' 1') && ink !== '0 0 0 1' && ink !== '0.15 0 0 1');
+      ok(`검정 ${name}`, wide === /바탕|띠|모양|차양/.test(name) && mixed.length === 0, [...fills].join(' / '));
+    }
+
+    // 내보내기 전 검사가 어긋난 파일을 잡는지 — 규칙을 하나씩 어긴 PDF
+    const caught = await page.evaluate(async () => {
+      const { PDFDocument, StandardFonts, cmyk, rgb } = await import('/node_modules/.vite/deps/pdf-lib.js');
+      const { checkCardPrint } = await import('/src/lib/card-print-check.ts');
+      const MM = 72 / 25.4;
+      const check = async (draw) => { const pdf = await PDFDocument.create(); await draw(pdf.addPage([92 * MM, 52 * MM]), pdf); return (await checkCardPrint(await pdf.save())).join(); };
+      const box = (w, h, color) => (page) => page.drawRectangle({ x: 0, y: 0, width: w * MM, height: h * MM, color });
+      return {
+        '총량 236%': await check(box(20, 20, cmyk(0.8, 0.8, 0.26, 0.5))),
+        '글자에 네 색 검정': await check(box(5, 1, cmyk(0.3, 0.3, 0.3, 1))),
+        '가는 선에 진한 먹': await check(box(50, 1, cmyk(0.15, 0, 0, 1))),
+        '넓은 검정에 먹만': await check(box(50, 20, cmyk(0, 0, 0, 1))),
+        '진한 먹 C 30%': await check(box(50, 20, cmyk(0.3, 0, 0, 1))),
+        'RGB 색': await check(box(20, 20, rgb(1, 0, 0))),
+        '글꼴 그대로': await check(async (page, pdf) => page.drawText('A', { font: await pdf.embedFont(StandardFonts.Helvetica), color: cmyk(0, 0, 0, 1) })),
+        '맞는 파일': await check((page) => { box(92, 52, cmyk(0.15, 0, 0, 1))(page); box(50, 1, cmyk(0, 0, 0, 1))(page); box(20, 20, cmyk(0.8, 0.8, 0.25, 0.5))(page); }),
+      };
+    });
+    for (const [name, found] of Object.entries(caught)) ok(`내보내기 전 검사: ${name}`, (found === '') === (name === '맞는 파일'), found);
+
+    // 규격마다 검정으로 — 어긋나면 designPdf 가 멈춥니다. '■' 글자는 바탕이 아니라 글자로
+    const sizes = await page.evaluate(async () => {
+      const stopped = []; let made = 0; const seen = new Set();
+      for (const size of kit.CARD_SIZE_OPTIONS) {
+        const key = `${size.widthMm}x${size.heightMm}`;
+        if (seen.has(key)) continue;
+        seen.add(key);
+        for (const template of [...kit.TEMPLATES, ...kit.GALLERY]) {
+          const built = { ...kit.buildDesign({ template, size, fields: fields.map((row) => (row.key === 'title' ? { ...row, text: '■' } : row)), logo: null, trade: 'hair' }), accent: '#141414' };
+          for (const side of [built.front, built.back]) side.items = side.items.map((item) => (item.kind === 'text' && item.text === '■' ? { ...item, sizePt: 40 } : item));
+          try { await kit.designPdf(built, ['front', 'back'], null); made += 1; } catch (error) { stopped.push(`${template.id} ${key} ${error.message}`); }
+        }
+      }
+      return { stopped, made, sizes: [...seen].join() };
+    });
+    ok('규격마다 검정 템플릿이 검사를 통과', sizes.stopped.length === 0 && sizes.made > 0, `${sizes.made}개 (${sizes.sizes}) ${sizes.stopped.join(' / ')}`);
 
     const PICTURES = {
       '남색 로고': 'x.fillStyle="#050A2E";x.fillRect(40,40,560,320)',

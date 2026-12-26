@@ -34,7 +34,8 @@ const filled = (value: string, sample: string) => ({ text: value.trim() || sampl
 
 const FONT = { fontFamily: 'inherit' } as const;
 
-const PEN = '#23262E';
+/** 검은 글자 — 인쇄 때 먹 하나(K100)로 나오는 검정 (card-design.ts rgbToCmyk) */
+const PEN = '#141414';
 
 /** 봉투 앞면 (받는 분 주소는 비워 둠) */
 export function EnvelopeFace({ spec, text, picture }: { spec: EnvelopeSpec; text: GoodsText; picture?: string | null }) {
@@ -177,15 +178,15 @@ export function FlyerFace({ spec, text, picture }: { spec: FlyerSpec; text: Good
       )}
       {lineRows(head, middle, (bold ? 40 : 28) + headSize, headSize, headSize * 1.1, { fontWeight: 900, textAnchor: anchor, letterSpacing: -1, fill: bold ? '#FFFFFF' : color.main, opacity: headline.opacity })}
       {picture && <image href={picture} x="16" y={photoTop} width="178" height={photoHeight} preserveAspectRatio="xMidYMid meet" />}
-      {lineRows(bodyLines, middle, bodyTop + (picture ? 0 : 8), bodySize, bodySize * 1.5, { fontWeight: 600, textAnchor: anchor, fill: '#1A2747', opacity: body.opacity })}
+      {lineRows(bodyLines, middle, bodyTop + (picture ? 0 : 8), bodySize, bodySize * 1.5, { fontWeight: 600, textAnchor: anchor, fill: PEN, opacity: body.opacity })}
       <rect x={bold || warm ? 16 : 0} y={bold || warm ? 236 : 242} width={bold || warm ? 178 : 210} height={bold || warm ? 46 : 55} rx={bold || warm ? 5 : 0} fill={bold ? color.point : color.main} />
-      <text x="105" y={bold || warm ? 250 : 257} fontSize={fit(company.text, 10, 150)} fontWeight="700" textAnchor="middle" fill={bold ? '#1A2747' : color.point} opacity={company.opacity}>
+      <text x="105" y={bold || warm ? 250 : 257} fontSize={fit(company.text, 10, 150)} fontWeight="700" textAnchor="middle" fill={bold ? PEN : color.point} opacity={company.opacity}>
         {company.text}
       </text>
-      <text x="105" y={bold || warm ? 265 : 273} fontSize={fit(phone.text, 16, 160)} fontWeight="900" textAnchor="middle" fill={bold ? '#1A2747' : '#FFFFFF'} opacity={phone.opacity}>
+      <text x="105" y={bold || warm ? 265 : 273} fontSize={fit(phone.text, 16, 160)} fontWeight="900" textAnchor="middle" fill={bold ? PEN : '#FFFFFF'} opacity={phone.opacity}>
         {phone.text}
       </text>
-      <text x="105" y={bold || warm ? 276 : 285} fontSize={fit([address.text, text.extra.trim()].filter(Boolean).join(' · '), 7.5, 168)} textAnchor="middle" fill={bold ? '#1A2747' : '#FFFFFF'} opacity={address.opacity}>
+      <text x="105" y={bold || warm ? 276 : 285} fontSize={fit([address.text, text.extra.trim()].filter(Boolean).join(' · '), 7.5, 168)} textAnchor="middle" fill={bold ? PEN : '#FFFFFF'} opacity={address.opacity}>
         {[address.text, text.extra.trim()].filter(Boolean).join(' · ')}
       </text>
     </g>
