@@ -26,7 +26,7 @@ import OwnFileFields, { FILE_USE_ERROR } from './OwnFileFields';
 import { proofShortLabel } from '../../lib/reorder';
 import { cardBackFile, loadBackLogo } from '../../lib/card-back';
 import { clearAiUses } from '../../lib/ai-uses';
-import { countOrdered } from '../../lib/logo-rank';
+import { countOrdered, countPlates, templateKey } from '../../lib/logo-rank';
 import { sourceOf, whiteMissing } from '../../lib/card-image';
 import { cardBackPrice } from '../../config/card-back';
 import { useCopyrightCheck } from '../shared/copyright-check';
@@ -299,6 +299,7 @@ export default function CardProductPage({
       reorderOf: reuse && useLastProof ? reuse.orderId : null,
     });
     countOrdered(usedAiFiles.map((row) => row.file));
+    if (designing && card.design?.made === 'template') countPlates('ordered', [templateKey(card.design.template)]);
     clearAiUses();
   }
 

@@ -1,14 +1,12 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState, type ButtonHTMLAttributes } from 'react';
 import { cardSizeOption, type CardSize } from '../../../config/business-card';
 import { ACCENT_COLORS } from '../../../config/card-design';
 import { findProblems, type CardDesign, type SideKey } from '../../../lib/card-design';
-import { galleryFor, type GalleryTemplate } from '../../../lib/card-gallery';
+import { GALLERY_FIRST, galleryFor, type GalleryTemplate } from '../../../lib/card-gallery';
 import { buildDesign, templateOf } from '../../../lib/card-templates';
+import { countPlates, heldPicks, templateKey, type Picks } from '../../../lib/logo-rank';
 import { CardThumb, measureItem, useGlyphs } from './CardFace';
 import type { useCardDesign } from './useCardDesign';
-
-/** 처음에 보이는 수 */
-const FIRST = 6;
 
 const thumbClass = (design: CardDesign) => (design.heightMm > design.widthMm ? 'h-[240px]' : 'w-full max-w-[340px]');
 
@@ -17,30 +15,41 @@ export default function TemplatePicker({ card, size, double, onEdit, onFillIn }:
   const { design, logo, fields, trade } = card;
   const [browsing, setBrowsing] = useState(false);
   const [all, setAll] = useState(false);
+  const [picks, setPicks] = useState<Picks | null>(null);
+  useEffect(() => {
+    let stale = false;
+    void heldPicks().then((rows) => !stale && setPicks(rows));
+    return () => {
+      stale = true;
+    };
+  }, []);
 
   if (!design || browsing) {
-    const rows = galleryFor(trade);
+    // 보여 준 뒤에 차례가 바뀌지 않게 기록부터 읽습니다 (늦으면 1초 뒤 우리가 정한 차례)
+    if (!picks) return <div className="mt-3 min-h-[240px]" aria-busy="true" />;
+    const rows = galleryFor(trade, picks);
     return (
       <>
         <div className="mt-3 grid grid-cols-2 items-end gap-2 sm:grid-cols-3" data-testid="card-gallery">
-          {(all ? rows : rows.slice(0, FIRST)).map((row) => (
-            <button
+          {(all ? rows : rows.slice(0, GALLERY_FIRST)).map((row) => (
+            <GalleryButton
               key={row.id}
-              type="button"
+              id={row.id}
               aria-label={row.label}
               aria-pressed={design?.template === row.id}
               data-testid={`card-gallery-${row.id}`}
               onClick={() => {
+                countPlates('picked', [templateKey(row.id)]);
                 card.start(row.id);
                 setBrowsing(false);
               }}
               className={`grid h-full place-items-center rounded-xl border p-2 ${design?.template === row.id ? 'border-brand-600 bg-brand-50 ring-1 ring-brand-600' : 'border-ink-200 bg-ink-50'}`}
             >
               <CardThumb design={buildDesign({ template: row, size: cardSizeOption(size), fields, logo, trade: trade ?? undefined })} logo={logo} className={row.tall ? 'h-[150px]' : 'w-full'} />
-            </button>
+            </GalleryButton>
           ))}
         </div>
-        {!all && rows.length > FIRST && (
+        {!all && rows.length > GALLERY_FIRST && (
           <button type="button" data-testid="card-gallery-more" onClick={() => setAll(true)} className="btn-ghost mt-2 w-full !py-3">
             템플릿 더 보기
           </button>
@@ -49,6 +58,26 @@ export default function TemplatePicker({ card, size, double, onEdit, onFillIn }:
     );
   }
   return <Picked card={card} design={design} double={double} onEdit={onEdit} onFillIn={onFillIn} onBrowse={() => setBrowsing(true)} />;
+}
+
+/** 화면에 반 넘게 보였을 때만 본 것으로 셉니다 */
+function GalleryButton({ id, ...rest }: { id: string } & ButtonHTMLAttributes<HTMLButtonElement>) {
+  const ref = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    const node = ref.current;
+    if (!node || typeof IntersectionObserver === 'undefined') return;
+    const watch = new IntersectionObserver(
+      (rows) => {
+        if (!rows.some((row) => row.isIntersecting)) return;
+        countPlates('seen', [templateKey(id)]);
+        watch.disconnect();
+      },
+      { threshold: 0.5 },
+    );
+    watch.observe(node);
+    return () => watch.disconnect();
+  }, [id]);
+  return <button ref={ref} type="button" {...rest} />;
 }
 
 function Picked({ card, design, double, onEdit, onFillIn, onBrowse }: { card: ReturnType<typeof useCardDesign>; design: CardDesign; double: boolean; onEdit: () => void; onFillIn: () => void; onBrowse: () => void }) {

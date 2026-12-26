@@ -12,7 +12,7 @@ type Kind = 'seen' | 'picked' | 'ordered';
 const KINDS: Kind[] = ['seen', 'picked', 'ordered'];
 
 /** 몇 번 안 보인 그림이 한 번 뽑혔다고 1등이 되지 않게, 모든 그림을 열 번 보여 한 번 고른 것에서 시작합니다 */
-const score = ([seen, picked, ordered]: Picks[string]) => (picked + 2 * ordered + 1) / (seen + 10);
+export const score = ([seen, picked, ordered]: Picks[string]) => (picked + 2 * ordered + 1) / (seen + 10);
 
 /**
  * 그 업종 그림에서 많이 고른 것부터, 갈래와 느낌이 서로 다르게. 마지막 한 자리는 가장 덜 보인 그림에 줍니다.
@@ -48,16 +48,32 @@ function localPicks(): Picks {
   }
 }
 
-/** 못 읽거나 늦으면 기록이 없는 것처럼 — 추천이 막히지 않게 */
-export async function loadPicks(): Promise<Picks> {
+/** 못 읽으면 null */
+export async function readPicks(ms = 3000): Promise<Picks | null> {
   if (!FILES_API_URL) return localPicks();
   try {
-    const response = await fetch(`${FILES_API_URL}/logo-library/picks.json`, { signal: AbortSignal.timeout(3000) });
-    return response.ok ? ((await response.json()) as Picks) : {};
+    const response = await fetch(`${FILES_API_URL}/logo-library/picks.json`, { signal: AbortSignal.timeout(ms) });
+    return response.ok ? ((await response.json()) as Picks) : null;
   } catch {
-    return {};
+    return null;
   }
 }
+
+/** 못 읽거나 늦으면 기록이 없는 것처럼 — 추천이 막히지 않게 */
+export async function loadPicks(): Promise<Picks> {
+  return (await readPicks()) ?? {};
+}
+
+let held: Promise<Picks> | null = null;
+
+/** 템플릿 차례에 쓰는 기록 — 한 손님이 보는 동안에는 처음 읽은 것을 그대로 써서 차례가 바뀌지 않습니다 */
+export function heldPicks(): Promise<Picks> {
+  held ??= readPicks(1000).then((picks) => picks ?? {});
+  return held;
+}
+
+/** 명함 템플릿을 세는 이름 — 로고 그림과 같은 표에 둡니다 */
+export const templateKey = (id: string) => `template-${id}`;
 
 /** 이 화면에서 이미 센 것 — 같은 손님이 창을 여러 번 열어도 한 번만 */
 const counted = new Set<string>();
@@ -67,7 +83,10 @@ export function countPlates(kind: Kind, ids: string[]) {
   if (!plates.length) return;
   for (const id of plates) counted.add(`${kind} ${id}`);
   if (FILES_API_URL) {
-    void fetch(`${FILES_API_URL}/logo-library/count`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ kind, plates }), keepalive: true }).catch(() => undefined);
+    // Worker 는 한 번에 12개까지 받습니다
+    for (let from = 0; from < plates.length; from += 12) {
+      void fetch(`${FILES_API_URL}/logo-library/count`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ kind, plates: plates.slice(from, from + 12) }), keepalive: true }).catch(() => undefined);
+    }
     return;
   }
   try {
@@ -95,4 +114,5 @@ export function countOrdered(files: File[]) {
 export function resetCounted() {
   counted.clear();
   used.clear();
+  held = null;
 }
