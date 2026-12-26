@@ -22,7 +22,7 @@ const PT = 72 / 25.4;
 const LOGO_DPI = 600;
 
 /** 이보다 좁은 검정 띠·선은 먹 하나로 (mm) */
-const WIDE_MM = 10;
+const WIDE_MM = 8;
 
 /** wide: 넓게 칠하는 면. 검정이면 먹만으로는 흐려 보여 C를 조금 더한 진한 먹으로 */
 function inkOf(hex: string, wide = false) {

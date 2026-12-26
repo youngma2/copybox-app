@@ -102,15 +102,16 @@ async function inkOf(bytes) {
         바탕: await make('dark'),
         띠: await make('side'),
         모양: await make('slant'),
+        차양: await make('awning'),
         글자와선: await make('split'),
-        차양과그림: await make('frame'),
+        테두리: await make('frame'),
       };
     });
     for (const [name, file] of Object.entries(black)) {
       const { fills } = await inkOf(Buffer.from(file, 'base64'));
       const wide = [...fills].includes('0.15 0 0 1');
       const mixed = [...fills].filter((ink) => ink.endsWith(' 1') && ink !== '0 0 0 1' && ink !== '0.15 0 0 1');
-      ok(`검정 ${name}`, wide === /바탕|띠|모양/.test(name) && mixed.length === 0, [...fills].join(' / '));
+      ok(`검정 ${name}`, wide === /바탕|띠|모양|차양/.test(name) && mixed.length === 0, [...fills].join(' / '));
     }
 
     const PICTURES = {

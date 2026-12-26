@@ -155,7 +155,8 @@ export const GOODS_COLORS: { id: GoodsColor; name: string; main: string; point: 
   { id: 'green', name: '초록', main: '#2F6B5B', point: '#F1C66A', pale: '#EAF3EF' },
   { id: 'red', name: '빨강', main: '#B8382F', point: '#F6CF6B', pale: '#FBEDEA' },
   { id: 'brown', name: '갈색', main: '#7A4A2B', point: '#E9B65E', pale: '#FBF3E2' },
-  { id: 'black', name: '먹색', main: '#3A3F4A', point: '#F2C94C', pale: '#F1F2F4' },
+  // 인쇄 때 먹(K100)으로 나오는 검정. 회색빛을 섞으면 네 가지 잉크로 찍혀 작은 글자가 번집니다.
+  { id: 'black', name: '먹색', main: '#141414', point: '#F2C94C', pale: '#F1F2F4' },
 ];
 
 export const GOODS_LAYOUTS: Record<GoodsKind, { id: GoodsLayout; name: string }[]> = {
