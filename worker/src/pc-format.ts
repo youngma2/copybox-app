@@ -7,6 +7,8 @@
  * 이 파일은 순수 함수만 둡니다(R2·DB 없음) → scripts/verify-pc-format.mjs 로 바로 시험합니다.
  */
 
+import { CARD_MOOD_OPTIONS } from '../../src/config/card-mood';
+
 /* ------------------------------------------------------------------ */
 /* DB → 3060 작업(job)                                                  */
 /* ------------------------------------------------------------------ */
@@ -63,20 +65,27 @@ export function industryOf(text: string): string {
   return '';
 }
 
-/** 분위기(드롭박스 5종 또는 직접 입력) → 3060 분위기 (최대 2개) */
+/** 분위기(드롭박스 5종 또는 직접 입력) → 3060 분위기 (최대 2개, 첫 번째가 배치·글꼴) */
 const MOOD_WORDS: [string, RegExp][] = [
   ['clean', /깔끔|정돈|심플|단정/],
   ['trust', /차분|신뢰|믿음|전문/],
   ['warm', /따뜻|친근|포근|부드러/],
   ['luxury', /고급|모던|세련|럭셔리|우아/],
-  ['cute', /화려|개성|발랄|귀여|톡톡|밝은/],
+  ['bold', /화려|개성|강렬|눈에 띄/],
+  ['cute', /발랄|귀여|톡톡|밝은/],
   ['nature', /자연|내추럴|친환경|숲|식물/],
 ];
 
-export function moodsOf(text: string): string[] {
-  return MOOD_WORDS.filter(([, pattern]) => pattern.test(text))
-    .map(([id]) => id)
-    .slice(0, 2);
+/** 앞에 적은 글에서 찾은 분위기가 먼저 — 손님이 고른 분위기가 첫 번째가 되게 */
+export function moodsOf(...texts: string[]): string[] {
+  const found = texts.flatMap((text) => MOOD_WORDS.filter(([, pattern]) => pattern.test(text)).map(([id]) => id));
+  return [...new Set(found)].slice(0, 2);
+}
+
+/** 고른 분위기의 화면 설명 (3060 글 AI가 참고만 함). 직접 적은 분위기는 적은 그대로 */
+export function moodTextOf(mood: string): string {
+  const option = CARD_MOOD_OPTIONS.find((row) => row.label === mood);
+  return (option ? `${option.label}. ${option.hint}` : mood).slice(0, 200);
 }
 
 const COLOR_WORDS: [string, RegExp][] = [
@@ -181,7 +190,7 @@ export function buildPcJob(
 
   if (row.kind === 'make_previews') {
     const free = [str(info.manualRequest, 500), str(row.note, 500)].filter(Boolean).join(' ');
-    const moodText = `${str(info.mood)} ${str(info.brandDescription)}`;
+    const mood = str(info.mood);
     const industryText = str(info.industry, 40);
     const sides = row.order.card_print === 'double4' ? 2 : 1;
     const items: string[] = [];
@@ -201,7 +210,8 @@ export function buildPcJob(
       hint: {
         industry: industryOf(`${industryText} ${str(info.brandDescription)}`),
         industry_text: industryText,
-        moods: moodsOf(`${moodText} ${free}`),
+        moods: moodsOf(mood, `${str(info.brandDescription)} ${free}`),
+        mood_text: moodTextOf(mood),
         color: colorOf(free),
         orient: /세로/.test(free) ? 'portrait' : 'landscape',
         sides,
