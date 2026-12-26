@@ -92,6 +92,27 @@ async function inkOf(bytes) {
     ok(`틀·템플릿 ${count}가지 × 색 × 앞뒤`, solid.fill <= limit + 0.01, `가장 진한 면 ${solid.fill.toFixed(1)}% (${solid.id})`);
     ok('모두 CMYK, 검은 글자는 K100', others.length === 0, [...new Set(others)].join());
 
+    // 검정: 넓은 면은 K100+C15, 글자·선·작은 그림은 K100 하나 (영민님 12-26)
+    const black = await page.evaluate(async () => {
+      const make = async (id, change) => {
+        const design = { ...kit.buildDesign({ template: kit.templateOf(id), size: kit.CARD_SIZE_OPTIONS[0], fields, logo: null, trade: 'hair' }), accent: '#141414' };
+        return base64(await kit.designPdf(change ? change(design) : design, ['front'], null));
+      };
+      return {
+        바탕: await make('dark'),
+        띠: await make('side'),
+        모양: await make('slant'),
+        글자와선: await make('split'),
+        차양과그림: await make('frame'),
+      };
+    });
+    for (const [name, file] of Object.entries(black)) {
+      const { fills } = await inkOf(Buffer.from(file, 'base64'));
+      const wide = [...fills].includes('0.15 0 0 1');
+      const mixed = [...fills].filter((ink) => ink.endsWith(' 1') && ink !== '0 0 0 1' && ink !== '0.15 0 0 1');
+      ok(`검정 ${name}`, wide === /바탕|띠|모양/.test(name) && mixed.length === 0, [...fills].join(' / '));
+    }
+
     const PICTURES = {
       '남색 로고': 'x.fillStyle="#050A2E";x.fillRect(40,40,560,320)',
       '어두운 색 띠 사진': 'for(let i=0;i<640;i+=1){x.fillStyle=`hsl(${i*360/640} 100% 50%)`;x.fillRect(i,0,1,400)}const g=x.createLinearGradient(0,0,0,400);g.addColorStop(0,"rgba(0,0,0,0)");g.addColorStop(1,"#000");x.fillStyle=g;x.fillRect(0,0,640,400)',

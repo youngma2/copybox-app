@@ -123,6 +123,8 @@ export const PROOF_PRINT_SPEC = {
   maxInkPercent: 235,
   minDpi: 300,
   blackText: 'K100',
+  /** 넓은 검정 바탕은 진한 먹 — K100 에 C 10~20% (성원애드피아 공식 FAQ, 영민님 12-26). 작은 글자·선은 겹쳐 번지지 않게 K100 만 */
+  wideBlackCyan: 15,
   overprint: false,
 } as const;
 

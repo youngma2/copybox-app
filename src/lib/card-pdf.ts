@@ -21,8 +21,13 @@ const PT = 72 / 25.4;
 /** 로고는 인쇄 크기에서 이 해상도까지만 — 파일이 커지지 않게 */
 const LOGO_DPI = 600;
 
-function inkOf(hex: string) {
-  return cmyk(...cmykOf(hex));
+/** 이보다 좁은 검정 띠·선은 먹 하나로 (mm) */
+const WIDE_MM = 10;
+
+/** wide: 넓게 칠하는 면. 검정이면 먹만으로는 흐려 보여 C를 조금 더한 진한 먹으로 */
+function inkOf(hex: string, wide = false) {
+  const [c, m, y, k] = cmykOf(hex);
+  return wide && k === 1 ? cmyk(PROOF_PRINT_SPEC.wideBlackCyan / 100, 0, 0, 1) : cmyk(c, m, y, k);
 }
 
 async function embedLogo(pdf: PDFDocument, logo: CardLogo, widthMm: number): Promise<PDFRef> {
@@ -75,15 +80,15 @@ export async function designPdf(design: CardDesign, sides: SideKey[], logo: Card
     const y = (mm: number) => (heightMm + bleed - mm) * PT;
     const paper = colorOf(side.bg, design, side);
     // 흰 바탕은 잉크를 쓰지 않으니 칠하지 않습니다.
-    if (paper.toUpperCase() !== '#FFFFFF') page.drawRectangle({ x: 0, y: 0, width: page.getWidth(), height: page.getHeight(), color: inkOf(paper) });
+    if (paper.toUpperCase() !== '#FFFFFF') page.drawRectangle({ x: 0, y: 0, width: page.getWidth(), height: page.getHeight(), color: inkOf(paper, true) });
     for (const item of side.items) {
       if (item.kind === 'rect') {
-        page.drawRectangle({ x: x(item.x), y: y(item.y + item.h), width: item.w * PT, height: item.h * PT, color: inkOf(colorOf(item.color, design, side)) });
+        page.drawRectangle({ x: x(item.x), y: y(item.y + item.h), width: item.w * PT, height: item.h * PT, color: inkOf(colorOf(item.color, design, side), Math.min(item.w, item.h) >= WIDE_MM) });
       } else if (item.kind === 'shape') {
         const art = artOf(item.shape);
         if (!art) continue;
         page.pushOperators(pushGraphicsState(), concatTransformationMatrix((item.w / art.vw) * PT, 0, 0, (item.h / art.vh) * PT, x(item.x), y(item.y)));
-        page.drawSvgPath(art.d, { x: 0, y: 0, color: inkOf(colorOf(item.color, design, side)) });
+        page.drawSvgPath(art.d, { x: 0, y: 0, color: inkOf(colorOf(item.color, design, side), art.wide && Math.min(item.w, item.h) >= WIDE_MM) });
         page.pushOperators(popGraphicsState());
       } else if (item.kind === 'logo') {
         if (logo && logoRef) drawLogo(page, logoRef, logoBox(item, logo), x, y);
