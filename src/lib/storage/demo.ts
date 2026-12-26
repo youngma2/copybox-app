@@ -214,6 +214,7 @@ function migrateOrder(raw: Partial<Order> & Record<string, unknown>): Order {
     proofConfirmedVersion: (raw.proofConfirmedVersion as number | null) ?? null,
     aiCreditsUsed: typeof raw.aiCreditsUsed === 'number' ? raw.aiCreditsUsed : 0,
     pcReadyAt: (raw.pcReadyAt as string | null) ?? null,
+    cardPicture: Boolean(raw.cardPicture),
     pcReceivedAt: (raw.pcReceivedAt as string | null) ?? null,
     pageUnitPrice: Number(raw.pageUnitPrice ?? 0),
     bindingUnitPrice: Number(raw.bindingUnitPrice ?? bindingOption.price),
@@ -870,6 +871,13 @@ const demoStore: CopyboxStore = {
   async readOrderFile(file) {
     const raw = rawFiles.get(file.id);
     return raw ? new Uint8Array(await raw.arrayBuffer()) : null;
+  },
+
+  async readCardPicture(orderId) {
+    const order = loadDb().orders.find((row) => row.id === orderId);
+    const final = loadDb().cardProofLogs.filter((row) => row.orderId === orderId && row.kind === 'final').pop();
+    if (!order || !final) throw new StoreError('명함 그림이 없어요.');
+    return (await fetch(buildDemoPreviewSvg(order, final.version ?? 1, final.variant ?? 1, true))).blob();
   },
 
   async listBackupFiles() {
@@ -1531,6 +1539,7 @@ const demoStore: CopyboxStore = {
           now,
         );
         order.pcReadyAt = now;
+        order.cardPicture = true;
       }
       job.status = 'done';
       job.finishedAt = now;

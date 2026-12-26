@@ -307,6 +307,7 @@ VITE_SUPABASE_ANON_KEY=<anon key>
 - `supabase/schema_batch32.sql` 은 24차 뒤에 실행합니다. 24차를 다시 실행했으면 32차와 33차도 다시 실행하세요.
 - `supabase/schema_batch35.sql` 은 33차 뒤에 실행합니다. 안료 잉크 혼합 주문의 컬러 쪽 번호와 손님이 흑백으로 뽑기로 한 쪽 번호를 저장합니다.
 - `supabase/schema_batch38.sql` 은 37차 뒤에 실행합니다. 후기를 쓴 손님에게 주는 사진 명함: 받은 후기인지 DB가 정해 공개 화면에 표시합니다. 그림은 손님 기기에서 만들고(`src/lib/photo-card.ts`), 휴대폰은 바로 저장, PC는 QR(`#/p?k=열쇠`)로 휴대폰에 옮깁니다. QR은 `worker/README.md` 'QR로 파일 받기'와 같은 서버를 씁니다.
+- `supabase/schema_batch39.sql` 은 38차 뒤에, Worker·홈페이지 배포보다 먼저 실행합니다(내 주문 목록이 39차의 `card_picture`를 읽습니다). AI로 만든 명함과 정보만 바꾼 명함의 사진 명함용 앞면 그림을 3060에서 받아 두는 곳입니다(`docs/ai-proof-pc-api.md` 2-1). 시험: `scripts/verify-card-picture.mjs`. 38차를 다시 실행하면 39차도 다시 실행합니다.
 - `supabase/schema_batch36.sql` 은 35차 뒤에 실행합니다. 끝난 주문 파일을 3060·NAS에 보관하고 R2에서 지우는 장부입니다(`docs/order-file-vault-api.md`).
 - `supabase/schema_batch37.sql` 은 36차 뒤에 실행합니다. 3060이 만든 시안·인쇄 파일과 손님 정보도 기간이 끝나면 지우라고 알립니다. 9차·21차·33차·36차를 다시 실행하면 37차도 다시 실행합니다.
 - `supabase/schema_batch43.sql` 은 41차(와 42차) 뒤에 실행합니다. 손님이 시안을 기다릴 때 보는 진행 상태(게이지·앞에 기다리는 손님 수)와, 확정한 시안이 용지와 안 맞을 때 다시 고르기입니다. Worker·홈페이지보다 먼저 실행합니다. 시험: `scripts/verify-proof-progress.mjs`(문구·Worker), `scripts/verify-proof-progress-db.mjs`(로컬 PostgreSQL), `scripts/verify-proof-progress.cjs`(화면).

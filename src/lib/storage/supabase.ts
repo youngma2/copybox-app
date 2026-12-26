@@ -238,6 +238,8 @@ interface PickupPhotoRow {
 
 interface OrderRow {
   id: string;
+  /** 39차 함수로 계산하는 칸 — 내 주문 목록에서만 읽습니다 */
+  card_picture?: boolean;
   order_number: string;
   customer_id: string;
   status: string;
@@ -491,6 +493,7 @@ function mapOrder(row: OrderRow): Order {
     proofConfirmedVersion: row.proof_confirmed_version,
     aiCreditsUsed: row.ai_credits_used ?? 0,
     pcReadyAt: row.pc_ready_at ?? null,
+    cardPicture: row.card_picture === true,
     pcReceivedAt: row.pc_received_at ?? null,
     pageUnitPrice: row.page_unit_price,
     bindingUnitPrice: row.binding_unit_price,
@@ -891,7 +894,7 @@ const supabaseStore: CopyboxStore = {
 
   async listOrdersByCustomer(customerId) {
     const rows = await rest<OrderRow[]>(
-      `orders?select=*,order_files(*),pickup_photos(*)&customer_id=eq.${encodeURIComponent(
+      `orders?select=*,card_picture,order_files(*),pickup_photos(*)&customer_id=eq.${encodeURIComponent(
         customerId,
       )}&order=created_at.desc`,
     );
@@ -1489,6 +1492,14 @@ const supabaseStore: CopyboxStore = {
     const response = await fetch(await downloadUrl(file.id));
     if (!response.ok) throw new StoreError('파일을 내려받지 못했어요. 잠시 뒤 다시 눌러 주세요.');
     return new Uint8Array(await response.arrayBuffer());
+  },
+
+  async readCardPicture(orderId) {
+    if (!filesEnabled) throw new StoreError('파일 서버가 아직 연결되지 않았어요.');
+    const { url } = await filesApi<{ url: string }>('/card-picture', { orderId });
+    const response = await fetch(url);
+    if (!response.ok) throw new StoreError('명함 그림을 내려받지 못했어요. 잠시 뒤 다시 눌러 주세요.');
+    return response.blob();
   },
 
   async listBackupFiles(range) {

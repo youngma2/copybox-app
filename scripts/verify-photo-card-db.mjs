@@ -37,8 +37,8 @@ try {
   for (const file of readdirSync(join(root, 'supabase')).filter((name) => /^schema.*\.sql$/.test(name)).sort((a, b) => order(a) - order(b))) {
     sql(readFileSync(join(root, 'supabase', file), 'utf8'));
   }
-  const again = run(DB, readFileSync(join(root, 'supabase/schema_batch38.sql'), 'utf8'));
-  check('38차를 두 번 실행해도 됨', again.status === 0, again.stderr);
+  const again = run(DB, ['38', '39'].map((no) => readFileSync(join(root, `supabase/schema_batch${no}.sql`), 'utf8')).join('\n'));
+  check('38·39차를 두 번 실행해도 됨', again.status === 0, again.stderr);
 
   const [customer, auth, other] = [randomUUID(), randomUUID(), randomUUID()];
   sql(`insert into auth.users (id) values ('${auth}'), ('${other}');
@@ -70,7 +70,7 @@ try {
   check('로고가 뒷면에만 있으면 앞면 사진은 그대로 줌', review(logoOn('back'), file('logo.png', 'logo', false)).gift === 't');
   check('그릴 수 없는 파일은 아님', review({ card_info: '{"fileUse":"print"}' }, file('card.psd'), 'true').gift === 'f');
   check('결제 확인 전이면 손님이 true 를 보내도 아님', review({ payment_status: 'awaiting_deposit' }, undefined, 'true').gift === 'f');
-  check('AI 시안 명함은 아직 아님', review({ card_info: '{"proofSource":"ai"}' }, undefined, 'true').gift === 'f');
+  check('3060 그림이 없는 AI 시안 명함은 아님', review({ card_info: '{"proofSource":"ai"}' }, undefined, 'true').gift === 'f');
   check('수정 요청이 있던 명함은 아님', review({}, (id) => `insert into public.card_proof_logs (order_id, customer_id, kind, version, body) values ('${id}', '${customer}', 'revision', 1, '고쳐 주세요');`).gift === 'f');
   check('배송 완료 전에는 후기를 못 남김', String(review({ status: 'printing' })).includes('배송 완료'));
 

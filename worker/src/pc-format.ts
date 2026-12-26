@@ -249,6 +249,20 @@ export const PREVIEW_MAX_BYTES = 600 * 1024;
 
 export class FormatError extends Error {}
 
+/** 사진 명함용 앞면 그림 (/pc/jobs/card-image) — 긴 쪽 픽셀은 앱 src/lib/photo-card.ts 의 LONG_PX 와 같습니다 */
+export const CARD_PICTURE_LONG_PX = 800;
+export const CARD_PICTURE_MAX_BYTES = 4 * 1024 * 1024;
+
+/** 받을 수 없는 그림이면 이유 */
+export function cardPictureProblem(bytes: Uint8Array): string | null {
+  if (bytes.length > CARD_PICTURE_MAX_BYTES) return '그림이 너무 커요 (4MB 이하).';
+  const signature = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
+  if (bytes.length < 33 || signature.some((byte, at) => bytes[at] !== byte)) return 'PNG 그림을 본문에 그대로 보내 주세요.';
+  const view = new DataView(bytes.buffer, bytes.byteOffset);
+  if (Math.max(view.getUint32(16), view.getUint32(20)) !== CARD_PICTURE_LONG_PX) return `긴 쪽이 ${CARD_PICTURE_LONG_PX}픽셀이어야 해요.`;
+  return null;
+}
+
 export interface ParsedImage {
   bytes: Uint8Array;
   contentType: string;

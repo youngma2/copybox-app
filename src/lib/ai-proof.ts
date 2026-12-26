@@ -63,7 +63,7 @@ const DEMO_PALETTES: [string, string, string][] = [
  * 데모 — 가짜 PC가 만드는 흐린 시안 그림 (실제 PC 결과가 아닌 화면 확인용).
  * 실제로는 매장 PC가 배경·글자를 얹은 시안을 낮은 해상도로 보냅니다(워터마크 없음).
  */
-export function buildDemoPreviewSvg(order: Pick<Order, 'cardInfo' | 'cardSize'>, version: number, variant: number): string {
+export function buildDemoPreviewSvg(order: Pick<Order, 'cardInfo' | 'cardSize'>, version: number, variant: number, clean = false): string {
   const size = cardSizeOption(order.cardSize);
   const width = 520;
   const height = Math.round((width * size.heightMm) / size.widthMm);
@@ -80,6 +80,6 @@ export function buildDemoPreviewSvg(order: Pick<Order, 'cardInfo' | 'cardSize'>,
     variant % 2 === 0
       ? `<circle cx='${width - 60}' cy='50' r='120' fill='${accent}' opacity='0.55'/>`
       : `<rect x='${width - 170}' y='0' width='170' height='${height}' fill='${accent}' opacity='0.5'/>`;
-  const svg = `<svg xmlns='http://www.w3.org/2000/svg' width='${width}' height='${height}' viewBox='0 0 ${width} ${height}'><defs><filter id='b'><feGaussianBlur stdDeviation='1.2'/></filter></defs><g filter='url(#b)'><rect width='${width}' height='${height}' fill='${bg}'/>${shape}<text x='40' y='78' font-family='sans-serif' font-size='30' font-weight='700' fill='${ink}'>${name}</text><text x='40' y='106' font-family='sans-serif' font-size='14' fill='${ink}' opacity='0.8'>${sub}</text>${lines}</g><text x='${width - 12}' y='${height - 10}' text-anchor='end' font-family='sans-serif' font-size='10' fill='${ink}' opacity='0.5'>데모 시안 v${version}-${variant}</text></svg>`;
+  const svg = `<svg xmlns='http://www.w3.org/2000/svg' width='${width}' height='${height}' viewBox='0 0 ${width} ${height}'><defs><filter id='b'><feGaussianBlur stdDeviation='1.2'/></filter></defs><g${clean ? '' : " filter='url(#b)'"}><rect width='${width}' height='${height}' fill='${bg}'/>${shape}<text x='40' y='78' font-family='sans-serif' font-size='30' font-weight='700' fill='${ink}'>${name}</text><text x='40' y='106' font-family='sans-serif' font-size='14' fill='${ink}' opacity='0.8'>${sub}</text>${lines}</g>${clean ? '' : `<text x='${width - 12}' y='${height - 10}' text-anchor='end' font-family='sans-serif' font-size='10' fill='${ink}' opacity='0.5'>데모 시안 v${version}-${variant}</text>`}</svg>`;
   return `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`;
 }
