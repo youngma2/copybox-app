@@ -32,8 +32,8 @@ export const PRINT_HERO: HeroContent = {
     },
     {
       no: '03',
-      title: '접수하고 수령',
-      body: '연락처와 배송지만 남기면 접수 끝. 택배로 받아요.',
+      title: '주문하고 수령',
+      body: '연락처와 배송지만 남기면 주문 끝. 택배로 받아요.',
     },
   ],
   priceTags: [
@@ -49,4 +49,4 @@ export const PRINT_QUOTE_INTRO =
   '고품질 레이저 방식으로 출력하며, 로그인은 필요 없습니다.';
 
 export const PRINT_NAME = 'A4 흑백 출력 · 제본';
-export const PRINT_ORDER_TITLE = 'A4 흑백 출력·제본 주문 접수';
+export const PRINT_ORDER_TITLE = 'A4 흑백 출력·제본 주문';

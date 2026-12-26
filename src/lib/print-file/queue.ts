@@ -75,7 +75,7 @@ async function run(order: Order): Promise<void> {
     const raws: File[] = [];
     for (const file of bodyFiles(order)) {
       if (!/\.pdf$/i.test(file.fileName)) throw new Error('PDF가 아닌 파일이 있어요.');
-      const bytes = await store.readOrderFile(file);
+      const bytes = await store.readOrderFile(file, !order.acceptedAt);
       if (!bytes) throw new Error('원본 파일이 없어요.');
       files.push(bytes);
       raws.push(new File([bytes as BlobPart], file.fileName, { type: 'application/pdf' }));

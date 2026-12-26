@@ -21,6 +21,7 @@ import { GiftNote, ReviewForm, Stars } from './Reviews';
 import { hasCardPicture, photoCardOffered } from '../lib/photo-card-rule';
 import { CardProofCustomer } from './CardProof';
 import PhotoCard from './PhotoCard';
+import CancelOrder from './CancelOrder';
 import { IconArrowRight, IconChat, IconRefresh, IconShield, IconUser } from './Icons';
 
 interface HistorySectionProps {
@@ -42,6 +43,10 @@ interface HistorySectionProps {
   onRequestAiRound: (orderId: string, mode: AiProofMode, note: string) => Promise<void>;
   /** 완성 사진 보고 [받았어요] */
   onConfirmPickup: (orderId: string) => Promise<void>;
+  /** 접수 전 [주문 취소] */
+  onCancelOrder: (orderId: string) => Promise<void>;
+  /** 접수 뒤 [취소 요청] */
+  onRequestCancel: (orderId: string, body: string) => Promise<void>;
   /** 토스 결제창에서 돌아온 결과 */
   payResult: PaymentReturn | null;
   payingOrderId: string | null;
@@ -104,6 +109,8 @@ export default function HistorySection({
   onConfirmProof,
   onRequestAiRound,
   onConfirmPickup,
+  onCancelOrder,
+  onRequestCancel,
   payResult,
   payingOrderId,
   onPay,
@@ -112,7 +119,7 @@ export default function HistorySection({
   onOpenLookup,
   onAsk,
 }: HistorySectionProps) {
-  // 알림 메일·알림톡 링크(#/history?order=접수번호) — 그 주문의 시안 화면으로 바로 이동합니다.
+  // 알림 메일·알림톡 링크(#/history?order=주문번호) — 그 주문의 시안 화면으로 바로 이동합니다.
   const focusOrder = useMemo(() => {
     const match = /[?&]order=([^&]+)/.exec(typeof window === 'undefined' ? '' : window.location.hash);
     return match ? decodeURIComponent(match[1]) : null;
@@ -314,7 +321,7 @@ export default function HistorySection({
           ) : orders.length === 0 ? (
             <div className="card mt-4 px-5 py-10 text-center">
               <p className="text-[14px] font-bold text-ink-800">아직 주문 이력이 없어요</p>
-              <p className="mt-1.5 text-[12px] text-ink-600">첫 주문을 접수하면 이 화면에 접수번호와 옵션이 그대로 쌓입니다.</p>
+              <p className="mt-1.5 text-[12px] text-ink-600">첫 주문을 하시면 이 화면에 주문번호와 옵션이 그대로 쌓입니다.</p>
               <button type="button" onClick={onNewOrder} className="btn-primary mt-4 !py-3">
                 견적 내고 주문하기
                 <IconArrowRight className="h-4 w-4" />
@@ -359,7 +366,7 @@ export default function HistorySection({
                           </button>
                         )}
                         <StatusBadge status={order.status} />
-                        {needsProof(order.product) && (
+                        {needsProof(order.product) && order.status !== 'canceled' && (
                           <a
                             href={`#/history?order=${encodeURIComponent(order.orderNumber)}`}
                             data-testid={`history-proof-link-${order.orderNumber}`}
@@ -440,7 +447,9 @@ export default function HistorySection({
                         </div>
                       </dl>
 
-                      {needsProof(order.product) && (
+                      {order.status === 'canceled' && <CancelOrder order={order} onCancel={onCancelOrder} onRequest={onRequestCancel} />}
+
+                      {needsProof(order.product) && order.status !== 'canceled' && (
                         <div id={`proof-${order.orderNumber}`} className="scroll-mt-20">
                         <CardProofCustomer
                           order={order}
@@ -453,7 +462,7 @@ export default function HistorySection({
                         </div>
                       )}
 
-                      <div className="grid gap-2 sm:grid-cols-2">
+                      {order.status !== 'canceled' && <div className="grid gap-2 sm:grid-cols-2">
                         {!needsProof(order.product) ? (
                           <PickupPhotos order={order} editable={false} onConfirm={() => onConfirmPickup(order.id)} />
                         ) : (
@@ -464,14 +473,14 @@ export default function HistorySection({
                           {needsProof(order.product) ? (
                             <>
                               <p className="mt-1 text-ink-700">
-                                {isGoods(order.product) ? '시안 만들기' : 'AI 시안 만들기'} → 매장 확인 → 시안 고르기 → <strong className="font-bold">시안 확정</strong> → 인쇄중 → 완료 → <strong className="font-bold">출고</strong>
+                                {isGoods(order.product) ? '시안 만들기' : 'AI 시안 만들기'} → 매장 확인 → 시안 고르기 → <strong className="font-bold">시안 확정</strong> → 매장 접수 → 제작 → 완료 → <strong className="font-bold">출고</strong>
                               </p>
-                              <p className="mt-1">시안 확정 후 인쇄가 시작되어 {isGoods(order.product) ? goodsLeadLabel(order.product) : CARD_PROOF.leadLabel}입니다.</p>
+                              <p className="mt-1">시안을 확정하시면 매장에서 접수해 만들어요. {isGoods(order.product) ? goodsLeadLabel(order.product) : CARD_PROOF.leadLabel}.</p>
                             </>
                           ) : (
                             <>
                               <p className="mt-1 text-ink-700">
-                                접수됨 → 인쇄중 → 완료 → <strong className="font-bold">출고</strong> → 배송 완료
+                                접수 대기 → 매장 접수 → 제작 → 완료 → <strong className="font-bold">출고</strong> → 배송 완료
                               </p>
                               <p className="mt-1">
                                 출고는 택배 접수 완료 또는 방문 수령 준비 완료를 뜻합니다.
@@ -480,7 +489,9 @@ export default function HistorySection({
                             </>
                           )}
                         </div>
-                      </div>
+                      </div>}
+
+                      {order.status !== 'canceled' && <CancelOrder order={order} onCancel={onCancelOrder} onRequest={onRequestCancel} />}
 
                       {guest ? (
                         <OrderMessages orderId={order.id} role="customer" focused={guest.focusMessages} onNotice={guest.onNotice} />
@@ -521,7 +532,7 @@ export default function HistorySection({
                           gift={photoCardOffered(order, proofLogs)}
                           onSubmit={(input) => onSaveReview(order, input)}
                         />
-                      ) : (
+                      ) : order.status === 'canceled' ? null : (
                         <p className="rounded-lg bg-ink-50/60 px-3 py-2 text-[10px] text-ink-400">
                           배송 완료되면 이 주문에 별점·한줄 후기를 남길 수 있어요.
                           {photoCardOffered(order, proofLogs) && ' 후기를 남기시면 별점과 상관없이 사진 명함을 드려요.'}
@@ -532,7 +543,7 @@ export default function HistorySection({
 
                     {!guest && (
                     <div className="flex flex-wrap items-center justify-between gap-2 border-t border-ink-100 px-4 py-3 sm:px-5">
-                      <p className="text-[10px] text-ink-400">같은 옵션으로 다시 접수할 수 있어요</p>
+                      <p className="text-[10px] text-ink-400">같은 옵션을 그대로 불러와요</p>
                       <button
                         type="button"
                         data-testid={`reorder-${order.orderNumber}`}

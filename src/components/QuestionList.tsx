@@ -20,7 +20,7 @@ export default function QuestionList<T extends Order>({
   children,
 }: {
   posts: QuestionPost<T>[];
-  /** 펼친 글의 접수번호 */
+  /** 펼친 글의 주문번호 */
   openOrder: string | null;
   onToggle: (orderNumber: string) => void;
   /** 사장님 화면 — 누가 썼는지 */

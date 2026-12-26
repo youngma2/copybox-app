@@ -28,7 +28,7 @@ export function privacyConsent(product: ProductKind, delivery: boolean): Consent
       },
       {
         label: '목적',
-        text: `주문 확인, ${card ? '시안 만들기, ' : ''}제작, ${delivery ? '배송, ' : ''}${card ? '시안 안내' : '완성 안내'}, 접수·문의 답글 메일, 주문 이력 보기`,
+        text: `주문 확인, ${card ? '시안 만들기, ' : ''}제작, ${delivery ? '배송, ' : ''}${card ? '시안 안내' : '완성 안내'}, 주문·문의 답글 메일, 주문 이력 보기`,
       },
       { label: '기간', text: `${INFO_DROP_LABEL} 지움. ${LAW_KEEP_TEXT}`, strong: true },
     ],
@@ -44,10 +44,11 @@ export function refundConsent(product: ProductKind): Consent {
     rows: [
       {
         label: '제한',
-        text: `주문 제작 상품이라 ${card ? '시안을 확정한' : '인쇄를 시작한'} 뒤에는 단순 변심에 의한 환불은 안 됩니다.`,
+        text: `주문 제작 상품이라 ${card ? '시안을 확정하고 ' : ''}매장에서 주문을 접수해 제작을 시작한 뒤에는 단순 변심으로 취소·환불할 수 없습니다.`,
         strong: true,
       },
-      { label: '그 전', text: `${card ? '시안을 확정하기' : '인쇄를 시작하기'} 전에는 전액 취소·환불해 드려요.` },
+      { label: '접수 전', text: `${card ? '시안을 확정하셨어도 ' : ''}접수하기 전에는 내 주문에서 바로 취소하고 전액 환불받으실 수 있어요.` },
+      { label: '접수 뒤', text: '취소를 요청하실 수 있지만 받아들여지지 않을 수 있어요.' },
       { label: '불량', text: '카피박스 잘못이면 다시 만들어 드리거나 전액 환불해 드려요(받은 날부터 3개월, 안 날부터 30일 안).' },
       { label: '부탁', text: '받으시면 14일 안에 확인하고, 불량이나 누락이 있으면 알려 주세요. 빨리 알려 주실수록 빨리 고쳐 드려요.' },
       { label: '파일 오류', text: '손님 파일에 있던 오타나 오류로 다시 만들 때는 비용을 따로 안내해 드려요.' },

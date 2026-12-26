@@ -287,7 +287,7 @@ export function goodsSpecText(spec: GoodsSpec): string {
   return [`전단지 ${flyerSize(spec.size).name}`, flyerPaper(spec.paper).stock, spec.sides === 'double' ? '양면' : '한 면', qty].join(' · ');
 }
 
-/** 내용을 "이름 값" 줄로 — 접수증·이력·관리자 화면·시안 요청에서 같이 씁니다 */
+/** 내용을 "이름 값" 줄로 — 주문 확인서·이력·관리자 화면·시안 요청에서 같이 씁니다 */
 export function goodsTextRows(kind: GoodsKind, text: GoodsText): { label: string; value: string }[] {
   const design =
     text.make === 'file'

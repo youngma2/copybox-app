@@ -43,7 +43,7 @@ function csvCell(value: unknown): string {
 /** 주문 내역 CSV — 엑셀에서 한글이 깨지지 않도록 BOM 을 붙입니다. 취소 주문도 이력으로 남깁니다. */
 function ordersCsv(orders: OrderWithCustomer[]): string {
   const header = [
-    '주문번호', '접수일시', '상태', '결제', '상품·옵션', '수령', '주소', '요청사항',
+    '주문번호', '주문일시', '상태', '결제', '상품·옵션', '수령', '주소', '요청사항',
     '손님', '연락처', '이메일', '인쇄비', '표지', '제본비', '할인', '택배비', '포장비', '총액', '매출 반영 금액', '첨부파일', '파일 파기 예정', '파일 보관 동의', '보관(파기 예외) 파일',
   ];
   const rows = orders.map((order) => [
@@ -181,7 +181,7 @@ export default function AdminBackup({ orders, customers, history, reviews, proof
         ) : (
           <>
             <p className="mt-1 text-[11px] leading-relaxed text-ink-500">
-              아직 파일 보관함(R2)에 있는 파일을 접수일 기준으로 골라 ‘주문번호_파일명’으로 받습니다. 3060·NAS로 옮긴 파일은 나오지 않아요. 내려받기 주소는 1시간 동안 쓸 수 있어요.
+              아직 파일 보관함(R2)에 있는 파일을 주문일 기준으로 골라 ‘주문번호_파일명’으로 받습니다. 3060·NAS로 옮긴 파일과 아직 [접수]하지 않은 주문의 파일은 나오지 않아요. 내려받기 주소는 1시간 동안 쓸 수 있어요.
             </p>
             <p className="mt-1 rounded-lg bg-amber-50 px-2.5 py-1.5 text-[10.5px] leading-relaxed text-amber-800">
               손님에게 ‘출고·배송 완료 4개월 뒤 원본 파기’로 안내하고 있어요. 받은 사본도 각 파일의 파기 예정일에 함께 지워 주세요. 단, [보관] 표시된 파일은 손님 동의로 마지막 주문 3년 뒤까지 보관합니다.

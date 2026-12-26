@@ -33,7 +33,7 @@ export const INK_HERO: HeroContent = {
     },
     {
       no: '03',
-      title: '접수하고 수령',
+      title: '주문하고 수령',
       body: '연락처와 받을 방법만 남기면 끝나요. 영업일 1~2일 안에 출고해요.',
     },
   ],
@@ -48,4 +48,4 @@ export const INK_HERO: HeroContent = {
 export const INK_QUOTE_INTRO = '컬러 문서와 흑백이 섞인 문서를 A4로 출력해요.';
 
 export const INK_NAME = '안료 잉크 · A4';
-export const INK_ORDER_TITLE = '안료 잉크 주문 접수';
+export const INK_ORDER_TITLE = '안료 잉크 주문';

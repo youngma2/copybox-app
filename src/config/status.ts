@@ -1,7 +1,7 @@
 /**
  * 주문 상태 5단계 · 입금 상태 설정 (설정·규칙층)
  *
- * 주문 상태: 접수됨 → 인쇄중 → 완료 → 출고 → 배송 완료
+ * 주문 상태: 접수 대기 → (사장님 [접수]) 접수·제작 중 → 완료 → 출고 → 배송 완료
  * 결제 상태: 미결제(초안) → 결제 확인 대기 → 결제 완료
  */
 
@@ -10,8 +10,8 @@ export type OrderStatus = 'received' | 'printing' | 'done' | 'shipped' | 'delive
 export const ORDER_STATUS_FLOW: OrderStatus[] = ['received', 'printing', 'done', 'shipped', 'delivered'];
 
 export const ORDER_STATUS_LABEL: Record<OrderStatus, string> = {
-  received: '접수됨',
-  printing: '인쇄중',
+  received: '접수 대기',
+  printing: '접수·제작 중',
   done: '완료',
   shipped: '출고',
   delivered: '배송 완료',

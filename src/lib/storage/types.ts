@@ -150,6 +150,12 @@ export interface PickupPhoto {
   createdAt: string;
 }
 
+/** 취소 이유 — change_mind 손님(접수 전) · requested 손님 요청을 받아 줌 · rejected 제작 거절 · fault 카피박스 잘못 */
+export type CancelReason = 'change_mind' | 'requested' | 'rejected' | 'fault';
+
+/** 취소한 뒤 환불 — done 환불함 · pending 처리 중 · none 결제 전이라 돌려줄 돈이 없음 */
+export type CancelRefund = 'done' | 'pending' | 'none';
+
 export interface Order {
   id: string;
   orderNumber: string;
@@ -195,6 +201,14 @@ export interface Order {
   pcReadyAt?: string | null;
   /** 영민님이 3060에서 [접수함](인쇄소 접수)을 누른 시각 */
   pcReceivedAt?: string | null;
+  /** 사장님이 [접수]를 누른 시각 — 이때부터 인쇄 파일이 나오고 손님이 바로 취소할 수 없습니다 */
+  acceptedAt: string | null;
+  cancelReason: CancelReason | null;
+  /** 접수 뒤 손님이 보낸 취소 요청 (주문마다 한 번) */
+  cancelRequestedAt: string | null;
+  cancelRequest: string | null;
+  cancelRefusedAt: string | null;
+  cancelRefusal: string | null;
   pageUnitPrice: number;
   bindingUnitPrice: number;
   /** 한 권 최대를 넘지만 손님이 [한 권으로 만들기]를 고른 주문 */
@@ -576,8 +590,9 @@ export interface CopyboxStore {
   readonly filesEnabled: boolean;
   /** 파일 내려받기 주소 (본인 파일 또는 사장님). 보관하지 않는 모드면 null, 3060에서 꺼내는 중이면 FilePreparingError */
   getFileDownloadUrl(fileId: string): Promise<string | null>;
-  /** 주문 파일 원본을 화면 안에서 읽습니다 (인쇄용 파일 만들기). 원본이 없으면 null */
-  readOrderFile(file: OrderFile): Promise<Uint8Array | null>;
+  /** 주문 파일 원본을 화면 안에서 읽습니다 (인쇄용 파일 만들기). 원본이 없으면 null.
+   *  check 는 접수 전에 컬러 쪽만 세어 볼 때 — 내려받기로 이어지지 않습니다. */
+  readOrderFile(file: OrderFile, check?: boolean): Promise<Uint8Array | null>;
   /** 사장님 — 파일 [보관](파기 예외) 켜기/끄기 */
   setFileRetain(fileId: string, retain: boolean): Promise<void>;
   /** 사장님 — 명함 시안 [보관] 켜기/끄기 */
@@ -595,6 +610,12 @@ export interface CopyboxStore {
   /** 사장님 — 빠진 주문을 사본에서 되살리기 */
   restoreOrderMirror(): Promise<OrderMirrorRestore>;
   updateOrderStatus(orderId: string, status: OrderStatus): Promise<void>;
+  /** 주문 취소와 환불 — 손님은 접수 전만, 사장님은 이유를 골라 접수 뒤에도 */
+  cancelOrder(orderId: string, reason: CancelReason): Promise<CancelRefund>;
+  /** 손님 — 접수 뒤 [취소 요청] */
+  requestCancel(orderId: string, body: string): Promise<void>;
+  /** 사장님 — 취소 요청 거절 */
+  refuseCancel(orderId: string, body: string): Promise<void>;
   confirmPayment(orderId: string): Promise<void>;
   addPickupPhoto(orderId: string, photoUrl: string, caption?: string): Promise<PickupPhoto[]>;
   /** [찾으러 오세요 알리기]를 누른 시각 남기기 (사장님만, 발송은 하지 않음) */

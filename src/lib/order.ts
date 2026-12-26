@@ -7,7 +7,7 @@ export type { PickupMethod } from '../config/delivery';
 export interface OrderFormValues {
   name: string;
   phone: string;
-  /** 주문 접수·시안·문의 답글을 받을 이메일 */
+  /** 주문·시안·문의 답글을 받을 이메일 */
   email: string;
   address: string;
   notes: string;
@@ -21,13 +21,13 @@ export interface OrderFormValues {
   refundAgree: boolean;
 }
 
-/** 접수번호 — CB-YYMMDD-XXXXXX */
+/** 주문번호 — CB-YYMMDD-XXXXXX */
 export function createOrderNumber(date: Date = new Date()): string {
   const random = Math.floor(Math.random() * 900000) + 100000;
   return `CB-${todayCode(date)}-${random}`;
 }
 
-/** 손님이 적은 주문번호를 접수번호 모양으로 — 'cb 261225 123456', '261225123456' 도 받습니다. */
+/** 손님이 적은 번호를 주문번호 모양으로 — 'cb 261225 123456', '261225123456' 도 받습니다. */
 export function orderNumberInput(raw: string): string {
   const digits = raw.replace(/[^0-9]/g, '');
   return digits.length === 12 ? `CB-${digits.slice(0, 6)}-${digits.slice(6)}` : raw.trim().toUpperCase();
