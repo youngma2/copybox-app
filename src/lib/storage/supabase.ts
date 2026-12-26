@@ -7,6 +7,7 @@
  * · 사장님 화면 목록은 payment_status <> 'unpaid' 만 조회해 미결제 건을 제외합니다.
  */
 
+import { isProofStep } from '../../config/proof-progress';
 import { asGoodsSpec, asGoodsText, goodsNote, isGoods, needsProof } from '../../config/goods';
 import { createOrderNumber, needsReply, phoneDigits } from '../order';
 import { asBodyPaper } from '../../config/paper';
@@ -381,6 +382,18 @@ interface AiProofJobRow {
   created_at: string;
 }
 
+/** copybox_proof_progress() 의 답 (43차) */
+interface ProofProgressRow {
+  job_id: string;
+  status: AiProofJob['status'];
+  step: string | null;
+  n: number | null;
+  total: number | null;
+  eta_sec: number | null;
+  age_sec: number;
+  ahead: number;
+}
+
 function mapAiJob(row: AiProofJobRow): AiProofJob {
   return {
     id: row.id,
@@ -559,7 +572,7 @@ function mapReview(row: ReviewRow): Review {
 }
 
 function mapCardProofLog(row: CardProofLogRow): CardProofLog {
-  const kinds = ['note', 'request', 'proof', 'approve', 'revision', 'confirm', 'final'] as const;
+  const kinds = ['note', 'request', 'proof', 'approve', 'revision', 'confirm', 'final', 'repick'] as const;
   const kind = kinds.find((value) => value === row.kind) ?? 'note';
   return {
     id: row.id,
@@ -1383,6 +1396,21 @@ const supabaseStore: CopyboxStore = {
   async listAiProofJobs(orderId) {
     const rows = await rest<AiProofJobRow[]>(`ai_proof_jobs?select=*&order_id=eq.${encodeURIComponent(orderId)}&order=created_at.asc`);
     return rows.map(mapAiJob);
+  },
+
+  async getProofProgress(orderId) {
+    const row = await rest<ProofProgressRow | null>('rpc/copybox_proof_progress', { method: 'POST', body: JSON.stringify({ p_order_id: orderId }) });
+    if (!row) return null;
+    return {
+      jobId: row.job_id,
+      status: row.status,
+      step: isProofStep(row.step) ? row.step : null,
+      n: row.n,
+      total: row.total,
+      etaSec: row.eta_sec,
+      ageSec: row.age_sec,
+      ahead: row.ahead,
+    };
   },
 
   async requestAiProofRedo(orderId, note) {

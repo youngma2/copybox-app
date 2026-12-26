@@ -54,6 +54,7 @@ import { cardBackLabel, isCardBack } from '../../config/card-back';
 import { photoCardOffered } from '../photo-card-rule';
 import { getDemoEnhance, requestDemoEnhance } from './demo-logo';
 import { buildDemoPreviewSvg } from '../ai-proof';
+import { demoProgress } from '../demo-progress';
 import {
   LOOKUP_ERROR,
   StoreError,
@@ -1361,6 +1362,9 @@ const demoStore: CopyboxStore = {
     if (version === 0) {
       throw new StoreError('아직 확인하실 시안이 없습니다. 시안 확인 요청이 오면 확정해 주세요.');
     }
+    if (db.cardProofLogs.some((row) => row.orderId === orderId && row.kind === 'repick' && row.version === version && row.variant === (variant ?? null))) {
+      throw new StoreError('고르신 용지에 맞지 않는 시안이에요. 다른 시안을 골라 주세요.');
+    }
     const createdAt = nowIso();
     const candidates = db.cardProofLogs.filter(
       (row) => row.orderId === orderId && row.kind === 'proof' && row.version === version,
@@ -1409,6 +1413,14 @@ const demoStore: CopyboxStore = {
   async listAiProofJobs(orderId) {
     const db = loadDb();
     return clone(db.aiJobs.filter((job) => job.orderId === orderId).sort((a, b) => a.createdAt.localeCompare(b.createdAt)));
+  },
+
+  async getProofProgress(orderId) {
+    const job = loadDb().aiJobs.filter((row) => row.orderId === orderId && row.kind === 'make_previews').pop();
+    if (!job) return null;
+    const progress = demoProgress(job);
+    if (job.status === 'queued' && progress.status === 'done') await demoStore.runDemoPc?.(job.id);
+    return progress;
   },
 
   async requestAiProofRedo(orderId, note) {
@@ -1473,12 +1485,12 @@ const demoStore: CopyboxStore = {
   },
 
   /** 데모 — 가짜 PC가 대기 작업을 처리합니다. 실제 PC는 Worker /pc/jobs/* 로 같은 일을 합니다. */
-  async runDemoPc() {
+  async runDemoPc(onlyJobId) {
     const db = loadDb();
     const now = nowIso();
     db.pcStatus = { lastSeenAt: now, agent: '데모 가짜 PC' };
     let done = 0;
-    for (const job of db.aiJobs.filter((row) => row.status === 'queued')) {
+    for (const job of db.aiJobs.filter((row) => row.status === 'queued' && (!onlyJobId || row.id === onlyJobId))) {
       const order = db.orders.find((row) => row.id === job.orderId);
       if (!order) continue;
       job.attempts += 1;

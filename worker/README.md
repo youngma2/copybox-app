@@ -154,6 +154,7 @@ Cloudflare가 멈춰도 주문은 막히지 않고, DB의 보낼 목록에 남�
 
 4. 많이 고른 그림이 앞에 오게 세기: QR 의 D1 을 만든 뒤 `npx wrangler d1 execute copybox-drop --remote --file logo-schema.sql` (안 하면 추천은 목록 차례대로)
 
+- 명함 템플릿도 같은 표에 `template-이름`으로 셉니다(`logo-picks.ts`의 `TEMPLATES`). 템플릿을 더하면 그 목록에도 넣습니다.
 - 업종·그림 번호별로 본 수, 고른 수, 주문한 수만 셉니다. 손님 정보는 없고, 한 접속 주소는 그림마다 하루 한 번만 셉니다.
 - 그림 하나를 빼려면 `list.json` 에서 id만 지우고 다시 올립니다. 5분 안에 바뀝니다.
 - 시험: `node scripts/verify-logo-library.mjs`, `node scripts/verify-logo-rank.cjs`

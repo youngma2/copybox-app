@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import type { UploadedFileMeta } from '../../components/Uploader';
-import { EMPTY_GOODS_TEXT, FLYER_REPORT, GOODS_NAME, goodsLeadLabel, goodsPrice, refusedWord, type GoodsSpec, type GoodsText } from '../../config/goods';
+import { EMPTY_GOODS_TEXT, FLYER_REPORT, GOODS_NAME, goodsLeadLabel, fitStyle, goodsPrice, refusedWord, type GoodsSpec, type GoodsText } from '../../config/goods';
 import { sourceOf, type CardImage } from '../../lib/card-image';
 import type { OrderFormValues } from '../../lib/order';
 import { readDraft, writeDraft } from '../draft-store';
@@ -87,6 +87,12 @@ export default function GoodsPage<S extends GoodsSpec>({
     current: steps.current,
     go: steps.go,
   });
+
+  /** 봉투는 종이를 바꾸면 그 종이의 추천 디자인으로 바꿉니다 (적은 글자는 그대로) */
+  function changeSpec(next: S) {
+    if (next.type === 'envelope' && spec.type === 'envelope') setText((current) => fitStyle(next, current, next.paper !== spec.paper));
+    setSpec(next);
+  }
 
   const { record, view } = useMemo(() => calculateGoodsQuote(spec, text), [spec, text]);
 
@@ -201,7 +207,7 @@ export default function GoodsPage<S extends GoodsSpec>({
             {/* PC — 고르는 옵션에 맞춰 바뀌는 그림 (폰·태블릿은 파란 머리에) */}
             <div className="rounded-3xl bg-brand-600 px-6 py-7 max-lg:hidden">{art}</div>
             <section className={`card space-y-7 px-4 py-5 md:px-6 md:py-6 ${steps.only(1)}`} aria-label={`${name} 옵션`}>
-              {renderOptions(spec, setSpec)}
+              {renderOptions(spec, changeSpec)}
             </section>
             <div className={steps.only(CONTENT_STEP)}>
               <ContentPanel

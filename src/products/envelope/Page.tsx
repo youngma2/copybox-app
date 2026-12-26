@@ -1,5 +1,4 @@
-import { ENVELOPE_FILL_PRICE, ENVELOPE_PAPERS, ENVELOPE_SIZES, type EnvelopeSpec } from '../../config/goods';
-import { won } from '../../lib/format';
+import { ENVELOPE_PAPERS, ENVELOPE_SIZES, ENVELOPE_STYLES, envelopeInk, type EnvelopePaper, type EnvelopeSpec } from '../../config/goods';
 import GoodsPage from '../goods/Page';
 import { OptionGroup, PickRow, QtyPicker, priceOf } from '../goods/parts';
 import type { ProductPageProps } from '../types';
@@ -18,6 +17,9 @@ function SizeShape({ widthMm, heightMm, on }: { widthMm: number; heightMm: numbe
 }
 
 function renderOptions(spec: EnvelopeSpec, onChange: (spec: EnvelopeSpec) => void) {
+  const style = ENVELOPE_STYLES[spec.paper];
+  // 종이를 바꾸면 그 종이의 추천 인쇄 색으로
+  const inkFor = (paper: EnvelopePaper) => (paper === spec.paper ? spec.ink : ENVELOPE_STYLES[paper].inks[0]);
   const qty = `${spec.qty.toLocaleString('ko-KR')}장 가격`;
   return (
     <>
@@ -46,17 +48,29 @@ function renderOptions(spec: EnvelopeSpec, onChange: (spec: EnvelopeSpec) => voi
               on={spec.paper === paper.id}
               title={paper.name}
               sub={`${paper.stock}. ${paper.note}`}
-              price={priceOf({ ...spec, paper: paper.id })}
+              price={priceOf({ ...spec, paper: paper.id, ink: inkFor(paper.id) })}
               testId={`envelope-paper-${paper.id}`}
-              onPick={() => onChange({ ...spec, paper: paper.id })}
+              onPick={() => onChange({ ...spec, paper: paper.id, ink: inkFor(paper.id) })}
             />
           ))}
         </div>
       </OptionGroup>
-      <OptionGroup title="바탕">
-        <div className="grid grid-cols-2 gap-2">
-          <PickRow on={spec.base === 'plain'} title="종이 그대로" sub="로고와 글자만 인쇄" testId="envelope-base-plain" onPick={() => onChange({ ...spec, base: 'plain' })} />
-          <PickRow on={spec.base === 'fill'} title="색으로 채우기" sub={`+${won(ENVELOPE_FILL_PRICE[spec.size])}`} testId="envelope-base-fill" onPick={() => onChange({ ...spec, base: 'fill' })} />
+      <OptionGroup title="인쇄 색" right={qty} note={style.tip}>
+        <div className="grid gap-2">
+          {style.inks.map((id, index) => {
+            const ink = envelopeInk(id);
+            return (
+              <PickRow
+                key={id}
+                on={spec.ink === id}
+                title={index === 0 ? `${ink.name} (추천)` : ink.name}
+                sub={ink.note}
+                price={priceOf({ ...spec, ink: id })}
+                testId={`envelope-ink-${id}`}
+                onPick={() => onChange({ ...spec, ink: id })}
+              />
+            );
+          })}
         </div>
       </OptionGroup>
       <QtyPicker spec={spec} onPick={(next) => onChange({ ...spec, qty: next })} />

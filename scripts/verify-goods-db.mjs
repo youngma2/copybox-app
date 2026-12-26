@@ -119,7 +119,7 @@ async function newOrder(record) {
 }
 const text = (kind, patch = {}) => ({ ...goods.EMPTY_GOODS_TEXT[kind], company: '한결디자인', phone: '031-000-0000', ...patch });
 const quoteOf = (spec, patch) => app.calculateGoodsQuote(spec.type === 'flyer' ? { reportAck: true, ...spec } : spec, text(spec.type, patch)).record;
-const small = { type: 'envelope', size: 'small', paper: 'white120', base: 'plain', qty: 500 };
+const small = { type: 'envelope', size: 'small', paper: 'white120', ink: 'full', qty: 500 };
 const flyer = { type: 'flyer', size: 'a5', paper: 'art90', sides: 'double', qty: 4000 };
 const refused = async (label, message, job) => {
   const { error } = await attempt(job);
@@ -151,6 +151,7 @@ try {
   await refused('배송비를 빼면 거절', '단가와 다릅니다', send(small, (row) => ({ ...row, shipping_fee: 0, total_price: 39000 })));
   await refused('표에 없는 수량은 거절', '다시 골라 주세요', send(small, (row) => ({ ...row, goods_spec: { ...row.goods_spec, qty: 700 } })));
   await refused('비싼 종이로 바꾸고 금액은 그대로면 거절', '단가와 다릅니다', send(small, (row) => ({ ...row, goods_spec: { ...row.goods_spec, paper: 'kraft100' } })));
+  await refused('갈색 봉투에 바탕 채우기는 거절', '다시 골라 주세요', send(small, (row) => ({ ...row, goods_spec: { ...row.goods_spec, paper: 'kraft100', ink: 'fill' } })));
   await refused('봉투를 전단지로 보내면 거절', '다시 확인해 주세요', send(small, (row) => ({ ...row, product: 'flyer' })));
   await refused('신고 확인 없는 전단지는 거절', '신고 확인', send(flyer, (row) => ({ ...row, goods_spec: { ...row.goods_spec, reportAck: false } })));
   await refused('방문 수령은 거절', '택배로만', send(small, (row) => ({ ...row, pickup: 'store' })));

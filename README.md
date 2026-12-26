@@ -50,7 +50,8 @@ PDF를 끌어다 놓으면 브라우저 안에서 페이지 수를 세고, 옵�
 
 - 직접 제작(`draw`) / AI로 만들기(`ai`) / 템플릿 고르기(`template`) — `MakeChoice.tsx`, 이름은 `CARD_MAKE_LABEL`. 완성된 파일은 [직접 제작]에서 올립니다. AI 시안 횟수(3번)는 [AI로 만들기]만 씁니다.
 - 템플릿은 `src/lib/card-gallery.ts`의 `GALLERY`, 그림은 `src/lib/card-art.ts`. 모두 직접 그린 것이고 업종 그림만 Phosphor Icons입니다. 업종에 맞는 것부터 보이고, 고르면 적은 글자가 들어가 바로 완성됩니다(`TemplatePicker.tsx`).
-- 템플릿을 더할 때는 `node scripts/verify-card-template.cjs`로 긴 글자·로고·두 규격에서 겹치지 않는지 확인합니다.
+- 많이 고른 템플릿이 앞에 옵니다. 본 수·고른 수·주문 수를 로고 그림과 같은 표에 `template-이름`으로 세고(`src/lib/logo-rank.ts`), 업종에 맞는 것 안에서 순위를 매깁니다(`galleryFor`). 처음 보이는 여섯 가운데 마지막 자리는 가장 덜 보인 템플릿입니다. 관리자 화면 [명함 템플릿]에서 횟수를 봅니다. 시험: `node scripts/verify-template-rank.cjs`
+- 템플릿을 더할 때는 `worker/src/logo-picks.ts`의 `TEMPLATES`에도 넣고, `node scripts/verify-card-template.cjs`로 긴 글자·로고·두 규격에서 겹치지 않는지 확인합니다.
 
 ## 명함 편집 화면
 
@@ -309,6 +310,7 @@ VITE_SUPABASE_ANON_KEY=<anon key>
 - `supabase/schema_batch39.sql` 은 38차 뒤에, Worker·홈페이지 배포보다 먼저 실행합니다(내 주문 목록이 39차의 `card_picture`를 읽습니다). AI로 만든 명함과 정보만 바꾼 명함의 사진 명함용 앞면 그림을 3060에서 받아 두는 곳입니다(`docs/ai-proof-pc-api.md` 2-1). 시험: `scripts/verify-card-picture.mjs`. 38차를 다시 실행하면 39차도 다시 실행합니다.
 - `supabase/schema_batch36.sql` 은 35차 뒤에 실행합니다. 끝난 주문 파일을 3060·NAS에 보관하고 R2에서 지우는 장부입니다(`docs/order-file-vault-api.md`).
 - `supabase/schema_batch37.sql` 은 36차 뒤에 실행합니다. 3060이 만든 시안·인쇄 파일과 손님 정보도 기간이 끝나면 지우라고 알립니다. 9차·21차·33차·36차를 다시 실행하면 37차도 다시 실행합니다.
+- `supabase/schema_batch43.sql` 은 41차(와 42차) 뒤에 실행합니다. 손님이 시안을 기다릴 때 보는 진행 상태(게이지·앞에 기다리는 손님 수)와, 확정한 시안이 용지와 안 맞을 때 다시 고르기입니다. Worker·홈페이지보다 먼저 실행합니다. 시험: `scripts/verify-proof-progress.mjs`(문구·Worker), `scripts/verify-proof-progress-db.mjs`(로컬 PostgreSQL), `scripts/verify-proof-progress.cjs`(화면).
 
 ### 안료 잉크 인쇄용 파일
 - 손님이 [흑백으로 뽑기]를 고르거나 본문 PDF가 여러 개면, 관리 화면을 열어 둔 브라우저가 인쇄용 PDF를 미리 만듭니다(`src/lib/print-file/`). 새로 고치면 다시 만들고, 서버에는 올리지 않습니다.

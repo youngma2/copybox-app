@@ -23,6 +23,7 @@
  *   POST /pc/jobs/card-image      PC: 확정할 때 사진 명함용 앞면 PNG(워터마크 없음) → R2 저장. 결제하고 후기를 쓴 손님에게만 줌
  *   POST /pc/jobs/status          PC: 영민님이 3060에서 [접수함] → 상태만 (received)
  *   POST /pc/jobs/fail            PC: 실패 알림 (3번까지 다시 시도)
+ *   POST /pc/jobs/progress        PC: 시안을 만드는 동안 단계와 숫자 (손님 화면 게이지, pc-progress.ts)
  *   PC는 헤더 `X-PC-Key` 로 인증합니다 (wrangler secret PC_API_KEY). 포트를 열 필요가 없습니다.
  *
  *   ── QR로 휴대폰 파일 받기 (drop.ts) ──
@@ -55,6 +56,7 @@ import { customerHtml, escapeHtml, orderLink, sendMail, sendQueuedMail } from '.
 import { sendInfoNotices, type NoticeEnv } from './info-notice';
 import { checkSentSms, sendReadySms, smsEnabled } from './sms';
 import { handlePcFiles, releaseStoredFiles, requestFromVault, vaultProblem, type VaultDeps } from './vault';
+import { parseProgress } from './pc-progress';
 import { cleanMirror, findGaps, lastMirroredAt, mirrorOrders, restoreGaps, type Rpc } from './mirror';
 
 export interface Env extends DropEnv {
@@ -554,14 +556,23 @@ async function handlePc(path: string, request: Request, env: Env): Promise<Respo
     return json(request, env, { ok: true });
   }
 
+  // 늦게 왔거나 이미 끝난 작업의 것이면 DB가 버립니다. 3060은 할 일이 없으므로 똑같이 ok 로 답합니다.
+  if (path === '/pc/jobs/progress') {
+    await rpcService<boolean>(env, 'copybox_pc_set_progress', { ...parseProgress(body) });
+    return json(request, env, { ok: true });
+  }
+
   if (path === '/pc/jobs/fail') {
     const jobId = String(body.job_id ?? body.jobId ?? '');
     if (!/^[0-9a-f-]{36}$/i.test(jobId)) throw new HttpError(400, '작업 번호(job_id)가 필요해요.');
     const reason = body.reason ?? body.error;
-    await rpcService<void>(env, 'copybox_pc_fail_job', {
-      p_job_id: jobId,
-      p_error: typeof reason === 'string' ? reason.slice(0, 500) : '알 수 없는 오류',
-    });
+    const args = { p_job_id: jobId, p_error: typeof reason === 'string' ? reason.slice(0, 500) : '알 수 없는 오류' };
+    // 용지와 시안이 안 맞으면 다시 해도 똑같으므로 손님이 다시 고르게 합니다.
+    if (body.code === 'paper' && (await rpcService<boolean>(env, 'copybox_pc_paper_mismatch', args))) {
+      return json(request, env, { ok: true, repick: true });
+    }
+    // 모르는 용지는 되풀이하지 않고 멈춰 관리 화면에 알립니다.
+    await rpcService<void>(env, body.code === 'paper_unknown' ? 'copybox_pc_stop_job' : 'copybox_pc_fail_job', args);
     return json(request, env, { ok: true });
   }
 

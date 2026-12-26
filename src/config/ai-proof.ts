@@ -28,8 +28,6 @@ export const AI_PROOF = {
   /** AI 시안 추가 금액 (원) — 명함 금액에 시안이 포함돼 있어 0원.
    *  바꾸면 DB 금액 검증(copybox_validate_new_order)도 같이 고쳐야 합니다. */
   extraPrice: 0,
-  /** 고객 안내 — 시안 준비 시간은 따로 약속하지 않음 */
-  readyLabel: '준비되면 알려 드려요',
   /** PC가 한 번에 만드는 시안 장수 */
   previewCount: 4,
   /** 흐린 시안 긴 변 픽셀 — 화면 크기는 같게, 해상도만 낮춤 (워터마크 없음) */

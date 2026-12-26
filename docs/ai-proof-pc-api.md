@@ -32,8 +32,9 @@
 | `POST /pc/jobs/next` | `{"pc":"3060"}` · 연결 시험은 `{"pc":"3060","peek":true}` | `{"job": {...} 또는 null}` |
 | `POST /pc/jobs/previews` | 아래 '올리는 것' | `{"ok":true,"count":N}` |
 | `POST /pc/jobs/card-image?job_id=…&side=front` | PNG 본문 | `{"ok":true}` |
-| `POST /pc/jobs/fail` | `{"job_id","order_number","reason"}` | `{"ok":true}` |
+| `POST /pc/jobs/fail` | `{"job_id","order_number","reason","code"}` | `{"ok":true}` |
 | `POST /pc/jobs/status` | `{"order_number","status":"received"}` | `{"ok":true}` |
+| `POST /pc/jobs/progress` | 아래 '3-1. 진행 상태' | `{"ok":true}` |
 
 ## 1. 새 작업 가져가기 — `POST /pc/jobs/next`
 
@@ -49,7 +50,7 @@
   "customer": {"id": "customers.id(uuid)", "name": "주문자 이름", "phone": "01012345678"},
   "logo_url": "10분짜리 https 주소 또는 null (png/jpg 5MB 이하 로고만)",
   "hint": {"industry": "cafe|travel|beauty|clinic|food|academy|office|build|''", "industry_text": "손님이 적은 업종(40자)",
-           "moods": ["warm|luxury|clean|cute|trust|nature" 최대 2], "color": "''|brown|blue|green|red|black|yellow",
+           "moods": ["warm|luxury|clean|bold|cute|trust|nature" 최대 2], "mood_text": "분위기 설명(200자까지)", "color": "''|brown|blue|green|red|black|yellow",
            "orient": "landscape|portrait", "sides": 1, "items": ["logo","en","back"], "group": "''|left|center|right",
            "count": 4, "ai_background": true},
   "round": 1, "mode": "auto|manual", "note": "직접 만들기 원문·다시 받기 메모 또는 null",
@@ -67,7 +68,7 @@
 
 - 시안 단계엔 **명함에 찍을 진짜 글자(fields)는 안 감** → 3060이 가짜 정보로 그림. `customer`는 폴더·장부용.
 - `hint`는 손님 입력(업종 글·분위기 5종·직접 만들기 원문)에서 카피박스가 골라 채움. 못 고르면 `''`.
-  분위기: 깔끔→clean, 차분·신뢰→trust, 따뜻·친근→warm, 고급·모던→luxury, 화려·개성→cute.
+  분위기: 깔끔→clean, 차분·신뢰→trust, 따뜻·친근→warm, 고급·모던→luxury, 화려·개성→bold(12-26, 3060 0.16.112부터). 손님이 고른 분위기가 늘 첫 번째(3060은 첫 번째로 배치·글꼴을 정함). `mood_text`는 고른 분위기의 이름과 화면 설명, 직접 적었으면 적은 그대로, 안 골랐으면 `''`.
   색은 이름(`color`)으로만 보내고 `hint.cmyk`는 보내지 않음. 나중에 CMYK 숫자를 보내게 되면 네 색의 합을 240% 이하로 맞춤(3060은 이 칸의 합계를 보지 않음).
 - `logo_url` 그림의 바탕이 투명하면 흰색은 이미 정해진 것입니다. 안쪽에 갇힌 흰색은 손님이 화면에서 [흰색 비우기]·[그대로 두기]를 골라 그 모습으로 저장했으므로, PC가 흰색을 더 지우거나 비운 곳을 흰색으로 메우지 않습니다.
 - `card`·`files`·`mode`·`note`·`attempt`는 덧붙임 칸(3060이 안 읽으면 버려도 됨). `files`엔 손님이 올린 원본 ai·pdf·svg 로고(그림으로 바꾼 PNG가 먼저, 원본이 다음)와 기존 명함 사진도 있음.
@@ -110,6 +111,7 @@
   그사이 고객이 확정했으면 작업은 '취소'되고 `count: 0`(올린 그림은 지움).
 - `ready`: 확정 작업 끝. **고른 시안 한 장만**(진짜 정보 넣은 워터마크 그림). `left`가 비어 있어야 함(가짜 칸 남으면 400).
   → 관리자 화면에 "확정 파일은 3060 '손님 주문'에서 받기", 손님 화면에 확정 그림.
+- 모르는 칸은 버립니다. 색을 줄였을 때 붙는 `ink`(picked·printed·limit, 3060 0.16.119부터)가 있어도 그대로 받고 저장하지 않습니다. 카피박스는 `hint.cmyk`를 보내지 않습니다.
 - `redrawn`은 아직 받지 않음(400). PDF·배경 원본은 어떤 주소로도 받지 않습니다.
 
 ## 2-1. 사진 명함용 앞면 그림 — `POST /pc/jobs/card-image?job_id=…&side=front`
@@ -124,6 +126,24 @@
 ## 3. 실패 — `POST /pc/jobs/fail`
 
 `{"job_id": "…", "order_number": "…", "reason": "한 줄 사유"}` → 3번까지 다시 대기, 그 뒤 '실패'(관리자 화면에 사유).
+
+**용지와 시안이 안 맞을 때** — 확정(`confirm`) 작업에서 `"code": "paper"`를 같이 보냅니다. `code`가 없으면 보통 실패로 봐서 세 번 되풀이합니다.
+- 다시 시키지 않고 확정을 풀어, 손님 화면에 "시안을 다시 골라 주세요."를 보이고 시안 횟수 1회를 돌려줍니다(DB 43차). 답: `{"ok":true,"repick":true}`.
+- 손님은 이미 받은 다른 시안을 고르거나 새로 받습니다. 새로 고르면 `confirm` 작업이 다시 갑니다. 안 맞은 시안은 다시 못 고릅니다.
+- 이유(`reason`)는 관리자 화면에만 보입니다. 이미 인쇄를 시작한 주문이면 보통 실패로 봅니다.
+- 3060이 모르는 용지면 `"code": "paper_unknown"`. 다른 시안을 골라도 풀리지 않으므로 되풀이하지 않고 바로 멈춥니다. 손님 화면과 시안 횟수는 그대로이고, 관리자 화면에 이유가 보입니다. 답: `{"ok":true}`.
+- `card.paper`는 `previews`·`confirm` 작업에 늘 같은 값으로 갑니다. 명함은 용지를 골라야 주문이 되고, 주문한 뒤에는 손님이 용지를 바꿀 수 없습니다.
+
+## 3-1. 진행 상태 — `POST /pc/jobs/progress`
+
+시안(`previews`)을 만드는 동안 단계가 바뀔 때와 장이 넘어갈 때 보냅니다. 손님 화면의 게이지와 문구에 씁니다.
+
+`{"job_id": "…", "order_number": "CB-…", "seq": 4, "step": "received|wait|plan|draw|finish", "n": 2, "total": 3, "eta_sec": 20}`
+
+- 작업마다 마지막 것 하나만 남습니다(DB 43차). `seq`가 저장한 것보다 작거나 같은 것, 가져간 작업이 아닌 것, 끝난 뒤 온 것은 버리고 똑같이 `{"ok":true}`로 답합니다.
+- 작업을 다시 가져가면 지난 상태를 비우므로 `seq`를 1부터 다시 세도 됩니다.
+- `n`·`total`은 `draw`·`finish`에서만, `eta_sec`은 모르면 null. 다른 칸은 버립니다. 400 = 모양이 다름.
+- 손님에게는 단계·숫자와 앞에 기다리는 사람 수만 보입니다(`copybox_proof_progress`). 문구와 시간은 `src/config/proof-progress.ts`.
 
 ## 4. 접수함 — `POST /pc/jobs/status`
 
