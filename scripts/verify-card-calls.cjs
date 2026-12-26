@@ -84,13 +84,14 @@ async function flow(browser, width) {
   ok(`${tag} 비우면 그림이 하나 빠짐`, (await icons()) === before - 1, `${before} → ${await icons()}`);
   await shot('고른뒤-스노우지');
 
-  // 반누보·아르떼는 색을 다 쓰고, 랑데뷰만 색을 뺀 모습
-  for (const [paper, name] of [['banu250', '반누보'], ['arte310', '아르떼']]) {
+  // 스노우지는 두 면 모두, 반누보·아르떼는 한 면만, 랑데뷰는 바탕을 채우지 않음
+  ok(`${tag} 스노우지는 뒷면도 가득`, (await bg(1)) === '#14213D', await bg(1));
+  for (const [paper, name, white] of [['banu250', '반누보', '#FFFDF5'], ['arte310', '아르떼', '#FFFFFF']]) {
     await prev(); await prev();
     await page.click(T(`card-paper-${paper}`));
     await next(); await next();
     await page.waitForTimeout(300);
-    ok(`${tag} ${name}도 바탕색 가득`, (await turns(0, '#14213D')) && (await done()), await bg(0));
+    ok(`${tag} ${name}는 앞면만 가득`, (await turns(0, '#14213D')) && (await turns(1, white)) && (await done()), `${await bg(0)} ${await bg(1)}`);
     await page.click(T('card-gallery-browse'));
     ok(`${tag} ${name} 추천 차례는 스노우지와 같음`, (await ids()).join() === full.join(), (await ids()).join());
     await page.click(T('card-gallery-nightcity'));
@@ -125,6 +126,12 @@ async function flow(browser, width) {
   await page.waitForTimeout(400);
   if (await page.locator(T('design-done')).count()) await page.click(T('design-done'));
   await done();
+  const change = async (paper) => { await prev(); await prev(); await page.click(T(`card-paper-${paper}`)); await next(); await next(); };
+  await change('arte310');
+  ok(`${tag} 고친 명함의 두 면이 모두 차 있으면 한 면만 권함`, (await page.waitForSelector(T('card-one-note')).then(() => true, () => false)) && (await bg(0)) === '#D8431A' && (await bg(1)) === '#FFF9EF', `${await bg(0)} ${await bg(1)}`);
+  await shot('한면만-물어보기');
+  await page.click(T('card-clear-back'));
+  ok(`${tag} [앞면만 채우기]`, (await turns(1, '#FFFFFF')) && (await bg(0)) === '#D8431A' && (await page.locator(T('card-one-note')).count()) === 0 && (await done()));
   await prev(); await prev();
   await page.click(T('card-paper-randevu240'));
   await next(); await next();
@@ -184,6 +191,12 @@ function ink() {
     const design = { ...lib.buildDesign({ template: row, size: { widthMm: 90, heightMm: 50 }, fields, logo: null, trade: row.trades[0] }), accent };
     return [design.front, design.back].flatMap((side) => [side.bg, ...side.items.flatMap((item) => item.color ?? [])].map((color) => lib.cmykOf(lib.colorOf(color, design, side)).reduce((a, b) => a + b, 0)));
   }));
+  // 모든 틀에서 한 면만 채우는 용지는 두 면이 함께 차지 않음
+  const twice = [...lib.TEMPLATES, ...lib.GALLERY].flatMap((template) => ['both', 'one', 'none'].map((fill) => {
+    const design = lib.buildDesign({ template, size: { widthMm: 90, heightMm: 50 }, fields, logo: null, trade: 'driver', fill });
+    return [`${template.id} ${fill}`, [design.front, design.back].filter((side) => lib.colorOf(side.bg, design, side).toUpperCase() !== '#FFFFFF').length, { both: 2, one: 1, none: 0 }[fill]];
+  })).filter(([, count, most]) => count > most);
+  ok('용지마다 바탕을 채우는 면 수', twice.length === 0, twice.join(' / '));
   // 글자색을 직접 적은 어두운 글자와 검정 포인트 색은 먹 하나로 — 네 색이 겹치면 작은 글자가 번집니다
   const blacks = lib.GALLERY.filter((row) => row.calls).flatMap((row) => {
     const design = lib.buildDesign({ template: row, size: { widthMm: 90, heightMm: 50 }, fields, logo: null, trade: row.trades[0] });

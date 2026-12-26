@@ -1,8 +1,8 @@
-import type { CardSizeOption } from '../config/business-card';
+import type { CardSizeOption, PaperFill } from '../config/business-card';
 import { ACCENT_COLORS, LOGO_MM, type CardFont } from '../config/card-design';
 import { licenseWords } from '../config/license';
 import { LOGO_TRADES, type LogoTrade } from '../config/logo-maker';
-import { bareSide } from './card-sheet';
+import { onFill } from './card-sheet';
 import { GALLERY, type GalleryTemplate } from './card-gallery';
 import { LINE_HEIGHT, ptToMm, type Align, type CardDesign, type CardItem, type CardLogo, type CardSide, type ColorRef, type FieldText, type TextItem } from './card-design';
 
@@ -377,7 +377,7 @@ export function buildDesign({
   trade,
   keep,
   sheet = keep?.sheet ?? null,
-  bare = keep?.bare ?? false,
+  fill = keep?.fill ?? 'both',
   single = keep?.single ?? false,
   works = keep?.works,
 }: {
@@ -391,8 +391,8 @@ export function buildDesign({
   keep?: CardDesign | null;
   /** 화면에 보일 종이 색. 흰 종이면 null */
   sheet?: string | null;
-  /** 바탕의 색을 빼는 용지 */
-  bare?: boolean;
+  /** 바탕을 채워도 되는 면 */
+  fill?: PaperFill;
   /** 앞면만 인쇄 */
   single?: boolean;
   /** 손님이 적은 하는 일 */
@@ -415,28 +415,27 @@ export function buildDesign({
     works: (works ?? found?.works ?? []).map((row) => row.trim()).filter(Boolean),
     edited: works !== undefined,
     single,
-    bare,
+    bare: fill === 'none',
   };
   const picked = keep && keep.accent !== accentOf(templateOf(keep.template)) ? keep.accent : null;
   const mark = (side: CardSide): CardSide => ({
     ...side,
     items: side.items.map((item) => (item.kind === 'text' && item.field && !own.has(item.field.split('/')[0]) ? { ...item, sample: true } : item)),
   });
-  const paint = (side: CardSide) => mark(bare ? bareSide(side, room.w, room.h) : side);
-  return {
+  return onFill({
     v: 1,
     template: template.id,
     ...(GALLERY.includes(template as GalleryTemplate) ? { made: 'template' as const } : {}),
     ...(trade ? { trade } : {}),
     ...(works ? { works } : {}),
     ...(sheet ? { sheet: sheet as `#${string}` } : {}),
-    ...(bare ? { bare: true as const } : {}),
+    ...(fill === 'both' ? {} : { fill }),
     ...(single ? { single: true as const } : {}),
     widthMm: room.w,
     heightMm: room.h,
     text: keep?.text ?? '#1E1E1E',
     accent: picked ?? accentOf(template),
-    front: paint(template.front(room)),
-    back: paint((room.text('english') && !template.calls) || !template.back ? backSide(room, template) : template.back(room)),
-  };
+    front: mark(template.front(room)),
+    back: mark((room.text('english') && !template.calls) || !template.back ? backSide(room, template) : template.back(room)),
+  });
 }

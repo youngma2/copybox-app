@@ -90,8 +90,8 @@ export interface CardDesign {
   works?: string[];
   /** 흰색이 아닌 종이의 색. 화면에서만 흰 곳에 보이고 인쇄하지 않습니다 */
   sheet?: `#${string}`;
-  /** 바탕과 넓은 면의 색을 빼는 용지 */
-  bare?: true;
+  /** 바탕을 채워도 되는 면이 한 면뿐이거나 없는 용지. 둘 다 되면 없음 */
+  fill?: 'one' | 'none';
   /** 앞면만 인쇄 */
   single?: true;
 }
@@ -422,9 +422,9 @@ export function readDesign(value: unknown): CardDesign | null {
   const trade = typeof raw.trade === 'string' ? { trade: raw.trade.slice(0, 20) } : {};
   const works = Array.isArray(raw.works) ? { works: raw.works.filter((row) => typeof row === 'string').slice(0, 4).map((row) => row.slice(0, 12)) } : {};
   const sheet = HEX.test(String(raw.sheet)) ? { sheet: raw.sheet } : {};
-  const bare = raw.bare === true ? { bare: true as const } : {};
+  const fill = raw.fill === 'one' || raw.fill === 'none' ? { fill: raw.fill } : {};
   const single = raw.single === true ? { single: raw.single } : {};
-  return { v: 1, template: String(raw.template), ...made, ...trade, ...works, ...sheet, ...bare, ...single, widthMm, heightMm, text: raw.text, accent: raw.accent, front, back, edited: true };
+  return { v: 1, template: String(raw.template), ...made, ...trade, ...works, ...sheet, ...fill, ...single, widthMm, heightMm, text: raw.text, accent: raw.accent, front, back, edited: true };
 }
 
 export const ptToMm = (pt: number) => pt * MM_PER_PT;

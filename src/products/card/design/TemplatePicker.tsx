@@ -4,7 +4,7 @@ import { ACCENT_COLORS, CALL_COLOR_NAMES, LICENSE_GONE } from '../../../config/c
 import { findProblems, type CardDesign, type SideKey } from '../../../lib/card-design';
 import { GALLERY_FIRST, galleryFor, type GalleryTemplate } from '../../../lib/card-gallery';
 import { licenseMissing } from '../../../lib/card-license';
-import { bareDesign } from '../../../lib/card-sheet';
+import { clearSide, filledTwice, onFill } from '../../../lib/card-sheet';
 import { buildDesign, templateOf, worksOf } from '../../../lib/card-templates';
 import { won } from '../../../lib/format';
 import { countPlates, heldPicks, templateKey, type Picks } from '../../../lib/logo-rank';
@@ -15,7 +15,7 @@ const thumbClass = (design: CardDesign) => (design.heightMm > design.widthMm ? '
 
 /** [템플릿 고르기] — 고르면 적은 글자가 들어간 완성된 명함이 되고, 고칠 것이 없으면 바로 다음으로 넘어갑니다. */
 export default function TemplatePicker({ card, size, ...rest }: Omit<PickedProps, 'design' | 'onBrowse'> & { size: CardSize }) {
-  const { design, logo, fields, trade, sheet, bare, single } = card;
+  const { design, logo, fields, trade, sheet, fill, single } = card;
   const [browsing, setBrowsing] = useState(false);
   const [all, setAll] = useState(false);
   const [picks, setPicks] = useState<Picks | null>(null);
@@ -30,7 +30,7 @@ export default function TemplatePicker({ card, size, ...rest }: Omit<PickedProps
   if (!design || browsing) {
     // 보여 준 뒤에 차례가 바뀌지 않게 기록부터 읽습니다 (늦으면 1초 뒤 우리가 정한 차례)
     if (!picks) return <div className="mt-3 min-h-[240px]" aria-busy="true" />;
-    const rows = galleryFor(trade, picks, bare);
+    const rows = galleryFor(trade, picks, fill === 'none');
     return (
       <>
         <div className="mt-3 grid grid-cols-2 items-end gap-2 sm:grid-cols-3" data-testid="card-gallery">
@@ -48,7 +48,7 @@ export default function TemplatePicker({ card, size, ...rest }: Omit<PickedProps
               }}
               className={`grid h-full place-items-center rounded-xl border p-2 ${design?.template === row.id ? 'border-brand-600 bg-brand-50 ring-1 ring-brand-600' : 'border-ink-200 bg-ink-50'}`}
             >
-              <CardThumb design={buildDesign({ template: row, size: cardSizeOption(size), fields, logo, trade: trade ?? undefined, sheet, bare, single, works: design?.works })} logo={logo} className={row.tall ? 'h-[150px]' : 'w-full'} />
+              <CardThumb design={buildDesign({ template: row, size: cardSizeOption(size), fields, logo, trade: trade ?? undefined, sheet, fill, single, works: design?.works })} logo={logo} className={row.tall ? 'h-[150px]' : 'w-full'} />
             </GalleryButton>
           ))}
         </div>
@@ -97,8 +97,24 @@ interface PickedProps {
 
 /** 꾸민 뒤에 색을 빼는 용지로 바꾼 명함 — 고친 모습을 마음대로 바꾸지 않고 물어봅니다 */
 export function BareNote({ card: { design, change } }: { card: ReturnType<typeof useCardDesign> }) {
-  const bare = design?.bare && design.edited ? bareDesign(design) : design;
-  if (!bare || bare === design) return null;
+  if (!design?.edited) return null;
+  if (filledTwice(design)) {
+    return (
+      <div data-testid="card-one-note" className="mt-3 rounded-xl border border-ink-200 p-3 text-center">
+        <p className="text-[13px] font-semibold text-ink-800">고른 용지는 바탕색을 한 면에만 채우는 게 좋아요.</p>
+        <div className="mt-2 grid grid-cols-2 gap-2">
+          <button type="button" data-testid="card-clear-back" onClick={() => change(clearSide(design, 'back'))} className="btn-ghost !px-2 !py-3">
+            앞면만 채우기
+          </button>
+          <button type="button" data-testid="card-clear-front" onClick={() => change(clearSide(design, 'front'))} className="btn-ghost !px-2 !py-3">
+            뒷면만 채우기
+          </button>
+        </div>
+      </div>
+    );
+  }
+  const bare = onFill(design);
+  if (bare === design) return null;
   return (
     <div data-testid="card-bare-note" className="mt-3 rounded-xl border border-ink-200 p-3 text-center">
       <p className="text-[13px] font-semibold text-ink-800">고른 용지는 바탕색을 빼면 종이 결이 살아나요.</p>

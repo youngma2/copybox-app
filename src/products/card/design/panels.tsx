@@ -219,7 +219,7 @@ export function PlacePanel({ frame, design, edit }: { frame: Box | null; design:
 export function TemplatePanel({ design, side, fields, size, logo, onPick }: { design: CardDesign; side: SideKey; fields: FieldText[]; size: CardSize; logo: CardLogo | null; onPick: (next: CardDesign) => void }) {
   return (
     <div role="radiogroup" aria-label="틀" className="flex gap-2 overflow-x-auto pb-2">
-      {(design.made ? GALLERY : TEMPLATES.filter((row) => !design.bare || row.id !== 'dark')).map((row) => {
+      {(design.made ? GALLERY : TEMPLATES.filter((row) => design.fill !== 'none' || row.id !== 'dark')).map((row) => {
         const next = changeTemplate(design, row.id, fields, size, logo);
         return (
           <button
@@ -247,7 +247,7 @@ export function PalettePanel({ design, side, onPick }: { design: CardDesign; sid
     <div className="space-y-3">
       <Swatches label="포인트 색" testId="design-accent" colors={ACCENT_COLORS} value={design.accent} onPick={(accent) => onPick({ ...design, accent }, 'accent')} />
       {/* 색을 빼는 용지는 종이 색이 바탕입니다 */}
-      {!design.bare && <Swatches label="바탕색" testId="design-paper" colors={PAPER_COLORS} value={colorOf(face.bg, design, face)} onPick={(bg) => onPick(withBg(bg), 'paper')} />}
+      {design.fill !== 'none' && <Swatches label="바탕색" testId="design-paper" colors={PAPER_COLORS} value={colorOf(face.bg, design, face)} onPick={(bg) => onPick(withBg(bg), 'paper')} />}
     </div>
   );
 }
