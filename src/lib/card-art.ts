@@ -1,4 +1,4 @@
-import { LINE_ART, ring } from './card-art-lines';
+import { LINE_ART } from './card-art-lines';
 import { LOGO_ICONS, type LogoIcon, type LogoIconId } from './logo-icons';
 
 /**
@@ -30,7 +30,6 @@ const DROPS: [number, number, number][][] = [
   [[15, 3, 1.5], [76, 13, 1.8], [90, 18, 2.8], [72, 38, 1.4], [89, 38, 1.5], [60, 51, 1.6]],
 ];
 const drops = (set: number) => DROPS[set].map(([x, y, r]) => circle(x, y, r)).join('');
-const dropRings = (set: number) => DROPS[set].map(([x, y, r]) => ring(x, y, r, 0.3)).join('');
 
 const ART = new Map<string, Art>(Object.entries({
   disc: { vw: 100, vh: 100, d: circle(50, 50, 50) },
@@ -44,8 +43,6 @@ const ART = new Map<string, Art>(Object.entries({
   grid: { vw: 90, vh: 60, d: grid() },
   'drops-a': { vw: 92, vh: 52, d: drops(0) },
   'drops-b': { vw: 92, vh: 52, d: drops(1) },
-  'drops-a-line': { vw: 92, vh: 52, d: dropRings(0) },
-  'drops-b-line': { vw: 92, vh: 52, d: dropRings(1) },
   ...LINE_ART,
 }));
 

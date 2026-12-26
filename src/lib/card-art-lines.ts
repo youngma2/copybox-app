@@ -10,8 +10,7 @@ const box = (x: number, y: number, w: number, h: number) => `M${f(x)} ${f(y)}h${
 const disc = (x: number, y: number, r: number) => `M${f(x - r)} ${f(y)}a${r} ${r} 0 1 1 ${f(r * 2)} 0a${r} ${r} 0 1 1 ${f(-r * 2)} 0Z`;
 /** 안쪽 구멍 — disc·round 와 반대로 돕니다 */
 const hole = (x: number, y: number, r: number) => `M${f(x - r)} ${f(y)}a${r} ${r} 0 1 0 ${f(r * 2)} 0a${r} ${r} 0 1 0 ${f(-r * 2)} 0Z`;
-/** 가는 동그라미 */
-export const ring = (x: number, y: number, r: number, line: number) => disc(x, y, r) + hole(x, y, r - line);
+const ring = (x: number, y: number, r: number, line: number) => disc(x, y, r) + hole(x, y, r - line);
 const round = (x: number, y: number, w: number, h: number, r: number) =>
   `M${f(x + r)} ${f(y)}H${f(x + w - r)}a${r} ${r} 0 0 1 ${r} ${r}V${f(y + h - r)}a${r} ${r} 0 0 1 ${-r} ${r}H${f(x + r)}a${r} ${r} 0 0 1 ${-r} ${-r}V${f(y + r)}a${r} ${r} 0 0 1 ${r} ${-r}Z`;
 const roundHole = (x: number, y: number, w: number, h: number, r: number) =>
@@ -114,7 +113,6 @@ export const LINE_ART: Record<string, Art> = {
   'bricks-a': { vw: 32, vh: 19, d: bricks(0) },
   'bricks-b': { vw: 32, vh: 19, d: bricks(1) },
   'bricks-c': { vw: 32, vh: 19, d: bricks(2) },
-  'bricks-a-line': { vw: 32, vh: 19, d: BRICKS.map((row) => line(brick(row), 0.25, true)).join('') },
   hazard: { vw: 21, vh: 10, d: [0, 1, 2].map((index) => poly([[index * 5.5 - 3, 10], [index * 5.5 + 7, 0], [index * 5.5 + 9.5, 0], [index * 5.5 - 0.5, 10]])).join('') },
   chip: { vw: 10, vh: 10, d: round(0, 0, 10, 10, 1.6) },
 

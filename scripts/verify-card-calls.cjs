@@ -137,7 +137,8 @@ async function flow(browser, width) {
   });
   const inks = pages.join('\n').match(/[\d.]+ [\d.]+ [\d.]+ [\d.]+ k\b/g).map((row) => row.split(' ').slice(0, 4).reduce((sum, value) => sum + Number(value), 0));
   ok(`${tag} 인쇄 PDF 두 쪽, 잉크 총량 235% 안`, pages.length === 2 && Math.max(...inks) <= MAX_INK, `${pages.length}쪽 ${Math.max(...inks)}`);
-  ok(`${tag} 종이 색은 인쇄하지 않음`, Math.min(...inks) > 0.3, String(Math.min(...inks)));
+  // 랑데뷰 종이 색 #F6EFE1 의 잉크는 0.15 안팎, 트럭에서 가장 옅은 창문은 0.24
+  ok(`${tag} 종이 색은 인쇄하지 않음`, Math.min(...inks) > 0.2, String(Math.min(...inks)));
   ok(`${tag} 옆으로 넘치지 않음`, await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   await context.close();
 }

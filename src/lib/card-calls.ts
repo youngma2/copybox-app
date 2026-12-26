@@ -224,19 +224,14 @@ export const CALL_TEMPLATES: GalleryTemplate[] = [
     front: (room) => {
       const x = room.w - 16;
       const s = 4.8;
-      const line = (id: string, dx: number, y: number) => shape(id, 'iconline-package', x + dx - 6, y, 12, 12, 'accent');
       return {
         bg: '#F9F1E2',
         items: [
-          ...(room.bare
-            ? [line('mark-a', 0, 0.8), line('mark-b', -5.6, 10.2), line('mark-c', 5.6, 10.2)]
-            : [
-                ...carton('box-a', x, 6.4, s, KRAFT),
-                ...carton('box-b', x - 4.2, 8.9, s, PAINTED),
-                ...carton('box-c', x + 4.2, 8.9, s, KRAFT),
-                ...carton('box-d', x, 11.4, s, ['#EBCB9E', '#D3A771', '#B5854F']),
-                ...carton('box-e', x, 1.8, s, PAINTED),
-              ]),
+            ...carton('box-a', x, 6.4, s, KRAFT),
+            ...carton('box-b', x - 4.2, 8.9, s, PAINTED),
+            ...carton('box-c', x + 4.2, 8.9, s, KRAFT),
+            ...carton('box-d', x, 11.4, s, ['#EBCB9E', '#D3A771', '#B5854F']),
+            ...carton('box-e', x, 1.8, s, PAINTED),
           ...title(room, 16, 36, room.w - 34, 'text', false),
           ...bigPhone(room, 37.2, 'accent'),
           ...band(room, 9.2, 'accent', 'onAccent'),
@@ -258,9 +253,14 @@ export const CALL_TEMPLATES: GalleryTemplate[] = [
       return {
         bg: 'accent',
         items: [
-          ...(room.bare
-            ? [shape('mark', 'iconline-truck', room.w - 30, -3, 25, 25, 'accent')]
-            : [part('truck-box', '#FFF6E6'), part('truck-ribs', '#E6D3B4'), part('truck-dark', INK), part('truck-window', '#CFE0EA'), part('truck-light', YELLOW), part('truck-hubs', '#C8CCD0'), rect('ground', x - 0.5, y + 14 * k, 28, 0.35, INK)]),
+          // 종이 색 위에서는 짐칸이 흰색이면 안 보입니다
+          part('truck-box', room.bare ? 'accent' : '#FFF6E6'),
+          part('truck-ribs', '#E6D3B4'),
+          part('truck-dark', INK),
+          part('truck-window', '#CFE0EA'),
+          part('truck-light', YELLOW),
+          part('truck-hubs', '#C8CCD0'),
+          rect('ground', x - 0.5, y + 14 * k, 28, 0.35, INK),
           ...title(room, 16, 34, room.w - 41, 'paper', true),
           ...bigPhone(room, 36, YELLOW),
           ...band(room, 9.5, INK, YELLOW),
